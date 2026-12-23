@@ -157,3 +157,22 @@ async def test_heartbeat_unblocks_full_queue_after_transient_error():
     finally:
         broker.running = False
         await asyncio.wait_for(task, 1)
+
+
+@pytest.mark.skipif(not NATS_AVAILABLE, reason="nats-py is not installed")
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", [{"priority": None}, {"timestamp": "yesterday"}])
+async def test_malformed_header_cannot_block_a_valid_send(field):
+    from unittest.mock import AsyncMock
+
+    broker = NATSBroker(Config(agent_id="one", broker_url="nats://localhost:4222"))
+    bad = Message(message_type="PING", receiver="two", **field)
+    good = Message(message_type="PING", receiver="two")
+    await broker.send(bad)
+    await broker.send(good)
+    broker.nc = AsyncMock(is_connected=True)
+    await broker._drain_outbound()
+    assert broker._outbound == []
+    assert broker.get_statistics()["undeliverable"] == 1
+    assert broker.get_statistics()["delivered"] == 1
+    broker.nc.publish.assert_awaited_once()

@@ -571,7 +571,7 @@ class NATSBroker:
         subject = f"maple.agent.{message.receiver}"
         try:
             payload = json.dumps(message.to_dict()).encode("utf-8")
-        except (TypeError, ValueError, OverflowError, RecursionError):
+        except (AttributeError, TypeError, ValueError, OverflowError, RecursionError):
             raise _InvalidEnvelope from None
         if str(message.message_type).endswith("_REQUEST"):
             await client.publish(

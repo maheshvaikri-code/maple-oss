@@ -64,3 +64,10 @@ route both message and presence subjects. A timeout can follow successful
 execution on the worker. Check application state before retrying. Core
 NATS provides no durable backlog here. For a stopped caller, start a fresh
 agent and use a new correlation ID.
+
+### Queued messages
+
+After handing a message to the NATS broker, leave its envelope and nested
+payload unchanged. The bounded process queue retains references until
+delivery. Use a new message for each send. Local acceptance does not
+guarantee delivery after process loss. Restrict subjects with broker ACLs.
