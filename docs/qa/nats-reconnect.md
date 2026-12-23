@@ -41,3 +41,29 @@ Verified locally with NATS server 2.10.29 on macOS. The minimum driver
 version 2.6.0 was checked by inspecting the SHA-256 verified PyPI source
 archive for the two exception classes. Only the current installed driver
 was exercised against the server. Security policy refusals remain in place.
+
+## Shutdown and explicit reconnection · December 23
+
+The follow-up [G4 review](../reviews/durable-followup.md) caught a race
+between heartbeat and subscription replay. A failed or interrupted replay
+now retires the client before queued agent messages can drain. Explicit
+shutdown closes the underlying client even during a reconnect loop.
+A subsequent async connect restores pending agent handlers. When a driver
+has exhausted its retries, connect starts a fresh client. During active
+retries it reports a connection error. [Offline scenarios](../../tests/broker/test_nats_recovery.py)
+include concurrent admission during a suspended replay, cancellation,
+capacity, FIFO and both connection interfaces.
+
+The expanded live drill stopped the server twice. The second stop forced
+driver reconnection before shutdown. The fresh client restored the agent
+and drained the next queued send.
+
+```text
+NATS error: UnexpectedEOF
+NATS disconnected - attempting to reconnect...
+NATS message for 'lab' could not be delivered
+NATS error: UnexpectedEOF
+NATS disconnected - attempting to reconnect...
+one invalid message isolated, three queued messages received in order
+reconnect stopped, fresh client received the fourth message
+```

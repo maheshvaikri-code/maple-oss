@@ -71,3 +71,15 @@ After handing a message to the NATS broker, leave its envelope and nested
 payload unchanged. The bounded process queue retains references until
 delivery. Use a new message for each send. Local acceptance does not
 guarantee delivery after process loss. Restrict subjects with broker ACLs.
+
+### Shutdown and restart
+
+Let the NATS driver handle temporary outages. Calling connect while the
+driver is retrying returns a connection error. Once the driver has closed,
+connect can start a new client. Serialize explicit shutdown and startup.
+The async broker retains queued sends and requested agent subscriptions
+in memory for a fresh connection under the same identity. Failed or cancelled
+subscription setup leaves queued sends pending. Recreate topic subscriptions
+after an explicit disconnect. Explicitly closing the synchronous wrapper also
+stops its event loop, so create a new wrapper for a new session. See the
+[restart checks](qa/nats-reconnect.md).

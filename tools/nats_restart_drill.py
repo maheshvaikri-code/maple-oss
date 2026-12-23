@@ -94,6 +94,29 @@ async def main() -> None:
             print(
                 "one invalid message isolated, three queued messages received in order"
             )
+        for _ in range(100):
+            if client.is_reconnecting:
+                break
+            await asyncio.sleep(0.05)
+        else:
+            raise TimeoutError("second restart did not reach reconnect")
+        await broker.disconnect()
+        if not client.is_closed:
+            raise RuntimeError("old client still reconnecting after shutdown")
+        await broker.send(
+            Message(message_type="PING", receiver="lab", payload={"seq": 3})
+        )
+        with _server(port):
+            if (await broker.connect()).is_err() or broker.nc is None:
+                raise RuntimeError("fresh connection failed")
+            await broker.nc.flush()
+            for _ in range(100):
+                if len(received) >= 4:
+                    break
+                await asyncio.sleep(0.05)
+            if [m.payload["seq"] for m in received] != [0, 1, 2, 3]:
+                raise RuntimeError("fresh client failed to restore subscription")
+            print("reconnect stopped, fresh client received the fourth message")
             await broker.disconnect()
     finally:
         if broker.running:
