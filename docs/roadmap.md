@@ -87,8 +87,11 @@ policy refuses NATS before starting its event loop. A missing driver still
 takes precedence. For accepted configurations, mixed-case NATS schemes now
 retain the requested server through the production factory.
 
-**This is the 3.0.0 anchor.** It converts more Preview/Partial rows to Native
-than any feature would.
+**Distributed request/reply is available in this checkout.**
+[ADR-171](adr/171-distributed-agent-requests.md) connects running agents
+via NATS across process boundaries. Try the [worker and requester](../README.md#running-distributed-agents-from-this-checkout).
+The registry and execution state remain local. Each Tier 4 capability still
+needs its own distributed contract and verification.
 
 ### 1.2 Metrics export
 
@@ -156,7 +159,7 @@ those need very different work.
 
 ### Local subset exists; the distributed counterpart does not
 
-Each of these largely resolves once Tier 1.1 lands.
+Network messaging supplies transport for these capabilities. Each still needs its own state and failure semantics.
 
 | Capability | Today | What is missing |
 | --- | --- | --- |

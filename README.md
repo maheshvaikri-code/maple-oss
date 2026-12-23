@@ -127,31 +127,69 @@ host.
 | **Delivery on a signal** ([ADR-166](docs/adr/166-deliver-on-a-signal-not-a-poll.md)) | The broker's 10 ms poll cost latency on every hop — p50 4.8 ms, now 0.33 ms. |
 | **`FileBroker`** ([ADR-167](docs/adr/167-file-broker-multi-process-on-one-host.md)) | **MAPLE is no longer a single-process runtime.** A file-backed transport carries messages between processes on one host, and it passes the broker conformance suite unchanged. |
 
-### What this does and does not change about the deployment shape
+## Running distributed agents from this checkout
 
-**Through 2.1.0, MAPLE was an embedded single-process runtime.** Scopes isolate
-agent groups *within* one process, and the in-memory broker does not survive a
-restart — both still true of the in-memory broker in 2.2.0.
+| Transport | Placement | How agents connect |
+| --- | --- | --- |
+| In-memory (default) | One process | Share a broker scope |
+| FileBroker | Multiple processes on one host | Share a local spool directory |
+| NATS (optional) | Separate processes or hosts | Connect to a shared NATS server or routed cluster |
 
-`FileBroker` adds **multi-process on one host** — and nothing more.
-It is not a network transport, its latency is a poll interval rather than a
-signal, and it makes no durability, ordering, or exactly-once claim. Multi-*host*
-operation still needs a transport that satisfies the broker contract, which the
-bundled NATS adapter does not meet.
+The unreleased NATS changes support **agent-to-agent messaging and correlated
+requests**. Each process still owns its handlers, registry, pending calls and
+runtime state. Installing the published package alone does not include these changes.
 
-`pip install maple-oss` gives you this.
+### Try a worker and requester
 
-It now provides every contract *member*, but that is not conformance. The
-remaining gap is capability-shaped rather than method-shaped: a NATS publish is
-fire-and-forget, so backpressure, undeliverable reporting and routability have to
-be **built** over it. Until they are, NATS stays out of the conformance
-factories — because passing that suite is the only thing that counts as
-conforming, and the suite names what is missing so the day it conforms is a
-deliberate edit rather than a silent one.
+Use a running NATS server on loopback for local testing. From the repository
+root in each terminal, install the optional driver and select the broker.
 
-Two of those members refuse rather than pretend: a separation-of-duties policy
-this transport cannot enforce is **rejected** instead of accepted and ignored,
-and a dead-letter hook it can never call is accepted with a warning saying so.
+```sh
+python -m pip install -e '.[nats]'
+export MAPLE_NATS_URL=nats://127.0.0.1:4222
+```
+
+In the first terminal, run the worker and leave it running.
+
+```sh
+python -m examples.distributed_agents worker
+```
+
+In the second terminal, run the requester.
+
+```sh
+python -m examples.distributed_agents requester
+```
+
+Expect `echo-worker replied: Hello, MAPLE!`. Press Enter in the worker
+terminal to stop. Use the same `--worker-id` on both commands to select a
+different worker. Give every active agent a unique ID.
+
+For two hosts, use the same checkout on both. Replace the loopback URL on
+each host with its reachable NATS endpoint. The endpoints must share a
+subject namespace. Use mutually trusted peers, broker authentication,
+subject permissions and a protected network or encrypted tunnel. Never
+expose an unauthenticated listener to the internet. Presence and correlation
+do not authenticate peers. MAPLE refuses unsupported link and separation
+policies when constructing a NATS agent.
+
+### Delivery and failure behavior
+
+- Call `start()` on both agents. A failed connect or subscription reported by
+  the transport raises `BrokerUnavailableError`. Construct a fresh agent to retry.
+- `Agent.request()` waits for presence and a reply under one timeout. Return a
+  `Message` from the worker handler to reply. The caller matches recipient,
+  sender and correlation ID. Let MAPLE generate a fresh ID per request.
+  If the worker missed the caller's first presence announcement, its handler
+  may wait up to two seconds for the return route before sending the reply.
+- `TIMEOUT` can mean that a peer was undiscovered or that the response was
+  late or lost. The remote operation may already have executed. Use application
+  idempotency keys before retrying side effects. Stopping the caller wakes
+  waiting requests with `AGENT_STOPPED`.
+- Core NATS delivery is best effort. The bounded outbound queue can refuse
+  sends and is lost on process exit. Neither a send ID nor a presence beacon
+  guarantees delivery. See [ADR-171](docs/adr/171-distributed-agent-requests.md)
+  and the [two-server verification guide](docs/distributed-agents.md).
 
 ## Capability surface
 

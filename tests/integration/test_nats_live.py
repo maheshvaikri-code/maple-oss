@@ -34,6 +34,8 @@ Two kinds of test live here, and the second kind matters more:
 """
 
 import os
+import subprocess
+import sys
 import time
 import uuid
 
@@ -467,3 +469,62 @@ class TestTheCapabilityDeclarationMatchesReality:
         assert caps.applies_backpressure is True  # outbound queue, ADR-170
         assert caps.enforces_security_policy is False
         assert caps.cross_process is True
+
+
+def test_distributed_agents_exchange_reply_across_processes(
+    nats_available: str, subject: str
+) -> None:
+    """Launch both peers without a startup delay to exercise discovery."""
+    command = [
+        sys.executable,
+        "-m",
+        "examples.distributed_agents",
+        "--worker-id",
+        subject,
+    ]
+    env = {**os.environ, "MAPLE_NATS_URL": nats_available}
+    with subprocess.Popen(
+        [*command, "worker"], stdin=subprocess.PIPE, text=True, env=env
+    ) as worker:
+        try:
+            caller = subprocess.run(
+                [*command, "requester"],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=25,
+            )
+            assert caller.returncode == 0, caller.stderr
+            assert f"{subject} replied: Hello, MAPLE!" in caller.stdout.splitlines()
+            worker.communicate(input="\n", timeout=10)
+            assert worker.returncode == 0
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+
+
+def test_worker_joins_after_callers_initial_beacon(nats_available, subject):
+    """The worker must wait for a return route without repeating the request."""
+    from maple.agent.agent import Agent
+
+    caller = Agent(Config(agent_id=f"caller-{subject}", broker_url=nats_available))
+    worker = Agent(Config(agent_id=subject, broker_url=nats_available))
+    calls = []
+
+    @worker.handler("PING")
+    def ping(message):
+        calls.append(message.message_id)
+        return Message("PONG", payload=message.payload)
+
+    try:
+        caller.start()
+        caller.broker._await(caller.broker.broker.nc.flush())
+        worker.start()
+        request = Message("PING", receiver=subject, payload={"sequence": 1})
+        result = caller.request(request, timeout="5s")
+        assert result.is_ok(), result
+        assert result.unwrap().payload == request.payload
+        assert calls == [request.message_id]
+    finally:
+        worker.stop()
+        caller.stop()

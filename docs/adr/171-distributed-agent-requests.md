@@ -23,3 +23,13 @@ transport protection and mutually trusted participants. No new listener,
 security exception or change to ADR-157. Core NATS offers no replay guarantee.
 On loss of the broker, check connectivity and ACLs before restarting agents.
 Revisit for durable delivery, untrusted tenants or replicated identities.
+
+## Return route discovery
+
+When the caller subscribes first, the worker can miss its initial beacon.
+A successful forward route says nothing about the return route. Allow up
+to two NATS heartbeat intervals for the missing peer before sending a
+correlated reply, including handler error responses. This occupies the
+handler thread during discovery. Shutdown interrupts the wait. If the peer
+is still missing, the existing dead-letter behavior applies. Never infer
+presence from an incoming sender field.

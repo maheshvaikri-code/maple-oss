@@ -1,0 +1,66 @@
+# Verify distributed MAPLE messaging
+
+Use this check to distinguish a local agent exchange from traffic routed
+through a NATS cluster. Both servers below bind only to loopback. The test
+uses four processes on one computer and requires NATS Server on your PATH.
+The local verification used NATS Server 2.10.29.
+
+## Start two brokers
+
+Run each command in a separate terminal. The second server connects to
+the first server's route port. Agent processes use the client ports.
+
+```sh
+nats-server -a 127.0.0.1 -p 24225 --cluster nats://127.0.0.1:26225 --cluster_name maple-test --name west
+```
+
+```sh
+nats-server -a 127.0.0.1 -p 24226 --cluster nats://127.0.0.1:26226 --routes nats://127.0.0.1:26225 --cluster_name maple-test --name east
+```
+
+Check the server logs for `Route connection created`. Use a disposable
+local cluster. These commands provide no broker authentication or encryption.
+
+## Exchange messages
+
+From the repository root, install the optional NATS driver in the Python
+environment used by both terminals.
+
+```sh
+python -m pip install -e '.[nats]'
+```
+
+Start the worker on west.
+
+```sh
+MAPLE_NATS_URL=nats://127.0.0.1:24225 python -m examples.distributed_agents worker
+```
+
+Start the requester on east.
+
+```sh
+MAPLE_NATS_URL=nats://127.0.0.1:24226 python -m examples.distributed_agents requester
+```
+
+The requester verifies the reply type, sender, recipient, correlation ID
+and payload before printing `echo-worker replied: Hello, MAPLE!`. Press
+Enter to stop the worker, then stop the local servers with Ctrl+C.
+
+## Move the agents to different machines
+
+Use an existing protected NATS service or routed cluster. Give each host
+the same checkout, the optional driver and its reachable MAPLE_NATS_URL.
+Keep loopback addresses only when each host has a local broker or tunnel.
+Use trusted peers and unique IDs. Restrict broker access to the participants.
+They need to subscribe to their own `maple.agent.<id>`, publish to intended
+peers, announce on `maple.presence.<id>` and read `maple.presence.>`.
+Protect broker credentials and keep them out of shell history and logs.
+The agent registry, handler state and pending requests stay in each process.
+
+## Diagnose a timeout
+
+Check that both processes are running, IDs match, and the two servers can
+route both message and presence subjects. A timeout can follow successful
+execution on the worker. Check application state before retrying. Core
+NATS provides no durable backlog here. For a stopped caller, start a fresh
+agent and use a new correlation ID.

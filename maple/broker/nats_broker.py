@@ -773,7 +773,8 @@ class NATSBroker:
 
     async def _disconnected_callback(self) -> None:
         """Handle NATS disconnection."""
-        logger.warning("NATS disconnected - attempting to reconnect...")
+        if self.running:
+            logger.warning("NATS disconnected - attempting to reconnect...")
 
     async def _reconnected_callback(self) -> None:
         """Handle NATS reconnection."""
@@ -906,12 +907,11 @@ class NATSBrokerSync:
             except Exception:  # noqa: BLE001 - teardown is best effort
                 logger.debug("NATS unsubscribe for %s did not complete", agent_id)
 
-    def is_routable(self, agent_id: str) -> bool:
-        """Local subscriptions only - see ``NATSBroker.is_routable``.
+    # A late-joining worker may have missed the caller's first beacon.
+    _reply_discovery_seconds = 2 * NATSBroker.PRESENCE_HEARTBEAT_SECONDS
 
-        ``CAPABILITIES.supports_routability_check`` is ``False``; callers must
-        consult the flag rather than trusting this answer.
-        """
+    def is_routable(self, agent_id: str) -> bool:
+        """Check local subscriptions and recent remote presence beacons."""
         return self.broker.is_routable(agent_id)
 
     def set_undeliverable_handler(

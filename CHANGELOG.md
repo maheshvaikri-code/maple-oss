@@ -8,6 +8,16 @@
 
 ## [Unreleased]
 
+### Added — distributed agent requests over NATS
+
+- A running agent can request a reply from a worker in a separate process or
+  host using the existing Message format. See the [two-terminal example](examples/distributed_agents.py).
+- Discovery and response waiting share a timeout. Stopping an agent wakes
+  pending distributed requests. Duplicate active correlation IDs are rejected.
+- Agent startup reports connection and subscription errors before registering
+  the agent. Intentional NATS shutdown no longer warns about reconnecting.
+- Regression tests cover bounded pre-connect queueing and ordered live delivery.
+
 ### Fixed — NATS agent construction
 
 - Refusing unsupported security controls no longer leaves a background

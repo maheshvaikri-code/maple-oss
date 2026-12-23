@@ -11,6 +11,15 @@ column records a representative surface documented by that project's official
 documentation. It does not claim that the listed project is the only project
 with that capability, nor that an adapter makes MAPLE equivalent to it.
 
+## Transport update · unreleased
+
+[ADR-171](adr/171-distributed-agent-requests.md) extends request/reply across
+processes via optional NATS. The live test in
+`tests/integration/test_nats_live.py` starts separate caller and worker
+interpreters. Placement of agents can now cross hosts. Registry queries,
+workflow state, storage and orchestration keep their existing scopes.
+No capability row changes status on transport evidence alone.
+
 ## Status vocabulary
 
 | Status | Meaning |
