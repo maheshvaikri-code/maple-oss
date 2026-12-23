@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .db import Database, DurableError
+from .db import Database, DurableError, invalid_text
 
 
 def encode(value: Any) -> str:
@@ -17,7 +17,7 @@ def encode(value: Any) -> str:
         if (
             len(encoded.encode()) > 65536
             or json.loads(encoded) != value
-            or "\\u0000" in encoded
+            or "\\u0000" in encoded.replace("\\\\", "")
         ):
             raise ValueError
         return encoded
@@ -84,7 +84,12 @@ class DurableClient:
         steps: list[list[dict[str, Any]]],
     ) -> Any:
         """Return the same receipt on identical resubmission, or raise on conflict."""
-        if not isinstance(key, str) or not key.strip() or len(key) > 200:
+        if (
+            not isinstance(key, str)
+            or not key.strip()
+            or len(key) > 200
+            or invalid_text(key)
+        ):
             raise DurableError("INVALID_KEY")
         return self.db.call(
             "submit_run",
@@ -111,7 +116,12 @@ class DurableClient:
     def _decision(
         self, run_id: str, revision: int, action: str, reason: str, output: Any = None
     ) -> Any:
-        if not isinstance(reason, str) or not reason.strip() or len(reason) > 512:
+        if (
+            not isinstance(reason, str)
+            or not reason.strip()
+            or len(reason) > 512
+            or invalid_text(reason)
+        ):
             raise DurableError("INVALID_REASON")
         return self.db.call(
             "decide_run",

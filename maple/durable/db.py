@@ -11,6 +11,11 @@ from pathlib import Path
 from typing import Any, Iterator, Optional
 
 
+def invalid_text(value: str) -> bool:
+    """PostgreSQL UTF-8 text cannot carry NUL or surrogate code points."""
+    return re.search(r"[\0\ud800-\udfff]", value) is not None
+
+
 class DurableError(Exception):
     """Stable public failure code without database details or credentials."""
 
@@ -126,6 +131,8 @@ class Database:
                 with closing(conn.cursor()) as cur:
                     yield cur
                 conn.commit()
+        except UnicodeError:
+            raise DurableError("INVALID_TEXT") from None
         except (dbapi.Error, OSError) as exc:
             # Closing a failed transaction rolls it back. Lost commit
             # responses must be resolved with the same submission key.
@@ -146,8 +153,11 @@ class Database:
         if not re.fullmatch("[a-z][a-z_]{0,62}", name):
             raise DurableError("INVALID_OPERATION")
         slots = ",".join(["%s::text"] * len(args))
+        values = tuple(str(v) for v in args)
+        if any(invalid_text(v) for v in values):
+            raise DurableError("INVALID_TEXT")
         with self._transaction() as cur:
-            cur.execute(f"SELECT maple_v1.{name}({slots})", tuple(str(v) for v in args))
+            cur.execute(f"SELECT maple_v1.{name}({slots})", values)
             return cur.fetchone()[0]
 
     def install(self) -> None:

@@ -160,7 +160,17 @@ BEGIN
         RETURN (SELECT jsonb_agg(to_jsonb(e)-'reason' ORDER BY e.revision)
                 FROM events e WHERE run_id=rid);
     ELSIF view_name<>'status' THEN RAISE EXCEPTION 'INVALID_OPERATION'; END IF;
-    RETURN (to_jsonb(r)-'payload'-'submission_key') || jsonb_build_object('tasks',
+    RETURN (to_jsonb(r)-'payload'-'submission_key') || jsonb_build_object(
+      'next_action', CASE r.state
+          WHEN 'needs_reconciliation' THEN
+              'Check provider records against task_id. Resolve only verified success. Do not retry.'
+          WHEN 'awaiting_approval' THEN 'Request independent review of this revision.'
+          WHEN 'queued' THEN 'Check for a compatible worker and the scheduled start time.'
+          WHEN 'running' THEN 'Monitor the lease and wait for completion or recovery.'
+          WHEN 'succeeded' THEN 'Read the recorded result.'
+          WHEN 'failed' THEN 'Inspect exhausted attempts before submitting new work.'
+          WHEN 'cancelled' THEN 'No further dispatch. Inspect history for prior effects.'
+      END, 'tasks',
       (SELECT jsonb_agg(to_jsonb(t)-'incarnation'-'output' ORDER BY name)
        FROM tasks t WHERE t.run_id=rid AND t.stage=r.stage));
 END $$;

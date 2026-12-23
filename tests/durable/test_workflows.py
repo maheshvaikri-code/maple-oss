@@ -442,3 +442,28 @@ def test_approval_races_cancellation(client, approver):
         states = [task.result() for task in tasks]
     assert states in (["queued", "STALE_REVISION"], ["STALE_REVISION", "cancelled"])
     assert client.status(rid)["revision"] == revision + 1
+
+
+def test_postgres_text_boundaries(client):
+    steps = [[{"name": "post", "policy": "opaque"}]]
+    client.db.define(client.workspace, "ticket", "1", steps)
+    for bad in ("a\0b", "a\ud800"):
+        with pytest.raises(DurableError, match="INVALID_KEY"):
+            client.submit(bad, "ticket", "1", {}, steps)
+        with pytest.raises(DurableError, match="INVALID_TEXT"):
+            client.status(bad)
+        with pytest.raises(DurableError, match="INVALID_JSON"):
+            client.submit("safe", "ticket", "1", [bad], steps)
+    rid = client.submit("safe", "ticket", "1", r"\u0000", steps)["run_id"]
+    observed = []
+
+    def attempt(payload, prior, key):
+        observed.append(payload)
+        raise TimeoutError
+
+    with DurableWorker(
+        client.db, client.workspace, "node", "ticket", "1", {"post": attempt}
+    ) as worker:
+        assert worker.run_once()
+    assert observed == [r"\u0000"]
+    assert "Do not retry" in client.status(rid)["next_action"]
