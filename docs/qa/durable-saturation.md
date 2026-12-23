@@ -9,7 +9,7 @@ retries or duplicate IDs. At 110/s p99 start delay stayed between 61 and
 and all four 170/s trials exceeded five seconds. The observed transition
 falls between 110 and 140/s for these short runs.
 
-The receipt p95 stayed below 6 ms even in the overloaded trials. Alert on
+The highest per-trial receipt p95 was 8.176 ms. At 140 and 170 submissions/s it stayed below 6 ms. Alert on
 eligible age and queue depth as well as submission latency. The 170/s
 profile peaked at 608 sampled active runs and took up to 6.856 seconds
 to drain. Size a deployment using its own workload and sustained tests.
