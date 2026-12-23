@@ -60,7 +60,8 @@ jobs:
           trap 'pg_ctl -w -m fast stop' EXIT
           export MAPLE_TEST_POSTGRES=1 MAPLE_PG_DATABASE=postgres MAPLE_PG_USER=postgres
           export MAPLE_PG_SOCKET="$cluster/.s.PGSQL.25432"
-          python -m pytest tests/durable -o addopts= -v --junitxml=durable.xml
+          export MAPLE_TEST_HARNESS_DRILL=1
+          python -m pytest tests/durable tests/harness -o addopts= -v --junitxml=durable.xml
 
       - name: Reject empty or skipped test runs
         shell: python
