@@ -1,6 +1,6 @@
 # MAPLE mailbox protocol for AgentInbox and WorkBox
 
-**Proposal for review · 23 December 2026 · G0–G2 only**
+**Historical proposal · superseded by [ADR-174](../adr/174-mailbox-profile.md) and the [profile guide](../mailbox.md).**
 
 Adopt one optional, independently versioned `maple.mailbox/0.1` profile.
 AgentInbox and WorkBox should be able to exchange the same task and result

@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Added — MAPLE mailbox protocol preview
+
+- [Use the optional mailbox profile](docs/mailbox.md) for structured agent
+  addresses, direct trusted peers, task results and delivery receipts.
+  The kit includes JSON schemas, conformance fixtures and an AgentInbox
+  revision 3 adapter. Existing MAPLE contracts remain unchanged.
+
 ### Added — MAPLE Harness preview
 
 - [Run and evaluate trusted tools](docs/harness.md) with explicit permissions,
