@@ -1,6 +1,6 @@
 # MAPLE Roadmap
 
-**2.2.0 plus unreleased changes** · last updated 2026-12-22
+**2.2.0 plus unreleased changes** · last updated 2026-12-23
 
 One consolidated backlog. Until now the outstanding work lived in three
 unconnected places: the capability matrix in
@@ -90,8 +90,15 @@ retain the requested server through the production factory.
 **Distributed request/reply is available in this checkout.**
 [ADR-171](adr/171-distributed-agent-requests.md) connects running agents
 via NATS across process boundaries. Try the [worker and requester](../README.md#running-distributed-agents-from-this-checkout).
-The registry and execution state remain local. Each Tier 4 capability still
-needs its own distributed contract and verification.
+The legacy registry and local workflows keep their scope.
+
+**Optional distributed runtime · synthetic pilot delivered locally.**
+[ADR-172](adr/172-durable-execution-authority.md) adds expiring agent
+discovery, authenticated database roles and distributed workflow state in
+that order. [Run the demo](durable-runtime.md) or [review the evidence](qa/durable-runtime.md).
+Open items include independent hosts and partitions, sustained load,
+database failover, retention and recovery policy, and comparison with
+external engines. NATS security controls remain a separate backlog.
 
 ### 1.2 Metrics export
 

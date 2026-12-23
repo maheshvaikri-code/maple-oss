@@ -16,6 +16,11 @@
 > typed message, a bounded tool, a resource budget, a durable checkpoint, and
 > an explainable result — so the host can decide what happens next.
 
+**Distributed workflows in this checkout** · [Recover a ticket after a
+worker crash](docs/durable-runtime.md) with optional PostgreSQL, versioned
+worker discovery, independent approvals and an operator CLI. The synthetic
+pilot uses Python 3.11+. Local usage requires no database.
+
 ## The problem
 
 Multi-agent systems fail quietly.

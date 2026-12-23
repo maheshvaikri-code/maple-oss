@@ -36,7 +36,7 @@ The differentiator to test is a single reviewable history of **what the agent de
 
 ## Proposed developer and operator surface
 
-Names are review proposals. None of these new commands or methods is available yet.
+The [local pilot](../durable-runtime.md) implements the core surface. See [verification](../qa/durable-runtime.md) for remaining work.
 
 - An optional `durable` install extra. A configured store is required in durable mode. No schema creation during import or implicit upgrade at worker startup.
 - A separate `DurableClient` with `submit`, `status`, `history`, `result` and `cancel`. Submission accepts an immutable workflow version, input and caller key. A receipt contains the run ID, version and acceptance time. A caller timeout leaves the job queryable.
@@ -75,7 +75,7 @@ At each milestone run fresh-context code, security and QA reviews. Co-sign the d
 
 ## Release gates
 
-Proposed engineering targets below are **unmeasured**. Capture hardware, database durability settings, data size, network topology, versions, seeds, load and raw results. Never lower a failed target silently.
+The original targets below remain the release criteria. The QA report records measured subsets. Capture hardware, database durability settings, data size, network topology, versions, seeds, load and raw results. Never lower a failed target silently.
 
 | Gate | Test and passing condition |
 | --- | --- |

@@ -8,6 +8,17 @@
 
 ## [Unreleased]
 
+### Added — optional distributed workflow runtime
+
+- Discover live workers by workspace and workflow version. PostgreSQL verifies
+  permissions on each operation. TCP connections require verified TLS.
+- Submit by stable key, inspect progress, approve, revoke, cancel and recover
+  by receipt. Pure and keyed actions have bounded retries. Uncertain opaque
+  effects pause for review. See the [operator guide](docs/durable-runtime.md).
+- Added synthetic ticket, load, lease recovery, TLS and restore drills, plus
+  a PostgreSQL CI job. The durable extra requires Python 3.11 or later.
+  Legacy stores and live transport contracts are unchanged.
+
 ### Added — distributed agent requests over NATS
 
 - A running agent can request a reply from a worker in a separate process or

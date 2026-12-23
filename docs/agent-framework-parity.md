@@ -11,6 +11,14 @@ column records a representative surface documented by that project's official
 documentation. It does not claim that the listed project is the only project
 with that capability, nor that an adapter makes MAPLE equivalent to it.
 
+## Durable execution update · 2026-12-23 · local pilot
+
+[ADR-172](adr/172-durable-execution-authority.md) adds a separate
+[PostgreSQL runtime](durable-runtime.md) for scoped worker discovery,
+distributed state and external effect recovery. The [pilot evidence](qa/durable-runtime.md)
+covers independent processes on one host. Existing local surfaces retain
+the limits described below. No head-to-head benchmark has been completed.
+
 ## Transport update · unreleased
 
 [ADR-171](adr/171-distributed-agent-requests.md) extends request/reply across
