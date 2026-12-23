@@ -80,3 +80,42 @@ def test_argument_bounds(args: list[str]) -> None:
     with pytest.raises(SystemExit) as exc:
         _main(args)
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "arg", [["--progress-seconds", "301"], ["--reserve-gib", "-1"]]
+)
+def test_progress_bounds(arg):
+    with pytest.raises(SystemExit):
+        _main(arg)
+
+
+def test_disk_reserve(tmp_path):
+    from benchmarks.durable_load import _check_reserve
+
+    assert _check_reserve(tmp_path, 0) > 0
+    with pytest.raises(DurableError, match="DISK_RESERVE"):
+        _check_reserve(tmp_path, 2**40)
+
+
+@pytest.mark.durable
+def test_progress_and_drain(durable_db, capsys):
+    assert (
+        _main(
+            [
+                "--count",
+                "10",
+                "--step-ms",
+                "0",
+                "--workers",
+                "2",
+                "--progress-seconds",
+                "1",
+            ]
+        )
+        == 0
+    )
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert records[0]["event"] == "progress"
+    assert records[0]["active_runs"] == records[0]["calls"] == 0
+    assert records[-1]["succeeded"] == 7

@@ -14,8 +14,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sqlite3
 import tempfile
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -101,6 +103,42 @@ def _quantiles(conn: sqlite3.Connection, column: str) -> dict[str, float]:
     }
 
 
+def _check_reserve(directory: Path, reserve_gib: int) -> int:
+    free = shutil.disk_usage(directory).free
+    if free < reserve_gib * 1024**3:
+        raise DurableError("DISK_RESERVE")
+    return free
+
+
+def _sample(db: Database, ws: str, calls: int, elapsed: float, free: int) -> None:
+    with db._transaction() as cur:
+        cur.execute(
+            """SELECT count(*) FROM maple_v1.runs WHERE workspace=%s
+               AND state NOT IN ('succeeded','failed','cancelled')""",
+            (ws,),
+        )
+        active = cur.fetchone()[0]
+        cur.execute("""SELECT count(*) FROM pg_stat_activity
+               WHERE application_name='maple-durable'
+               AND wait_event_type='Lock' AND datname=current_database()""")
+        waiting = cur.fetchone()[0]
+    print(
+        json.dumps(
+            dict(
+                event="progress",
+                workspace=ws,
+                calls=calls,
+                elapsed_seconds=round(elapsed, 3),
+                active_runs=active,
+                free_bytes=free,
+                threads=threading.active_count(),
+                lock_waiters=waiting,
+            )
+        ),
+        flush=True,
+    )
+
+
 def _run(
     args: argparse.Namespace, conn: sqlite3.Connection, ws: str
 ) -> dict[str, object]:
@@ -109,6 +147,8 @@ def _run(
     db = Database.from_env()
     if os.getenv("MAPLE_TEST_POSTGRES") != "1" or not db.unix_sock or db.host:
         raise DurableError("LOCAL_TEST_DATABASE_REQUIRED")
+    directory = Path(db.unix_sock).parent
+    _check_reserve(directory, args.reserve_gib)
     db.define(ws, "load", "1", _STEPS)
     db.grant(db.user, ws, "submitter")
     db.grant(db.user, ws, "worker", "load@1")
@@ -140,9 +180,17 @@ def _run(
 
         try:
             begin = monotonic()
+            next_sample = begin
             previous = None
             for i in range(count):
                 check_workers()
+                if (
+                    args.progress_seconds or args.reserve_gib
+                ) and monotonic() >= next_sample:
+                    free = _check_reserve(directory, args.reserve_gib)
+                    if args.progress_seconds:
+                        _sample(db, ws, i, monotonic() - begin, free)
+                    next_sample = monotonic() + (args.progress_seconds or 60)
                 key, kind = _case(i, count)
                 if args.seconds:
                     sleep(max(0, begin + i / args.rate - monotonic()))
@@ -189,10 +237,11 @@ def _run(
                 with db._transaction() as cur:
                     cur.execute(
                         """SELECT count(*) FROM maple_v1.runs
-                        WHERE workspace=%s AND state='succeeded'""",
+                        WHERE workspace=%s
+                        AND state NOT IN ('succeeded','failed','cancelled')""",
                         (ws,),
                     )
-                    if cur.fetchone()[0] == expected:
+                    if cur.fetchone()[0] == 0:
                         break
                 sleep(0.2)
             else:
@@ -203,6 +252,10 @@ def _run(
             for job in workers:
                 job.result()
     _audit(conn, _rows(db, ws))
+    if db.call("discover_agents", ws, "load@1", 1):
+        raise DurableError("LEAKED_REGISTRATION")
+    if conn.execute("SELECT count(*) FROM receipts").fetchone()[0] != expected:
+        raise DurableError("LEDGER_COUNT_MISMATCH")
     conn.commit()
     return {
         "mix": dict(mix),
@@ -228,7 +281,21 @@ def _main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--step-ms", type=int, default=50)
     parser.add_argument("--drain-seconds", type=int, default=300)
+    parser.add_argument(
+        "--progress-seconds",
+        type=int,
+        default=0,
+        help="Emit JSONL progress at this interval, zero disables",
+    )
+    parser.add_argument(
+        "--reserve-gib",
+        type=int,
+        default=0,
+        help="Stop below this free space on the local socket volume",
+    )
     args = parser.parse_args(argv)
+    if not 0 <= args.progress_seconds <= 300 or args.reserve_gib < 0:
+        parser.error("invalid progress interval or disk reserve")
     for name, limit in (
         ("count", 10000000),
         ("seconds", 86400),
@@ -256,6 +323,8 @@ def _main(argv: list[str] | None = None) -> int:
         report["error"] = exc.code
     except sqlite3.Error as exc:
         report["error"] = type(exc).__name__
+    if report.get("missed"):
+        report["error"] = "MISSED_SUBMISSIONS"
     print(json.dumps(report, sort_keys=True))
     return int("error" in report)
 
