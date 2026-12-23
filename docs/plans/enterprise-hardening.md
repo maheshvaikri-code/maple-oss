@@ -22,6 +22,13 @@ Validate decoded strings at the secure envelope boundary because a valid
 UTF-8 byte stream can contain JSON escapes for unpaired surrogates.
 Keep ordinary Agent and mailbox parsing unchanged.
 
+## State continuity
+
+The [state continuity plan](state-continuity.md) scopes the next eight
+workstreams. Start with trusted workspace data, retained requests and
+authorized takeover. The [recovery drill](../state-continuity.md) checks
+what survives process loss and a cold backup restore.
+
 ## Remaining enterprise controls to verify before promotion
 
 1. Identity owners should exercise certificate rotation, emergency

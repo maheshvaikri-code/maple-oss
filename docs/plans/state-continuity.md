@@ -36,3 +36,17 @@
 Keep the first three packages independent. Use fresh schemas in test labs.
 Do not alter existing installers. No production rollout until operator-owned
 prerequisites are satisfied. The full-rate soak remains deferred.
+
+## Enterprise follow-through
+
+| Owner | Decision or check before expanding the preview | Failure response |
+| --- | --- | --- |
+| Site reliability | Record cluster identity, timeline, last independently observed receipt and policy revision before promoting a replacement | Keep the replacement fenced if any accepted receipt or permission change is missing |
+| Identity operations | Test certificate rotation with active connections and compare all restored database grants and rules against an independent inventory | Disable affected access and reconcile through the designated owner |
+| Security operations | Exercise denied writes, privileged rule changes and missing audit events against an independently administered destination | Alert on sequence gaps and quarantine incomplete evidence |
+| Data owner | Apply archive policy to transcript versions, facts, ownership events, rule versions, requests, replies and their backup copies | Preserve held records and block deletion until restore and reconciliation succeed |
+
+The next implementation priority is a read-only comparison of authority
+records with an independent receipt and grant inventory. Keep recovery
+paused on any unexplained mismatch. A cold restore from a cleanly stopped
+source does not exercise divergence. See the [risk register](../risk/register.md).

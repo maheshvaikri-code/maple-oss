@@ -11,3 +11,7 @@ are engineering proposals. No accepted risks or exceptions.
 | E3 | An administrator can change local records or omit denied actions | High | Independently retained audit records, restricted access and loss alerts | Security operations |
 | E4 | Shared infrastructure failure invalidates local recovery assumptions | High | Independent-host recovery exercise with externally verified fencing and receipt reconciliation | Site reliability |
 | E5 | Revocation leaves a checkpoint with no authorized writer | High | Define a reviewed transfer or reconciliation procedure before offboarding | Workflow owner |
+| E6 | Recycled login names inherit a previous identity's retained messages or rules | High | Never reuse names and verify the identity inventory after restoration | Identity owner |
+| E7 | Snapshot history and unanswered mail grow beyond storage or processing capacity | High | Limit enrollment, monitor capacity and design quotas, holds and expiry before production | Data owner |
+| E8 | A shared grant-table lock delays workspace permission changes | High | Measure lock waits, restrict direct SQL access and configure server-side transaction limits | Database operator |
+| E9 | A restored backup predates revocation, a reply or a side effect | High | Keep an independent ledger and reconcile before granting access or dispatching work | Recovery lead |

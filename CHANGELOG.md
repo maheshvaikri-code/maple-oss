@@ -10,6 +10,11 @@
 
 ### Enterprise Hardening
 
+- [Resume a conversation, retrieve a reply and recover a checkpoint](docs/state-continuity.md)
+  across process restarts. Optional PostgreSQL modules add shared context,
+  durable request keys and operator-configured successor rules. Existing
+  Agent calls retain their original behavior.
+
 - Secure NATS rejects unpaired Unicode surrogates before publish and
   delivery. Added coverage for workspace revocation and recovery without
   a notification. See [what MAPLE remembers](docs/state-durability.md).

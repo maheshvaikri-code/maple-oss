@@ -23,6 +23,11 @@ was not visible anywhere.
 | 5 | Local regression, package installation and CI configuration | Hosted run, independent hosts and deferred full-rate soak on a frozen release candidate |
 | 6 · [Enterprise Hardening](plans/enterprise-hardening.md) | [State and recovery boundaries](state-durability.md), grant revocation and message validation | Identity lifecycle, isolation, audit retention and independent recovery verification |
 
+Phase 6 now includes a [state continuity increment](state-continuity.md)
+for shared conversation turns and facts, persistent direct requests, and
+preauthorized checkpoint recovery. See the [eight workstreams](plans/state-continuity.md)
+for remaining identity, availability, audit and retention controls.
+
 The capability matrix below concerns default framework behavior. Optional
 modules have narrower contracts. They do not upgrade the default Agent,
 local session stores or general-purpose workflow engine automatically.
