@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -76,13 +77,19 @@ def test_keyed_updates_reuse_only_the_same_effect(tmp_path: Path) -> None:
     assert drill._post(ledger, "first", False) == 1
 
 
+@pytest.mark.skipif(os.name != "posix", reason="SIGKILL requires Unix")
 def test_crash_must_be_confirmed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        drill.subprocess,
+        subprocess,
         "run",
-        lambda *args, **kwargs: drill.subprocess.CompletedProcess([], 0),
+        lambda *args, **kwargs: subprocess.CompletedProcess([], 0),
     )
     with pytest.raises(DurableError, match="DRILL_CRASH_FAILED"):
         drill._crash(tmp_path, "keyed")
+
+
+def test_missing_commit_is_not_accepted_as_crash_evidence(tmp_path: Path) -> None:
+    with pytest.raises(DurableError, match="DRILL_PROVIDER_UNAVAILABLE"):
+        drill._check_ledger(tmp_path / "empty.sqlite", "same", False, 1)
