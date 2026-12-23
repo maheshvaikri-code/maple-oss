@@ -1,10 +1,10 @@
 # ADR-172 · One authority for durable work
 
-**Proposed for review · 2026-12-22 · no runtime change**
+**Accepted for the local pilot · 2026-12-23**
 
 [Product brief](../briefs/durable-runtime.md) · [Plan and gates](../plans/durable-runtime.md)
 
-## Decision proposed
+## Decision
 
 Add an opt-in durable worker runtime. One PostgreSQL database owns accepted runs, ready work, timers, lease generations, checkpoints, effects, approvals and ordered run history. Workers can claim work directly from the database. Core NATS continues carrying transient traffic. Introduce optional wakeups only if measurement shows that polling misses the latency budget. Wakeups carry opaque references and confer no authority.
 
@@ -37,4 +37,4 @@ Existing [agent messaging](171-distributed-agent-requests.md) remains useful for
 
 **CISO review** — Trust only authenticated identities and authorized database operations. Use separate migrator, submitter, worker and operator privileges. Bind claims to permitted queues and workflow versions. Reject forged notifications, unauthorized reads and cross-workspace mutations. Redact logs and exports. No raw credentials, prompts or tool arguments in telemetry. Keep unsupported transport policies fail-closed. Require independent G5 verification. No exception granted.
 
-**Decision status** — Design conditions are proposals. Record final governance co-signatures against the schema, permissions and retention contract before implementing storage. No change to vendor or model policy. Reopen this decision if the pilot requires a second source of truth, cannot meet recovery bounds or needs general-purpose replay.
+**Decision status** — The implementation contract records governance conditions for the local synthetic-data pilot. No change to vendor or model policy. Reopen this decision if the pilot requires a second source of truth, cannot meet recovery bounds or needs general-purpose replay.

@@ -1,6 +1,6 @@
 # MAPLE durable execution · plan for review
 
-**Paused for your decision · 2026-12-22 · planning only**
+**Approved 2026-12-23 · local implementation in progress**
 
 [Customer acceptance demo](../briefs/durable-runtime.md) · [Proposed ADR-172](../adr/172-durable-execution-authority.md) · [Current distributed verification](../qa/distributed-agents.md)
 
@@ -10,7 +10,7 @@ Build an **optional self-hosted durable mode** for teams that run consequential 
 
 Use one PostgreSQL database for durable work. Keep NATS optional for live messaging. Ship a working recovery demo first. Expand into approvals, workflow scheduling and operations only after demonstrating correct recovery. Treat general-purpose workflow orchestration as a build-versus-integrate decision.
 
-**Approval requested** — Authorize the local roadmap below, the proposed additive interface, and evaluation of an optional PostgreSQL driver under repository policy. Use synthetic workloads with no paid model calls. Keep the existing license, default install and released contracts. The endpoint is a tested local release candidate. Publishing and infrastructure changes remain separate.
+**Approved scope** — Authorize the local roadmap below, the proposed additive interface, and evaluation of an optional PostgreSQL driver under repository policy. Use synthetic workloads with no paid model calls. Keep the existing license, default install and released contracts. The endpoint is a tested local release candidate. Publishing and infrastructure changes remain separate.
 
 ## What exists at 407e6c8
 
@@ -100,4 +100,9 @@ Proposed engineering targets below are **unmeasured**. Capture hardware, databas
 | Local tooling or dependency gaps | SRE · phase 0 | PostgreSQL and container CLIs were absent from the inspected PATH. Establish an isolated, policy-compliant local test environment and repeat the earlier environment audit. |
 | Pressure to claim full distribution too early | Product owner · every milestone | Separate messaging, durable processing, host-loss recovery and external effects in the evidence. Publish only the guarantees demonstrated. |
 
-**Review halt** — No implementation work starts until you approve or revise this proposal. The recommended approval covers the full phased local build with the pilot decision rule. You can also authorize the pilot only.
+**User decision, 2026-12-23** — Full plan approved. The distributed
+delivery order overrides the initial phase grouping. Establish discovery and
+registry, then cross-host security enforcement, then distributed workflow
+state. Keep the recovery pilot as a technical decision gate. Local testing,
+packaging and independent review are authorized. External release is held.
+See [implementation contract](durable-contract.md).

@@ -1,6 +1,6 @@
 # MAPLE durable execution · product brief
 
-**Review draft · 2026-12-22 · Class L · base 407e6c8 · awaiting human approval**
+**Approved 2026-12-23 · Class L · base 407e6c8**
 
 [Delivery plan](../plans/durable-runtime.md) · [Proposed architecture](../adr/172-durable-execution-authority.md)
 
@@ -29,4 +29,4 @@ Self-hosted, one trusted organization, Python workers, versioned step workflows,
 
 Exclude automatic migration of local jobs, arbitrary Python stack replay, an always-on SaaS dashboard, untrusted code execution, cross-region consensus and universal exactly-once external effects. A separate decision is needed to offer shared infrastructure to unrelated tenants.
 
-**Review state** — Approving this brief authorizes the proposed local implementation and additive surface in the plan. No external deployment, publication, paid infrastructure, destructive migration or security exception is requested.
+**Review state** — Full approval covers distributed agent discovery and registry, cross-host security enforcement, then distributed workflow state. This authorizes the proposed local implementation and additive surface in the plan. No external deployment, publication, paid infrastructure, destructive migration or security exception is requested.
