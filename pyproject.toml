@@ -70,6 +70,9 @@ docs = [
     "sphinx-rtd-theme>=1.3.0",
     "myst-parser>=2.0.0"
 ]
+durable = [
+    "pg8000>=1.31.8,<2;python_version>='3.11'"
+]
 nats = [
     "nats-py>=2.6.0"
 ]
@@ -143,6 +146,7 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --cov=maple --cov-report=term-missing --cov-report=html -m 'not nats'"
 markers = [
+    "durable: isolated PostgreSQL integration suite",
     "nats: needs a live NATS server; run with -m nats and MAPLE_NATS_URL",
 ]
 asyncio_mode = "auto"

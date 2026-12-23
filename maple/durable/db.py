@@ -1,0 +1,170 @@
+"""The PostgreSQL authority. Only the deployment owner installs or grants."""
+
+import os
+import re
+import ssl
+import sys
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, field
+from typing import Any, Iterator, Optional
+
+
+class DurableError(Exception):
+    """Stable public failure code without database details or credentials."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+_BASE_SQL = """
+CREATE SCHEMA IF NOT EXISTS maple_v1;
+REVOKE ALL ON SCHEMA maple_v1 FROM PUBLIC;
+CREATE TABLE IF NOT EXISTS maple_v1.grants(
+    principal text NOT NULL, workspace text NOT NULL, role_name text NOT NULL,
+    capability text NOT NULL,
+    PRIMARY KEY(principal,workspace,role_name,capability)
+);
+CREATE OR REPLACE FUNCTION maple_v1.allowed(ws text, role_name text,
+    capability_name text DEFAULT '') RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,maple_v1,pg_temp
+AS $sql$
+ SELECT EXISTS (SELECT FROM maple_v1.grants g
+  WHERE g.principal=session_user AND g.workspace=$1
+    AND g.role_name=$2 AND g.capability=$3)
+$sql$;
+CREATE OR REPLACE FUNCTION maple_v1.check_runtime() RETURNS jsonb
+LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('version',1) $$;
+"""
+
+
+@dataclass(frozen=True)
+class Database:
+    """A new bounded connection per transaction. TCP always verifies the host."""
+
+    user: str
+    database: str
+    unix_sock: Optional[str] = None
+    host: Optional[str] = None
+    port: int = 5432
+    ca: Optional[str] = None
+    password: Optional[str] = field(default=None, repr=False)
+
+    @classmethod
+    def from_env(cls) -> "Database":
+        try:
+            return cls(
+                user=os.environ["MAPLE_PG_USER"],
+                database=os.environ["MAPLE_PG_DATABASE"],
+                unix_sock=os.getenv("MAPLE_PG_SOCKET"),
+                host=os.getenv("MAPLE_PG_HOST"),
+                port=int(os.getenv("MAPLE_PG_PORT", "5432")),
+                ca=os.getenv("MAPLE_PG_CA"),
+                password=os.getenv("MAPLE_PG_PASSWORD"),
+            )
+        except (KeyError, ValueError):
+            raise DurableError("INVALID_DATABASE_CONFIG") from None
+
+    def connect(self) -> Any:
+        if sys.version_info < (3, 11):
+            raise DurableError("DURABLE_REQUIRES_PYTHON_311")
+        try:
+            from pg8000 import dbapi
+        except ImportError:
+            raise DurableError("DURABLE_DRIVER_MISSING") from None
+        if (
+            bool(self.host) == bool(self.unix_sock)
+            or not self.user
+            or not self.database
+            or not 1 <= self.port <= 65535
+        ):
+            raise DurableError("INVALID_DATABASE_CONFIG")
+        try:
+            return dbapi.connect(
+                user=self.user,
+                database=self.database,
+                unix_sock=self.unix_sock,
+                host=self.host,
+                port=self.port,
+                password=self.password,
+                ssl_context=(
+                    ssl.create_default_context(cafile=self.ca) if self.host else False
+                ),
+                timeout=10,
+                application_name="maple-durable",
+                startup_params={
+                    "statement_timeout": "8000",
+                    "lock_timeout": "3000",
+                    "synchronous_commit": "on",
+                },
+            )
+        except (dbapi.Error, OSError, ValueError):
+            raise DurableError("DATABASE_UNAVAILABLE") from None
+
+    @contextmanager
+    def _transaction(self) -> Iterator[Any]:
+        with closing(self.connect()) as conn:
+            from pg8000 import dbapi
+
+            try:
+                with closing(conn.cursor()) as cur:
+                    yield cur
+                conn.commit()
+            except (dbapi.Error, OSError) as exc:
+                # Closing a failed transaction rolls it back. Lost commit
+                # responses must be resolved with the same submission key.
+                detail = exc.args[0] if exc.args else None
+                code = "DATABASE_ERROR"
+                if isinstance(detail, dict):
+                    message = detail.get("M", "")
+                    if detail.get("C") == "42501":
+                        code = "FORBIDDEN"
+                    elif detail.get("C") == "P0001" and re.fullmatch(
+                        "[A-Z][A-Z0-9_]{1,63}", message
+                    ):
+                        code = message
+                raise DurableError(code) from None
+
+    def call(self, name: str, *args: Any) -> Any:
+        """Invoke a versioned routine with bound text arguments."""
+        if not re.fullmatch("[a-z][a-z_]{0,62}", name):
+            raise DurableError("INVALID_OPERATION")
+        slots = ",".join(["%s::text"] * len(args))
+        with self._transaction() as cur:
+            cur.execute(f"SELECT maple_v1.{name}({slots})", tuple(str(v) for v in args))
+            return cur.fetchone()[0]
+
+    def install(self) -> None:
+        """Explicit transactional bootstrap for the dedicated schema owner."""
+        from .registry import REGISTRY_SQL
+
+        with self._transaction() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(182731109)")
+            cur.execute(_BASE_SQL)
+            cur.execute(REGISTRY_SQL)
+            cur.execute("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA maple_v1 FROM PUBLIC")
+
+    def grant(
+        self, principal: str, workspace: str, role: str, capability: str = ""
+    ) -> None:
+        """Bind an existing login to one scoped permission. Owner only."""
+        if (
+            not re.fullmatch("[a-z_][a-z0-9_]{0,62}", principal)
+            or not re.fullmatch("[A-Za-z0-9_-]{1,100}", workspace)
+            or role not in {"worker", "approver", "operator", "submitter"}
+            or (
+                role == "worker"
+                and not re.fullmatch("[A-Za-z0-9_@.-]{1,160}", capability)
+            )
+            or (role != "worker" and capability != "")
+        ):
+            raise DurableError("INVALID_GRANT")
+        with self._transaction() as cur:
+            cur.execute(
+                "INSERT INTO maple_v1.grants VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                (principal, workspace, role, capability),
+            )
+            cur.execute(f'GRANT USAGE ON SCHEMA maple_v1 TO "{principal}"')
+            cur.execute(
+                f'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA maple_v1 TO "{principal}"'
+            )

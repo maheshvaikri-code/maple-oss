@@ -70,3 +70,18 @@ A new deployment uses explicit migration, never an import side effect.
 - maple.durable.cli.main(argv) returns an exit code. The top-level CLI
   delegates the durable command only. Include a synthetic echo handler
   worker, no dynamic code imports. Throw DurableError on typed failures.
+
+## Optional driver review and dispatch policy
+
+PostgreSQL wire framing, authentication, TLS and transaction handling require
+an established driver. pg8000 1.31.8 is pure Python, BSD-3-Clause, released
+2026-12-03 per PyPI. Its installed dependencies are python-dateutil, tzdata,
+scramp and asn1crypto. No native client or database service is bundled. The
+isolated Python 3.12 environment and the expanded verification environment
+both reported `No known vulnerabilities found` with pip-audit on 2026-12-23.
+Use a compatible range in the optional extra. Driver upgrades require repeat
+audit and TLS refusal tests. Omitting the extra preserves the base runtime.
+
+The deployment owner pins workflow, version and steps before submissions.
+A caller cannot replace keyed or opaque policy with pure execution or remove
+approval. Workers register only for explicitly granted workflow versions.
