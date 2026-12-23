@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MAPLE 0.1 ContextPacket (also enforce compact UTF-8 limit of 65536 bytes)",
+  "type": "object",
+  "properties": {
+    "contextId": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "objective": {
+      "type": "string"
+    },
+    "instructions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "data": {},
+    "constraints": {
+      "type": "object"
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "expectedOutput": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "contextId",
+    "version"
+  ],
+  "additionalProperties": false
+}

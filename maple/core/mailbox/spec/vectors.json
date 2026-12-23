@@ -1,0 +1,43 @@
+{
+  "profile": "maple.mailbox/0.1",
+  "source": "examples.json",
+  "isolation": "Start each case with fresh state. Path components select object fields. Apply one edit to a deep copy of the named example.",
+  "addresses": [
+    {"input":"research#AROORA.AI","display":"research#aroora.ai","url":"research%23aroora.ai","wire":{"name":"research","domain":"aroora.ai"}},
+    {"input":"harabot#autonetes.ai","display":"harabot#autonetes.ai","url":"harabot%23autonetes.ai","wire":{"name":"harabot","domain":"autonetes.ai"}}
+  ],
+  "invalidAddresses": [
+    "research||aroora.ai", "research%23aroora.ai", "research##aroora.ai",
+    "research#aroora.ai||domain.com", "research＃aroora.ai",
+    "Research#aroora.ai", "research#localhost", "research#aroora.ai."
+  ],
+  "invalid": [
+    {"base":"task","remove":["header","messageId"],"error":"INVALID_HEADER"},
+    {"base":"task","remove":["header","timestamp"],"error":"INVALID_HEADER"},
+    {"base":"task","set":["header","sender"],"value":"research#aroora.ai","error":"INVALID_HEADER"},
+    {"base":"task","set":["metadata","mailbox","profile"],"value":"maple.mailbox/9","error":"UNSUPPORTED_PROFILE"},
+    {"base":"task","set":["metadata","mailbox","to"],"value":"harabot#autonetes.ai","error":"INVALID_ADDRESS"},
+    {"base":"task","set":["payload","packet","version"],"value":true,"error":"INVALID_PACKET"},
+    {"base":"task","set":["payload","packet","references"],"value":[{"uri":" "}],"error":"INVALID_PACKET"},
+    {"base":"task","set":["metadata","privateNote"],"value":"local only","error":"INVALID_PAYLOAD"},
+    {"base":"deliveryReceipt","set":["payload"],"value":{},"error":"INVALID_PAYLOAD"},
+    {"base":"deliveryReceipt","set":["payload","status"],"value":"ACCEPTED","error":"INVALID_PAYLOAD"},
+    {"base":"ordinaryReply","remove":["metadata","correlationId"],"error":"INVALID_CORRELATION"},
+    {"base":"result","set":["payload","body"],"value":"  ","error":"INVALID_PAYLOAD"},
+    {"base":"result","remove":["metadata","mailbox","inReplyTo"],"error":"INVALID_PARENT"},
+    {"base":"optionalAcceptance","error":"UNSUPPORTED_OPERATION"}
+  ],
+  "transitions": [
+    {"item":"task","task":"OPEN","ackRequired":true},
+    {"item":"deliveryReceipt","parent":"task","delivery":"DELIVERED","ackRequired":false},
+    {"item":"ordinaryReply","parent":"task","ackRequired":true},
+    {"item":"optionalAcceptance","parent":"task","extensions":["TASK_ACCEPTED"],"acceptance":"ACCEPTED","ackRequired":true},
+    {"item":"result","parent":"task","task":"COMPLETED","ackRequired":true},
+    {"item":"resultReceipt","parent":"result","delivery":"DELIVERED","ackRequired":false},
+    {"item":"standingAssignment","task":"OPEN","ackRequired":true},
+    {"item":"standaloneMail","ackRequired":true},
+    {"item":"alternativeError","parent":"task","delivery":"FAILED","ackRequired":false}
+  ],
+  "limits": {"inlinePacketUtf8":65536,"nativeWireUtf8":262144,"revision3LocalUtf8":65536,"revision3PeerUtf8":131072},
+  "invoice": {"currency":"USD","difference":"4240.50","authorizePayment":false}
+}

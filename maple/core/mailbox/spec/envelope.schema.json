@@ -1,0 +1,496 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MAPLE mailbox 0.1 with optional TASK_ACCEPTED",
+  "description": "Shape checks only. Validate negotiation, byte limits, JSON types, provenance, parent bindings and state separately.",
+  "$defs": {
+    "domain": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?![\\s\\S])",
+      "maxLength": 253
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\\s\\S])"
+    },
+    "endpoint": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,255}(?![\\s\\S])"
+    },
+    "address": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{0,47}(?![\\s\\S])"
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        }
+      },
+      "required": [
+        "name",
+        "domain"
+      ],
+      "additionalProperties": false
+    },
+    "parent": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/domain"
+        },
+        "messageId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "origin",
+        "messageId"
+      ],
+      "additionalProperties": false
+    },
+    "packet": {
+      "type": "object",
+      "properties": {
+        "contextId": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "objective": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data": {},
+        "constraints": {
+          "type": "object"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "uri"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "expectedOutput": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "contextId",
+        "version"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "header": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/id"
+        },
+        "sender": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "receiver": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "priority": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        },
+        "messageType": {
+          "enum": [
+            "MESSAGE",
+            "TASK_REQUEST",
+            "STANDING_TASK",
+            "TASK_RESULT",
+            "ACK",
+            "ERROR",
+            "TASK_ACCEPTED"
+          ]
+        },
+        "timestamp": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.(?!000000)[0-9]{6})?Z(?![\\s\\S])",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "messageId",
+        "sender",
+        "receiver",
+        "priority",
+        "messageType",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "payload": {
+      "type": "object"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "mailbox": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "const": "maple.mailbox/0.1"
+            },
+            "from": {
+              "$ref": "#/$defs/address"
+            },
+            "to": {
+              "$ref": "#/$defs/address"
+            },
+            "inReplyTo": {
+              "$ref": "#/$defs/parent"
+            }
+          },
+          "required": [
+            "profile",
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        "correlationId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "mailbox"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mailbox": {
+                "required": [
+                  "inReplyTo"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "correlationId"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "correlationId"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "header",
+    "payload",
+    "metadata"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "messageType": {
+                "enum": [
+                  "MESSAGE"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "packet": {
+                "$ref": "#/$defs/packet"
+              }
+            },
+            "required": [
+              "subject",
+              "body"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "messageType": {
+                "enum": [
+                  "TASK_REQUEST",
+                  "STANDING_TASK"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "packet": {
+                "$ref": "#/$defs/packet"
+              }
+            },
+            "required": [
+              "subject",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "properties": {
+              "mailbox": {
+                "not": {
+                  "required": [
+                    "inReplyTo"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "messageType": {
+                "enum": [
+                  "TASK_RESULT"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "packet": {
+                "$ref": "#/$defs/packet"
+              }
+            },
+            "required": [
+              "subject",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "properties": {
+              "mailbox": {
+                "required": [
+                  "inReplyTo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "messageType": {
+                "enum": [
+                  "ACK"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "const": "DELIVERED"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "properties": {
+              "mailbox": {
+                "required": [
+                  "inReplyTo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "messageType": {
+                "enum": [
+                  "ERROR"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "errorType": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,63}(?![\\s\\S])"
+              },
+              "message": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "details": {
+                "type": "object"
+              },
+              "severity": {
+                "enum": [
+                  "HIGH",
+                  "MEDIUM",
+                  "LOW"
+                ]
+              },
+              "recoverable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "errorType",
+              "message",
+              "details",
+              "severity",
+              "recoverable"
+            ],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "properties": {
+              "mailbox": {
+                "required": [
+                  "inReplyTo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "messageType": {
+                "enum": [
+                  "TASK_ACCEPTED"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          },
+          "metadata": {
+            "properties": {
+              "mailbox": {
+                "required": [
+                  "inReplyTo"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

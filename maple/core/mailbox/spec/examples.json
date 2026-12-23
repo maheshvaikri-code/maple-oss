@@ -1,0 +1,331 @@
+{
+  "profile": "maple.mailbox/0.1",
+  "status": "draft",
+  "baseline": "maple-oss b693e53f3",
+  "examples": {
+    "task": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000001",
+        "timestamp": "2026-12-23T16:00:01Z",
+        "sender": "aroora_mail",
+        "receiver": "autonetes_mail",
+        "priority": "MEDIUM",
+        "messageType": "TASK_REQUEST"
+      },
+      "payload": {
+        "subject": "Review INV-4827",
+        "body": "Review only.",
+        "packet": {
+          "contextId": "ctx-inv-4827",
+          "version": 1,
+          "objective": "Calculate the reported invoice difference.",
+          "instructions": [
+            "Subtract expected from received."
+          ],
+          "constraints": {
+            "authorizePayment": false
+          },
+          "data": {
+            "invoice": "INV-4827",
+            "currency": "USD",
+            "received": "8740.50",
+            "expected": "4500.00"
+          },
+          "references": [],
+          "expectedOutput": {
+            "difference": "decimal string",
+            "recommendation": "text"
+          }
+        }
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "to": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          }
+        }
+      }
+    },
+    "deliveryReceipt": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000002",
+        "timestamp": "2026-12-23T16:00:02Z",
+        "sender": "autonetes_mail",
+        "receiver": "aroora_mail",
+        "priority": "MEDIUM",
+        "messageType": "ACK"
+      },
+      "payload": {
+        "status": "DELIVERED"
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          },
+          "to": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "inReplyTo": {
+            "origin": "aroora.ai",
+            "messageId": "0a320fc3-3199-465f-a6f2-000000000001"
+          }
+        },
+        "correlationId": "0a320fc3-3199-465f-a6f2-000000000001"
+      }
+    },
+    "ordinaryReply": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000003",
+        "timestamp": "2026-12-23T16:00:03Z",
+        "sender": "autonetes_mail",
+        "receiver": "aroora_mail",
+        "priority": "MEDIUM",
+        "messageType": "MESSAGE"
+      },
+      "payload": {
+        "subject": "INV-4827",
+        "body": "Review in progress."
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          },
+          "to": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "inReplyTo": {
+            "origin": "aroora.ai",
+            "messageId": "0a320fc3-3199-465f-a6f2-000000000001"
+          }
+        },
+        "correlationId": "0a320fc3-3199-465f-a6f2-000000000001"
+      }
+    },
+    "optionalAcceptance": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000004",
+        "timestamp": "2026-12-23T16:00:04Z",
+        "sender": "autonetes_mail",
+        "receiver": "aroora_mail",
+        "priority": "MEDIUM",
+        "messageType": "TASK_ACCEPTED"
+      },
+      "payload": {},
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          },
+          "to": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "inReplyTo": {
+            "origin": "aroora.ai",
+            "messageId": "0a320fc3-3199-465f-a6f2-000000000001"
+          }
+        },
+        "correlationId": "0a320fc3-3199-465f-a6f2-000000000001"
+      }
+    },
+    "result": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000005",
+        "timestamp": "2026-12-23T16:00:05Z",
+        "sender": "autonetes_mail",
+        "receiver": "aroora_mail",
+        "priority": "MEDIUM",
+        "messageType": "TASK_RESULT"
+      },
+      "payload": {
+        "subject": "INV-4827 reviewed",
+        "body": "Manual review recommended.",
+        "packet": {
+          "contextId": "ctx-result-4827",
+          "version": 1,
+          "data": {
+            "invoice": "INV-4827",
+            "currency": "USD",
+            "difference": "4240.50",
+            "recommendation": "Manual review"
+          }
+        }
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          },
+          "to": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "inReplyTo": {
+            "origin": "aroora.ai",
+            "messageId": "0a320fc3-3199-465f-a6f2-000000000001"
+          }
+        },
+        "correlationId": "0a320fc3-3199-465f-a6f2-000000000001"
+      }
+    },
+    "resultReceipt": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000006",
+        "timestamp": "2026-12-23T16:00:06Z",
+        "sender": "aroora_mail",
+        "receiver": "autonetes_mail",
+        "priority": "MEDIUM",
+        "messageType": "ACK"
+      },
+      "payload": {
+        "status": "DELIVERED"
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "to": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          },
+          "inReplyTo": {
+            "origin": "autonetes.ai",
+            "messageId": "0a320fc3-3199-465f-a6f2-000000000005"
+          }
+        },
+        "correlationId": "0a320fc3-3199-465f-a6f2-000000000005"
+      }
+    },
+    "standingAssignment": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000007",
+        "timestamp": "2026-12-23T16:00:07Z",
+        "sender": "aroora_mail",
+        "receiver": "autonetes_mail",
+        "priority": "MEDIUM",
+        "messageType": "STANDING_TASK"
+      },
+      "payload": {
+        "subject": "Monitor INV-4827",
+        "body": "Send updates until the discrepancy is resolved."
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "to": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          }
+        }
+      }
+    },
+    "standaloneMail": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000008",
+        "timestamp": "2026-12-23T16:00:08Z",
+        "sender": "aroora_mail",
+        "receiver": "autonetes_mail",
+        "priority": "MEDIUM",
+        "messageType": "MESSAGE"
+      },
+      "payload": {
+        "subject": "Availability",
+        "body": "Can you review invoices this week?"
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "to": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          }
+        }
+      }
+    },
+    "alternativeError": {
+      "header": {
+        "messageId": "0a320fc3-3199-465f-a6f2-000000000009",
+        "timestamp": "2026-12-23T16:00:09Z",
+        "sender": "autonetes_mail",
+        "receiver": "aroora_mail",
+        "priority": "MEDIUM",
+        "messageType": "ERROR"
+      },
+      "payload": {
+        "errorType": "UNSUPPORTED_PROFILE",
+        "message": "Mailbox profile unavailable.",
+        "details": {},
+        "severity": "HIGH",
+        "recoverable": false
+      },
+      "metadata": {
+        "mailbox": {
+          "profile": "maple.mailbox/0.1",
+          "from": {
+            "name": "harabot",
+            "domain": "autonetes.ai"
+          },
+          "to": {
+            "name": "research",
+            "domain": "aroora.ai"
+          },
+          "inReplyTo": {
+            "origin": "aroora.ai",
+            "messageId": "0a320fc3-3199-465f-a6f2-000000000001"
+          }
+        },
+        "correlationId": "0a320fc3-3199-465f-a6f2-000000000001"
+      }
+    }
+  },
+  "scenarios": {
+    "basic": [
+      "task",
+      "deliveryReceipt",
+      "ordinaryReply",
+      "result",
+      "resultReceipt"
+    ],
+    "withAcceptance": [
+      "task",
+      "deliveryReceipt",
+      "optionalAcceptance",
+      "result",
+      "resultReceipt"
+    ],
+    "unsupported": [
+      "task",
+      "alternativeError"
+    ]
+  },
+  "scope": "Individual examples are MAPLE envelopes. The file groups them for testing. Receipt traffic for intermediate messages is omitted. The optional acceptance needs bilateral support."
+}
