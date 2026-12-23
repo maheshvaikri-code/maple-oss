@@ -467,3 +467,48 @@ def test_postgres_text_boundaries(client):
         assert worker.run_once()
     assert observed == [r"\u0000"]
     assert "Do not retry" in client.status(rid)["next_action"]
+
+
+def test_rollout_recovers_only_unfinished_branch(client):
+    db, ws = client.db, client.workspace
+    steps = [
+        [{"name": "a", "policy": "pure"}, {"name": "b", "policy": "pure"}],
+        [{"name": "join", "policy": "pure"}],
+    ]
+    rid = _start(client, steps)
+    db.define(ws, "ticket", "2", steps)
+    db.grant(db.user, ws, "worker", "ticket@2")
+    v2 = client.submit("new", "ticket", "2", {}, steps)["run_id"]
+    token = Registry(db, ws).register("lost", ["ticket@1"])
+    lost = db.call("claim_task", ws, "lost", token, "ticket@1", 15, '["b"]')
+    calls = []
+
+    def handlers(version):
+        def step(name):
+            def run(payload, prior, key):
+                calls.append((version, name))
+                return prior if name == "join" else version + name
+
+            return run
+
+        return {name: step(name) for name in ("a", "b", "join")}
+
+    with DurableWorker(db, ws, "old", "ticket", "1", handlers("1")) as first:
+        assert first.run_once()
+        assert not first.run_once()
+    with db._transaction() as cur:
+        cur.execute(
+            "UPDATE maple_v1.tasks SET lease_until=now() WHERE task_id=%s",
+            (lost["task_id"],),
+        )
+    with DurableWorker(db, ws, "new", "ticket", "2", handlers("2")) as new:
+        assert all(new.run_once() for _ in range(3))
+        assert not new.run_once()
+    assert client.result(v2) == {"join": {"a": "2a", "b": "2b"}}
+    assert client.status(rid)["state"] == "running"
+    with DurableWorker(db, ws, "replacement", "ticket", "1", handlers("1")) as recovery:
+        assert recovery.run_once()
+        assert recovery.run_once()
+        assert not recovery.run_once()
+    assert calls.count(("1", "a")) == 1
+    assert client.result(rid) == {"join": {"a": "1a", "b": "1b"}}
