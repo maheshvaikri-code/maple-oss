@@ -53,3 +53,19 @@ operator guidance. The wheel and Python runtime are unchanged. Use the
 [updated QA report](../qa/durable-runtime.md) for the tested recovery
 boundary. The drill scripts run from the full source checkout. There is
 no database migration or production routing change to roll back.
+
+## Superseding qualification build after 1821ddb
+
+The [qualification build](../qa/durable-qualification.md) changes the
+runtime and SQL. The previous source-only update procedure above applies
+only to that historical build. Stop writers, preserve a consistent backup
+and follow the [schema and writer upgrade](../durable-runtime.md#upgrade-the-pilot-before-submitting).
+Treat COMMIT_UNCONFIRMED as ambiguous. Reuse the same submission identity
+and payload on the same healthy authority. Keep workers paused on a restored
+copy until every accepted receipt and uncertain effect reconciles.
+
+Verify SHA256SUMS and run demo.sh from the extracted local kit using the
+included quickstart. Recheck the clean base and durable wheel installs,
+source distribution SQL, integrated suite, [upgrade](../qa/durable-upgrade.md)
+and [load ledger](../qa/durable-load-audit.md). Retain the single-host
+and synthetic-data limits. Publishing remains held.

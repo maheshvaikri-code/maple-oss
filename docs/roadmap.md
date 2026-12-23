@@ -96,9 +96,10 @@ The legacy registry and local workflows keep their scope.
 [ADR-172](adr/172-durable-execution-authority.md) adds expiring agent
 discovery, authenticated database roles and distributed workflow state in
 that order. [Run the demo](durable-runtime.md) or [review the evidence](qa/durable-runtime.md).
-Open items include independent hosts and partitions, sustained load,
-automatic database failover, retention and recovery policy, and comparison with
-external engines. NATS security controls remain a separate backlog.
+[Local qualification](qa/durable-qualification.md) covers worker isolation,
+synchronous replication outages, upgrades, queue saturation and the same
+crash scenario on Temporal. Independent hosts, automatic database failover,
+retention policy and broker-side security administration remain open.
 
 ### 1.2 Metrics export
 

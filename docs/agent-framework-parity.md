@@ -17,7 +17,8 @@ with that capability, nor that an adapter makes MAPLE equivalent to it.
 [PostgreSQL runtime](durable-runtime.md) for scoped worker discovery,
 distributed state and external effect recovery. The [pilot evidence](qa/durable-runtime.md)
 covers independent processes on one host. Existing local surfaces retain
-the limits described below. No head-to-head benchmark has been completed.
+the limits described below. In a [paired crash test with Temporal](qa/durable-temporal.md),
+both recovered one observable update per key through a cooperating provider.
 
 ## Transport update · unreleased
 

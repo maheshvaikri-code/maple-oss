@@ -76,17 +76,10 @@ $ python -m benchmarks.durable_load --seconds 60 --rate 25 --workers 8
 {"admission_seconds": 60.007, "calls": 1500, "ledger": "/var/folders/zv/xd477xj1197538rt1bhn8f7m0000gn/T/load_be11a86002f24f35993e5c26be2968c5jov2qzk6/ledger.sqlite", "missed": 0, "mix": {"new": 1500}, "ready_to_start_ms": {"p50": 12.149, "p95": 38.813, "p99": 45.466}, "receipt_ms": {"p50": 3.726, "p95": 5.166, "p99": 6.182}, "runs_per_second": 24.908, "scheduled": 1500, "settings": {"count": 10000, "drain_seconds": 300, "rate": 25, "seconds": 60, "step_ms": 50, "workers": 8}, "submissions_per_second": 24.997, "succeeded": 1500, "total_seconds": 60.221, "workspace": "load_be11a86002f24f35993e5c26be2968c5"}
 ```
 
-The [light soak](durable-soak.md) began on a separate private PostgreSQL
-instance with the runtime at 456351a. Its 24-hour result is pending. It
-exercises one request per minute. A full-rate soak would create 2,160,000
-runs at 25/s. Use a dedicated capacity-tested environment for that workload.
-
-Remaining tests include physical network partitions, replica loss during
-commit, mixed schema versions, retention and deletion recovery, fairness
-under sustained contention, stale-refusal counters, and independent hosts.
-Temporal CLI was unavailable in the lab. No comparison run with Temporal,
-LangGraph or CrewAI and no competitive ranking. The next lab should replay
-the same ticket and failure points against a controlled comparator.
+The [qualification report](durable-qualification.md) tracks the
+[light soak](durable-soak.md) and the separate 25/s endurance workload.
+See the [Temporal comparison](durable-temporal.md) for a paired recovery
+test. LangGraph and CrewAI remain documentation comparisons only.
 
 ## Recovery follow-up on 3997834 · 2026-12-23
 
@@ -106,5 +99,7 @@ shortening one line and annotating the dispatch ledger. [G4](../reviews/durable-
 and [G5 security](durable-recovery-security.md) found no blockers for the
 local labs. [Independent QA](durable-recovery-independent.md) covers both
 drills. The primary and standby use separate data directories on one
-machine. Keep the separate 24-hour check open until its final audit event.
-The next failure scenario is losing synchronous replication during commit.
+machine. Subsequent checks covered [interrupted commits](durable-commit-loss.md),
+[populated upgrades](durable-upgrade.md), [worker telemetry](durable-metrics.md)
+and [saturation](durable-saturation.md). Independent physical hosts,
+network partitions between machines and retention policy remain open.

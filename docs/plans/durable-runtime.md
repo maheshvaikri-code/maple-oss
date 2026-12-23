@@ -2,7 +2,7 @@
 
 **Approved 2026-12-23 · local implementation in progress**
 
-[Customer acceptance demo](../briefs/durable-runtime.md) · [Proposed ADR-172](../adr/172-durable-execution-authority.md) · [Current distributed verification](../qa/distributed-agents.md)
+[Customer acceptance demo](../briefs/durable-runtime.md) · [ADR-172](../adr/172-durable-execution-authority.md) · [Current distributed verification](../qa/distributed-agents.md)
 
 ## Recommendation
 

@@ -20,7 +20,9 @@
 
 - Collect per-worker claim latency, lease loss, stale ownership refusals and
   recovery start timing through MetricsRegistry. Added replication commit
-  loss, populated upgrade and NATS restart drills.
+  loss, populated upgrade and NATS restart drills. The local qualification
+  suite now measures saturation, worker isolation and ticket recovery
+  alongside Temporal. See the [evidence](docs/qa/durable-qualification.md).
 
 ### Added — recovery verification
 
