@@ -131,3 +131,12 @@ class TestTheNatsGate:
         )
         assert "not nats" in pyproject
         assert "nats: needs a live NATS server" in pyproject
+
+
+def test_secure_handoff_job_requires_both_services() -> None:
+    workflow = _workflow("durable.yml")
+    assert "nats-py==" in workflow and "--require-hashes" in workflow
+    assert "nats-server" in workflow and "sha256sum -c" in workflow
+    assert "tests/broker/test_secure_nats.py" in workflow
+    assert "tests/durable" in workflow and "MAPLE_TEST_POSTGRES=1" in workflow
+    assert "if not total or skipped" in workflow

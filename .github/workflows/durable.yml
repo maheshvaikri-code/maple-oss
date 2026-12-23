@@ -29,6 +29,20 @@ jobs:
           python -m pip install --only-binary=:all: --no-deps -r tools/durable-ci.lock
           python -m pip check
 
+      - name: Install the existing NATS extra and test broker for secure handoffs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          echo 'nats-py==2.17.0 --hash=sha256:fc7d01f68957462220d6bdce310cad1707eeb5fbd369903d84217b18ea341c0e' > nats-driver.txt
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r nats-driver.txt
+          python -m pip check
+          server=nats-server-v2.10.29-linux-amd64
+          curl -fsSL --max-time 60 "https://github.com/nats-io/nats-server/releases/download/v2.10.29/$server.tar.gz" -o "$server.tar.gz"
+          echo "e314da74a83a1d3876db8814c27eb990fe729640fd6452025b441bcede8390da  $server.tar.gz" | sha256sum -c -
+          tar -xzf "$server.tar.gz" "$server/nats-server"
+          echo "$RUNNER_TEMP/$server" >> "$GITHUB_PATH"
+
       - name: Ensure PostgreSQL 17 binaries are available
         run: |
           if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
@@ -61,7 +75,7 @@ jobs:
           export MAPLE_TEST_POSTGRES=1 MAPLE_PG_DATABASE=postgres MAPLE_PG_USER=postgres
           export MAPLE_PG_SOCKET="$cluster/.s.PGSQL.25432"
           export MAPLE_TEST_HARNESS_DRILL=1
-          python -m pytest tests/durable tests/harness -o addopts= -v --junitxml=durable.xml
+          python -m pytest tests/durable tests/harness tests/broker/test_secure_nats.py tests/monitoring -o addopts= -v --junitxml=durable.xml
 
       - name: Reject empty or skipped test runs
         shell: python
