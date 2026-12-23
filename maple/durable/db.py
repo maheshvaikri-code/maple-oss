@@ -175,8 +175,8 @@ class Database:
                     "SELECT EXISTS (SELECT FROM pg_catalog.pg_proc "
                     "WHERE oid=pg_catalog.to_regprocedure("
                     "'maple_v1.submit_run(pg_catalog.text,pg_catalog.text,"
-                    "pg_catalog.text,pg_catalog.text,pg_catalog.text,pg_catalog.text)') "
-                    "AND 'maple.replay_barrier=1'=ANY(proconfig))"
+                    "pg_catalog.text,pg_catalog.text,pg_catalog.text,pg_catalog.text)')"
+                    " AND 'maple.replay_barrier=1'=ANY(proconfig))"
                 )
                 if not cur.fetchone()[0]:
                     raise DurableError("SCHEMA_UPGRADE_REQUIRED")
