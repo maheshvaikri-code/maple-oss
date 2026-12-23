@@ -7,12 +7,16 @@ python -m benchmarks.durable_load --seconds 86400 --workers 8 --rate 25
 Count mode includes replay, rejected conflicts and simulated reply loss.
 Timed mode paces unique submissions. Both retain a private SQLite ledger
 and all PostgreSQL data. Allow disk space for the entire run before starting.
+Timed runs at 25/s with 8 workers and 50 ms steps require p95 receipt
+below 250 ms and p99 start below 2 s. Other profiles report latencies only.
+Retries invalidate the single-attempt timing measurement.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import sqlite3
@@ -55,7 +59,13 @@ def _ledger(conn: sqlite3.Connection) -> None:
 
 def _audit(conn: sqlite3.Connection, rows: Iterable[tuple[object, ...]]) -> None:
     for key, run_id, state, output, delay in rows:
-        if state != "succeeded" or output != key or delay is None:
+        if (
+            state != "succeeded"
+            or output != key
+            or not isinstance(delay, (float, int))
+            or not math.isfinite(delay)
+            or delay < 0
+        ):
             raise DurableError("BAD_OUTCOME")
         matched = conn.execute(
             "UPDATE receipts SET start=? WHERE key=? AND run=? AND start IS NULL",
@@ -74,7 +84,7 @@ def _rows(db: Database, workspace: str) -> Iterator[tuple[object, ...]]:
             """
           DECLARE audit NO SCROLL CURSOR FOR
           SELECT submission_key, r.run_id,
-                 CASE WHEN t.state='completed' THEN r.state END,
+                 CASE WHEN t.state='completed' AND t.generation=1 THEN r.state END,
                  t.output->>'key',
                  extract(epoch FROM t.started_at-t.available_at)::float8 * 1000
           FROM maple_v1.runs r LEFT JOIN maple_v1.tasks t ON t.run_id=r.run_id
@@ -85,6 +95,14 @@ def _rows(db: Database, workspace: str) -> Iterator[tuple[object, ...]]:
         while batch := cursor.fetchall():
             yield from batch
             cursor.execute("FETCH 2000 FROM audit")
+
+
+def _meets_targets(conn: sqlite3.Connection) -> bool:
+    # Compare exact nearest ranks before rounding the displayed percentiles.
+    total, receipts, starts = conn.execute(
+        "SELECT count(*), sum(receipt < 250), sum(start < 2000) FROM receipts"
+    ).fetchone()
+    return bool(total and receipts * 100 >= total * 95 and starts * 100 >= total * 99)
 
 
 def _quantiles(conn: sqlite3.Connection, column: str) -> dict[str, float]:
@@ -319,6 +337,12 @@ def _main(argv: list[str] | None = None) -> int:
         with closing(sqlite3.connect(path)) as conn:
             _ledger(conn)
             report.update(_run(args, conn, ws))
+            if (
+                args.seconds
+                and (args.rate, args.workers, args.step_ms) == (25, 8, 50)
+                and not _meets_targets(conn)
+            ):
+                report["error"] = "LATENCY_TARGET_MISSED"
     except DurableError as exc:
         report["error"] = exc.code
     except sqlite3.Error as exc:

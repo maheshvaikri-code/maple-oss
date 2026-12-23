@@ -6,11 +6,12 @@ import json
 import sqlite3
 from collections import Counter
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
 from benchmarks.durable_load import _audit, _case, _ledger, _main, _payload, _quantiles
-from maple.durable.db import DurableError
+from maple.durable.db import Database, DurableError
 
 
 def test_accounting_mix() -> None:
@@ -85,12 +86,12 @@ def test_argument_bounds(args: list[str]) -> None:
 @pytest.mark.parametrize(
     "arg", [["--progress-seconds", "301"], ["--reserve-gib", "-1"]]
 )
-def test_progress_bounds(arg):
+def test_progress_bounds(arg: list[str]) -> None:
     with pytest.raises(SystemExit):
         _main(arg)
 
 
-def test_disk_reserve(tmp_path):
+def test_disk_reserve(tmp_path: Path) -> None:
     from benchmarks.durable_load import _check_reserve
 
     assert _check_reserve(tmp_path, 0) > 0
@@ -99,7 +100,9 @@ def test_disk_reserve(tmp_path):
 
 
 @pytest.mark.durable
-def test_progress_and_drain(durable_db, capsys):
+def test_progress_and_drain(
+    durable_db: Database, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert (
         _main(
             [
@@ -119,3 +122,70 @@ def test_progress_and_drain(durable_db, capsys):
     assert records[0]["event"] == "progress"
     assert records[0]["active_runs"] == records[0]["calls"] == 0
     assert records[-1]["succeeded"] == 7
+
+
+@pytest.mark.parametrize("delay", [-1, float("inf"), float("nan")])
+def test_unusable_start_delay_is_rejected(delay: float) -> None:
+    with closing(sqlite3.connect(":memory:")) as ledger:
+        _ledger(ledger)
+        ledger.execute("INSERT INTO receipts VALUES ('a','id',1,NULL)")
+        with pytest.raises(DurableError, match="BAD_OUTCOME"):
+            _audit(ledger, [("a", "id", "succeeded", "a", delay)])
+
+
+@pytest.mark.parametrize(
+    "slow_receipts,slow_starts,rate,code",
+    [(5, 1, 25, 0), (6, 1, 25, 1), (5, 2, 25, 1), (6, 2, 140, 0)],
+)
+def test_strict_reference_latency_gate(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    slow_receipts: int,
+    slow_starts: int,
+    rate: int,
+    code: int,
+) -> None:
+    from benchmarks import durable_load
+
+    def workload(
+        args: object, conn: sqlite3.Connection, workspace: str
+    ) -> dict[str, int]:
+        for i in range(100):
+            # Both sides round to the same value in the human report.
+            receipt = 250 if i < slow_receipts else 249.9999
+            start = 2000 if i < slow_starts else 1999.9999
+            conn.execute(
+                "INSERT INTO receipts VALUES (?,?,?,?)", (i, i, receipt, start)
+            )
+        return {"succeeded": 100, "missed": 0}
+
+    monkeypatch.setattr(durable_load, "_run", workload)
+    monkeypatch.setattr(durable_load.tempfile, "mkdtemp", lambda prefix: str(tmp_path))
+    assert _main(["--seconds", "4", "--rate", str(rate)]) == code
+    result = json.loads(capsys.readouterr().out)
+    assert result["succeeded"] == 100
+    if code:
+        assert result["error"] == "LATENCY_TARGET_MISSED"
+    else:
+        assert "error" not in result
+
+
+@pytest.mark.durable
+def test_retried_task_cannot_supply_reference_latency(
+    durable_db: Database, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from benchmarks.durable_load import _rows
+
+    assert _main(["--count", "1"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    with durable_db._transaction() as cur:
+        cur.execute(
+            """UPDATE maple_v1.tasks SET generation=2 WHERE run_id IN
+               (SELECT run_id FROM maple_v1.runs WHERE workspace=%s)""",
+            (report["workspace"],),
+        )
+    with closing(sqlite3.connect(":memory:")) as ledger:
+        _ledger(ledger)
+        with pytest.raises(DurableError, match="BAD_OUTCOME"):
+            _audit(ledger, _rows(durable_db, report["workspace"]))

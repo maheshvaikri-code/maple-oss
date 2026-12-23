@@ -70,7 +70,9 @@ nearest ranks in each result to p50/p95/p99 in `receipt_ms` and
 `ready_to_start_ms` using the harness's Python `round(value, 3)`. Use the
 unrounded counts for the strict latency gates. At least **2,052,000**
 receipts must be under 250 ms and **2,138,400** starts under 2,000 ms.
-The harness exit status alone does not enforce these thresholds.
+The frozen 64a1e18 harness did not enforce these thresholds. Subsequent
+reference runs enforce both on unrounded values and report
+LATENCY_TARGET_MISSED. Other load profiles remain exploratory.
 
 ## Interpret failures and limits
 
@@ -85,7 +87,8 @@ The harness exit status alone does not enforce these thresholds.
   The socket-volume reserve check stops before drain and cannot guarantee
   space for the SQLite journal, six percentile sorts or PostgreSQL temporary files.
 - A retry changes `available_at` while retaining the first `started_at`.
-  Investigate negative delays and any recorded retries before trusting latency.
+  The updated single-attempt audit rejects repeat generations, negative and
+  non-finite delays. Check these separately on the frozen workload.
   The ledger contains neither attempt history nor server timestamps.
 - Keep a separate verdict for backlog, leases and waiters. Progress samples
   capture database-wide lock waits for the application at intervals. They
