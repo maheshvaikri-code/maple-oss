@@ -1,6 +1,6 @@
 # MAPLE Roadmap
 
-**As of 2.1.0 · 2026-09-02** · last updated 2026-09-02
+**2.2.0 plus unreleased changes** · last updated 2026-12-22
 
 One consolidated backlog. Until now the outstanding work lived in three
 unconnected places: the capability matrix in
@@ -42,22 +42,8 @@ These decide what MAPLE *is*, not what it has.
 
 ### 1.1 A transport that satisfies the broker contract
 
-**Status:** designed, not built ([ADR-161](adr/161-broker-contract-and-the-path-to-multi-host.md))
-
-The `Broker` protocol and its conformance suite exist. The bundled NATS
-adapter does not pass: the suite names exactly five missing members —
-`get_statistics`, `is_routable`, `set_separation_policy`,
-`set_undeliverable_handler`, `unsubscribe` — and it enforces none of
-`SecurityConfig`. It is 458 lines against 35 lines of test, excluded from
-coverage, with no declared package extra.
-
-MAPLE is no longer a single-process runtime: `FileBroker` crosses processes on
-one host. It is not yet multi-*host*, so the "local" rows below still inherit a
-ceiling — a lower one than before.
-
-Sequence from ADR-161: `FileBroker` for multi-process on one host first, then
-NATS to conformance with the extra declared, coverage restored, and integration
-tests against a live server.
+**Status:** FileBroker and NATS implement the delivery contract.
+NATS security enforcement remains open. See [ADR-161](adr/161-broker-contract-and-the-path-to-multi-host.md).
 
 **Step one is done** ([ADR-167](adr/167-file-broker-multi-process-on-one-host.md)).
 `FileBroker` passes the conformance suite unchanged and delivers across real
@@ -71,17 +57,10 @@ processes x 150 increments, zero lost updates). And a file-backed transport
 cannot use ADR-166's condition variable across processes, so its latency is a
 poll interval: on one host the in-memory broker remains the right choice.
 
-**Still outstanding: NATS to conformance.** That is what makes MAPLE
-multi-*host* rather than multi-process. The five missing members ADR-161 named
-now exist and the `nats` extra is declared, so `describe_conformance` reports
-structural conformance — but the remaining gap is **capability-shaped, not
-method-shaped**: NATS publish is fire-and-forget, so backpressure, undeliverable
-reporting and routability have to be built over a transport that does not
-provide them. None of it was verifiable without a live server, so **CI now runs a NATS
-service container**: `tests/integration/test_nats_live.py` exercises the
-transport against a real server and is a required gate, with a guard that fails
-the job if the tests *skip* rather than run — because "no server reached" would
-otherwise look identical to "everything passed".
+**Step two covers NATS delivery.** The optional `nats` extra installs the
+driver. CI runs live probes and the broker conformance suite against a NATS
+service container. The job fails if no tests execute and reports individual
+skips, including the enforcement test for transports without that capability.
 
 That suite measured both halves, and paid for itself immediately: the first
 three runs found the transport **could not connect at all**, **ignored
@@ -103,7 +82,10 @@ as successes.
 
 NATS now runs the conformance suite itself, parameterised under the `nats`
 marker against the live CI server. The remaining gap is **security
-enforcement**, which is refused rather than faked.
+enforcement**. An Agent requesting link enforcement or a separation
+policy refuses NATS before starting its event loop. A missing driver still
+takes precedence. For accepted configurations, mixed-case NATS schemes now
+retain the requested server through the production factory.
 
 **This is the 3.0.0 anchor.** It converts more Preview/Partial rows to Native
 than any feature would.
@@ -219,9 +201,9 @@ any implementation.
 3. ~~**`FileBroker`** (Tier 1.1, step one)~~ — **done.** Multi-process on one
    host, and the first genuine proof the broker contract is implementable
    twice.
-4. **NATS to conformance** (Tier 1.1, step two) — **next**, and the 3.0.0
-   anchor. Converts
-   the "local" limit on nine Tier 4 rows into a real distributed story.
+4. **NATS security enforcement** (Tier 1.1, step two) — **next**. Define
+   how to enforce link and separation policies across hosts before promoting
+   any dependent Tier 4 capability.
 5. **Everything else**, reordered once 3 and 4 reveal what they actually cost.
 
 The parity ledger's own guidance applies to this list too: order by runtime

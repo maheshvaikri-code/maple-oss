@@ -46,7 +46,7 @@ from typing import (
 from ..core.message import Message
 from ..core.result import Result
 from ..core.types import MessageID
-from ..error.types import BrokerOverflowError, SecurityError
+from ..error.types import BrokerOverflowError, SecurityError, _broker_display_url
 from .contract import BrokerCapabilities
 
 try:
@@ -187,7 +187,7 @@ class NATSBroker:
         self.agent_handlers: Dict[str, List[Callable[[Message], None]]] = {}
         self.topic_handlers: Dict[str, Dict[str, Callable[[str, Message], None]]] = {}
 
-        logger.info(f"NATS Broker initialized with servers: {self.nats_config.servers}")
+        logger.info("NATS broker initialized")
 
     async def connect(self) -> Result[None, Dict[str, Any]]:
         """Connect to NATS cluster."""
@@ -216,14 +216,19 @@ class NATSBroker:
             await self._replay_subscriptions()
             # Sends made before connect() were queued, not lost.
             await self._drain_outbound()
-            logger.info(f"Connected to NATS cluster: {self.nc.connected_url}")
+            logger.info("Connected to NATS cluster")
             return Result.ok(None)
 
         except Exception as e:
             error = {
                 "errorType": "NATS_CONNECTION_ERROR",
-                "message": f"Failed to connect to NATS: {str(e)}",
-                "details": {"servers": self.nats_config.servers},
+                "message": f"Failed to connect to NATS: {type(e).__name__}",
+                "details": {
+                    "servers": [
+                        _broker_display_url(url)
+                        for url in self.nats_config.servers or []
+                    ]
+                },
             }
             logger.error(f"NATS connection error: {error}")
             return Result.err(error)
@@ -747,9 +752,13 @@ class NATSBroker:
 
         return {
             "connected": True,
-            "servers": self.nats_config.servers,
+            "servers": [
+                _broker_display_url(url) for url in self.nats_config.servers or []
+            ],
             "connected_url": (
-                self.nc.connected_url.netloc if self.nc.connected_url else None
+                self.nc.connected_url.netloc.rsplit("@", 1)[-1]
+                if self.nc.connected_url
+                else None
             ),
             "client_id": self.nats_config.client_id,
             "cluster_name": self.nats_config.cluster_name,
@@ -760,7 +769,7 @@ class NATSBroker:
     # Callback methods for NATS connection events
     async def _error_callback(self, error: Any) -> None:
         """Handle NATS errors."""
-        logger.error(f"NATS error: {error}")
+        logger.error("NATS error: %s", type(error).__name__)
 
     async def _disconnected_callback(self) -> None:
         """Handle NATS disconnection."""

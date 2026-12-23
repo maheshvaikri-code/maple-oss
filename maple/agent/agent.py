@@ -42,7 +42,11 @@ from ..broker.broker import MessageBroker
 from ..core.message import Message
 from ..core.result import Result
 from ..core.types import Priority
-from ..error.types import BrokerOverflowError, BrokerUnavailableError
+from ..error.types import (
+    BrokerOverflowError,
+    BrokerUnavailableError,
+    _broker_display_url,
+)
 from .config import Config
 
 if TYPE_CHECKING:
@@ -137,6 +141,15 @@ class Agent:
 
         for scheme, broker_type in schemes.items():
             if normalized.startswith(scheme):
+                if broker_type == BrokerType.NATS:
+                    # Construction starts a private loop thread. Reject unsupported
+                    # controls first, preserving the missing-driver error.
+                    from ..broker.nats_broker import NATS_AVAILABLE, NATSBrokerSync
+
+                    if NATS_AVAILABLE:
+                        Agent._require_security_enforcement(
+                            config, NATSBrokerSync, broker_url
+                        )
                 result = ProductionBrokerManager.create_broker(config, broker_type)
                 if result.is_err():
                     raise BrokerUnavailableError(broker_url, result.unwrap_err())
@@ -179,18 +192,19 @@ class Agent:
         if getattr(broker, "ENFORCES_SECURITY_POLICY", False):
             return
 
+        broker_type = broker if isinstance(broker, type) else type(broker)
         raise BrokerUnavailableError(
             broker_url,
             {
                 "errorType": "BROKER_CANNOT_ENFORCE_SECURITY",
                 "message": (
-                    f"{type(broker).__name__} does not enforce "
+                    f"{broker_type.__name__} does not enforce "
                     f"{', '.join(requested)}. Refusing to construct an agent "
                     "whose configured security controls would be silently "
                     "ignored."
                 ),
                 "details": {
-                    "broker": type(broker).__name__,
+                    "broker": broker_type.__name__,
                     "unenforcedControls": requested,
                 },
             },
@@ -229,7 +243,7 @@ class Agent:
                 agent_id=self.agent_id,
                 name=self.agent_id,
                 capabilities=self.capabilities,
-                metadata={"broker_url": self.config.broker_url},
+                metadata={"broker_url": _broker_display_url(self.config.broker_url)},
             )
             if result.is_ok():
                 logger.info(f"Agent {self.agent_id} auto-registered in AgentRegistry")

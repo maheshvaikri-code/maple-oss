@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+### Fixed — NATS agent construction
+
+- Refusing unsupported security controls no longer leaves a background
+  thread running. Missing drivers still report `BROKER_DEPENDENCY_MISSING`.
+- Mixed-case NATS schemes preserve the configured server instead of falling
+  back to localhost. NATS connection logs, cluster diagnostics, registry
+  metadata and displayed construction errors omit URL userinfo.
+
 ### Fixed — `Agent.send()` over NATS reported failures as successes (ADR-170)
 
 `NATSBrokerSync.send()` returned `Result`, but `Agent.send()` does
