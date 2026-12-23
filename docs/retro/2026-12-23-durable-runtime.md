@@ -36,3 +36,15 @@ verify the entire receipt set before starting a replacement, and probe
 the stale generation while its successor is still active. Retain the
 independent provider ledger to distinguish delivery attempts from effects.
 The one-host setup still shares a clock, power supply and storage domain.
+
+## Qualification follow-up
+
+* A connection flag did not prove restored subscriptions. Suspending
+  subscription setup exposed early publication. The recovery tests now
+  cover failed and cancelled setup, reconnection and queue accounting.
+* Test the reference latency limits on unrounded values. A successful
+  benchmark process previously indicated receipt reconciliation alone.
+* Freeze the candidate before committing a day of machine time. The short
+  development workload caught integration mistakes early. An interrupted
+  run also showed why a batched observer ledger can trail the authority.
+  Preserve both records and report the gap without guessing client outcomes.

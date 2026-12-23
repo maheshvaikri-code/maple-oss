@@ -108,7 +108,8 @@ The reference workload freezes 64a1e18. It uses the earlier schema marker
 and never reinstalls SQL or replays keys. The revised marker is covered by
 the downgrade drill and short workloads above. No claim of 24 hours on
 the final wheel. An earlier interrupted trial contributes no samples here.
-Use the [ledger audit](durable-load-audit.md) after shutdown.
+Use the [ledger audit](durable-load-audit.md) on the future frozen candidate.
+The following command is reserved for release qualification.
 
 ```sh
 python -u -m benchmarks.durable_load --seconds 86400 --rate 25 --workers 8 --step-ms 50 --progress-seconds 60 --reserve-gib 40
@@ -123,8 +124,8 @@ provider acknowledgements and replacement workers. Eight broker scenarios
 cover cancellation, capacity and subscription restoration. The load harness
 now rejects retried tasks and unusable delays. The timed reference profile
 fails if p95 receipt or p99 ready-to-start misses its strict target, even
-when display rounding hides the difference. These changes leave the two
-earlier, running endurance workloads on their original code.
+when display rounding hides the difference. These changes leave both
+earlier endurance workloads on their original code.
 
 An intermediate integrated run overlapped edits to the broker. It reported
 four failures. Both new reconnect assertions exercised the old behavior.
@@ -140,4 +141,49 @@ Python 3.11.18  183 passed in 11.03s
 Python 3.12.16  183 passed in 9.70s
 $ python -m benchmarks.durable_load --seconds 120 --rate 25 --workers 8 --step-ms 50 --progress-seconds 60 --reserve-gib 40
 {"admission_seconds": 120.003, "calls": 3000, "ledger": "/tmp/maple-rate.cMEkQJ1E/load_0271918a833142af953b5cc0cc94c511qrwbv6kg/ledger.sqlite", "missed": 0, "mix": {"new": 3000}, "ready_to_start_ms": {"p50": 13.05, "p95": 40.447, "p99": 46.288}, "receipt_ms": {"p50": 4.012, "p95": 5.476, "p99": 7.853}, "runs_per_second": 24.956, "scheduled": 3000, "settings": {"count": 10000, "drain_seconds": 300, "progress_seconds": 60, "rate": 25, "reserve_gib": 40, "seconds": 120, "step_ms": 50, "workers": 8}, "submissions_per_second": 24.999, "succeeded": 3000, "total_seconds": 120.213, "workspace": "load_0271918a833142af953b5cc0cc94c511"}
+```
+
+## Full-rate run deferred by product owner · December 23
+
+Stopped the 64a1e18 process with SIGINT at 14:23 Central after about
+4 h 13 min. PostgreSQL logged a clean shutdown at 14:23:56. Kept the original
+lab and opened a separate cold copy with read-only transactions, no workers
+and a private socket. Compared every saved SQLite key and run ID with the
+authoritative run, task generation, state and echo output. Output below
+groups rows by ledger match, run state, task state, generation and matching
+output. The audit copy also shut down cleanly.
+
+```text
+samples 253 peak active 3 peak lock waiters 0
+ledger [('ok',)]
+retained IDs 379001
+missing 0
+Counter({('matched', 'succeeded', 'completed', 1, True): 379001, ('unrecorded', 'succeeded', 'completed', 1, True): 75})
+```
+
+All 379,001 persisted IDs matched. PostgreSQL also had 75 successful
+runs beyond that ledger. The harness commits SQLite every 100 iterations
+and was interrupted during admission. Those additional completions have
+no independently saved receipt. This partial observation cannot establish
+the 24-hour latency, pacing or drain gates. Do not combine it with another
+trial. Rerun the full workload from scratch after development. The
+[development check](../plans/durable-runtime.md) uses 120 seconds.
+
+## Packaged verification · 11f5397
+
+The base wheel imported without pg8000. The durable wheel installed its
+SQL and reported schema version 1. An extracted kit verified the checksums
+and ran its quickstart in a fresh virtual environment with dependencies
+cached. Python 3.12.16, PostgreSQL 17.12 and the same single machine.
+
+```text
+{"post": 1}
+(2, 1)
+Recovered one ticket update from two attempts.
+waiting for server to shut down.... done
+server stopped
+
+real	0m6.918s
+user	0m3.495s
+sys	0m0.724s
 ```

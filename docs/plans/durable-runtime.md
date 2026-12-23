@@ -1,6 +1,21 @@
-# MAPLE durable execution · plan for review
+# MAPLE durable execution · delivery plan
 
-**Approved 2026-12-23 · local implementation in progress**
+**Approved 2026-12-23 · local evaluation build available**
+
+[Qualification results](../qa/durable-qualification.md) · [Installation and recovery](../durable-runtime.md)
+
+**Development cadence updated December 23 by the product owner.**
+Use a two-minute reference run during development. With a fresh isolated
+test database and the durable schema installed, run the following command.
+
+```sh
+MAPLE_TEST_POSTGRES=1 python -m benchmarks.durable_load --seconds 120 --rate 25 --workers 8 --step-ms 50 --progress-seconds 60 --reserve-gib 40
+```
+
+Require all 3,000 calls, exact receipt reconciliation and the latency
+limits below. Defer the 24-hour full-rate run until development is complete
+and the release candidate is frozen. Keep the original release thresholds.
+The background light soak is independent of this development check.
 
 [Customer acceptance demo](../briefs/durable-runtime.md) · [ADR-172](../adr/172-durable-execution-authority.md) · [Current distributed verification](../qa/distributed-agents.md)
 

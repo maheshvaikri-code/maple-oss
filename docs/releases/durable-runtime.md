@@ -69,3 +69,12 @@ included quickstart. Recheck the clean base and durable wheel installs,
 source distribution SQL, integrated suite, [upgrade](../qa/durable-upgrade.md)
 and [load ledger](../qa/durable-load-audit.md). Retain the single-host
 and synthetic-data limits. Publishing remains held.
+
+## Development handoff · December 23
+
+The approved local evaluation build passed the short reference workload,
+worker isolation checks and clean installation. The product owner deferred
+the 24-hour full-rate gate until development is complete. Use the
+[development command](../plans/durable-runtime.md) for routine checks.
+[Partial evidence](../qa/durable-qualification.md) does not close that
+release gate. Independent-host testing and public release remain open.
