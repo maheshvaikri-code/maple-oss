@@ -59,6 +59,7 @@ def test_offline_suite(
     [
         ["run", "--app"],
         ["run", "--max-cost", "-1"],
+        ["run", "--max-cost", str(2**53)],
         ["inspect"],
         ["test", "--unknown", "secret"],
     ],

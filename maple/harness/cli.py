@@ -13,6 +13,7 @@ from ..autonomy.tools import Tool
 from ..core.result import Result
 from ..durable import Database, DurableClient, DurableError
 from . import HarnessCall, HarnessReport, inspect_run, run_harness
+from .runner import _MAX_COST
 
 
 class _Parser(argparse.ArgumentParser):
@@ -50,8 +51,8 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     inspect.add_argument("--workspace", required=True)
     inspect.add_argument("run_id", help="Canonical UUID from a durable receipt")
     args = parser.parse_args(argv)
-    if args.command == "run" and args.max_cost < 0:
-        parser.error("negative budget")
+    if args.command == "run" and not 0 <= args.max_cost <= _MAX_COST:
+        parser.error("invalid budget")
     return args
 
 

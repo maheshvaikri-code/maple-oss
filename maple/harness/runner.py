@@ -44,6 +44,7 @@ from ..autonomy.tools import Tool
 
 __all__ = ["HarnessCall", "HarnessReport", "run_harness"]
 
+_MAX_COST = 2**53 - 1  # Exact integer in common JSON consumers
 _MAX_CALLS = 256  # MAPLE evaluation trajectory limit
 _NAME = re.compile(r"[a-zA-Z0-9_.:-]{1,128}")
 
@@ -99,8 +100,8 @@ def _registry(
                 "tools need unique public identifiers and boolean approval flags"
             )
         cost = costs.get(tool.name)
-        if type(cost) is not int or cost < 0:
-            raise ValueError("each tool requires a nonnegative integer cost")
+        if type(cost) is not int or not 0 <= cost <= _MAX_COST:
+            raise ValueError("each tool requires an integer cost in 0..2**53-1")
         registry[tool.name] = (tool, cost, tool.requires_approval)
     if any(type(name) is not str or name not in registry for name in allowlist):
         raise ValueError("allowlist must contain only registered names")
@@ -140,8 +141,8 @@ def run_harness(
     """Execute a nonempty plan once, stopping at the first failure.
 
     Use trusted, synchronous tools with public names. Invalid policy raises
-    ValueError. Set max_calls to 1..256, costs and max_cost to nonnegative
-    integers, and timeout_seconds to a positive finite duration. A protected
+    ValueError. Set max_calls to 1..256, costs and max_cost to integers
+    in 0..2**53-1, and timeout_seconds to a positive finite duration. A protected
     call needs literal True from approve on a detached copy of the call.
 
     Charge every Tool.execute attempt, including validation and handler errors.
@@ -151,8 +152,8 @@ def run_harness(
     """
     if type(max_calls) is not int or not 1 <= max_calls <= _MAX_CALLS:
         raise ValueError("max_calls must be an integer between 1 and 256")
-    if type(max_cost) is not int or max_cost < 0:
-        raise ValueError("max_cost must be a nonnegative integer")
+    if type(max_cost) is not int or not 0 <= max_cost <= _MAX_COST:
+        raise ValueError("max_cost must be an integer in 0..2**53-1")
     if type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds < math.inf:
         raise ValueError("timeout_seconds must be positive and finite")
     if (
@@ -162,7 +163,13 @@ def run_harness(
     ):
         raise ValueError("expected_tools must be a bounded sequence of names")
     expected = tuple(expected_tools)
-    case = EvalCase("harness", None, expected_output, expected_tool_names=expected)
+    # Handlers may share a reference to the expected value. Freeze its
+    # initial contents before approval or tool code can change the verdict.
+    try:
+        baseline = deepcopy(expected_output)
+    except Exception:
+        raise ValueError("expected_output must support copying") from None
+    case = EvalCase("harness", None, baseline, expected_tool_names=expected)
     if case.validate() is not None:
         raise ValueError("invalid harness expectations")
     registry = _registry(tools, allowlist, costs)

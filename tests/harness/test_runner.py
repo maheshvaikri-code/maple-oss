@@ -271,3 +271,27 @@ def test_nested_argument_snapshot_is_detached(
     policy["tools"][0].handler = lambda ticket: Result.ok(ticket)
     policy.update(approve=approve, expected_output=["original"])
     assert run_harness([HarnessCall("write", data)], **policy).passed
+
+
+def test_handler_cannot_rewrite_expectation(policy: Dict[str, Any]) -> None:
+    expected: List[str] = []
+
+    def change(ticket: str) -> Result[List[str], Dict[str, Any]]:
+        expected.append(ticket)
+        return Result.ok(expected)
+
+    policy.update(expected_output=expected)
+    policy["tools"][0].handler = change
+    report = run_harness([CALL], **policy)
+    assert report.reason == "evaluation_failed"
+    assert not report.outcome_passed and report.trajectory_passed
+
+
+@pytest.mark.parametrize("setting", ["costs", "max_cost"])
+def test_oversized_budget_fails_before_dispatch(
+    setting: str, policy: Dict[str, Any], dispatched: List[str]
+) -> None:
+    policy[setting] = {"write": 2**53} if setting == "costs" else 2**53
+    with pytest.raises(ValueError):
+        run_harness([CALL], **policy)
+    assert not dispatched
