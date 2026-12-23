@@ -89,7 +89,7 @@ class ArtifactRef:
     def __post_init__(self) -> None:
         if not isinstance(self.path, str) or not self.path:
             raise ValueError("ArtifactRef.path must be a non-empty string")
-        if not isinstance(self.sha256, str) or not _SHA256_RE.match(self.sha256):
+        if not isinstance(self.sha256, str) or not _SHA256_RE.fullmatch(self.sha256):
             raise ValueError(
                 "ArtifactRef.sha256 must be a 64-character lowercase hex digest"
             )
@@ -134,7 +134,7 @@ def is_artifact_ref(value: Any) -> bool:
         and "\n" not in path
         and "\r" not in path
         and isinstance(sha, str)
-        and bool(_SHA256_RE.match(sha))
+        and bool(_SHA256_RE.fullmatch(sha))
     )
 
 

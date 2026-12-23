@@ -563,3 +563,11 @@ class TestReviewRegressions:
         result = policy.authorize_send(msg)
         assert result.is_err()
         assert result.unwrap_err()["errorType"] == "PAYLOAD_TOO_DEEP"
+
+
+def test_reject_terminal_newline_in_artifact_digest() -> None:
+    ref = _ref_dict()
+    ref["sha256"] += "\n"
+    assert not is_artifact_ref(ref)
+    with pytest.raises(ValueError, match="64-character"):
+        ArtifactRef(**ref)
