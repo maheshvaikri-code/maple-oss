@@ -50,12 +50,24 @@ from ..error.types import BrokerOverflowError, SecurityError, _broker_display_ur
 from .contract import BrokerCapabilities
 
 try:
+    from nats import errors as _nats_errors
     from nats.aio.client import Client as _NATS  # noqa: F401
     from nats.aio.errors import ErrTimeout as _ErrTimeout  # noqa: F401
 
     NATS_AVAILABLE = True
 except ImportError:
     NATS_AVAILABLE = False
+
+
+class _InvalidEnvelope(Exception):
+    """This message cannot be serialized for Core NATS."""
+
+
+_PERMANENT_ERRORS = (
+    (_InvalidEnvelope, _nats_errors.BadSubjectError, _nats_errors.MaxPayloadError)
+    if NATS_AVAILABLE
+    else (_InvalidEnvelope,)
+)
 
 NATS: Any = globals().get("_NATS")
 ErrTimeout: Any = globals().get("_ErrTimeout", TimeoutError)
@@ -171,6 +183,7 @@ class NATSBroker:
         #: producing faster than it can hand off, not anything about the
         #: server's capacity.
         self._outbound: List[Message] = []
+        self._draining = False
         #: Subscriptions requested before the connection existed, replayed on
         #: connect so wiring up an agent early does not lose them.
         self._pending_subscriptions: Dict[str, Callable[[Message], None]] = {}
@@ -279,6 +292,10 @@ class NATSBroker:
         try:
             while self.running:
                 await self._announce_all()
+                # A transient publication failure can leave even a one-slot
+                # queue full. Retry without requiring a new admission.
+                if self._outbound:
+                    await self._drain_outbound()
                 await asyncio.sleep(self.PRESENCE_HEARTBEAT_SECONDS)
         except asyncio.CancelledError:  # pragma: no cover - shutdown path
             raise
@@ -337,7 +354,7 @@ class NATSBroker:
     def _report_undeliverable(self, receiver: str, message: Message) -> None:
         self._undeliverable += 1
         logger.warning(
-            "No agent is serving %r; message dead-lettered rather than " "published.",
+            "NATS message for %r could not be delivered",
             receiver,
         )
         hook = self._undeliverable_handler
@@ -522,27 +539,40 @@ class NATSBroker:
     async def _drain_outbound(self) -> None:
         """Hand queued messages to NATS, oldest first.
 
-        A message that cannot be published stays at the head rather than being
-        dropped, so a transport hiccup costs latency instead of data.
+        One loop owns the queue. Concurrent senders append while the active
+        publisher awaits transport capacity. Transient errors retain the head.
         """
-        while self._outbound:
-            if not (self.nc and getattr(self.nc, "is_connected", False)):
-                return
-            message = self._outbound[0]
-            try:
-                await self._publish_one(message)
-            except Exception:  # noqa: BLE001 - keep it queued and retry later
-                logger.debug("Deferring %s; publish failed", message.message_id)
-                return
-            self._outbound.pop(0)
-            self._published += 1
+        if self._draining:
+            return
+        self._draining = True
+        try:
+            while self._outbound:
+                if not (self.nc and getattr(self.nc, "is_connected", False)):
+                    return
+                message = self._outbound[0]
+                try:
+                    await self._publish_one(message)
+                except _PERMANENT_ERRORS:
+                    self._outbound.pop(0)
+                    self._report_undeliverable(str(message.receiver or ""), message)
+                    continue
+                except Exception:  # Retry on the next heartbeat or reconnect.
+                    logger.debug("Deferring %s; publish failed", message.message_id)
+                    return
+                self._outbound.pop(0)
+                self._published += 1
+        finally:
+            self._draining = False
 
     async def _publish_one(self, message: Message) -> None:
         client = self.nc
         if client is None:  # pragma: no cover - guarded by the caller
             raise RuntimeError("not connected")
         subject = f"maple.agent.{message.receiver}"
-        payload = json.dumps(message.to_dict()).encode("utf-8")
+        try:
+            payload = json.dumps(message.to_dict()).encode("utf-8")
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            raise _InvalidEnvelope from None
         if str(message.message_type).endswith("_REQUEST"):
             await client.publish(
                 subject, payload, reply=f"maple.reply.{message.message_id}"
@@ -778,7 +808,10 @@ class NATSBroker:
 
     async def _reconnected_callback(self) -> None:
         """Handle NATS reconnection."""
-        logger.info("NATS reconnected successfully")
+        if self.running:
+            await self._announce_all()
+            await self._drain_outbound()
+            logger.info("NATS reconnected successfully")
 
 
 # Synchronous wrapper for compatibility with existing code
