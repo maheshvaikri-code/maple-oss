@@ -17,7 +17,9 @@ SPEC = Path(mb.__file__).parent / "spec"
 
 
 def read(name: str) -> dict[str, Any]:
-    return json.loads((SPEC / name).read_bytes())
+    value = json.loads((SPEC / name).read_bytes())
+    assert isinstance(value, dict)
+    return value
 
 
 VECTORS = read("vectors.json")

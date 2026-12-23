@@ -284,3 +284,27 @@ def test_ack_identity_reserved_after_restart_for_all_parents() -> None:
             else:
                 adapter.to_legacy(response)
     assert saved == rows
+
+
+@pytest.mark.parametrize(
+    "field", ["privateNotes", "PRIVATE_NOTE", "private-notes", "notes"]
+)
+def test_private_fields_never_leave_packet_boundaries(field: str) -> None:
+    from maple.core.mailbox.types import ContextPacket
+
+    secret = {"nested": [{field: "local"}]}
+    rows: list = []
+    adapter = LegacyAdapter(rows)
+    with pytest.raises(MailboxError):
+        ContextPacket("c", 1, data=secret)
+    with pytest.raises(MailboxError):
+        ContextPacket("c", 1, references=[{"uri": "urn:test", **secret}])
+    with pytest.raises(MailboxError):
+        encode_local_request({"body": "public", "packet": secret})
+    with pytest.raises(MailboxError):
+        adapter.from_legacy(encode_json(dict(TASK, packet=secret)), **ROUTE)
+    task = native()
+    task.payload["packet"] = {"contextId": "x", "version": 1, "data": secret}
+    with pytest.raises(MailboxError):
+        adapter.to_legacy(task)
+    assert not rows

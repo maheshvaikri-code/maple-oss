@@ -159,6 +159,22 @@ def decode_json(raw: bytes | str, limit: int) -> Any:
         raise MailboxError("INVALID_JSON") from exc
 
 
+def check_private_fields(value: object) -> None:
+    if isinstance(value, list):
+        for item in value:
+            check_private_fields(item)
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key.lower().replace("_", "").replace("-", "") in (
+                "note",
+                "notes",
+                "privatenote",
+                "privatenotes",
+            ):
+                raise MailboxError("INVALID_PAYLOAD")
+            check_private_fields(item)
+
+
 def _nonblank(value: Any) -> bool:
     return type(value) is str and bool(value.strip())
 
@@ -197,6 +213,7 @@ class ContextPacket:
         encoded = encode_json({"contextId": context_id, "version": version, **fields})
         if len(encoded) > PACKET_LIMIT:
             raise MailboxError("PACKET_TOO_LARGE")
+        check_private_fields(fields)
         object.__setattr__(self, "context_id", context_id)
         object.__setattr__(self, "version", version)
         object.__setattr__(self, "_encoded", encoded)

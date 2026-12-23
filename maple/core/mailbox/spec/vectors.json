@@ -25,7 +25,8 @@
     {"base":"ordinaryReply","remove":["metadata","correlationId"],"error":"INVALID_CORRELATION"},
     {"base":"result","set":["payload","body"],"value":"  ","error":"INVALID_PAYLOAD"},
     {"base":"result","remove":["metadata","mailbox","inReplyTo"],"error":"INVALID_PARENT"},
-    {"base":"optionalAcceptance","error":"UNSUPPORTED_OPERATION"}
+    {"base":"optionalAcceptance","error":"UNSUPPORTED_OPERATION"},
+    {"base":"task","set":["payload","packet","data","privateNotes"],"value":["local"],"error":"INVALID_PAYLOAD"}
   ],
   "transitions": [
     {"item":"task","task":"OPEN","ackRequired":true},

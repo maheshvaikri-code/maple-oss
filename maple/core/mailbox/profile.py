@@ -12,6 +12,7 @@ from .types import (
     AgentAddress,
     ContextPacket,
     MailboxError,
+    check_private_fields,
     decode_json,
     encode_json,
     normalize_domain,
@@ -80,22 +81,6 @@ def _check_header(header: Dict[str, Any], extensions: Collection[str]) -> None:
         raise MailboxError("INVALID_HEADER")
 
 
-def _check_private_fields(value: object) -> None:
-    if isinstance(value, list):
-        for item in value:
-            _check_private_fields(item)
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if key.lower().replace("_", "").replace("-", "") in (
-                "note",
-                "notes",
-                "privatenote",
-                "privatenotes",
-            ):
-                raise MailboxError("INVALID_PAYLOAD")
-            _check_private_fields(item)
-
-
 def _check_metadata(meta: Dict[str, Any], kind: str, message_id: str) -> None:
     if not isinstance(meta, dict) or not isinstance(meta.get("mailbox"), dict):
         raise MailboxError("INVALID_ENVELOPE")
@@ -108,7 +93,7 @@ def _check_metadata(meta: Dict[str, Any], kind: str, message_id: str) -> None:
         address = AgentAddress.from_dict(box.get(key))
         if address.to_dict() != box[key]:
             raise MailboxError("INVALID_ADDRESS")
-    _check_private_fields(meta)
+    check_private_fields(meta)
     if "inReplyTo" not in box:
         if kind not in _ASSIGNMENTS and kind != "MESSAGE":
             raise MailboxError("INVALID_PARENT")
@@ -155,7 +140,7 @@ def _check_payload(payload: Dict[str, Any], kind: str) -> None:
             or payload["severity"] not in _PRIORITIES
         ):
             raise MailboxError("INVALID_PAYLOAD")
-        _check_private_fields(payload["details"])
+        check_private_fields(payload["details"])
     elif payload != ({"status": "DELIVERED"} if kind == "ACK" else {}):
         raise MailboxError("INVALID_PAYLOAD")
 

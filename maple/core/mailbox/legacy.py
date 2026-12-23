@@ -20,7 +20,13 @@ from .profile import (
     validate_message,
     validate_response,
 )
-from .types import AgentAddress, MailboxError, decode_json, encode_json
+from .types import (
+    AgentAddress,
+    MailboxError,
+    check_private_fields,
+    decode_json,
+    encode_json,
+)
 
 __all__ = [
     "LegacyAdapter",
@@ -101,7 +107,9 @@ def encode_local_request(data: _Object) -> bytes:
     else:
         _content(data, True)
     _text(data.get("request_id", ""), 128, False)
-    return _bounded(data, _LOCAL_LIMIT)
+    raw = _bounded(data, _LOCAL_LIMIT)
+    check_private_fields(data)
+    return raw
 
 
 def _delivery(data: _Object) -> None:
