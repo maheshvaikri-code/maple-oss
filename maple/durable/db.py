@@ -116,6 +116,7 @@ class Database:
                     "statement_timeout": "8000",
                     "lock_timeout": "3000",
                     "synchronous_commit": "on",
+                    "client_min_messages": "warning",
                 },
             )
         except (dbapi.Error, OSError, ValueError):
@@ -130,7 +131,17 @@ class Database:
             with closing(conn):
                 with closing(conn.cursor()) as cur:
                     yield cur
+                # PostgreSQL may finish COMMIT locally with a WARNING when
+                # synchronous replication is interrupted. pg8000 records
+                # notices separately. Never acknowledge an uncertain commit.
+                conn.notices.clear()
                 conn.commit()
+                if any(
+                    notice.get(b"V", notice.get(b"S")) == b"WARNING"
+                    or notice.get(b"C", b"").startswith(b"01")
+                    for notice in conn.notices
+                ):
+                    raise DurableError("COMMIT_UNCONFIRMED")
         except UnicodeError:
             raise DurableError("INVALID_TEXT") from None
         except (dbapi.Error, OSError) as exc:
@@ -157,6 +168,15 @@ class Database:
         if any(invalid_text(v) for v in values):
             raise DurableError("INVALID_TEXT")
         with self._transaction() as cur:
+            if name == "submit_run":
+                # An earlier authority could acknowledge a locally committed
+                # receipt during a standby outage. Require its migration first.
+                cur.execute(
+                    "SELECT pg_catalog.to_regprocedure("
+                    "'maple_v1.confirm_replay(pg_catalog.text)') IS NOT NULL"
+                )
+                if not cur.fetchone()[0]:
+                    raise DurableError("SCHEMA_UPGRADE_REQUIRED")
             cur.execute(f"SELECT maple_v1.{name}({slots})", values)
             return cur.fetchone()[0]
 

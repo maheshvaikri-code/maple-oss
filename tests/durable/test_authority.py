@@ -135,3 +135,53 @@ def test_lost_socket_does_not_expose_driver_error(durable_db):
             cur.execute("SELECT 1")
             cur._c._usock.shutdown(socket.SHUT_RDWR)
             cur.execute("SELECT 1")
+
+
+@pytest.mark.parametrize(
+    "notice",
+    [
+        {b"V": b"WARNING", b"M": b"private provider detail"},
+        {b"S": b"WARNING"},
+        {b"C": b"01000", b"S": b"AVERTISSEMENT"},
+    ],
+)
+def test_commit_warning_prevents_success(monkeypatch, notice):
+    pytest.importorskip("pg8000")
+    from unittest.mock import MagicMock
+
+    conn = MagicMock()
+    conn.notices = []
+    conn.commit.side_effect = lambda: conn.notices.append(notice)
+    monkeypatch.setattr(Database, "connect", lambda self: conn)
+    with pytest.raises(DurableError, match="^COMMIT_UNCONFIRMED$"):
+        Database("sender", "lab").call("check_runtime")
+    conn.close.assert_called_once()
+
+
+def test_prior_notices_do_not_mask_success(monkeypatch):
+    pytest.importorskip("pg8000")
+    from unittest.mock import MagicMock
+
+    conn = MagicMock()
+    conn.notices = [{b"V": b"WARNING"}]
+    conn.commit.side_effect = lambda: conn.notices.append({b"V": b"NOTICE"})
+    monkeypatch.setattr(Database, "connect", lambda self: conn)
+    with Database("sender", "lab")._transaction():
+        pass
+    conn.commit.assert_called_once()
+
+
+def test_legacy_replay_requires_schema_update(monkeypatch):
+    pytest.importorskip("pg8000")
+    from unittest.mock import MagicMock
+
+    conn = MagicMock()
+    cur = conn.cursor.return_value
+    cur.fetchone.return_value = (False,)
+    monkeypatch.setattr(Database, "connect", lambda self: conn)
+    with pytest.raises(DurableError, match="^SCHEMA_UPGRADE_REQUIRED$"):
+        Database("sender", "lab").call(
+            "submit_run", "lab", "old", "echo", "1", "{}", "[]"
+        )
+    cur.execute.assert_called_once()
+    conn.commit.assert_not_called()

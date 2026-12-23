@@ -43,6 +43,7 @@ jobs:
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           python -m tools.durable_replication_drill
+          python -m tools.durable_commit_loss_drill
           python -m tools.durable_partition_drill
 
       - name: Test against a private disposable cluster

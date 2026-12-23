@@ -108,6 +108,13 @@ EXCEPTION WHEN data_exception OR program_limit_exceeded THEN
     RAISE EXCEPTION 'INVALID_JSON';
 END $$;
 
+-- Invoker-only. The caller of submit_run must not acknowledge a replay
+-- against an older authority without this synchronous replication barrier.
+CREATE OR REPLACE FUNCTION maple_v1.confirm_replay(rid text) RETURNS void
+LANGUAGE sql SET search_path=pg_catalog,maple_v1,pg_temp AS $$
+    UPDATE runs SET revision=revision WHERE run_id=rid
+$$;
+
 CREATE OR REPLACE FUNCTION maple_v1.submit_run(ws text, skey text, wf text,
     ver text, body text, spec text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,maple_v1,pg_temp AS $$
@@ -138,6 +145,12 @@ BEGIN
         AND submission_key=skey;
     IF (r.workflow,r.version,r.payload) IS DISTINCT FROM (wf,ver,body::jsonb) THEN
         RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT';
+    END IF;
+    IF rid IS NULL THEN
+        -- A previous waiter may have lost replication confirmation after
+        -- local commit. Generate WAL so replay also waits for a fresh flush
+        -- without changing the receipt, revision or action history.
+        PERFORM confirm_replay(r.run_id);
     END IF;
     RETURN jsonb_build_object('run_id',r.run_id,'version',r.version,'accepted_at',r.created_at);
 END $$;
