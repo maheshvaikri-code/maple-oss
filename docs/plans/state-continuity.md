@@ -1,0 +1,38 @@
+# Enterprise state continuity delivery plan
+
+[Brief](../briefs/state-continuity.md) · [ADR-176](../adr/176-state-continuity.md)
+
+| Work | First deliverable | Exit evidence for enterprise use |
+| --- | --- | --- |
+| 1. Conversation continuity | SC1, restartable ordered turns | Bound growth, concurrent edits, sensitive-data redaction and history export |
+| 2. Agent memory | SC1, versioned workspace facts | Confirm isolation, provenance, classification and forgetting policy for each memory class |
+| 3. Durable messaging | SC2, direct PostgreSQL requests and replies | Restart, ambiguous commit, conflicting key, quotas, expiry and backpressure |
+| 4. Assignment recovery | SC3, preauthorized recovery after grant removal | Verify races, unavailable successor and reconciliation of external effects |
+| 5. Availability | Extend existing readiness drills to independent machines | Fence former writer, partition, restore, reconcile all receipts and measure recovery and loss |
+| 6. Identity lifecycle | Exercise rotation and removal of active principals | Revocation bounds across database, broker and workers, audited privileged changes |
+| 7. Audit integrity | Export administrative and workflow events to independently protected storage | Detect missing, changed and reordered records, restrict readers and test delivery alarms |
+| 8. Retention and disaster recovery | Inventory all stores and apply holds before archive selection | Restore an archive, reconcile and verify backup expiry before approved deletion |
+
+## Initial parallel packages
+
+- SC1 maple/durable/context.py, tests/durable/test_shared_context.py,
+  docs/shared-context.md. SharedContext(coordination, name) uses existing
+  versioned Coordination. append(turn_id, role, text, expected=...), read(),
+  remember(key, value, expected=...), recall(key). No SQL changes.
+- SC2 maple/durable/exchange.py, tests/durable/test_exchange.py,
+  docs/durable-exchange.md. install_exchange(db) after db.install().
+  Exchange(db, workspace).submit(key, recipient, payload), pending(),
+  reply(request_id, value), status(request_id). Stable request_id string.
+- SC3 maple/durable/succession.py, tests/durable/test_succession.py,
+  docs/succession.md. install_succession(db) after install_coordination(db).
+  configure_successor(owner_db, workspace, key, previous, successor)
+  binds current assignment. Succession(db, workspace).recover() returns
+  recovered keys on the next authorized scan. No new long-running daemon.
+- SC4 tests/durable/test_state_continuity.py. Combine modules after reviewing
+  their interfaces. Use real PostgreSQL, isolated socket-only lab, regression
+  suite and independent verification. Roll back by pausing submissions and
+  preserving data. Do not resume a durable request on an ephemeral backend.
+
+Keep the first three packages independent. Use fresh schemas in test labs.
+Do not alter existing installers. No production rollout until operator-owned
+prerequisites are satisfied. The full-rate soak remains deferred.
