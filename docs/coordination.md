@@ -10,7 +10,9 @@ Use a dedicated schema owner and distinct, unprivileged participant logins.
 Review existing grants first. The worker capability `coordination` gives
 read access to **every** checkpoint and memory value in that workspace,
 plus permission to write memory and create work. Reserve this capability
-for trusted participants. Keep table access and schema creation owner-only.
+for trusted participants. The capability also permits existing worker
+registration and discovery for `coordination`. Reserve this name before
+installation and review all prior grants for it. Keep table access and schema creation owner-only.
 
 Run this once as the deployment owner with the durable database environment
 configured and both example logins already provisioned.

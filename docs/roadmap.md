@@ -9,6 +9,24 @@ findings in the hardening analysis, and the "explicitly out of scope" sections
 of individual ADRs. Nothing joined them, so the true size of the remaining work
 was not visible anywhere.
 
+## December 23 distributed development update
+
+[Local kit and integration steps](distributed-hardening.md) ·
+[Qualification](qa/distributed-hardening.md)
+
+| Phase | Delivered locally | Still open |
+| --- | --- | --- |
+| 1 | Dedicated direct NATS channel with mutual TLS, subject permissions and separation policy | Independent hosts, credential lifecycle and integration with general Agent routing |
+| 2 | Read-only promotion and retention checks, physical standby drill on one machine | External fencing, automatic failover design, independent network failure tests and archive policy |
+| 3 | PostgreSQL shared memory and versioned checkpoint transfers | General workflow graph integration, automatic reassignment and external effect coordination |
+| 4 | Explicit remote span links and restart-safe pass/fail aggregation | General streaming recovery and distributed evaluation scheduling |
+| 5 | Local regression, package installation and CI configuration | Hosted run, independent hosts and deferred full-rate soak on a frozen release candidate |
+| 6 | Open by user request | Scope undecided |
+
+The capability matrix below concerns default framework behavior. Optional
+modules have narrower contracts. They do not upgrade the default Agent,
+local session stores or general-purpose workflow engine automatically.
+
 ## Where MAPLE stands
 
 Of 21 capability rows in the parity matrix:
@@ -81,8 +99,8 @@ now returns an id and raises — which also fixed a real defect: over NATS,
 as successes.
 
 NATS now runs the conformance suite itself, parameterised under the `nats`
-marker against the live CI server. The remaining gap is **security
-enforcement**. An Agent requesting link enforcement or a separation
+marker against the live CI server. The default Agent path still lacks **security
+enforcement**. Direct peers can opt into [Secure NATS](secure-nats.md). An Agent requesting link enforcement or a separation
 policy refuses NATS before starting its event loop. A missing driver still
 takes precedence. For accepted configurations, mixed-case NATS schemes now
 retain the requested server through the production factory.
@@ -212,9 +230,9 @@ any implementation.
 3. ~~**`FileBroker`** (Tier 1.1, step one)~~ — **done.** Multi-process on one
    host, and the first genuine proof the broker contract is implementable
    twice.
-4. **NATS security enforcement** (Tier 1.1, step two) — **next**. Define
-   how to enforce link and separation policies across hosts before promoting
-   any dependent Tier 4 capability.
+4. **NATS security enforcement** (Tier 1.1, step two) — verify the new
+   directed channel on independent hosts before extending the Agent path
+   or promoting dependent Tier 4 capabilities.
 5. **Everything else**, reordered once 3 and 4 reveal what they actually cost.
 
 The parity ledger's own guidance applies to this list too: order by runtime

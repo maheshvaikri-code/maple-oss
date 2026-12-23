@@ -7,13 +7,21 @@ message to choose the path, producer identity or roster. The operator owns
 the database, its backups and retention until results are reconciled.
 Do not reset a producer sequence or reuse a file for a different campaign.
 
+The roster contains 1–1,024 distinct ASCII producer names of 1–128
+letters, digits, underscores, dots, colons or hyphens. Keep a fixed window
+of 1–4,096 outcomes per producer, default 256. The cursor accepts positive
+signed 64-bit sequence numbers. Invalid input raises ValueError. SQLite
+errors propagate. Do not acknowledge a failed commit.
+
 ## Trace propagation
 
 Start a new local span for each hop. Export only two opaque identifiers in
 `metadata.mapleTrace`. The current trace continues on the receiver and
 the remote parent appears as a span attribute. SpanRecorder checks local
 parents against local history, so use a remote link across processes.
-Trace IDs do not grant access. Only propagate trace context between peers
+Both IDs must be 32 lowercase hexadecimal digits. Invalid context
+raises ValueError before recording. Check the returned Result for recorder
+errors such as sampling. Trace IDs do not grant access. Only propagate trace context between peers
 that share a tracing policy.
 
 ```python

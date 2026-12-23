@@ -8,6 +8,18 @@
 
 ## [Unreleased]
 
+### Distributed development preview
+
+- [Secure NATS](docs/secure-nats.md) authenticates configured direct links
+  and checks separation policy on send and receipt. Existing Agent transport
+  defaults are unchanged. Guarded artifact digests now reject trailing newlines.
+- [Shared memory and handoff](docs/coordination.md) provide versioned
+  writes and checkpoint transfers for authorized PostgreSQL logins.
+- [Recovery checks](docs/durable-readiness.md) report promotion blockers
+  and potential retention candidates without changing the database.
+- [Remote tracing and evaluation](docs/distributed-monitoring.md) connect
+  spans across processes and reconcile sequenced pass/fail reports.
+
 ### Added — MAPLE mailbox protocol preview
 
 - [Use the optional mailbox profile](docs/mailbox.md) for structured agent
