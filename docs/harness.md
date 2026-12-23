@@ -141,5 +141,24 @@ outcome is uncertain, independently verify it before using the authenticated
 action just because its response went missing. Keep the run ID private.
 
 Commands emit JSON on stdout. Exit 0 indicates a successful check or read.
-Exit 1 indicates an unmet expectation, refusal or operational failure.
-Exit 2 indicates invalid arguments. Diagnostic errors go to stderr.
+Exit 1 indicates an unmet expectation, refusal, invalid receipt or
+workspace, or operational failure. Exit 2 indicates a command usage error
+or invalid budget. Diagnostic errors go to stderr.
+
+## Troubleshooting
+
+| Report or error | What to do |
+| --- | --- |
+| `approval_denied`, `tool_denied` | Review the requested action and allowlist. Do not broaden permissions automatically. |
+| `call_limit`, `cost_limit`, `deadline` | Inspect attempted_tools and spent. A timed-out tool may already have changed external state. |
+| `approval_error`, `tool_error` | Inspect the trusted host's callback and tool validation. Check external state before repeating work. |
+| `invalid_call`, `evaluation_failed` | Check JSON arguments, expected output, and tool order. Evaluation failure can follow successful effects. |
+| `DURABLE_DRIVER_MISSING`, `DURABLE_REQUIRES_PYTHON_311` | Install the durable extra on Python 3.11 or newer. |
+| `DRILL_POSTGRES_REQUIRED`, `DRILL_POSTGRES_17_REQUIRED`, `DRILL_UNTRUSTED_POSTGRES` | Check the tool version, PATH, ownership and permissions. Use a trusted installation. |
+| `DRILL_FAILED` or a drill mismatch | The exercise did not verify recovery. Check local permissions, disk space and the private server log. Do not count it as a pass. |
+| `FORBIDDEN`, `INVALID_STATUS` | Confirm the workspace, login grants and authority version. Do not infer provider success from a failed read. |
+
+For the SDK, import `inspect_run` from `maple.harness` and call
+`inspect_run(client, run_id)` with a configured DurableClient. It returns
+a dictionary on success and raises DurableError on failure. The helper
+reads one current stage with up to 16 tasks. It does not retrieve history.
