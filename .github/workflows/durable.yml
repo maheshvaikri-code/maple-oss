@@ -39,6 +39,12 @@ jobs:
             sudo apt-get install -y --no-install-recommends postgresql-17
           fi
 
+      - name: Verify standby promotion and worker isolation
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          python -m tools.durable_replication_drill
+          python -m tools.durable_partition_drill
+
       - name: Test against a private disposable cluster
         shell: bash
         run: |

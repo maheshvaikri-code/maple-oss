@@ -17,6 +17,11 @@ def test_durable_requires_isolated_postgres() -> None:
     assert not job.get("continue-on-error")
     assert job["timeout-minutes"] > 0
     assert all(not step.get("continue-on-error") for step in job["steps"])
+    for scenario in ("replication", "partition"):
+        assert any(
+            f"python -m tools.durable_{scenario}_drill" in step.get("run", "")
+            for step in job["steps"]
+        )
     script = next(
         step["run"]
         for step in job["steps"]
