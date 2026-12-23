@@ -191,6 +191,8 @@ policies when constructing a NATS agent.
   late or lost. The remote operation may already have executed. Use application
   idempotency keys before retrying side effects. Stopping the caller wakes
   waiting requests with `AGENT_STOPPED`.
+- A [reconnect](docs/qa/nats-reconnect.md) resumes queued sends. Permanently
+  invalid messages are reported as undeliverable so later sends can proceed.
 - Core NATS delivery is best effort. The bounded outbound queue can refuse
   sends and is lost on process exit. Neither a send ID nor a presence beacon
   guarantees delivery. See [ADR-171](docs/adr/171-distributed-agent-requests.md)

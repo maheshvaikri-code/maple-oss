@@ -8,6 +8,20 @@
 
 ## [Unreleased]
 
+### Fixed — replication acknowledgement and broker recovery
+
+- An interrupted synchronous replication wait now reports COMMIT_UNCONFIRMED.
+  Identical replays wait for fresh confirmation without repeating workflow
+  events. [Upgrade the schema and every writer](docs/durable-runtime.md#upgrade-the-pilot-before-submitting).
+- NATS drains on reconnect, prevents concurrent publication of the same queue
+  head and isolates invalid envelopes. Heartbeats retry transient failures.
+
+### Added — worker telemetry and recovery checks
+
+- Collect per-worker claim latency, lease loss, stale ownership refusals and
+  recovery start timing through MetricsRegistry. Added replication commit
+  loss, populated upgrade and NATS restart drills.
+
 ### Added — recovery verification
 
 - The durable CI job now promotes an isolated PostgreSQL 17 standby after

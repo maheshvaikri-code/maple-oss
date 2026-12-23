@@ -76,6 +76,27 @@ Expect `{"post": 1}` and `(2, 1)`. The first worker exited after committing
 to SQLite. A replacement supplied the same effect key and recovered the
 same update ID. Repeating submit with demo-1 retrieves the same receipt.
 
+## Upgrade the pilot before submitting
+
+Drain writers, preserve a consistent backup, then run `maple durable install`
+as the original schema owner with the new wheel. Upgrade all clients and
+workers. The schema stays in maple_v1. An earlier installation may still
+report version 1 without the replay safeguard. A new submission against
+that schema returns SCHEMA_UPGRADE_REQUIRED. Inspect the
+[upgrade rehearsal](qa/durable-upgrade.md) before restarting workers.
+
+When a synchronous commit wait is interrupted, PostgreSQL may retain the
+row locally while replication remains unconfirmed. COMMIT_UNCONFIRMED
+means the outcome is unknown. Keep the original identity, key, workflow
+version and input. Restore replication on the same authority, then resubmit
+that exact request. Even a replay now writes a WAL record and waits under
+the configured PostgreSQL commit policy. Revision and history stay unchanged.
+Do not infer a successful remote flush from a local status read. For a
+decision or handler completion, inspect history and reconcile provider
+evidence before taking any further action. No replica guarantee exists
+unless the operator configured synchronous replication. See the
+[commit interruption drill](qa/durable-commit-loss.md).
+
 ## Application contract
 
 Import Database, DurableClient, DurableWorker, DurableError and Registry
@@ -148,6 +169,11 @@ under its own login via Database.from_env().
    reconciled independently. Roll back by keeping dispatch stopped and using
    the prior code against its compatible database. Do not overwrite later
    accepted receipts. See the [cold restore drill](qa/durable-restore.md).
+
+For worker-local counters call `registry.register("durable_worker", worker.get_statistics)`
+on the process's MetricsRegistry. These observations include claim latency,
+abandoned leases, stale owner refusals and expiry-to-recovery timing.
+See [metric definitions and timing limits](qa/durable-metrics.md).
 
 ## Database and worker loss
 
