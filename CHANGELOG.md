@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Enterprise Hardening
+
+- Secure NATS rejects unpaired Unicode surrogates before publish and
+  delivery. Added coverage for workspace revocation and recovery without
+  a notification. See [what MAPLE remembers](docs/state-durability.md).
+
 ### Distributed development preview
 
 - [Secure NATS](docs/secure-nats.md) authenticates configured direct links

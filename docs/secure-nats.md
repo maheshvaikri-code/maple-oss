@@ -91,7 +91,9 @@ async def run(name):
   broker round trip. There is no application acknowledgement, replay defense,
   durable queue or automatic reconnection. Verify durable ownership separately.
 - Envelopes use the exact Core `to_dict()` shape, UTF-8 JSON, unique keys,
-  finite numbers, at most 256 KiB and nesting depth 64. Each incoming link
+  finite numbers, at most 256 KiB and nesting depth 64. Both endpoints
+  reject unpaired Unicode surrogates in decoded keys and values, including
+  JSON escapes. Valid supplementary characters round-trip unchanged. Each incoming link
   buffers at most 128 messages or 1 MiB. Invalid frames are consumed and
   raise `SecurityError`. Handle that exception before calling application code.
 - Metadata, including [trace context](distributed-monitoring.md), survives

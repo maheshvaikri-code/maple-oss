@@ -21,7 +21,7 @@ was not visible anywhere.
 | 3 | PostgreSQL shared memory and versioned checkpoint transfers | General workflow graph integration, automatic reassignment and external effect coordination |
 | 4 | Explicit remote span links and restart-safe pass/fail aggregation | General streaming recovery and distributed evaluation scheduling |
 | 5 | Local regression, package installation and CI configuration | Hosted run, independent hosts and deferred full-rate soak on a frozen release candidate |
-| 6 · [Enterprise Hardening](plans/enterprise-hardening.md) | First local control checks in progress | Identity lifecycle, isolation, audit retention and independent recovery verification |
+| 6 · [Enterprise Hardening](plans/enterprise-hardening.md) | [State and recovery boundaries](state-durability.md), grant revocation and message validation | Identity lifecycle, isolation, audit retention and independent recovery verification |
 
 The capability matrix below concerns default framework behavior. Optional
 modules have narrower contracts. They do not upgrade the default Agent,
