@@ -130,11 +130,14 @@ def _validate_json(value: Any, depth: int = 0) -> None:
     if depth > 64:
         raise ValueError("Envelope too deep")
     if isinstance(value, dict):
-        for item in value.values():
+        for key, item in value.items():
+            key.encode("utf-8")
             _validate_json(item, depth + 1)
     elif isinstance(value, list):
         for item in value:
             _validate_json(item, depth + 1)
+    elif isinstance(value, str):
+        value.encode("utf-8")
     elif isinstance(value, float) and not math.isfinite(value):
         raise ValueError("Non-finite number")
 
@@ -145,7 +148,7 @@ def _checked(data: bytes, link: Link, policy: SeparationOfDutiesPolicy) -> Messa
         raise SecurityError("Secure envelope too large")
     try:
         obj = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
-        # Reject NaN, Infinity and float overflow, including in unguarded fields.
+        # Valid UTF-8 can still contain JSON escapes for unpaired surrogates.
         _validate_json(obj)
         if not isinstance(obj, dict) or not isinstance(obj.get("header"), dict):
             raise ValueError

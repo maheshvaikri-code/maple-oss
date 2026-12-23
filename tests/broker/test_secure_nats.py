@@ -16,6 +16,7 @@ from maple.security.separation import WORK_PACKAGE, SeparationOfDutiesPolicy
 EDGE = Link("alpha", "beta", "work")
 BACK = Link("beta", "alpha", "reply")
 LINKS = (EDGE, BACK)
+INVALID_FIELDS = ({"\ud800": "value"}, {"key": "\udfff"})
 
 
 def policy() -> SeparationOfDutiesPolicy:
@@ -73,6 +74,18 @@ async def test_offline_denials_before_publish(tmp_path: Path) -> None:
         await sender.receive(EDGE)
     with pytest.raises(RuntimeError):
         await sender.send(msg.with_link("work"))
+
+
+@pytest.mark.parametrize("field", INVALID_FIELDS)
+@pytest.mark.asyncio
+async def test_unpaired_surrogate_rejected_before_publish(
+    tmp_path: Path, field: dict[str, str]
+) -> None:
+    msg = Message(
+        "PING", sender="alpha", receiver="beta", metadata={"nested": [field]}
+    ).with_link("work")
+    with pytest.raises(SecurityError, match="Malformed secure envelope"):
+        await peer("alpha", tmp_path).send(msg)
 
 
 def test_one_way_acls_explicitly_deny_reverse(tmp_path: Path) -> None:
@@ -201,7 +214,10 @@ async def test_authenticated_round_trip_and_hostile_frames(
         "beta", tmp_path, secure_url
     ) as b:
         msg = Message(
-            "PING", sender="alpha", receiver="beta", metadata={"trace": "opaque"}
+            "PING",
+            sender="alpha",
+            receiver="beta",
+            metadata={"trace": "opaque", "nested": [{"🍁": "🚀"}]},
         ).with_link("work")
         await a.send(msg)
         assert (await b.receive(EDGE)).to_dict() == msg.to_dict()
@@ -253,6 +269,10 @@ async def test_authenticated_round_trip_and_hostile_frames(
             ]:
                 invalid = msg.to_dict()
                 invalid["header"][name] = value
+                frames.append(json.dumps(invalid).encode())
+            for field in INVALID_FIELDS:
+                invalid = msg.to_dict()
+                invalid["payload"] = {"nested": [field]}
                 frames.append(json.dumps(invalid).encode())
             for frame in frames:
                 await raw.publish(EDGE.subject, frame)
