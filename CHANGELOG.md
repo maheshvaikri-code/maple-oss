@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Harness preview
+
+- [Run and evaluate trusted tools](docs/harness.md) with explicit permissions,
+  approval checks, call and cost limits, and a cooperative deadline.
+- Use `maple harness test` offline. The optional `drill` command checks
+  worker loss after a ticket update. Use `inspect` to read an authorized
+  receipt without fetching its payload or result.
+
 ### Fixed — replication acknowledgement and broker recovery
 
 - An interrupted synchronous replication wait now reports COMMIT_UNCONFIRMED.

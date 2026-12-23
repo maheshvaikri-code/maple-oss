@@ -5,6 +5,10 @@ Python workers share a PostgreSQL authority. A client can go offline and
 return with its receipt. The synthetic ticket service uses SQLite so you
 can count external calls independently. See [verification and limits](qa/durable-runtime.md).
 
+For a self-contained recovery check, [MAPLE Harness](harness.md) can
+create a disposable cluster and run both ticket policies. It can also
+inspect a receipt on a separately configured authority.
+
 ## Try it locally
 
 Use Python 3.11+ and a **dedicated disposable** PostgreSQL 17 database.
