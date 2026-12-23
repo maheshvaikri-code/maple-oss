@@ -221,6 +221,25 @@ class TestTheSyncWrapperKeepsItsLoopRunning:
 
 
 class TestWhatTheTransportDoes:
+    def test_preconnect_messages_drain_in_order(self, nats_available, subject):
+        broker = make_broker(nats_available, "queue-test", max_queue_size=2)
+        received = []
+        try:
+            assert broker.subscribe(subject, received.append).is_ok()
+            messages = [
+                Message(message_type="PING", receiver=subject, payload={"n": i})
+                for i in range(2)
+            ]
+            for message in messages:
+                assert broker.send(message) == str(message.message_id)
+            assert broker.get_statistics()["delivered"] == 0
+            assert broker.connect().is_ok()
+            assert _wait_until(lambda: len(received) == 2, 5)
+            assert [m.to_dict() for m in received] == [m.to_dict() for m in messages]
+            assert broker.get_statistics()["delivered"] == 2
+        finally:
+            broker.disconnect()
+
     def test_a_message_crosses_the_broker(self, nats_available, subject):
         received = []
         consumer = make_broker(nats_available, "consumer")
