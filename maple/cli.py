@@ -69,9 +69,15 @@ def doctor_report() -> Dict[str, Any]:
 
 def main() -> int:
     """MAPLE CLI entry point."""
+    if sys.argv[1:2] == ["durable"]:
+        from .durable.cli import main as durable_main
+
+        return durable_main(sys.argv[2:])
+
     parser = argparse.ArgumentParser(
         prog="maple",
         description="MAPLE - Multi Agent Protocol Language Engine",
+        epilog="For distributed workflows run maple durable --help.",
     )
     parser.add_argument("--version", action="store_true", help="Show MAPLE version")
     parser.add_argument(

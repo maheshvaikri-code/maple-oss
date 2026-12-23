@@ -119,7 +119,7 @@ exclude = ["tests*", "demo_package*", "LAUNCH*"]
 version = {attr = "maple.__version__"}
 
 [tool.setuptools.package-data]
-maple = ["py.typed"]
+maple = ["py.typed", "durable/*.sql"]
 
 [tool.black]
 line-length = 88

@@ -3,9 +3,11 @@
 import os
 import re
 import ssl
+import stat
 import sys
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterator, Optional
 
 
@@ -79,6 +81,19 @@ class Database:
             or not 1 <= self.port <= 65535
         ):
             raise DurableError("INVALID_DATABASE_CONFIG")
+        if self.unix_sock:
+            sock = Path(self.unix_sock)
+            try:
+                directory = sock.parent.stat()
+                if (
+                    not sock.is_absolute()
+                    or directory.st_mode & 0o077
+                    or directory.st_uid != os.geteuid()
+                    or not stat.S_ISSOCK(sock.lstat().st_mode)
+                ):
+                    raise DurableError("UNSAFE_SOCKET")
+            except (OSError, AttributeError):
+                raise DurableError("UNSAFE_SOCKET") from None
         try:
             return dbapi.connect(
                 user=self.user,
@@ -103,27 +118,28 @@ class Database:
 
     @contextmanager
     def _transaction(self) -> Iterator[Any]:
-        with closing(self.connect()) as conn:
-            from pg8000 import dbapi
+        conn = self.connect()
+        from pg8000 import dbapi
 
-            try:
+        try:
+            with closing(conn):
                 with closing(conn.cursor()) as cur:
                     yield cur
                 conn.commit()
-            except (dbapi.Error, OSError) as exc:
-                # Closing a failed transaction rolls it back. Lost commit
-                # responses must be resolved with the same submission key.
-                detail = exc.args[0] if exc.args else None
-                code = "DATABASE_ERROR"
-                if isinstance(detail, dict):
-                    message = detail.get("M", "")
-                    if detail.get("C") == "42501":
-                        code = "FORBIDDEN"
-                    elif detail.get("C") == "P0001" and re.fullmatch(
-                        "[A-Z][A-Z0-9_]{1,63}", message
-                    ):
-                        code = message
-                raise DurableError(code) from None
+        except (dbapi.Error, OSError) as exc:
+            # Closing a failed transaction rolls it back. Lost commit
+            # responses must be resolved with the same submission key.
+            detail = exc.args[0] if exc.args else None
+            code = "DATABASE_ERROR"
+            if isinstance(detail, dict):
+                message = detail.get("M", "")
+                if detail.get("C") == "42501":
+                    code = "FORBIDDEN"
+                elif detail.get("C") == "P0001" and re.fullmatch(
+                    "[A-Z][A-Z0-9_]{1,63}", message
+                ):
+                    code = message
+            raise DurableError(code) from None
 
     def call(self, name: str, *args: Any) -> Any:
         """Invoke a versioned routine with bound text arguments."""
@@ -140,8 +156,16 @@ class Database:
 
         with self._transaction() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(182731109)")
+            cur.execute(
+                "SELECT 1 FROM pg_namespace WHERE nspname='maple_v1' "
+                "AND nspowner<>current_user::regrole"
+            )
+            if cur.fetchone():
+                raise DurableError("UNTRUSTED_SCHEMA")
             cur.execute(_BASE_SQL)
             cur.execute(REGISTRY_SQL)
+            for script in ("schema.sql", "stats.sql"):
+                cur.execute(Path(__file__).with_name(script).read_text(encoding="utf8"))
             cur.execute("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA maple_v1 FROM PUBLIC")
 
     def grant(
@@ -161,10 +185,35 @@ class Database:
             raise DurableError("INVALID_GRANT")
         with self._transaction() as cur:
             cur.execute(
-                "INSERT INTO maple_v1.grants VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                "SELECT 1 FROM pg_roles WHERE rolname=%s AND rolcanlogin", (principal,)
+            )
+            if not cur.fetchone():
+                raise DurableError("INVALID_GRANT")
+            cur.execute(
+                "INSERT INTO maple_v1.grants VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
                 (principal, workspace, role, capability),
             )
             cur.execute(f'GRANT USAGE ON SCHEMA maple_v1 TO "{principal}"')
             cur.execute(
                 f'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA maple_v1 TO "{principal}"'
             )
+
+    def define(self, workspace: str, workflow: str, version: str, steps: Any) -> None:
+        """Pin the approved plan. Changes require a new version."""
+        from .client import definition
+
+        plan = definition(workflow, version, steps)
+        with self._transaction() as cur:
+            cur.execute(
+                "INSERT INTO maple_v1.definitions VALUES(%s,%s,%s,%s::jsonb) "
+                "ON CONFLICT DO NOTHING",
+                (workspace, workflow, version, plan),
+            )
+            cur.execute(
+                "SELECT 1 FROM maple_v1.definitions WHERE workspace=%s "
+                "AND workflow=%s AND version=%s AND plan=%s::jsonb",
+                (workspace, workflow, version, plan),
+            )
+            if not cur.fetchone():
+                raise DurableError("VERSION_CONFLICT")

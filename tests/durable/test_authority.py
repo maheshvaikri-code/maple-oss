@@ -58,3 +58,80 @@ def test_login_cannot_escalate(durable_db):
             cur.execute("SELECT * FROM maple_v1.agents")
     with pytest.raises(DurableError, match="INVALID_OPERATION"):
         client.call("invalid; select session_user")
+
+
+@pytest.mark.durable
+def test_unprotected_unix_socket_is_refused(tmp_path, durable_db):
+    public = tmp_path / "shared"
+    public.mkdir()
+    public.chmod(0o777)
+    for sock in ("relative", str(public / "socket")):
+        with pytest.raises(DurableError, match="UNSAFE_SOCKET"):
+            replace(durable_db, unix_sock=sock).connect()
+
+
+@pytest.mark.durable
+def test_expiry_during_row_lock_is_checked_at_dispatch(durable_db):
+    from maple.durable.client import DurableClient
+    from maple.durable.registry import Registry
+
+    db = durable_db
+    ws = "w" + uuid4().hex
+    plan = [[{"name": "echo", "policy": "pure"}]]
+    db.grant(db.user, ws, "worker", "echo@1")
+    db.grant(db.user, ws, "submitter")
+    db.define(ws, "echo", "1", plan)
+    client = DurableClient(db, ws)
+    run = client.submit("key", "echo", "1", {}, plan)
+    token = Registry(db, ws).register("w", ["echo@1"], ttl=1)
+    with ThreadPoolExecutor(1) as pool:
+        with db._transaction() as cur:
+            cur.execute(
+                "SELECT 1 FROM maple_v1.agents WHERE workspace=%s FOR UPDATE", (ws,)
+            )
+            claim = pool.submit(
+                db.call, "claim_task", ws, "w", token, "echo@1", 10, '["echo"]'
+            )
+            cur.execute("SELECT pg_sleep(1.1)")
+        with pytest.raises(DurableError, match="STALE_AGENT"):
+            claim.result(timeout=5)
+    assert client.status(run["run_id"])["state"] == "queued"
+
+
+@pytest.mark.durable
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "[" + ",".join(["1e308"] * 250) + "]",
+        "[" * 34 + "1" + "]" * 34,
+        "9" * 4500,
+        "1e400",
+    ],
+)
+def test_authority_bounds_normalized_json(durable_db, raw):
+    db = durable_db
+    ws = "w" + uuid4().hex
+    db.grant(db.user, ws, "submitter")
+    db.define(ws, "echo", "1", [[{"name": "echo", "policy": "pure"}]])
+    with pytest.raises(DurableError, match="INVALID_JSON"):
+        db.call(
+            "submit_run",
+            ws,
+            "key",
+            "echo",
+            "1",
+            raw,
+            '[[{"name":"echo","policy":"pure"}]]',
+        )
+    with db._transaction() as cur:
+        cur.execute("SELECT count(*) FROM maple_v1.runs WHERE workspace=%s", (ws,))
+        assert cur.fetchone()[0] == 0
+
+
+@pytest.mark.durable
+def test_lost_socket_does_not_expose_driver_error(durable_db):
+    with pytest.raises(DurableError, match="DATABASE_ERROR"):
+        with durable_db._transaction() as cur:
+            cur.execute("SELECT 1")
+            cur._c._usock.shutdown(socket.SHUT_RDWR)
+            cur.execute("SELECT 1")
