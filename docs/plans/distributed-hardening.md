@@ -19,4 +19,6 @@ Independent opt-in namespaces. No shared writes or new dependencies.
   evaluation summaries. No external collector.
 - P5 integrated proof, independent reviews, tests, install and limitations.
   Roll back by stopping optional clients, preserving data and returning to
-  the prior wheel. Keep the full-rate soak deferred. Phase 6 remains open.
+  the prior wheel. Keep the full-rate soak deferred.
+- P6 [Enterprise Hardening](enterprise-hardening.md) verifies control
+  behavior across these modules.

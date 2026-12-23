@@ -1,7 +1,7 @@
 # Distributed development · December 23
 
-Class L. The requester approved starting phases 1–5 and explicitly left
-phase 6 open. Independent agents must exchange authorized work, recover
+Class L. The requester approved starting phases 1–5 and named
+phase 6 **Enterprise Hardening**. Independent agents must exchange authorized work, recover
 ownership and leave auditable evidence on self-hosted infrastructure.
 Keep existing contracts, default refusals and applications unchanged.
 
@@ -19,4 +19,4 @@ Keep existing contracts, default refusals and applications unchanged.
 
 Only synthetic local labs. No external releases, deletion, live topology
 changes, paid services or new dependencies. No automatic promotion based
-solely on an unreachable primary. No decision on phase 6.
+solely on an unreachable primary. See the [Phase 6 plan](../plans/enterprise-hardening.md).
