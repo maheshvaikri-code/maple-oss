@@ -112,8 +112,13 @@ def test_statistics_lost_worker(
     durable_db.define(ws, "ticket", "1", steps)
     rid = operator.submit("a", "ticket", "1", {}, steps)["run_id"]
     args = (ws, "w", token, "ticket@1", 30, '["post"]')
-    for _ in range(1 if policy == "opaque" else 3):
-        assert durable_db.call("claim_task", *args)
+    for attempt in range(1 if policy == "opaque" else 3):
+        claim = durable_db.call("claim_task", *args)
+        assert claim
+        if attempt:
+            assert claim["recovery_seconds"] >= 1
+        else:
+            assert claim["recovery_seconds"] is None
         assert operator.get_statistics()["expired_leases"] == 0
         with durable_db._transaction() as cur:
             cur.execute(

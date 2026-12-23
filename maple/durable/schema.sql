@@ -204,7 +204,7 @@ END $$;
 CREATE OR REPLACE FUNCTION maple_v1.claim_task(ws text,aid text,token text,
     cap text,ttl text,handlers text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,maple_v1,pg_temp AS $$
-DECLARE r runs; t tasks; tid text; prior jsonb;
+DECLARE r runs; t tasks; tid text; prior jsonb; recovery_seconds numeric;
 BEGIN
     IF coalesce(ttl,'') !~ '^[1-9][0-9]{0,2}$' OR ttl::int>300
         OR octet_length(handlers)>65536 THEN RAISE EXCEPTION 'INVALID_LEASE'; END IF;
@@ -245,6 +245,9 @@ BEGIN
         RETURN NULL;
     END IF;
     PERFORM require_worker(ws,aid,token,cap);
+    IF t.state='leased' THEN
+        recovery_seconds := greatest(0,extract(epoch FROM clock_timestamp()-t.lease_until));
+    END IF;
     UPDATE tasks SET state='leased', agent_id=aid, incarnation=token,
         generation=generation+1, started_at=coalesce(started_at,clock_timestamp()),
         lease_until=clock_timestamp()+make_interval(secs=>ttl::int)
@@ -254,7 +257,8 @@ BEGIN
     SELECT jsonb_object_agg(name,output) INTO prior FROM tasks
         WHERE run_id=r.run_id AND stage=t.stage-1;
     RETURN jsonb_build_object('task_id',tid,'generation',t.generation,'name',t.name,
-        'policy',t.policy,'effect_key',tid,'payload',r.payload,'prior',coalesce(prior,'{}'::jsonb));
+        'policy',t.policy,'effect_key',tid,'recovery_seconds',recovery_seconds,
+        'payload',r.payload,'prior',coalesce(prior,'{}'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION maple_v1.lock_task(ws text, aid text, token text,tid text,gen text)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 from threading import Event, Lock, Thread
 from time import monotonic
 from types import TracebackType
@@ -67,11 +68,7 @@ def _validate(value: object) -> None:
         raise ValueError
 
 
-def _invoke(
-    handler: _Handler, claim: dict[str, Any], deadline: float
-) -> tuple[str, str]:
-    if monotonic() >= deadline:
-        raise DurableError("STALE_LEASE")
+def _invoke(handler: _Handler, claim: dict[str, Any]) -> tuple[str, str]:
     try:
         result = handler(claim["payload"], claim["prior"], claim["effect_key"])
         _validate(result)
@@ -127,7 +124,33 @@ class DurableWorker:
         self._capability = f"{workflow}@{version}"
         self._lease = lease_seconds
         self._busy = Lock()
+        # Scrapes may run concurrently with a handler or heartbeat. This
+        # separate lock guards only fixed-size, local numeric observations.
+        self._stats_lock = Lock()
+        self._stats: dict[str, int | float] = {
+            "claim_polls_total": 0,
+            "claim_errors_total": 0,
+            "claims_total": 0,
+            "claim_latency_seconds": 0.0,
+            "claim_latency_seconds_total": 0.0,
+            "lease_losses_total": 0,
+            "stale_owner_refusals_total": 0,
+            "recovery_starts_total": 0,
+            "recovery_start_seconds": 0.0,
+            "recovery_start_seconds_total": 0.0,
+        }
         self._registration: _Heartbeat | None = None
+
+    def get_statistics(self) -> dict[str, int | float]:
+        """Return a thread-safe snapshot for MetricsRegistry.register.
+
+        Totals span this worker instance. Claim latency includes idle and
+        failed polls. Recovery timing adds the authority's expiry-to-reclaim
+        interval to local time from claim receipt to dispatch. The response
+        transit time is unknown. Latest latency gauges start at zero.
+        """
+        with self._stats_lock:
+            return self._stats.copy()
 
     def __enter__(self) -> DurableWorker:
         if self._registration is not None:
@@ -171,39 +194,105 @@ class DurableWorker:
         finally:
             self._busy.release()
 
+    def _task_call(self, operation: str, *args: object) -> Any:
+        try:
+            return self._registry.db.call(operation, *args)
+        except DurableError as exc:
+            if exc.code in ("STALE_LEASE", "STALE_AGENT", "STALE_TASK"):
+                with self._stats_lock:
+                    self._stats["stale_owner_refusals_total"] += 1
+                    # A lost finish reply is ambiguous. Only explicit stale
+                    # refusals prove loss of authority during completion.
+                    if operation == "finish_task":
+                        self._stats["lease_losses_total"] += 1
+            raise
+
     def _attempt(self) -> bool:
         if self._registration is None:
             raise DurableError("WORKER_INACTIVE")
         self._registration.check()
-        call = self._registry.db.call
         # Include both round trips in a conservative dispatch budget. A delayed
         # response can arrive after another worker has reclaimed the task.
-        deadline = monotonic() + self._lease
-        claim = call(
-            "claim_task",
-            *self._identity,
-            self._capability,
-            self._lease,
-            json.dumps(sorted(self._handlers)),
-        )
+        started = monotonic()
+        claim = None
+        failed = True
+        try:
+            claim = self._task_call(
+                "claim_task",
+                *self._identity,
+                self._capability,
+                self._lease,
+                json.dumps(sorted(self._handlers)),
+            )
+            failed = False
+        finally:
+            received = monotonic()
+            with self._stats_lock:
+                self._stats["claim_polls_total"] += 1
+                self._stats["claim_errors_total"] += int(failed)
+                self._stats["claims_total"] += int(claim is not None)
+                self._stats["claim_latency_seconds"] = received - started
+                self._stats["claim_latency_seconds_total"] += received - started
         if claim is None:
             return False
         fence = (*self._identity, claim["task_id"], claim["generation"])
         handler = self._handlers.get(claim["name"])
         if handler is None:
             raise DurableError("UNKNOWN_HANDLER")
-        if monotonic() >= deadline:
-            raise DurableError("STALE_LEASE")
-        call("renew_task", *fence, self._lease)
-        renewal = _Heartbeat(
-            self._lease, lambda: call("renew_task", *fence, self._lease)
-        )
+        deadline = started + self._lease
+
+        lost = False
+
+        def lose_lease() -> None:
+            # A failed heartbeat is visible even if the handler is blocked.
+            # Closing it raises the same error again on the owner thread.
+            nonlocal lost
+            with self._stats_lock:
+                if not lost:
+                    lost = True
+                    self._stats["lease_losses_total"] += 1
+
+        def renew() -> None:
+            try:
+                self._task_call("renew_task", *fence, self._lease)
+            except DurableError:
+                lose_lease()
+                raise
+
         try:
+            if monotonic() >= deadline:
+                raise DurableError("STALE_LEASE")
+            renew()
+            renewal = _Heartbeat(self._lease, renew)
+            try:
+                self._registration.check()
+                renewal.check()
+                self._dispatch_start(claim.get("recovery_seconds"), received, deadline)
+                outcome, output = _invoke(handler, claim)
+            finally:
+                renewal.close()
             self._registration.check()
-            renewal.check()
-            outcome, output = _invoke(handler, claim, deadline)
-        finally:
-            renewal.close()
-        self._registration.check()
-        call("finish_task", *fence, outcome, output)
+        except DurableError:
+            lose_lease()
+            raise
+        self._task_call("finish_task", *fence, outcome, output)
         return True
+
+    def _dispatch_start(
+        self, recovery: object, received: float, deadline: float
+    ) -> None:
+        with self._stats_lock:
+            now = monotonic()
+            if now >= deadline:
+                raise DurableError("STALE_LEASE")
+            # Older authorities omit the optional duration. Ordinary retries
+            # have a generation greater than one but no expired lease.
+            if (
+                isinstance(recovery, (int, float))
+                and not isinstance(recovery, bool)
+                and 0 <= recovery <= timedelta.max.total_seconds()
+            ):
+                elapsed = recovery + (now - received)
+                self._stats["recovery_starts_total"] += 1
+                self._stats["recovery_start_seconds"] = elapsed
+                self._stats["recovery_start_seconds_total"] += elapsed
