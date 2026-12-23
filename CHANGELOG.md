@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Added — recovery verification
+
+- The durable CI job now promotes an isolated PostgreSQL 17 standby after
+  primary shutdown and verifies recovery of completed, leased and queued
+  work. A second drill cuts one worker's database access during an external
+  action and checks stale writes and duplicate prevention after reconnect.
+
 ### Added — optional distributed workflow runtime
 
 - Discover live workers by workspace and workflow version. PostgreSQL verifies

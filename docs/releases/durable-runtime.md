@@ -45,3 +45,11 @@ Before any production recommendation, close the open tests listed in
 [QA](../qa/durable-runtime.md), define retention and restoration policy,
 complete the load and host-loss gates, run CI on the exact proposed release
 commit and obtain separate authorization to publish. No G6 public sign-off.
+
+## Recovery test update · 2026-12-23
+
+The follow-up to 3997834 adds source-only test tooling, CI enforcement and
+operator guidance. The wheel and Python runtime are unchanged. Use the
+[updated QA report](../qa/durable-runtime.md) for the tested recovery
+boundary. The drill scripts run from the full source checkout. There is
+no database migration or production routing change to roll back.

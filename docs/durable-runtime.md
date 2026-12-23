@@ -149,6 +149,22 @@ under its own login via Database.from_env().
    the prior code against its compatible database. Do not overwrite later
    accepted receipts. See the [cold restore drill](qa/durable-restore.md).
 
+## Database and worker loss
+
+Run the [standby promotion drill](qa/durable-replication.md) and
+[worker isolation drill](qa/durable-partition.md) in a checkout using an
+unprivileged account. Both create fresh private clusters and stop them on exit.
+
+During a primary outage, stop dispatch and keep submission keys. Have the
+database operator establish a single writable authority and fence the old
+writer before promotion. An unreachable endpoint alone cannot establish
+that the old writer has stopped. Confirm replication health, compare accepted
+receipts with the independent ledger, and verify uncertain provider outcomes.
+Keep dispatch stopped on any mismatch. Reconfigure each client and worker
+to the verified endpoint, check schema and grants, restore required
+replication protection and resume with a small workload. MAPLE does not
+elect a primary or automatically switch endpoints.
+
 This pilot targets synthetic workloads in one organization. Do not rely on
 it for host-loss failover or arbitrary code isolation. Operators must define
 retention, deletion, backup and identity rotation before admitting real data.

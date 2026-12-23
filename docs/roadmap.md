@@ -97,7 +97,7 @@ The legacy registry and local workflows keep their scope.
 discovery, authenticated database roles and distributed workflow state in
 that order. [Run the demo](durable-runtime.md) or [review the evidence](qa/durable-runtime.md).
 Open items include independent hosts and partitions, sustained load,
-database failover, retention and recovery policy, and comparison with
+automatic database failover, retention and recovery policy, and comparison with
 external engines. NATS security controls remain a separate backlog.
 
 ### 1.2 Metrics export

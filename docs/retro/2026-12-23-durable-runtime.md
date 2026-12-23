@@ -27,3 +27,12 @@ security job includes the optional driver. Continue to keep independent
 receipt and provider ledgers. The next milestone requires a second host,
 a controlled failure lab and sustained-load resources. Do not infer a
 production service objective from a short, local benchmark.
+
+## Recovery drill follow-up
+
+A stopped database and an isolated worker exercise different guarantees.
+Use separate scenarios in CI. Stop the old writer before manual promotion,
+verify the entire receipt set before starting a replacement, and probe
+the stale generation while its successor is still active. Retain the
+independent provider ledger to distinguish delivery attempts from effects.
+The one-host setup still shares a clock, power supply and storage domain.

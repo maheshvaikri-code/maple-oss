@@ -16,7 +16,7 @@ request path have no implicit durable admission. No hosted service was used.
 | A2 | [Lease drill](durable-failover.md) recovered two batches of 100 lost leases. The mixed-version test lost branch b after claim and recovered it without reissuing completed branch a. | Withheld renewal or forced expiry, one machine. |
 | A3 | Real worker exit before claim, after intent, after provider commit and after completion. [Independent demo](durable-independent.md) verified keyed and opaque outcomes. | Local SQLite provider. Keyed retry relies on provider enforcement. |
 | A4 | Stale and self approval denial, racing cancellation, expiry, revocation, authorized resolution and explicit next_action. [TLS drill](durable-tls.md) verified login separation and refusal paths. | TLS over loopback. Operator must verify evidence independently. |
-| A5 | [Cold restore](durable-restore.md) matched 2/2 receipts. CLI echo processed three submissions through a NATS stop and restart, drained on SIGTERM and withdrew. | Workers withheld during restore. No database replication test. |
+| A5 | [Cold restore](durable-restore.md) matched 2/2 receipts. CLI echo processed three submissions through a NATS stop and restart, drained on SIGTERM and withdrew. | Workers withheld during restore. Follow-up [synchronous standby](durable-replication.md) and [worker isolation](durable-partition.md) drills passed on one host. |
 | A6 | Clean wheel installed with and without the optional driver. Separate live transport regression. Ticket commands executed outside checkout on the installed wheel. | Python 3.12 on Darwin arm64. No independent novice timing. |
 
 ## Execution records
@@ -81,9 +81,30 @@ instance with the runtime at 456351a. Its 24-hour result is pending. It
 exercises one request per minute. A full-rate soak would create 2,160,000
 runs at 25/s. Use a dedicated capacity-tested environment for that workload.
 
-Remaining tests include physical network partitions, replicated database
-loss, mixed schema versions, retention and deletion recovery, fairness
+Remaining tests include physical network partitions, replica loss during
+commit, mixed schema versions, retention and deletion recovery, fairness
 under sustained contention, stale-refusal counters, and independent hosts.
 Temporal CLI was unavailable in the lab. No comparison run with Temporal,
 LangGraph or CrewAI and no competitive ranking. The next lab should replay
 the same ticket and failure points against a controlled comparator.
+
+## Recovery follow-up on 3997834 · 2026-12-23
+
+The [standby](durable-replication.md) and [worker isolation](durable-partition.md)
+checks are now mandatory steps of the durable workflow. Both ran locally
+under the locked CI dependencies. The hosted workflow has yet to run.
+The isolated suite used a separate fresh database and issued an asyncio
+fixture-scope deprecation warning.
+
+```text
+$ python -m pytest tests/durable tests/test_durable_workflow.py -o addopts= -q --tb=short -rs
+133 passed in 10.30s
+```
+
+Black, isort, Flake8 and mypy passed on the changed Python files after
+shortening one line and annotating the dispatch ledger. [G4](../reviews/durable-recovery.md)
+and [G5 security](durable-recovery-security.md) found no blockers for the
+local labs. [Independent QA](durable-recovery-independent.md) covers both
+drills. The primary and standby use separate data directories on one
+machine. Keep the separate 24-hour check open until its final audit event.
+The next failure scenario is losing synchronous replication during commit.
