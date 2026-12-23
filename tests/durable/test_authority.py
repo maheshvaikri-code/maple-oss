@@ -185,3 +185,20 @@ def test_legacy_replay_requires_schema_update(monkeypatch):
         )
     cur.execute.assert_called_once()
     conn.commit.assert_not_called()
+
+
+@pytest.mark.durable
+def test_replay_marker_must_be_on_current_submit_function(durable_db, monkeypatch):
+    from contextlib import nullcontext
+
+    # Reproduce the function metadata left by pre-fix SQL. Roll back the
+    # entire fixture so this does not modify the authority for other tests.
+    with pytest.raises(DurableError, match="^SCHEMA_UPGRADE_REQUIRED$"):
+        with durable_db._transaction() as cur:
+            cur.execute(
+                "ALTER FUNCTION maple_v1.submit_run(text,text,text,text,text,text) "
+                "RESET maple.replay_barrier"
+            )
+            cur.execute("SET LOCAL maple.replay_barrier='1'")
+            monkeypatch.setattr(Database, "_transaction", lambda self: nullcontext(cur))
+            durable_db.call("submit_run", "lab", "k", "echo", "1", "{}", "[]")

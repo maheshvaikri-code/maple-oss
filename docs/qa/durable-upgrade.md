@@ -32,15 +32,23 @@ with Unix sockets. Exit code 0.
 ```text
 MAPLE v2.3.0.dev0+g3997834
 old schema refused: SCHEMA_UPGRADE_REQUIRED
-stalled work detected 31.403002
-stalled work detected 32.413315
+stalled work detected 31.483964
+stalled work detected 32.496476
 old worker on upgraded authority completed, alert cleared
 upgraded authority verified both receipts
 rollback blocked: receipt mismatch, keep workers stopped
-authoritative results intact, both servers stopped
+old schema refused: SCHEMA_UPGRADE_REQUIRED
+in-place downgrade refused without changing receipts
+authoritative results intact, all servers stopped
 ```
 
 This verifies compatibility of a previous echo worker on a single writable
 database. Older clients do not recognize interrupted synchronous commit
 warnings. Upgrade every writer before enabling protected replicated traffic.
 The alert predicate was evaluated locally. No paging service was contacted.
+
+The drill also reinstalls the earlier SQL over a stopped copy of the
+upgraded authority after reopening it in isolation. The compatibility
+marker belongs to the installed submit function. Replacing that function
+removes the marker and current writers refuse submission. Pause writers
+during changes, including rollback. Legacy writers lack this check.

@@ -49,6 +49,17 @@ def _previous(executable: Path, db: Database, role: str, *args: str) -> Any:
     return json.loads(result.stdout)
 
 
+def _require_refusal(db: Database) -> None:
+    try:
+        _client(db).submit("old", "echo", "1", "old", _PLAN)
+    except DurableError as exc:
+        if exc.code != "SCHEMA_UPGRADE_REQUIRED":
+            raise
+        print("old schema refused:", exc.code)
+    else:
+        raise RuntimeError("client accepted a replay without migration")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous-cli", type=Path, required=True)
@@ -97,14 +108,7 @@ def main() -> None:
         ledger = {"old": original}
         rid = original["run_id"]
         before = _client(db).history(rid)
-        try:
-            _client(db).submit("old", "echo", "1", "old", _PLAN)
-        except DurableError as exc:
-            if exc.code != "SCHEMA_UPGRADE_REQUIRED":
-                raise
-            print("old schema refused:", exc.code)
-        else:
-            raise RuntimeError("client accepted a replay without migration")
+        _require_refusal(db)
         _reconcile(db, ledger)
     # No writes are admitted between this checkpoint and the upgrade.
     shutil.copytree(source, rollback)
@@ -154,12 +158,21 @@ def main() -> None:
             print("rollback blocked:", exc)
         else:
             raise RuntimeError("rollback lost a receipt undetected")
+    # A failed in-place rollback can leave newer objects behind. Test a
+    # disposable copy only, with all writers stopped.
+    downgraded = root / "downgraded"
+    shutil.copytree(source, downgraded)
+    with _server(downgraded) as old:
+        _previous(cli, old, "owner", "durable", "install")
+        _require_refusal(old)
+        _reconcile(old, ledger)
+        print("in-place downgrade refused without changing receipts")
     with _server(source) as db:
         _reconcile(db, ledger)
         for key, receipt in ledger.items():
             if _client(db).result(receipt["run_id"]) != {"echo": key}:
                 raise RuntimeError("result missing after restart")
-    print("authoritative results intact, both servers stopped")
+    print("authoritative results intact, all servers stopped")
 
 
 if __name__ == "__main__":
