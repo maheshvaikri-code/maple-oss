@@ -15,6 +15,8 @@
   events. [Upgrade the schema and every writer](docs/durable-runtime.md#upgrade-the-pilot-before-submitting).
 - NATS drains on reconnect, prevents concurrent publication of the same queue
   head and isolates invalid envelopes. Heartbeats retry transient failures.
+  Explicit shutdown stops reconnect attempts. Pending agent subscriptions
+  must be restored before queued messages drain on a fresh connection.
 
 ### Added — worker telemetry and recovery checks
 
@@ -22,7 +24,8 @@
   recovery start timing through MetricsRegistry. Added replication commit
   loss, populated upgrade and NATS restart drills. The local qualification
   suite now measures saturation, worker isolation and ticket recovery
-  alongside Temporal. See the [evidence](docs/qa/durable-qualification.md).
+  alongside Temporal. The reference load now fails on missed latency targets
+  and rejects retry-distorted start times. See the [evidence](docs/qa/durable-qualification.md).
 
 ### Added — recovery verification
 

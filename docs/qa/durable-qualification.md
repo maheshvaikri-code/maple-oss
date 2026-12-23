@@ -113,3 +113,31 @@ Use the [ledger audit](durable-load-audit.md) after shutdown.
 ```sh
 python -u -m benchmarks.durable_load --seconds 86400 --rate 25 --workers 8 --step-ms 50 --progress-seconds 60 --reserve-gib 40
 ```
+
+## Follow-up on 58ac086 · December 23
+
+[Review](../reviews/durable-followup.md) · [Independent tests](durable-followup-independent.md) · [Security review](durable-followup-security.md) · [Broker restart](nats-reconnect.md)
+
+Added five lifecycle cases for revoked capabilities, re-registration, lost
+provider acknowledgements and replacement workers. Eight broker scenarios
+cover cancellation, capacity and subscription restoration. The load harness
+now rejects retried tasks and unusable delays. The timed reference profile
+fails if p95 receipt or p99 ready-to-start misses its strict target, even
+when display rounding hides the difference. These changes leave the two
+earlier, running endurance workloads on their original code.
+
+An intermediate integrated run overlapped edits to the broker. It reported
+four failures. Both new reconnect assertions exercised the old behavior.
+Two source-inspection assertions read unrelated method bodies after line
+numbers moved. The following suite ran with the integrated code frozen.
+The same seven conditional skips as above apply. No test was disabled.
+
+```text
+$ python -m pytest tests -q -o addopts= -rs --tb=short
+2620 passed, 7 skipped, 5 subtests passed in 287.36s (0:04:47)
+$ python -m pytest tests/durable tests/test_durable_workflow.py -o addopts= -q --tb=short -rs
+Python 3.11.18  183 passed in 11.03s
+Python 3.12.16  183 passed in 9.70s
+$ python -m benchmarks.durable_load --seconds 120 --rate 25 --workers 8 --step-ms 50 --progress-seconds 60 --reserve-gib 40
+{"admission_seconds": 120.003, "calls": 3000, "ledger": "/tmp/maple-rate.cMEkQJ1E/load_0271918a833142af953b5cc0cc94c511qrwbv6kg/ledger.sqlite", "missed": 0, "mix": {"new": 3000}, "ready_to_start_ms": {"p50": 13.05, "p95": 40.447, "p99": 46.288}, "receipt_ms": {"p50": 4.012, "p95": 5.476, "p99": 7.853}, "runs_per_second": 24.956, "scheduled": 3000, "settings": {"count": 10000, "drain_seconds": 300, "progress_seconds": 60, "rate": 25, "reserve_gib": 40, "seconds": 120, "step_ms": 50, "workers": 8}, "submissions_per_second": 24.999, "succeeded": 3000, "total_seconds": 120.213, "workspace": "load_0271918a833142af953b5cc0cc94c511"}
+```
