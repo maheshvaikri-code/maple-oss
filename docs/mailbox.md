@@ -5,6 +5,27 @@ For AgentInbox, WorkBox and independent implementations. Use
 The profile is optional and has its own version. Existing MAPLE messages,
 broker behavior and API versions are unchanged.
 
+## Run the local kit
+
+The protocol-only archive contains the guide, fixtures and schemas.
+Use the conformance resources section to test a non-Python implementation.
+The steps below apply to the full Python kit.
+
+From the extracted kit directory in a fresh Python 3.12 virtual environment,
+verify the checksums, install the wheel and run the example. The script
+exits silently on success. It simulates both sides of a task and receipt
+in memory. No service or credentials are needed.
+
+```sh
+shasum -a 256 -c SHA256SUMS
+python -m pip install ./*.whl
+python quickstart.py
+```
+
+For the optional conformance run, install pytest in the test environment
+and run `python -m pytest -q test_conformance.py`. Other languages can
+consume the files in `spec/` directly.
+
 ## Start with an address
 
 ```python
@@ -37,6 +58,10 @@ types, spelling and the difference between missing and null. Use plain JSON
 for this profile. Generic MAPLE serialization supports tagged Python
 values and may reinterpret keys such as `__tuple__`.
 
+- Require exactly header, payload and metadata at the top level.
+  Only metadata permits unrelated application fields. Include those
+  fields in duplicate comparisons. The legacy adapter rejects additional
+  native metadata it cannot represent.
 - Require header.messageId, timestamp, sender, receiver, priority and
   messageType. Use canonical lowercase UUIDv4, UTC timestamps ending in
   Z, valid local AgentIDs and HIGH, MEDIUM or LOW priority. Use seconds or
@@ -62,6 +87,11 @@ values and may reinterpret keys such as `__tuple__`.
 | ACK | Confirms committed delivery of the referenced envelope only. Payload contains only status DELIVERED. |
 | ERROR | Targeted protocol or delivery failure. No business outcome is implied. |
 
+An ERROR payload requires exactly five fields. Use an `errorType` matching
+`[A-Z][A-Z0-9_]{0,63}`, a nonblank `message`, a `details` object, a boolean
+`recoverable` and a `severity` of HIGH, MEDIUM or LOW. Disclose only
+details the authenticated peer is authorized to receive.
+
 An empty-payload TASK_ACCEPTED is supported only with bilateral opt-in.
 Absent that message, acceptance is unknown. TASK_REJECTED, TASK_FAILED,
 TASK_CANCEL, TASK_STATUS, CONTEXT_REQUEST and CONTEXT_RESPONSE are reserved
@@ -78,7 +108,11 @@ objects, data as JSON, and references as an array of objects with nonblank
 uri strings. Additional reference descriptors count toward the limit.
 Use a maximum of 65,536 bytes for the complete compact UTF-8 packet,
 including names, punctuation, escaped characters and reference descriptors.
-The envelope and legacy transport limits apply separately.
+Measure after parsing with compact JSON, literal Unicode, no optional
+whitespace and no optional slash escaping. The reference encoder sorts
+keys and uses Python JSON number formatting. Avoid floats close to size
+limits when peers use different formatting. The envelope and legacy
+transport limits apply separately.
 
 Context is supplied information. A reference cannot grant access. No
 implicit retrieval or execution occurs. Keep private notes, work memory,
