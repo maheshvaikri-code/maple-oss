@@ -42,6 +42,7 @@ from typing import (
     Sequence,
     Set,
     Tuple,
+    TypeVar,
     Union,
     cast,
 )
@@ -53,6 +54,7 @@ if TYPE_CHECKING:
     from .tools import Tool
 
 Error = Dict[str, Any]
+_IndexValue = TypeVar("_IndexValue")
 _TOKEN_PATTERN = re.compile(r"\w+", re.UNICODE)
 _MAX_RERANK_CANDIDATES = 100
 _MAX_CONNECTOR_BATCH_SIZE = 100
@@ -2903,8 +2905,8 @@ class FileLexicalRetriever:
     def _run(
         self,
         operation: str,
-        callback: Callable[[], Result[Any, Error]],
-    ) -> Result[Any, Error]:
+        callback: Callable[[], Result[_IndexValue, Error]],
+    ) -> Result[_IndexValue, Error]:
         try:
             return self._lease.run(
                 "index",
@@ -3628,8 +3630,8 @@ class FileVectorRetriever:
     def _run(
         self,
         operation: str,
-        callback: Callable[[], Result[Any, Error]],
-    ) -> Result[Any, Error]:
+        callback: Callable[[], Result[_IndexValue, Error]],
+    ) -> Result[_IndexValue, Error]:
         try:
             return self._lease.run(
                 "index",
