@@ -13,8 +13,9 @@ was not visible anywhere.
 
 [Persistent pools](agent-pools.md) now run locally across independent
 processes with one authority. The [site plan](plans/pool-site.md) separates
-cross-host dispatch from fenced promotion. Both remote exercises remain
-pending. See the [Mac qualification](qa/agent-pools.md).
+cross-host dispatch from fenced promotion. The [Mac and KVM pool trial](qa/pool-trial.md) verified a persistent
+Linux worker and replacement. Concurrent pools on two Linux hosts and
+independent database promotion remain pending. See the [Mac qualification](qa/agent-pools.md).
 
 [Mac and KVM results](qa/two-host.md) · [Enterprise coverage](qa/enterprise-coverage.md)
 · [Work log](qa/two-host-history.md). A real Linux worker completed queued
