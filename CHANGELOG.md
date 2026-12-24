@@ -10,6 +10,11 @@
 
 ### Enterprise Hardening
 
+- [Check a two-host workflow and message](docs/two-host.md) with distinct
+  logins, reply verification and duplicate suppression. Site preflight
+  accepts matching PostgreSQL 18 tools alongside 17. The three-host
+  recovery gate still requires distinct machines.
+
 - [Rehearse three-host recovery](docs/site-qualification.md) with an offline
   build and host check, separate workflow processes and verified audit
   archives. The Harness now checks temporary storage and socket path

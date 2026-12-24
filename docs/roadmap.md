@@ -11,6 +11,13 @@ was not visible anywhere.
 
 ## December 23 distributed development update
 
+[Mac and KVM results](qa/two-host.md) · [Enterprise coverage](qa/enterprise-coverage.md)
+· [Work log](qa/two-host-history.md). A real Linux worker completed queued
+work and replied after an isolated database restart. Independent primary
+and standby failure domains, external fencing and the deferred full-rate
+soak remain open. The next site exercise requires a separately approved
+Linux host, compatible toolchains and isolated capacity.
+
 [Three-host qualification kit](site-qualification.md) ·
 [Local results](qa/site-qualification.md). A synthetic admission survived
 a local promotion and completed under a different process. The next trial
