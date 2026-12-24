@@ -182,3 +182,22 @@ def test_lost_registration_ends_session(
         assert agent.send(Message("PING", receiver="beta").with_link("work")).is_err()
     finally:
         agent.stop()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count,kind", [(128, "PING"), (0, "PING\nOTHER")])
+async def test_unsafe_admission_refused(broker: Any, count: int, kind: str) -> None:
+    agent = Agent(config(), broker=broker)
+    for _ in range(count):
+        agent._handle_message(Message("PING", receiver="alpha"))
+    link = Link("beta", "alpha", "reply")
+
+    async def receive(_: Link) -> Message:
+        broker._closed.set()
+        return Message(kind, sender="beta", receiver="alpha").with_link("reply")
+
+    broker._channel.receive = receive
+    broker._live = AsyncMock(return_value=True)
+    await broker._receive(link, agent._handle_message)
+    assert broker.get_statistics() == {"delivered": 0, "refused": 1}
+    assert agent.message_queue.qsize() == agent.messages_received == count

@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from ..agent.config import Config
 
 _T = TypeVar("_T")
+_INBOX_LIMIT = 128
 _RENEW_SECONDS = 10
 _DB_SECONDS = 12
 _CALL_SECONDS = 25  # Database check plus NATS connect/publish and flush.
@@ -76,11 +77,12 @@ class SecureAgentBroker:
         ):
             raise SecurityError("Conflicting secure Agent configuration")
 
-    def _bind(self, config: Config) -> None:
+    def _bind(self, config: Config, pending: Callable[[], int]) -> None:
         self._validate(config)
         if self._config is not None:
             raise SecurityError("Secure broker already bound")
         self._config = config
+        self._pending = pending
 
     def get_registry(self) -> AgentRegistry:
         """Keep Agent bookkeeping out of process-wide discovery."""
@@ -178,7 +180,14 @@ class SecureAgentBroker:
                 allowed = await self._live(link.sender)
             except (DurableError, asyncio.TimeoutError):
                 allowed = False
-            if allowed:
+            # One loop owns admission. No await between this check and the
+            # handler. Leave room for filtered readers returning their items
+            # without blocking the loop on a bounded Queue.put().
+            if (
+                allowed
+                and message.message_type.isprintable()
+                and self._pending() < _INBOX_LIMIT
+            ):
                 handler(message)
                 self._delivered += 1
             else:
@@ -226,7 +235,12 @@ class SecureAgentBroker:
 
     async def _send(self, message: Message) -> str:
         peer = message.receiver
-        if not peer or not self._allowed(peer) or not await self._live(peer):
+        if (
+            not peer
+            or not message.message_type.isprintable()
+            or not self._allowed(peer)
+            or not await self._live(peer)
+        ):
             raise SecurityError("Secure route unavailable")
         await self._channel.send(message)
         return str(message.message_id)

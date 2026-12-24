@@ -80,18 +80,19 @@ class Agent:
         self.registry: Optional[Any] = None
         self._crypto_manager: Optional[Any] = None
 
+        self.message_queue: queue.Queue[Message] = queue.Queue()
+
         # Auto-detect broker type from broker_url
         if broker:
             from ..broker._secure_agent import SecureAgentBroker
 
             if isinstance(broker, SecureAgentBroker):
-                broker._bind(config)
+                broker._bind(config, self.message_queue.qsize)
             self.broker = broker
         else:
             self.broker = self._create_broker(config)
 
         self.running = False
-        self.message_queue: queue.Queue[Message] = queue.Queue()
         self.handler_thread: Optional[threading.Thread] = None
         self._handling = False
         #: Receivers currently waiting on message_queue. The handler loop
