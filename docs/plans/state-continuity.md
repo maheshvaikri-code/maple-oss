@@ -46,7 +46,12 @@ prerequisites are satisfied. The full-rate soak remains deferred.
 | Security operations | Exercise denied writes, privileged rule changes and missing audit events against an independently administered destination | Alert on sequence gaps and quarantine incomplete evidence |
 | Data owner | Apply archive policy to transcript versions, facts, ownership events, rule versions, requests, replies and their backup copies | Preserve held records and block deletion until restore and reconciliation succeed |
 
-The next implementation priority is a read-only comparison of authority
-records with an independent receipt and grant inventory. Keep recovery
-paused on any unexplained mismatch. A cold restore from a cleanly stopped
-source does not exercise divergence. See the [risk register](../risk/register.md).
+The [read-only comparison](../restore-evidence.md) now detects differences
+between a cold copy and a separately retained, pinned source snapshot.
+See the [drill](../qa/restore-evidence.md) and [risk register](../risk/register.md).
+A snapshot cannot identify a receipt that the source never recorded.
+
+Next, reconcile independently collected acknowledgements and identity
+records. Test a missing receipt, a policy change after the reference and
+a stale writer on an isolated second host. Require explicit operator
+review of every discrepancy before enabling dispatch.

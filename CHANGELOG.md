@@ -10,6 +10,11 @@
 
 ### Enterprise Hardening
 
+- [Compare a restored workspace](docs/restore-evidence.md) against an
+  independently pinned reference before restarting workers. The optional
+  command reports changed categories across nine PostgreSQL ledgers,
+  including changed grants and replies with unchanged row counts.
+
 - [Resume a conversation, retrieve a reply and recover a checkpoint](docs/state-continuity.md)
   across process restarts. Optional PostgreSQL modules add shared context,
   durable request keys and operator-configured successor rules. Existing

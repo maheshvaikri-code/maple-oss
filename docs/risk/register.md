@@ -14,4 +14,4 @@ are engineering proposals. No accepted risks or exceptions.
 | E6 | Recycled login names inherit a previous identity's retained messages or rules | High | Never reuse names and verify the identity inventory after restoration | Identity owner |
 | E7 | Snapshot history and unanswered mail grow beyond storage or processing capacity | High | Limit enrollment, monitor capacity and design quotas, holds and expiry before production | Data owner |
 | E8 | A shared grant-table lock delays workspace permission changes | High | Measure lock waits, restrict direct SQL access and configure server-side transaction limits | Database operator |
-| E9 | A restored backup predates revocation, a reply or a side effect | High | Keep an independent ledger and reconcile before granting access or dispatching work | Recovery lead |
+| E9 | A restored backup predates revocation, a reply or a side effect | High | Compare the [pinned reference](../restore-evidence.md) and reconcile independent receipts and identity policy before access or dispatch | Recovery lead |

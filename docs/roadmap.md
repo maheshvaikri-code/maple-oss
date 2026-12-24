@@ -11,6 +11,11 @@ was not visible anywhere.
 
 ## December 23 distributed development update
 
+The [recovery kit](releases/restore-evidence.md) adds read-only workspace
+comparison. The [local drill](qa/restore-evidence.md) checks revocation,
+reassignment and a missing reply. Independent receipt reconciliation,
+identity rotation and cross-host recovery remain open.
+
 [Local kit and integration steps](distributed-hardening.md) ·
 [Qualification](qa/distributed-hardening.md)
 
