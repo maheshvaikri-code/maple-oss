@@ -61,7 +61,7 @@ stderr to the reference. Store only a successful capture.
 set -eu
 umask 077
 set -C
-python -m maple.durable.evidence capture review > review.json
+python -m maple.durable.evidence capture -- review > review.json
 shasum -a 256 review.json
 ```
 
@@ -70,8 +70,13 @@ In a separate shell configured for the restored database, obtain
 reference bytes, including the final newline.
 
 ```sh
-python -m maple.durable.evidence compare review review.json --sha256 "$EXPECTED_SHA256"
+python -m maple.durable.evidence compare --sha256 "$EXPECTED_SHA256" -- review review.json
 ```
+
+Keep the `--` separator before positional values, especially names beginning
+with a hyphen. Standalone help exits successfully without a check. For
+automated comparisons require both exit 0 and the parsed JSON result
+`{"matched": true, "changed": []}`.
 
 | Exit | Meaning | Operator response |
 | --- | --- | --- |

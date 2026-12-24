@@ -87,7 +87,13 @@ class _Parser(argparse.ArgumentParser):
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Exit 0 for capture or equality, 1 for differences, 2 for errors."""
+    # A help action exits successfully even when mixed with invalid arguments.
+    # Enable it only for standalone help so checks cannot silently be skipped.
+    argv = list(sys.argv[1:] if argv is None else argv)
+    help_only = argv[-1:] in (["-h"], ["--help"])
+    sub_help = len(argv) == 2 and help_only
     parser = _Parser(
+        add_help=len(argv) == 1 and help_only,
         prog="python -m maple.durable.evidence",
         description="Compare snapshots. A match alone cannot authorize recovery.",
         epilog="Example: capture demo > demo.json",
@@ -96,12 +102,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     export = commands.add_parser(
         "capture",
+        add_help=sub_help,
         help="Write a manifest to stdout",
         epilog="Example: capture demo > demo.json",
     )
     export.add_argument("workspace")
     check = commands.add_parser(
         "compare",
+        add_help=sub_help,
         help="List differing categories",
         allow_abbrev=False,
         epilog="Example: compare demo demo.json --sha256 HEX",

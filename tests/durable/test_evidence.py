@@ -154,3 +154,28 @@ def test_command(
     snapshot.assert_not_called()
     out, err = capsysbinary.readouterr()
     assert not out and err and b"private" not in err.lower()
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h", "-hh"])
+def test_help_cannot_bypass_comparison(flag: str, snapshot: Mock) -> None:
+    assert evidence.main(["compare", flag, "missing", "--sha256", "bad"]) == 2
+    assert evidence.main(["compare", "lab", flag, "--sha256", "bad"]) == 2
+    assert evidence.main(["capture", "lab", flag]) == 2
+    snapshot.assert_not_called()
+
+
+def test_literal_help_names(
+    snapshot: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsysbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MAPLE_PG_USER", "operator")
+    monkeypatch.setenv("MAPLE_PG_DATABASE", "lab")
+    assert evidence.main(["capture", "--", "--help"]) == 0
+    data = capsysbinary.readouterr().out
+    Path("-h").write_bytes(data)
+    assert evidence.main(["compare", "--sha256", pin(data), "--", "--help", "-h"]) == 0
+    assert json.loads(capsysbinary.readouterr().out) == {"matched": True, "changed": []}
+    assert snapshot.call_count == 2
