@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from importlib.metadata import PackageNotFoundError, version
+from itertools import product
 from pathlib import Path
 from uuid import UUID
 
@@ -22,6 +23,11 @@ Roles are observer (Mac), primary and standby (Linux). See docs/site-preflight.m
 _SYSTEMS = {"observer": "Darwin", "primary": "Linux", "standby": "Linux"}
 _ARCHES = {"Darwin": ("arm64", "x86_64"), "Linux": ("aarch64", "x86_64")}
 _MAX_AGE = 900
+_POSTGRES_MAJORS = ("17", "18")
+_POSTGRES_PATHS = (
+    "/usr/lib/postgresql/{major}/bin",
+    "/usr/pgsql-{major}/bin",
+)
 
 
 def _require(condition: bool) -> None:
@@ -59,7 +65,8 @@ def _probe(*args: str) -> str:
 
 
 def _postgres() -> str:
-    for directory in ("/usr/lib/postgresql/17/bin", "/usr/pgsql-17/bin"):
+    for major, pattern in product(_POSTGRES_MAJORS, _POSTGRES_PATHS):
+        directory = pattern.format(major=major)
         versions = set()
         for name in ("postgres", "pg_ctl", "pg_basebackup", "psql"):
             try:
@@ -67,7 +74,7 @@ def _postgres() -> str:
             except FileNotFoundError:
                 break
             match = re.fullmatch(
-                rf"{name} \(PostgreSQL\) (17\.[0-9]+)(?: \([^\n]*\))?", output
+                rf"{name} \(PostgreSQL\) ({major}\.[0-9]+)(?: \([^\n]*\))?", output
             )
             if not match:
                 raise ValueError("wrong tool version")
@@ -144,7 +151,8 @@ def _validate(reports: list[object], pins: dict[str, str]) -> None:
         stamp = report["collected"]
         _require(type(stamp) is int and 0 <= now - stamp <= _MAX_AGE)
         if system == "Linux":
-            _require(bool(re.fullmatch(r"17\.[0-9]+", report["postgres"])))
+            major, _, minor = report["postgres"].partition(".")
+            _require(major in _POSTGRES_MAJORS and bool(re.fullmatch("[0-9]+", minor)))
             servers.add((report["arch"], report["postgres"]))
         else:
             _require(report["postgres"] == "")

@@ -54,9 +54,13 @@ collect all three reports with a new ID.
 - Exactly one of each `role` is required. The observer uses `system` Darwin
   with `arch` arm64 or x86_64 and empty `postgres`. Primary and standby use
   Linux with matching x86_64 or aarch64 architecture and matching PostgreSQL
-  17 minor versions. All hosts require `python` 3.11 or later in the 3.x series.
+  versions (17.x or 18.x, including the same minor version).
+  All hosts require `python` 3.11 or later in the 3.x series.
 - Linux probes `postgres`, `pg_ctl`, `pg_basebackup` and `psql` with
-  `--version` in `/usr/lib/postgresql/17/bin` or `/usr/pgsql-17/bin`.
+  `--version`. For each major (17 first, then 18), it searches
+  `/usr/lib/postgresql/<major>/bin` followed by `/usr/pgsql-<major>/bin`.
+  Missing tools advance the search to the next directory. All four tools
+  must share one directory and version matching the directory major.
   Each probe has a five-second timeout.
 - `host` is a distinct SHA-256 fingerprint of the exercise ID followed by
   the normalized Linux machine ID or Mac IOPlatformUUID. Keep reports private.

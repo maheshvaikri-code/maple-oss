@@ -70,6 +70,50 @@ def trio(
     return ["check", *kit, *reports]
 
 
+@pytest.mark.parametrize(
+    "directory", ["/usr/lib/postgresql/18/bin", "/usr/pgsql-18/bin"]
+)
+@pytest.mark.parametrize("psql", ["18.4", "18.5", "17.4"])
+def test_postgres_18_tools(
+    directory: str, psql: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def probe(path: str, flag: str) -> str:
+        assert flag == "--version"
+        if str(Path(path).parent) != directory:
+            raise FileNotFoundError
+        name = Path(path).name
+        version = psql if name == "psql" else "18.4"
+        return f"{name} (PostgreSQL) {version}"
+
+    monkeypatch.setattr(site, "_probe", probe)
+    if psql == "18.4":
+        assert site._postgres() == "18.4"
+    else:
+        with pytest.raises(ValueError):
+            site._postgres()
+
+
+def test_prefer_existing_17(monkeypatch: pytest.MonkeyPatch) -> None:
+    def probe(path: str, flag: str) -> str:
+        major = "17" if "17" in path else "18"
+        return f"{Path(path).name} (PostgreSQL) {major}.4"
+
+    monkeypatch.setattr(site, "_probe", probe)
+    assert site._postgres() == "17.4"
+
+
+def test_matching_postgres_18_reports(trio: list[str]) -> None:
+    for filename in trio[-2:]:
+        path = Path(filename)
+        report = json.loads(path.read_text())
+        report["postgres"] = "18.4"
+        path.write_text(json.dumps(report))
+    assert site.main(trio) == 0
+    report["postgres"] = "18.5"
+    path.write_text(json.dumps(report))
+    assert site.main(trio) == 1
+
+
 def test_check(trio: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     assert site.main(trio) == 0
     assert site.main(trio[:-1]) != 0
@@ -90,6 +134,7 @@ def test_check(trio: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
         ("python", "3.10"),
         ("postgres", "16.2"),
         ("postgres", "17.5"),
+        ("postgres", "18.4"),
         ("version", "2.1.0"),
         ("sha256", "b" * 64),
         ("exercise", "b" * 32),
