@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Opt-in durable execution. Importing this package never connects or migrates."""
 
 from .client import DurableClient

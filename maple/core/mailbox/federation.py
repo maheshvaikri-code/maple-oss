@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Pure inbound mailbox decisions. The host authenticates and commits."""
 
 from dataclasses import dataclass

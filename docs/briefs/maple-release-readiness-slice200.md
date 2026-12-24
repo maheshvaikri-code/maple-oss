@@ -23,7 +23,7 @@ modules without the exact author notice it requires.
 ## Decision
 
 Human approval on 2026-08-29 selected Option 1: normalize source to the
-existing workflow. The existing AGPL notice was reformatted to fit the
+existing workflow. The then-current license notice was reformatted to fit the
 configured 88-column limit; the license itself was not changed.
 
 ## Evidence

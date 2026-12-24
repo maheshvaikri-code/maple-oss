@@ -1,20 +1,6 @@
-"""
-Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
-
-This file is part of MAPLE - Multi Agent Protocol Language Engine. 
-
-MAPLE - Multi Agent Protocol Language Engine is free software: you can redistribute it and/or 
-modify it under the terms of the GNU Affero General Public License as published by the Free Software 
-Foundation, either version 3 of the License, or (at your option) any later version. 
-MAPLE - Multi Agent Protocol Language Engine is distributed in the hope that it will be useful, 
-but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A 
-PARTICULAR PURPOSE. See the GNU Affero General Public License for more details. You should have 
-received a copy of the GNU Affero General Public License along with MAPLE - Multi Agent Protocol 
-Language Engine. If not, see <https://www.gnu.org/licenses/>.
-"""
-
-
 #!/usr/bin/env python3
+# Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """
 MAPLE Quick Demo Setup
 Creator: Mahesh Vaikri
@@ -204,7 +190,7 @@ def demo_comparison():
         ("Type Safety", "[PASS] Rich", "[WARN] Basic", "[FAIL] Poor", "[WARN] Basic"),
         ("Performance", "[PASS] Superior", "[WARN] Good", "[FAIL] Slow", "[WARN] Variable"),
         ("Production Ready", "[PASS] 100%", "[PASS] Yes", "[WARN] Limited", "[FAIL] Varies"),
-        ("Open Source", "[PASS] AGPL 3.0", "[FAIL] Closed", "[PASS] Open", "[WARN] Mixed")
+        ("Open Source", "[PASS] Open", "[FAIL] Closed", "[PASS] Open", "[WARN] Mixed")
     ]
     
     for row in comparison_data:
@@ -215,7 +201,7 @@ def demo_comparison():
     print("   [SECURE] ONLY protocol with agent-level security")
     print("   [FAST] Fastest message processing (proven)")
     print("   🏗️  Production-ready architecture")
-    print("   🌐 Open source with AGPL 3.0 license")
+    print("   🌐 Open source")
 
 def main():
     """Run the quick demo."""

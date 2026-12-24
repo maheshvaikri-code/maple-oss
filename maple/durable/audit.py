@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Seal and check independent administrative evidence. See docs/audit.md."""
 
 from __future__ import annotations

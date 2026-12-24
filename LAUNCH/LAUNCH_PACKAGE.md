@@ -168,7 +168,7 @@ MAPLE introduces concepts that don't exist anywhere else:
 - ✅ **100% test coverage** - 32/32 tests passing
 - ✅ **Enterprise architecture** - Scales to 10,000+ agents
 - ✅ **Real-world validation** - Tested in healthcare, manufacturing, autonomous systems
-- ✅ **Open source** - AGPL 3.0 license
+- ✅ **Open source** - Apache 2.0 license
 
 ## Get Started Right Now
 
@@ -203,7 +203,7 @@ I didn't just build a protocol. I built the foundation for the next generation o
 
 **Creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)**
 
-*Connect with me for collaboration opportunities, enterprise licensing, or if you want to build the future together.*
+*Connect with me for collaboration opportunities, enterprise support, or if you want to build the future together.*
 
 ---
 

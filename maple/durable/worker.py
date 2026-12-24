@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Synchronous, single-flight execution of local durable workflow handlers."""
 
 from __future__ import annotations

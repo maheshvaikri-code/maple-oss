@@ -14,7 +14,7 @@
     "visual-workflows",
     "automation"
   ],
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/maheshvaikri-code/maple-oss",
   "author": {
     "name": "Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)",
@@ -70,6 +70,7 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
+    "NOTICE",
     "launch.js",
     "launch-production.js"
   ],

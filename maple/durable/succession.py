@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Owner-configured recovery of coordination checkpoints after grant removal."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Read-only workspace evidence for a trusted operator with full table access."""
 
 from __future__ import annotations

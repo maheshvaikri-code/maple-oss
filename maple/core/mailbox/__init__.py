@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Optional MAPLE mailbox profile. The host owns authentication and commits."""
 
 from .federation import DeliveryDecision, PeerBinding, plan_delivery

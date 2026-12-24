@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Strict mailbox syntax. Hosts authenticate, authorize and persist separately."""
 
 import re

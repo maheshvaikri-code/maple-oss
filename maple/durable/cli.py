@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """JSON command line for durable workflows and the synthetic echo worker."""
 
 from __future__ import annotations

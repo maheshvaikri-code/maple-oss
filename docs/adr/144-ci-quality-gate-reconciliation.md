@@ -16,7 +16,7 @@ notices. These were repository-wide policy mismatches, not runtime defects.
 
 Human approval on 2026-08-29 selected source normalization. The existing strict
 Flake8 and author-header workflow remains unchanged. All `maple/**/*.py`
-modules were normalized to the existing AGPL notice, all overlong source lines
+modules were normalized to the then-current license notice, all overlong source lines
 were wrapped, and Protocol stub ellipses were expanded to multiline bodies.
 The license was not changed and no lint rule was suppressed.
 

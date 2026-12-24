@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Independent client and access checks for externally fenced recovery (ADR-178)."""
 
 from __future__ import annotations

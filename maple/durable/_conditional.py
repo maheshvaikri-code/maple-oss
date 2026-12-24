@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Private two-stage workflow with a committed choice and one keyed effect."""
 
 from __future__ import annotations

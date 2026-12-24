@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Synthetic ticket recovery in a private, retained PostgreSQL 17 lab."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Opt-in, long-running pools of trusted durable handlers."""
 
 from __future__ import annotations

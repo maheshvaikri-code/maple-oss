@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Receipts and operator decisions for versioned workflows."""
 
 from __future__ import annotations

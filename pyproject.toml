@@ -26,6 +26,7 @@ keywords = [
     "security"
 ]
 classifiers = [
+    "License :: OSI Approved :: Apache Software License",
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",

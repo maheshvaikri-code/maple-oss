@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Single-use synchronous Agent bridge for the isolated ADR-185 trust domain."""
 
 from __future__ import annotations

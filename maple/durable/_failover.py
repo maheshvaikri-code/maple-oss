@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Single-use promotion for a trusted, quiesced pair under external control."""
 
 from __future__ import annotations

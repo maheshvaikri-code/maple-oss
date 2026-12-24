@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Private static Workflow topology adapter for the durable stage protocol."""
 
 from __future__ import annotations

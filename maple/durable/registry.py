@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Workspace-scoped worker discovery with server-issued incarnations.
 
 With a worker grant for echo@1 and a configured database::

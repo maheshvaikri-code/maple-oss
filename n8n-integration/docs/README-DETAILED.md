@@ -103,7 +103,3 @@ README](../../README.md), [API reference](../../docs/api-reference.md), and
 - [Core best practices](../../docs/best-practices.md)
 - [External-phase plan](../../docs/plans/maple-publication-website-cloud-registry.md)
 - [2.0.0 release checklist](../../docs/releases/v2.0.0.md)
-
-## License
-
-The integration is covered by [AGPL-3.0-only](../../LICENSE).

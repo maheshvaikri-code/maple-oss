@@ -1,7 +1,7 @@
 ---
 integration: maple
 upstream: https://github.com/maheshvaikri-code/maple-oss
-license: AGPL-3.0 (see the license verdict below — opt-in, never linked)
+license: See the pinned distribution
 pinned_version: 1.1.1
 discipline: multi-agent-runtime
 verified: 2026-07-13
@@ -96,15 +96,12 @@ never at another agent.
 These change MAPLE, not this repo — they are a work order for the
 `maple-oss` repository, executed under its own doctrine when taken up.
 
-## License verdict (dependency-policy §4: AGPL = explicit human decision)
+## Distribution boundary
 
-MAPLE is AGPL-3.0 and first-party (same author as this doctrine).
-Disposition, recorded 2026-07-13: **never vendored, never imported by
-doctrineos** — the wheel, MCP server, and tools stay stdlib-only; this
-integration is a document and a protocol contract. Consumer repos that
-opt into the MAPLE runtime take the AGPL obligation knowingly (flag it
-in their brief: `Workforce runtime: maple`). For the owner's own repos
-the copyleft cost is nil.
+Use the license shipped with the pinned version. A newer repository
+license does not change an older artifact. MAPLE remains opt-in and is
+never vendored or imported by doctrineos. The wheel, MCP server and tools
+stay stdlib-only. Record adoption in the consumer brief.
 
 ## Boundaries
 

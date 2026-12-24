@@ -1,23 +1,6 @@
-"""
-Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy
-(Mahesh Vaikri)
-
-This file is part of MAPLE - Multi Agent Protocol Language Engine.
-
-MAPLE - Multi Agent Protocol Language Engine is free software: you can
-redistribute it and/or modify it under the terms of the GNU Affero General
-Public License as published by the Free Software Foundation, either version 3
-of the License, or (at your option) any later version.
-MAPLE - Multi Agent Protocol Language Engine is distributed in the hope that
-it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
-of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero
-General Public License for more details. You should have received a copy of
-the GNU Affero General Public License along with MAPLE - Multi Agent Protocol
-Language Engine. If not, see <https://www.gnu.org/licenses/>.
-"""
-
-
 #!/usr/bin/env python3
+# Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """
 MAPLE Demo Package - Complete Experience
 Creator: Mahesh Vaikri
@@ -520,12 +503,12 @@ def show_completion_summary():
     print("🔒 Security: Agent-level encryption and authentication")
     print("🏗️  Production: Enterprise-ready architecture")
     print("[GROWTH] Proven: Real-world validation and success stories")
-    print("🌐 Open: AGPL 3.0 license, community-driven development")
+    print("🌐 Open: Community-driven development")
     
     print(f"\nMAPLE Thank you for exploring MAPLE!")
     print(f"Creator: Mahesh Vaikri")
     print(f"Ready to revolutionize your multi-agent systems!")
-    print(f"Version: 1.1.1 | License: AGPL 3.0 | Status: Production Ready")
+    print(f"Version: 1.1.1 | Status: Production Ready")
 
 def main():
     """Main function for complete MAPLE experience."""

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Opt-in workspace memory and owned checkpoints, independent of workflow tasks."""
 
 from __future__ import annotations

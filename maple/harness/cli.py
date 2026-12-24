@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Offline tool checks and optional durable recovery exercises."""
 
 from __future__ import annotations

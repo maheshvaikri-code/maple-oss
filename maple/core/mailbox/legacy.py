@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Explicit translation for AgentInbox revision 3 peer envelopes and receipts.
 
 The host authenticates and authorizes both routes. Work on a transaction-local

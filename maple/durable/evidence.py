@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Read-only recovery evidence for a fenced workspace. See ADR-177."""
 
 from __future__ import annotations

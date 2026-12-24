@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Private, finite campaigns of pure local evaluations over durable runs."""
 
 from __future__ import annotations

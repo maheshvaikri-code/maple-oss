@@ -56,7 +56,3 @@ as the authoritative technical documentation.
 The Python core release is MAPLE 2.0.0. This optional demo directory is not
 published by the core release workflow. No registry upload, cloud deployment,
 or website publication is implied by running a demo.
-
-## License
-
-The repository license is [AGPL-3.0-only](../LICENSE).

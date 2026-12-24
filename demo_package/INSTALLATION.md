@@ -23,5 +23,3 @@ availability, or exactly-once effects.
 
 No registry, cloud, website, or publication action is performed by installing
 or running these demos.
-
-License: [AGPL-3.0-only](../LICENSE).

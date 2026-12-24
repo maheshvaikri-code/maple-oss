@@ -1,6 +1,9 @@
 # Include important files in distribution
 include README.md
 include LICENSE
+include NOTICE
+include ATTRIBUTION.md
+include COMMERCIAL_LICENSE.md
 include CHANGELOG.md
 include VERSION
 include pyproject.toml

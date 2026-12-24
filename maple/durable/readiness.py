@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Read-only database operator reports. Neither report authorizes an action."""
 
 from __future__ import annotations

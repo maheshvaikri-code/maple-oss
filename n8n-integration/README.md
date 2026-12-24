@@ -72,7 +72,3 @@ configuration and tests are not production credentials.
 The core release is MAPLE 2.0.0. The n8n companion package has its own npm
 metadata and release process. No npm registry write, GitHub release, cloud
 action, or website deployment is claimed by this repository state.
-
-## License
-
-The integration is covered by [AGPL-3.0-only](../LICENSE).

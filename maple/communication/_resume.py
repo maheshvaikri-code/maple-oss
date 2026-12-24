@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Private, single-route durable inbox. See docs/resumable-streams.md."""
 
 from __future__ import annotations

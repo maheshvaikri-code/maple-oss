@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Plain JSON, logical addresses and immutable context packets for mailbox 0.1."""
 
 from __future__ import annotations

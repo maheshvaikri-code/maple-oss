@@ -15,5 +15,3 @@ implied by running a demo.
 
 See the [2.0.0 release checklist](../docs/releases/v2.0.0.md) for the current
 release boundary.
-
-License: [AGPL-3.0-only](../LICENSE).

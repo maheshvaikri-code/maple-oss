@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Read-only summaries of authorized durable checkpoints."""
 
 from __future__ import annotations

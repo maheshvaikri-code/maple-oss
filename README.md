@@ -9,7 +9,7 @@
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
 [![Python](https://img.shields.io/badge/Python-3.8%20%7C%203.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![CI](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/Docs-mapleagent.org-blue)](https://mapleagent.org)
 
 > An agent can be clever and still be unreliable. MAPLE gives that agent a
@@ -927,10 +927,11 @@ boundaries, and update the relevant docs, changelog, and review/QA artifact.
 
 ## License and attribution
 
-MAPLE is Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh
-Vaikri). The core project is licensed under the [GNU Affero General Public
-License, version 3](LICENSE). Proprietary use may require the separate
-[commercial license](COMMERCIAL_LICENSE.md).
+MAPLE is available under the [Apache License 2.0](LICENSE). You can use
+it in open source projects, proprietary products and hosted services.
+[Enterprise support](COMMERCIAL_LICENSE.md) is optional.
+
+Created by [Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)](ATTRIBUTION.md).
 
 - GitHub: <https://github.com/maheshvaikri-code/maple-oss>
 - Issues: <https://github.com/maheshvaikri-code/maple-oss/issues>

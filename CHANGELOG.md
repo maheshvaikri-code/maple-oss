@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Licensing
+
+- Adopted Apache-2.0 for MAPLE and its n8n integration. Removed repeated
+  license boilerplate and retained creator credits. Enterprise support is
+  optional. Earlier distributions retain their original terms.
+
 ### Enterprise Hardening
 
 - Added private controls for fenced lab promotion, fleet credential

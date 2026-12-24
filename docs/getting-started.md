@@ -262,6 +262,4 @@ except SecurityError as exc:
 
 ```text
 Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
-Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0)
-See LICENSE for details.
 ```

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Policy-controlled tool evaluation and durable receipt inspection."""
 
 from .receipt import inspect_run

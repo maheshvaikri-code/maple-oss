@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Local POSIX custody for independent evidence. See docs/audit-archive.md."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Operator-side verification of complete, independently pinned audit windows."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Opt-in trace links and local evaluation accounting for authenticated peers."""
 
 from __future__ import annotations

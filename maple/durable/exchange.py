@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Opt-in durable requests between distinct PostgreSQL logins."""
 
 from __future__ import annotations
