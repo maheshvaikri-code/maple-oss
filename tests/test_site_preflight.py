@@ -7,7 +7,7 @@ import json
 import os
 import platform
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -77,11 +77,15 @@ def trio(
 def test_postgres_18_tools(
     directory: str, psql: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    observed = []
+
     def probe(path: str, flag: str) -> str:
         assert flag == "--version"
-        if str(Path(path).parent) != directory:
+        # The remote tool paths are Linux paths, even on Windows runners.
+        if str(PurePosixPath(path).parent) != directory:
             raise FileNotFoundError
-        name = Path(path).name
+        observed.append(path)
+        name = PurePosixPath(path).name
         version = psql if name == "psql" else "18.4"
         return f"{name} (PostgreSQL) {version}"
 
@@ -89,8 +93,13 @@ def test_postgres_18_tools(
     if psql == "18.4":
         assert site._postgres() == "18.4"
     else:
-        with pytest.raises(ValueError):
+        reason = "wrong tool version" if psql == "17.4" else "preflight rejected"
+        with pytest.raises(ValueError, match=reason):
             site._postgres()
+    assert observed == [
+        f"{directory}/{name}"
+        for name in ("postgres", "pg_ctl", "pg_basebackup", "psql")
+    ]
 
 
 def test_prefer_existing_17(monkeypatch: pytest.MonkeyPatch) -> None:
