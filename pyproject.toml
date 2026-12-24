@@ -133,8 +133,7 @@ multi_line_output = 3
 
 [tool.mypy]
 # MAPLE retains Python >=3.8 runtime support; mypy 2.x no longer accepts
-# Python 3.8 as a static-analysis target. Runtime compatibility is exercised
-# by the CI test matrix.
+# Python 3.8 as a static-analysis target. Hosted tests cover Python 3.10–3.12.
 python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
