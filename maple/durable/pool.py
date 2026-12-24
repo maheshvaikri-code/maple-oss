@@ -44,8 +44,11 @@ def run_pool(
     ):
         raise DurableError("INVALID_POOL")
 
+    ready = Event()
+
     def serve(worker: DurableWorker) -> None:
         try:
+            ready.wait()
             while not stop.is_set():
                 if not worker.run_once():
                     stop.wait(idle_seconds)
@@ -75,10 +78,12 @@ def run_pool(
             ) as pool:
                 try:
                     futures = [pool.submit(serve, w) for w in workers]
+                    ready.set()
                     for future in futures:
                         future.result()
                 finally:
                     # Signal before executor shutdown waits on running polls.
                     stop.set()
+                    ready.set()
     finally:
         stop.set()

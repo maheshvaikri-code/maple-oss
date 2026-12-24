@@ -129,3 +129,27 @@ def test_invalid_stop(factory):
     with pytest.raises(DurableError, match="INVALID_POOL"):
         run(None)
     factory.assert_not_called()
+
+
+def test_failed_thread_start_never_claims(factory, monkeypatch):
+    from threading import Thread
+
+    first, second = MagicMock(), MagicMock()
+    factory.side_effect = [first, second]
+    stop, polled = Event(), Event()
+    start = Thread.start
+
+    def fail_second(thread):
+        if thread.name == "maple_1":
+            polled.wait(0.25)
+            raise RuntimeError("thread unavailable")
+        start(thread)
+
+    first.__enter__.return_value.run_once.side_effect = polled.set
+    monkeypatch.setattr(Thread, "start", fail_second)
+    with pytest.raises(RuntimeError, match="thread unavailable"):
+        run(stop)
+    assert stop.is_set()
+    assert not polled.is_set()
+    for worker in (first, second):
+        worker.__exit__.assert_called_once()
