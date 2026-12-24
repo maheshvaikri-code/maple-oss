@@ -10,6 +10,11 @@
 
 ### Enterprise Hardening
 
+- Added [recovery drills](docs/qa/recovery-boundaries.md) for disk-backed
+  PostgreSQL crashes, lost replies around commit and automatic lab
+  promotion with synchronous replica reconstruction. Recorded three-host
+  partition and isolated guest power-loss results.
+
 - Recorded [three-host qualification](docs/qa/three-host-pools.md) for
   concurrent Linux workers, replacement and verified recovery of three
   queued tasks after a controlled lab promotion.

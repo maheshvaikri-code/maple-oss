@@ -18,8 +18,11 @@ on a temporary promoted standby after verified guest exclusion.
 [History](qa/three-host-history.md) · [Site plan](plans/pool-site.md) ·
 [Qualification kit](site-qualification.md) · [Local results](qa/site-qualification.md)
 
-Production fencing, persistent storage failure, redundancy after cutover
-and the deferred 24-hour full-rate soak remain open. Earlier evidence
+The [recovery drills](qa/recovery-boundaries.md) verified a disk-backed
+guest restart, a live cross-host transaction cut and local synchronous
+replica reconstruction. Physical power loss, independent production
+fencing, automatic site failover and the 24-hour soak remain open.
+Earlier evidence
 includes the [Mac qualification](qa/agent-pools.md), [Mac and KVM pool
 trial](qa/pool-trial.md), [two-host results](qa/two-host.md),
 [enterprise coverage](qa/enterprise-coverage.md) and
