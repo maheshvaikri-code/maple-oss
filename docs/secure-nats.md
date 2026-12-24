@@ -108,6 +108,8 @@ async def run(name):
 - To revoke a link or replace credentials, stop affected sessions, regenerate
   ACLs, update trust material and restart the dedicated broker. Reconnect with
   the same revised topology. Removing a link on the sender alone is insufficient.
+  The [rotation exercise](qa/enterprise-rotation.md) observed delivery to
+  an established session after a live CA change.
 
 For a disposable loopback check, place `nats-server` on PATH and run
 `python -m pytest -o addopts= tests/broker/test_secure_nats.py -q`.

@@ -47,6 +47,8 @@ register. Never combine batches from different cutovers.
    The [identity drill](identity-drill.md) covers the local failure path.
    Production fencing must prevent a former primary from restarting or
    receiving writes through another client path.
+   For broker credentials, follow the [rotation procedure](qa/enterprise-rotation.md).
+   An existing connection received traffic after the lab broker changed issuers.
 2. Compare all nine [workspace categories](restore-evidence.md). Run
    [receipt and grant reconciliation](reconcile.md) separately using the
    client and identity records for this exact cutover. Check every workspace.

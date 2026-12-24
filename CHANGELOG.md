@@ -10,6 +10,10 @@
 
 ### Enterprise Hardening
 
+- [Check client receipts, current grant policy and audit archives](docs/enterprise-reconciliation.md)
+  during recovery. Added active session revocation, credential replacement
+  and fenced PostgreSQL promotion drills. Holds block archive eligibility.
+
 - [Compare a restored workspace](docs/restore-evidence.md) against an
   independently pinned reference before restarting workers. The optional
   command reports changed categories across nine PostgreSQL ledgers,

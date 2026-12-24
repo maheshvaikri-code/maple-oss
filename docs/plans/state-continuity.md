@@ -51,7 +51,12 @@ between a cold copy and a separately retained, pinned source snapshot.
 See the [drill](../qa/restore-evidence.md) and [risk register](../risk/register.md).
 A snapshot cannot identify a receipt that the source never recorded.
 
-Next, reconcile independently collected acknowledgements and identity
-records. Test a missing receipt, a policy change after the reference and
-a stale writer on an isolated second host. Require explicit operator
-review of every discrepancy before enabling dispatch.
+The [enterprise checks](../enterprise-reconciliation.md) now exercise
+independent client and grant evidence, audit ranges, archive holds, active
+session removal and local failover. An old backup matched its original pin
+but failed current client and grant checks.
+
+For site qualification, measure loss and recovery time on independently
+fenced hosts, validate every broker and pool, exercise the protected audit
+destination under interruption and apply the approved retention schedule
+to each store. Keep manual review of discrepancies before dispatch.

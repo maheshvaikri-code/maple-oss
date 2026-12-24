@@ -13,8 +13,9 @@ was not visible anywhere.
 
 The [recovery kit](releases/restore-evidence.md) adds read-only workspace
 comparison. The [local drill](qa/restore-evidence.md) checks revocation,
-reassignment and a missing reply. Independent receipt reconciliation,
-identity rotation and cross-host recovery remain open.
+reassignment and a missing reply. [Independent receipts, audit intervals and identity rotation](enterprise-reconciliation.md)
+now have local checks. Rehearsal on separate machines, external evidence
+custody and site-specific retention enforcement remain open.
 
 [Local kit and integration steps](distributed-hardening.md) ·
 [Qualification](qa/distributed-hardening.md)
