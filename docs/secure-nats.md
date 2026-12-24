@@ -2,7 +2,9 @@
 
 Use this channel for live, direct Core `Message` notifications between
 configured peers. Ordinary `Agent` NATS still refuses security controls.
-The channel runs independently of Agent routing, middleware and link discovery.
+Use the [secure routing preview](secure-routing.md) for directed Agent
+messages with PostgreSQL registration. The standalone channel remains
+independent of Agent routing, middleware and discovery.
 
 ## Provision a dedicated broker
 
