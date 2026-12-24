@@ -10,6 +10,10 @@
 
 ### Enterprise Hardening
 
+- Recorded [three-host qualification](docs/qa/three-host-pools.md) for
+  concurrent Linux workers, replacement and verified recovery of three
+  queued tasks after a controlled lab promotion.
+
 - [Run persistent agent pools](docs/agent-pools.md) with bounded
   concurrency, lease renewal during work, registration renewal during
   idle periods and cooperative drain. No schema or CLI change.

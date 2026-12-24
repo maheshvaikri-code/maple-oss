@@ -1,6 +1,8 @@
 # Three-host MAPLE pool trial
 
-**Offline preparation only.** Keep aroora off and the busy production KVM
+The [December 24 results](../qa/three-host-pools.md) cover the separately authorized lab window.
+
+**Original offline preparation instructions.** Keep aroora off and the busy production KVM
 untouched. No login, transfer, installation, VM provisioning, application
 changes or remote checks are part of this plan's preparation. No 24-hour
 soak. The [previous pair](../qa/two-host.md) used one database and

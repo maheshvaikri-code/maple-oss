@@ -1,6 +1,6 @@
 # MAPLE Roadmap
 
-**2.2.0 plus unreleased changes** · last updated 2026-12-23
+**2.2.0 plus unreleased changes** · last updated 2026-12-24
 
 One consolidated backlog. Until now the outstanding work lived in three
 unconnected places: the capability matrix in
@@ -9,28 +9,21 @@ findings in the hardening analysis, and the "explicitly out of scope" sections
 of individual ADRs. Nothing joined them, so the true size of the remaining work
 was not visible anywhere.
 
-## December 23 distributed development update
+## December 24 distributed development update
 
-[Persistent pools](agent-pools.md) now run locally across independent
-processes with one authority. The [site plan](plans/pool-site.md) separates
-cross-host dispatch from fenced promotion. The [Mac and KVM pool trial](qa/pool-trial.md) verified a persistent
-Linux worker and replacement. Concurrent pools on two Linux hosts and
-independent database promotion remain pending. See the [Mac qualification](qa/agent-pools.md).
+[Persistent pools](agent-pools.md) held simultaneous leases on two Linux
+hosts. The Mac verified results and replacement dispatch. A separate
+[three-host trial](qa/three-host-pools.md) recovered three queued tasks
+on a temporary promoted standby after verified guest exclusion.
+[History](qa/three-host-history.md) · [Site plan](plans/pool-site.md) ·
+[Qualification kit](site-qualification.md) · [Local results](qa/site-qualification.md)
 
-[Mac and KVM results](qa/two-host.md) · [Enterprise coverage](qa/enterprise-coverage.md)
-· [Work log](qa/two-host-history.md). A real Linux worker completed queued
-work and replied after an isolated database restart. Independent primary
-and standby failure domains, external fencing and the deferred full-rate
-soak remain open. The next site exercise requires a separately approved
-Linux host, compatible toolchains and isolated capacity.
-
-[Three-host qualification kit](site-qualification.md) ·
-[Local results](qa/site-qualification.md). A synthetic admission survived
-a local promotion and completed under a different process. The next trial
-requires two authorized Linux test environments with independent fencing.
-Start with a read-only inventory and validate private connectivity before
-creating any site fixture.
-
+Production fencing, persistent storage failure, redundancy after cutover
+and the deferred 24-hour full-rate soak remain open. Earlier evidence
+includes the [Mac qualification](qa/agent-pools.md), [Mac and KVM pool
+trial](qa/pool-trial.md), [two-host results](qa/two-host.md),
+[enterprise coverage](qa/enterprise-coverage.md) and
+[work log](qa/two-host-history.md).
 
 The [recovery kit](releases/restore-evidence.md) adds read-only workspace
 comparison. The [local drill](qa/restore-evidence.md) checks revocation,
