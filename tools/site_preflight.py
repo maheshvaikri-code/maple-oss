@@ -168,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     command, exercise, wheel, digest, *inputs = args
     try:
+        _require(os.name == "posix" and platform.system() in _ARCHES)
         _require(bool(re.fullmatch("[a-f0-9]{32}", exercise)))
         release = version("maple-oss")
         _require(

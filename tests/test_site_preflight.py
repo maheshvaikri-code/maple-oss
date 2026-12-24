@@ -16,6 +16,8 @@ from tools import site_preflight as site
 
 @pytest.fixture
 def kit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    if os.name != "posix":
+        pytest.skip("requires POSIX file descriptors")
     wheel = tmp_path / "maple_oss-2.2.0-py3-none-any.whl"
     wheel.write_bytes(b"pinned bytes")
     monkeypatch.setattr(site, "version", lambda _: "2.2.0")
@@ -192,3 +194,15 @@ def test_local_development_kit(kit: list[str], monkeypatch: pytest.MonkeyPatch) 
         lambda *args: '"IOPlatformUUID" = "11111111-1111-1111-1111-111111111111"',
     )
     assert site.main(["collect", kit[0], str(development), kit[2], "observer"]) == 0
+
+
+def test_unsupported_host_rejected_before_file_access(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    monkeypatch.setattr(site, "_read", lambda *_: pytest.fail("file opened"))
+    monkeypatch.setattr(site, "version", lambda _: "2.2.0")
+    args = ["a" * 32, "maple_oss-2.2.0-py3-none-any.whl", "0" * 64]
+    assert site.main(["collect", *args, "observer"]) == 1
+    assert site.main(["check", *args, "one", "two", "three"]) == 1
+    assert not capsys.readouterr().out

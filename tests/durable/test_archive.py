@@ -20,6 +20,8 @@ DATA, PIN = seal("lab", "c1", (EVENT,))
 
 @pytest.fixture
 def store(tmp_path: Path) -> Path:
+    if os.name != "posix":
+        pytest.skip("requires POSIX permissions and descriptor-relative paths")
     root = tmp_path.resolve() / "audit"
     root.mkdir(mode=0o700)
     return root
@@ -184,3 +186,16 @@ def test_crash_leaves_partial_stage_for_inspection(
     with pytest.raises(DurableError, match="ARCHIVE_PENDING"):
         eligible(store, PIN, now=120, retention_seconds=10, held=False)
     assert {path: path.read_bytes() for path in store.iterdir()} == before
+
+
+def test_non_posix_storage_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from maple.durable import archive
+
+    monkeypatch.setattr(archive, "os", SimpleNamespace(name="nt"))
+    with pytest.raises(DurableError, match="UNSAFE_ARCHIVE"):
+        write(tmp_path)
+    assert not list(tmp_path.iterdir())

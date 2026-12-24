@@ -1,5 +1,7 @@
 """Independent site processes on an opt-in isolated authority."""
 
+from __future__ import annotations
+
 import json
 import os
 import subprocess
