@@ -2,7 +2,7 @@ name: Durable runtime
 
 on:
   push:
-    branches: [main, development]
+    branches: [main, development, "qualification/enterprise-*"]
   pull_request:
     branches: [main]
 
@@ -59,6 +59,8 @@ jobs:
           python -m tools.durable_replication_drill
           python -m tools.durable_commit_loss_drill
           python -m tools.durable_partition_drill
+          python -m tools.durable_failover_drill
+          python -m tools.fleet_rotation_drill
 
       - name: Test against a private disposable cluster
         shell: bash
@@ -75,7 +77,22 @@ jobs:
           export MAPLE_TEST_POSTGRES=1 MAPLE_PG_DATABASE=postgres MAPLE_PG_USER=postgres
           export MAPLE_PG_SOCKET="$cluster/.s.PGSQL.25432"
           export MAPLE_TEST_HARNESS_DRILL=1
-          python -m pytest tests/durable tests/harness tests/broker/test_secure_nats.py tests/monitoring -o addopts= -v --junitxml=durable.xml
+          python -m pytest tests/durable tests/harness tests/broker/test_secure_nats.py \
+            tests/broker/test_secure_agent.py tests/broker/test_secure_agent_live.py \
+            tests/broker/test_secure_rotation.py tests/broker/test_fleet_rotation.py \
+            tests/monitoring tests/test_durable_workflow.py -o addopts= -v --junitxml=durable.xml
+
+      - name: Require all enterprise controls
+        shell: python
+        run: |
+          from xml.etree import ElementTree
+
+          cases = ElementTree.parse("durable.xml").findall(".//testcase")
+          covered = {case.get("classname", "").split(".")[-1] for case in cases}
+          required = {"test_conditional", "test_custody", "test_failover",
+                      "test_fleet_rotation", "test_resume", "test_rollback"}
+          if required - covered:
+              raise SystemExit(f"Missing controls: {sorted(required - covered)}")
 
       - name: Reject empty or skipped test runs
         shell: python

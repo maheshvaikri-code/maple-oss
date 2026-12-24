@@ -44,10 +44,38 @@ def test_durable_requires_isolated_postgres() -> None:
     ],
 )
 def test_durable_report_guard(tmp_path: Path, cases: str, expected: int) -> None:
+    _check_report(tmp_path, cases, expected, -1)
+
+
+@pytest.mark.parametrize(
+    "cases,expected",
+    [
+        ("<testcase/>", 1),
+        (
+            "".join(
+                f'<testcase classname="tests.{module}"/>'
+                for module in (
+                    "test_conditional",
+                    "test_custody",
+                    "test_failover",
+                    "test_fleet_rotation",
+                    "test_resume",
+                    "test_rollback",
+                )
+            ),
+            0,
+        ),
+    ],
+)
+def test_control_coverage(tmp_path: Path, cases: str, expected: int) -> None:
+    _check_report(tmp_path, cases, expected, -2)
+
+
+def _check_report(tmp_path: Path, cases: str, expected: int, index: int) -> None:
     steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["postgres"][
         "steps"
     ]
-    guard = steps[-1]
+    guard = steps[index]
     assert guard["shell"] == "python"
     (tmp_path / "durable.xml").write_text(
         f"<testsuites><testsuite>{cases}</testsuite></testsuites>", encoding="utf-8"
@@ -56,3 +84,22 @@ def test_durable_report_guard(tmp_path: Path, cases: str, expected: int) -> None
         [sys.executable, "-c", guard["run"]], cwd=tmp_path, timeout=10
     )
     assert result.returncode == expected
+
+
+def test_qualification_exercises_enterprise_controls() -> None:
+    config = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    # PyYAML's default loader treats the unquoted key "on" as True.
+    triggers = config.get("on", config.get(True))
+    assert "qualification/enterprise-*" in triggers["push"]["branches"]
+    steps = config["jobs"]["postgres"]["steps"]
+    run = "\n".join(step.get("run", "") for step in steps)
+    for drill in ("durable_failover", "fleet_rotation"):
+        assert f"python -m tools.{drill}_drill" in run
+    for selection in (
+        "tests/durable",
+        "tests/monitoring",
+        "tests/broker/test_fleet_rotation.py",
+        "tests/broker/test_secure_agent_live.py",
+        "tests/test_durable_workflow.py",
+    ):
+        assert selection in run
