@@ -10,6 +10,10 @@
 
 ### Enterprise Hardening
 
+- [Run persistent agent pools](docs/agent-pools.md) with bounded
+  concurrency, lease renewal during work, registration renewal during
+  idle periods and cooperative drain. No schema or CLI change.
+
 - [Check a two-host workflow and message](docs/two-host.md) with distinct
   logins, reply verification and duplicate suppression. Site preflight
   accepts matching PostgreSQL 18 tools alongside 17. The three-host
