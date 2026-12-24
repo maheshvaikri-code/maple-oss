@@ -10,6 +10,11 @@
 
 ### Enterprise Hardening
 
+- [Rehearse three-host recovery](docs/site-qualification.md) with an offline
+  build and host check, separate workflow processes and verified audit
+  archives. The Harness now checks temporary storage and socket path
+  length before creating its local recovery lab.
+
 - [Check client receipts, current grant policy and audit archives](docs/enterprise-reconciliation.md)
   during recovery. Added active session revocation, credential replacement
   and fenced PostgreSQL promotion drills. Holds block archive eligibility.

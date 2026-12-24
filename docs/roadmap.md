@@ -11,6 +11,14 @@ was not visible anywhere.
 
 ## December 23 distributed development update
 
+[Three-host qualification kit](site-qualification.md) ·
+[Local results](qa/site-qualification.md). A synthetic admission survived
+a local promotion and completed under a different process. The next trial
+requires two authorized Linux test environments with independent fencing.
+Start with a read-only inventory and validate private connectivity before
+creating any site fixture.
+
+
 The [recovery kit](releases/restore-evidence.md) adds read-only workspace
 comparison. The [local drill](qa/restore-evidence.md) checks revocation,
 reassignment and a missing reply. [Independent receipts, audit intervals and identity rotation](enterprise-reconciliation.md)

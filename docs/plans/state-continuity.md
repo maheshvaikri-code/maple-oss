@@ -60,3 +60,9 @@ For site qualification, measure loss and recovery time on independently
 fenced hosts, validate every broker and pool, exercise the protected audit
 destination under interruption and apply the approved retention schedule
 to each store. Keep manual review of discrepancies before dispatch.
+
+The [site kit](../site-qualification.md) includes a Mac observer preflight,
+two Linux roles and a worker handoff drill. The [archive](../audit-archive.md)
+handles validated audit batches on a protected POSIX filesystem. The
+data owner still supplies retention decisions, independent pins, continuous
+observation, external backups and any authorized deletion process.

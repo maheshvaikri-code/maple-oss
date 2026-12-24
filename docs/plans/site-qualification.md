@@ -25,3 +25,18 @@
 4. S4 package tests and tools with the distribution, demonstrate locally
    and review independently. Withdraw by retiring the optional tools and
    preserving protected evidence. No changes to existing contracts.
+
+## Integration changes
+
+The combined rehearsal in tests/durable/test_site_handoff.py uses the
+private replication helpers and independent processes. Verification must
+fail before completion and after the old writer stops. Bind the original
+receipt to the independent ledger and require one run and one task on
+the promoted peer.
+
+Full repository checks exposed a fixed temporary root in the existing
+Harness. The kit uses that recovery boundary. Resolve the system temporary
+directory, verify ancestor ownership and write permissions and reject
+excessive socket path length before starting PostgreSQL. The retained
+lab remains private. Document the two additional diagnostic codes in
+the Harness guide. Scope stays local to synthetic exercises.
