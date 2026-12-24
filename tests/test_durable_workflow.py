@@ -93,6 +93,8 @@ def test_qualification_exercises_enterprise_controls() -> None:
     assert "qualification/enterprise-*" in triggers["push"]["branches"]
     steps = config["jobs"]["postgres"]["steps"]
     run = "\n".join(step.get("run", "") for step in steps)
+    assert "pip-audit" in run and "--strict --no-deps --disable-pip" in run
+    assert 'python -m pip freeze --all' in run
     for drill in ("durable_failover", "fleet_rotation"):
         assert f"python -m tools.{drill}_drill" in run
     for selection in (
