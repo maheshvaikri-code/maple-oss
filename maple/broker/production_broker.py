@@ -76,16 +76,9 @@ class ProductionBrokerManager:
                 return Result.ok(in_memory_broker)
             elif preferred_type == BrokerType.NATS:
                 try:
-                    from .nats_broker import NATSBrokerSync, NATSConfig
+                    from .nats_broker import NATSBrokerSync
 
-                    servers = (
-                        [config.broker_url]
-                        if config.broker_url.startswith("nats://")
-                        else ["nats://localhost:4222"]
-                    )
-                    nats_config = NATSConfig(servers=servers)
-                    nats_broker = NATSBrokerSync(config, nats_config)
-                    return Result.ok(nats_broker)
+                    return Result.ok(NATSBrokerSync(config))
                 except ImportError:
                     return Result.err(
                         {

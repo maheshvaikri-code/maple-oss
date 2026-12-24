@@ -25,6 +25,8 @@ import queue
 import threading
 import time
 import uuid
+from concurrent.futures import CancelledError, Future
+from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import contextmanager
 from typing import (
     TYPE_CHECKING,
@@ -34,6 +36,7 @@ from typing import (
     Iterator,
     List,
     Optional,
+    Tuple,
     TypeVar,
     cast,
 )
@@ -42,10 +45,15 @@ from ..broker.broker import MessageBroker
 from ..core.message import Message
 from ..core.result import Result
 from ..core.types import Priority
-from ..error.types import BrokerOverflowError, BrokerUnavailableError
+from ..error.types import (
+    BrokerOverflowError,
+    BrokerUnavailableError,
+    _broker_display_url,
+)
 from .config import Config
 
 if TYPE_CHECKING:
+    from ..broker.contract import Broker
     from ..communication.streaming import Stream
 
 # Type variables for handlers
@@ -72,20 +80,27 @@ class Agent:
         self.registry: Optional[Any] = None
         self._crypto_manager: Optional[Any] = None
 
+        self.message_queue: queue.Queue[Message] = queue.Queue()
+
         # Auto-detect broker type from broker_url
         if broker:
+            from ..broker._secure_agent import SecureAgentBroker
+
+            if isinstance(broker, SecureAgentBroker):
+                broker._bind(config, self.message_queue.qsize)
             self.broker = broker
         else:
             self.broker = self._create_broker(config)
 
         self.running = False
-        self.message_queue: queue.Queue[Message] = queue.Queue()
         self.handler_thread: Optional[threading.Thread] = None
         self._handling = False
         #: Receivers currently waiting on message_queue. The handler loop
         #: defers while this is non-zero (ADR-169).
         self._receivers_waiting = 0
         self._receiver_lock = threading.Lock()
+        self._request_lock = threading.Lock()
+        self._pending_requests: Dict[str, Tuple[str, Future[Message]]] = {}
         #: Set by stop(). A parked receive() checks it between slices, so
         #: shutting down wakes waiters instead of stranding them
         #: (ADR-165). Never set at construction: an agent that has not
@@ -137,6 +152,15 @@ class Agent:
 
         for scheme, broker_type in schemes.items():
             if normalized.startswith(scheme):
+                if broker_type == BrokerType.NATS:
+                    # Construction starts a private loop thread. Reject unsupported
+                    # controls first, preserving the missing-driver error.
+                    from ..broker.nats_broker import NATS_AVAILABLE, NATSBrokerSync
+
+                    if NATS_AVAILABLE:
+                        Agent._require_security_enforcement(
+                            config, NATSBrokerSync, broker_url
+                        )
                 result = ProductionBrokerManager.create_broker(config, broker_type)
                 if result.is_err():
                     raise BrokerUnavailableError(broker_url, result.unwrap_err())
@@ -179,29 +203,37 @@ class Agent:
         if getattr(broker, "ENFORCES_SECURITY_POLICY", False):
             return
 
+        broker_type = broker if isinstance(broker, type) else type(broker)
         raise BrokerUnavailableError(
             broker_url,
             {
                 "errorType": "BROKER_CANNOT_ENFORCE_SECURITY",
                 "message": (
-                    f"{type(broker).__name__} does not enforce "
+                    f"{broker_type.__name__} does not enforce "
                     f"{', '.join(requested)}. Refusing to construct an agent "
                     "whose configured security controls would be silently "
                     "ignored."
                 ),
                 "details": {
-                    "broker": type(broker).__name__,
+                    "broker": broker_type.__name__,
                     "unenforcedControls": requested,
                 },
             },
         )
 
     def start(self) -> None:
-        """Start the agent."""
+        """Connect and subscribe or raise on a transport failure."""
         logger.info(f"Starting agent {self.agent_id}")
+        if self.running:
+            return
+        broker: Broker = self.broker
+        try:
+            self._check_start(broker.connect())
+            self._check_start(broker.subscribe(self.agent_id, self._handle_message))
+        except Exception:
+            self._disconnect_if_last_subscriber()
+            raise
         self.running = True
-        self.broker.connect()
-        self.broker.subscribe(self.agent_id, self._handle_message)
 
         # Auto-register with AgentRegistry
         self._auto_register()
@@ -210,6 +242,11 @@ class Agent:
         self.handler_thread.daemon = True
         self.handler_thread.start()
         logger.info(f"Agent {self.agent_id} started")
+
+    def _check_start(self, result: Any) -> None:
+        # Local brokers return None. Network transports can report a typed error.
+        if isinstance(result, Result) and result.is_err():
+            raise BrokerUnavailableError(self.config.broker_url, result.unwrap_err())
 
     def _auto_register(self) -> None:
         """Auto-register this agent in the global AgentRegistry."""
@@ -229,7 +266,7 @@ class Agent:
                 agent_id=self.agent_id,
                 name=self.agent_id,
                 capabilities=self.capabilities,
-                metadata={"broker_url": self.config.broker_url},
+                metadata={"broker_url": _broker_display_url(self.config.broker_url)},
             )
             if result.is_ok():
                 logger.info(f"Agent {self.agent_id} auto-registered in AgentRegistry")
@@ -269,6 +306,9 @@ class Agent:
         # Wake anything parked in receive() before the drain, so a caller
         # blocked on this agent learns it is going away (ADR-165).
         self._shutdown.set()
+        with self._request_lock:
+            for _, waiter in self._pending_requests.values():
+                waiter.cancel()
 
         deadline = (
             self.DEFAULT_DRAIN_TIMEOUT if drain_timeout is None else drain_timeout
@@ -416,11 +456,8 @@ class Agent:
         if not message.sender:
             message.sender = self.agent_id
 
-        # Gated on the capability, not on the method existing. A transport can
-        # provide is_routable() and still not be able to answer it: the NATS
-        # client sees only its own subscriptions, so a remote agent reads as
-        # unroutable even when it is serving. Trusting hasattr() would turn
-        # gaining the method into a source of false refusals (ADR-161).
+        # Only transports with a meaningful route check can veto a send.
+        # NATS uses recent presence beacons, which can briefly be stale.
         if require_routable and getattr(
             getattr(self.broker, "CAPABILITIES", None),
             "supports_routability_check",
@@ -476,43 +513,40 @@ class Agent:
     def request(
         self, message: Message, timeout: str = "30s"
     ) -> Result[Message, Dict[str, Any]]:
-        """Send a message and wait for a response."""
+        """Send a message and wait for a correlated response.
+
+        Start both NATS agents first. Discovery and reply waiting share the
+        timeout. Use a fresh correlationId for every call or omit it to let
+        MAPLE generate one. A timeout does not cancel remote execution.
+        """
         # Set a correlation ID if not already set
         if "correlationId" not in message.metadata:
             message.metadata["correlationId"] = str(uuid.uuid4())
 
         correlation_id = message.metadata["correlationId"]
 
-        # Create a response queue for this request
-        response_queue: queue.Queue[Message] = queue.Queue()
+        from ..core.types import Duration
 
-        # Register a temporary handler for the response
-        def response_handler(response: Message) -> None:
-            if (
-                "correlationId" in response.metadata
-                and response.metadata["correlationId"] == correlation_id
-            ):
-                response_queue.put(response)
-
-        # Subscribe to responses
-        self.broker.subscribe_temporary(self.agent_id, response_handler)
-
-        # Send the message
-        send_result = self.send(message)
-        if send_result.is_err():
-            return Result.err(send_result.unwrap_err())
-
-        # Wait for the response
+        seconds = Duration.parse(timeout)
         try:
-            from ..core.types import Duration
+            if not hasattr(self.broker, "subscribe_temporary"):
+                return self._request_on_subscription(message, correlation_id, seconds)
 
-            # Parse the timeout
-            timeout_seconds = Duration.parse(timeout)
+            response_queue: queue.Queue[Message] = queue.Queue()
 
-            # Wait for the response
-            response = response_queue.get(timeout=timeout_seconds)
-            return Result.ok(response)
-        except queue.Empty:
+            def response_handler(response: Message) -> None:
+                if response.metadata.get("correlationId") == correlation_id:
+                    response_queue.put(response)
+
+            self.broker.subscribe_temporary(self.agent_id, response_handler)
+            try:
+                sent = self.send(message)
+                if sent.is_err():
+                    return Result.err(sent.unwrap_err())
+                return Result.ok(response_queue.get(timeout=seconds))
+            finally:
+                self.broker.unsubscribe_temporary(self.agent_id, response_handler)
+        except (queue.Empty, FutureTimeout):
             error = {
                 "errorType": "TIMEOUT",
                 "message": (
@@ -526,9 +560,69 @@ class Agent:
             }
             logger.error(f"Request timeout: {error}")
             return Result.err(error)
+
+    def _request_on_subscription(
+        self, message: Message, key: str, seconds: float
+    ) -> Result[Message, Dict[str, Any]]:
+        """Match replies on the running agent's own subscription (ADR-171)."""
+        peer = message.receiver
+        if not peer or not isinstance(key, str) or not key or peer == self.agent_id:
+            return Result.err(
+                {
+                    "errorType": "INVALID_REQUEST",
+                    "message": "Expected a peer and a nonempty correlation ID.",
+                }
+            )
+
+        deadline = time.perf_counter() + seconds
+        waiter: Future[Message] = Future()
+        with self._request_lock:
+            if self._shutdown.is_set() or not self.running:
+                return Result.err(self._stopped_error())
+            if key in self._pending_requests:
+                return Result.err(
+                    {
+                        "errorType": "DUPLICATE_CORRELATION_ID",
+                        "message": "Another request is waiting on this correlation ID.",
+                    }
+                )
+            self._pending_requests[key] = (peer, waiter)
+        try:
+            # The first remote beacon can arrive after our subscription.
+            # Never retry the send itself, which may have side effects.
+            self._wait_for_route(peer, deadline)
+            if self._shutdown.is_set():
+                return Result.err(self._stopped_error())
+            if time.perf_counter() >= deadline:
+                raise FutureTimeout
+            sent = self.send(message, require_routable=True)
+            if sent.is_err():
+                return Result.err(sent.unwrap_err())
+            return Result.ok(
+                waiter.result(timeout=max(0, deadline - time.perf_counter()))
+            )
+        except CancelledError:
+            return Result.err(self._stopped_error())
         finally:
-            # Unsubscribe the temporary handler
-            self.broker.unsubscribe_temporary(self.agent_id, response_handler)
+            with self._request_lock:
+                del self._pending_requests[key]
+
+    def _wait_for_route(self, peer: str, deadline: float) -> None:
+        while not self.broker.is_routable(peer):
+            remaining = deadline - time.perf_counter()
+            if remaining <= 0:
+                return
+            if self._shutdown.wait(min(self._WAIT_SLICE_SECONDS, remaining)):
+                return
+
+    def _send_reply(self, response: Message) -> None:
+        # Presence is directional. A worker joining after the caller's first
+        # beacon can receive its request before discovering the return route.
+        grace = getattr(self.broker, "_reply_discovery_seconds", 0)
+        if grace and response.receiver and response.metadata.get("correlationId"):
+            self._wait_for_route(response.receiver, time.perf_counter() + grace)
+        # Preserve normal dead-letter handling if the caller has disappeared.
+        self.send(response)
 
     #: How long a parked receive() sleeps between shutdown checks. Not a
     #: deadline - the call still blocks indefinitely while the agent runs.
@@ -1085,7 +1179,7 @@ class Agent:
                             "correlationId"
                         ]
 
-                    self.send(response)
+                    self._send_reply(response)
             except Exception as e:
                 logger.error(f"Error processing message: {str(e)}")
 
@@ -1097,13 +1191,20 @@ class Agent:
                         receiver=message.sender,
                         correlation_id=message.metadata.get("correlationId"),
                     )
-                    self.send(error_response)
+                    self._send_reply(error_response)
         else:
             logger.warning(f"No handler found for message type {message.message_type}")
 
     def _handle_message(self, message: Message) -> None:
         """Handle a message received from the broker."""
         self.messages_received += 1
+        key = message.metadata.get("correlationId")
+        if isinstance(key, str) and message.receiver == self.agent_id:
+            with self._request_lock:
+                pending = self._pending_requests.get(key)
+                if pending and pending[0] == message.sender and not pending[1].done():
+                    pending[1].set_result(message)
+                    return
         # Put the message in the queue for processing
         self.message_queue.put(message)
 
@@ -1126,7 +1227,7 @@ class Agent:
                             "correlationId"
                         ]
 
-                    self.send(response)
+                    self._send_reply(response)
             except Exception as e:
                 logger.error(f"Error processing topic message: {str(e)}")
         else:

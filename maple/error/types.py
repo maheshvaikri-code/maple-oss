@@ -151,6 +151,16 @@ class BrokerOverflowError(Exception):
         )
 
 
+def _broker_display_url(url: str) -> str:
+    """Keep userinfo out of broker diagnostics, including malformed URLs."""
+    if "@" not in url or url.lower().startswith(("file://", "memory://")):
+        return url
+    scheme, separator, address = url.partition("://")
+    if not separator or "@" in scheme:
+        return "<redacted>"
+    return f"{scheme}://{address.rsplit('@', 1)[-1]}"
+
+
 class BrokerUnavailableError(Exception):
     """Raised when a configured broker transport cannot be constructed.
 
@@ -169,5 +179,6 @@ class BrokerUnavailableError(Exception):
         error_type = error.get("errorType", "BROKER_UNAVAILABLE")
         message = error.get("message", "broker could not be created")
         super().__init__(
-            f"Cannot create broker for {broker_url!r}: {error_type}: {message}"
+            f"Cannot create broker for {_broker_display_url(broker_url)!r}: "
+            f"{error_type}: {message}"
         )

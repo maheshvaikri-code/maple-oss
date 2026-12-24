@@ -325,6 +325,7 @@ class ResourceManager:
         # Allocate compute
         if request.compute and "compute" in self.available_resources:
             # Try to allocate preferred, but fall back to minimum
+            assert request.compute.preferred is not None
             amount = min(request.compute.preferred, self.available_resources["compute"])
             amount = max(amount, request.compute.min)  # But ensure at least minimum
 
@@ -346,6 +347,7 @@ class ResourceManager:
         # Allocate bandwidth
         if request.bandwidth and "bandwidth" in self.available_resources:
             # Similar to memory
+            assert request.bandwidth.preferred is not None
             amount = min(
                 request.bandwidth.preferred, self.available_resources["bandwidth"]
             )
@@ -356,6 +358,7 @@ class ResourceManager:
 
         # Allocate tokens (LLM budget — plain integer count, like compute)
         if request.tokens and "tokens" in self.available_resources:
+            assert request.tokens.preferred is not None
             amount = min(request.tokens.preferred, self.available_resources["tokens"])
             amount = max(amount, request.tokens.min)  # But ensure at least minimum
 

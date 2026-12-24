@@ -66,6 +66,15 @@ class MetricType:
 #: snake_case without changing anything here.
 _DECLARED_COUNTERS = frozenset(
     {
+        # Durable worker observations, scoped to this process.
+        "claim_polls_total",
+        "claim_errors_total",
+        "claims_total",
+        "claim_latency_seconds_total",
+        "lease_losses_total",
+        "stale_owner_refusals_total",
+        "recovery_starts_total",
+        "recovery_start_seconds_total",
         # broker delivery accounting (ADR-159)
         "delivered",
         "undeliverable",

@@ -46,16 +46,28 @@ from typing import (
 from ..core.message import Message
 from ..core.result import Result
 from ..core.types import MessageID
-from ..error.types import BrokerOverflowError, SecurityError
+from ..error.types import BrokerOverflowError, SecurityError, _broker_display_url
 from .contract import BrokerCapabilities
 
 try:
+    from nats import errors as _nats_errors
     from nats.aio.client import Client as _NATS  # noqa: F401
     from nats.aio.errors import ErrTimeout as _ErrTimeout  # noqa: F401
 
     NATS_AVAILABLE = True
 except ImportError:
     NATS_AVAILABLE = False
+
+
+class _InvalidEnvelope(Exception):
+    """This message cannot be serialized for Core NATS."""
+
+
+_PERMANENT_ERRORS = (
+    (_InvalidEnvelope, _nats_errors.BadSubjectError, _nats_errors.MaxPayloadError)
+    if NATS_AVAILABLE
+    else (_InvalidEnvelope,)
+)
 
 NATS: Any = globals().get("_NATS")
 ErrTimeout: Any = globals().get("_ErrTimeout", TimeoutError)
@@ -171,6 +183,8 @@ class NATSBroker:
         #: producing faster than it can hand off, not anything about the
         #: server's capacity.
         self._outbound: List[Message] = []
+        self._draining = False
+        self._connecting = False
         #: Subscriptions requested before the connection existed, replayed on
         #: connect so wiring up an agent early does not lose them.
         self._pending_subscriptions: Dict[str, Callable[[Message], None]] = {}
@@ -187,11 +201,27 @@ class NATSBroker:
         self.agent_handlers: Dict[str, List[Callable[[Message], None]]] = {}
         self.topic_handlers: Dict[str, Dict[str, Callable[[str, Message], None]]] = {}
 
-        logger.info(f"NATS Broker initialized with servers: {self.nats_config.servers}")
+        logger.info("NATS broker initialized")
 
     async def connect(self) -> Result[None, Dict[str, Any]]:
         """Connect to NATS cluster."""
+        if self._connecting:
+            return Result.err(
+                {"errorType": "NATS_CONNECTION_ERROR", "message": "Connect in progress"}
+            )
+        if self.running and self.nc is not None:
+            if self.nc.is_connected:
+                return Result.ok(None)
+            if not self.nc.is_closed:
+                return Result.err(
+                    {"errorType": "NATS_CONNECTION_ERROR", "message": "Reconnecting"}
+                )
+        self._connecting = True
         try:
+            if self.running:
+                # The driver exhausted its retries. Retire the old heartbeat
+                # before starting a fresh subscription cycle.
+                await self.disconnect()
             self.nc = NATS()
 
             # max_payload is NOT passed here. In NATS it is advertised by the
@@ -214,31 +244,45 @@ class NATSBroker:
             self.running = True
             await self._start_presence()
             await self._replay_subscriptions()
+            self._connecting = False
             # Sends made before connect() were queued, not lost.
             await self._drain_outbound()
-            logger.info(f"Connected to NATS cluster: {self.nc.connected_url}")
+            logger.info("Connected to NATS cluster")
             return Result.ok(None)
 
+        except asyncio.CancelledError:
+            await self.disconnect()
+            raise
         except Exception as e:
+            await self.disconnect()
             error = {
                 "errorType": "NATS_CONNECTION_ERROR",
-                "message": f"Failed to connect to NATS: {str(e)}",
-                "details": {"servers": self.nats_config.servers},
+                "message": f"Failed to connect to NATS: {type(e).__name__}",
+                "details": {
+                    "servers": [
+                        _broker_display_url(url)
+                        for url in self.nats_config.servers or []
+                    ]
+                },
             }
             logger.error(f"NATS connection error: {error}")
             return Result.err(error)
+        finally:
+            self._connecting = False
 
     async def disconnect(self) -> None:
         """Disconnect from NATS cluster."""
         self.running = False
 
         await self._stop_presence()
-        if self.nc and self.nc.is_connected:
-            # Close all subscriptions
-            for subscription in self.subscriptions.values():
-                await subscription.unsubscribe()
-
+        if self.nc is not None:
+            # Closing the client also stops its reconnect loop and all live
+            # subscriptions. Keep pending agent requests for a fresh client.
             await self.nc.close()
+            self.nc = None
+            self.subscriptions.clear()
+            self.agent_handlers.clear()
+            self.topic_handlers.clear()
             logger.info("Disconnected from NATS cluster")
 
     # ------------------------------------------------------------ presence
@@ -248,7 +292,9 @@ class NATSBroker:
         for agent_id, handler in list(self._pending_subscriptions.items()):
             if agent_id in self.subscriptions:
                 continue
-            await self.subscribe(agent_id, handler)
+            result = await self.subscribe(agent_id, handler)
+            if result.is_err() or agent_id not in self.subscriptions:
+                raise ConnectionError("Agent subscription was not restored")
 
     async def _start_presence(self) -> None:
         """Watch every agent's beacons and start announcing our own.
@@ -274,6 +320,10 @@ class NATSBroker:
         try:
             while self.running:
                 await self._announce_all()
+                # A transient publication failure can leave even a one-slot
+                # queue full. Retry without requiring a new admission.
+                if self._outbound:
+                    await self._drain_outbound()
                 await asyncio.sleep(self.PRESENCE_HEARTBEAT_SECONDS)
         except asyncio.CancelledError:  # pragma: no cover - shutdown path
             raise
@@ -332,7 +382,7 @@ class NATSBroker:
     def _report_undeliverable(self, receiver: str, message: Message) -> None:
         self._undeliverable += 1
         logger.warning(
-            "No agent is serving %r; message dead-lettered rather than " "published.",
+            "NATS message for %r could not be delivered",
             receiver,
         )
         hook = self._undeliverable_handler
@@ -456,7 +506,9 @@ class NATSBroker:
                 )
 
         receiver = str(message.receiver or "")
-        connected = bool(self.nc and getattr(self.nc, "is_connected", False))
+        connected = bool(
+            not self._connecting and self.nc and getattr(self.nc, "is_connected", False)
+        )
 
         # Presence is only meaningful once connected; before that nobody has
         # had a chance to announce, so queue rather than dead-letter.
@@ -517,27 +569,41 @@ class NATSBroker:
     async def _drain_outbound(self) -> None:
         """Hand queued messages to NATS, oldest first.
 
-        A message that cannot be published stays at the head rather than being
-        dropped, so a transport hiccup costs latency instead of data.
+        One loop owns the queue. Concurrent senders append while the active
+        publisher awaits transport capacity. Transient errors retain the head.
         """
-        while self._outbound:
-            if not (self.nc and getattr(self.nc, "is_connected", False)):
-                return
-            message = self._outbound[0]
-            try:
-                await self._publish_one(message)
-            except Exception:  # noqa: BLE001 - keep it queued and retry later
-                logger.debug("Deferring %s; publish failed", message.message_id)
-                return
-            self._outbound.pop(0)
-            self._published += 1
+        # Heartbeats and concurrent sends can race subscription replay.
+        if self._connecting or self._draining:
+            return
+        self._draining = True
+        try:
+            while self._outbound:
+                if not (self.nc and getattr(self.nc, "is_connected", False)):
+                    return
+                message = self._outbound[0]
+                try:
+                    await self._publish_one(message)
+                except _PERMANENT_ERRORS:
+                    self._outbound.pop(0)
+                    self._report_undeliverable(str(message.receiver or ""), message)
+                    continue
+                except Exception:  # Retry on the next heartbeat or reconnect.
+                    logger.debug("Deferring %s; publish failed", message.message_id)
+                    return
+                self._outbound.pop(0)
+                self._published += 1
+        finally:
+            self._draining = False
 
     async def _publish_one(self, message: Message) -> None:
         client = self.nc
         if client is None:  # pragma: no cover - guarded by the caller
             raise RuntimeError("not connected")
         subject = f"maple.agent.{message.receiver}"
-        payload = json.dumps(message.to_dict()).encode("utf-8")
+        try:
+            payload = json.dumps(message.to_dict()).encode("utf-8")
+        except (AttributeError, TypeError, ValueError, OverflowError, RecursionError):
+            raise _InvalidEnvelope from None
         if str(message.message_type).endswith("_REQUEST"):
             await client.publish(
                 subject, payload, reply=f"maple.reply.{message.message_id}"
@@ -747,9 +813,13 @@ class NATSBroker:
 
         return {
             "connected": True,
-            "servers": self.nats_config.servers,
+            "servers": [
+                _broker_display_url(url) for url in self.nats_config.servers or []
+            ],
             "connected_url": (
-                self.nc.connected_url.netloc if self.nc.connected_url else None
+                self.nc.connected_url.netloc.rsplit("@", 1)[-1]
+                if self.nc.connected_url
+                else None
             ),
             "client_id": self.nats_config.client_id,
             "cluster_name": self.nats_config.cluster_name,
@@ -760,15 +830,19 @@ class NATSBroker:
     # Callback methods for NATS connection events
     async def _error_callback(self, error: Any) -> None:
         """Handle NATS errors."""
-        logger.error(f"NATS error: {error}")
+        logger.error("NATS error: %s", type(error).__name__)
 
     async def _disconnected_callback(self) -> None:
         """Handle NATS disconnection."""
-        logger.warning("NATS disconnected - attempting to reconnect...")
+        if self.running:
+            logger.warning("NATS disconnected - attempting to reconnect...")
 
     async def _reconnected_callback(self) -> None:
         """Handle NATS reconnection."""
-        logger.info("NATS reconnected successfully")
+        if self.running:
+            await self._announce_all()
+            await self._drain_outbound()
+            logger.info("NATS reconnected successfully")
 
 
 # Synchronous wrapper for compatibility with existing code
@@ -853,8 +927,6 @@ class NATSBrokerSync:
 
     def connect(self) -> Result[None, Dict[str, Any]]:
         """Connect to NATS cluster synchronously. Idempotent."""
-        if self.running:
-            return Result.ok(None)
         return self._await(self.broker.connect())
 
     def disconnect(self) -> None:
@@ -897,12 +969,11 @@ class NATSBrokerSync:
             except Exception:  # noqa: BLE001 - teardown is best effort
                 logger.debug("NATS unsubscribe for %s did not complete", agent_id)
 
-    def is_routable(self, agent_id: str) -> bool:
-        """Local subscriptions only - see ``NATSBroker.is_routable``.
+    # A late-joining worker may have missed the caller's first beacon.
+    _reply_discovery_seconds = 2 * NATSBroker.PRESENCE_HEARTBEAT_SECONDS
 
-        ``CAPABILITIES.supports_routability_check`` is ``False``; callers must
-        consult the flag rather than trusting this answer.
-        """
+    def is_routable(self, agent_id: str) -> bool:
+        """Check local subscriptions and recent remote presence beacons."""
         return self.broker.is_routable(agent_id)
 
     def set_undeliverable_handler(
