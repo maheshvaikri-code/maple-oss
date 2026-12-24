@@ -82,6 +82,10 @@ class Agent:
 
         # Auto-detect broker type from broker_url
         if broker:
+            from ..broker._secure_agent import SecureAgentBroker
+
+            if isinstance(broker, SecureAgentBroker):
+                broker._bind(config)
             self.broker = broker
         else:
             self.broker = self._create_broker(config)
