@@ -11,7 +11,9 @@ from pathlib import Path
 from typing import Protocol
 
 from .db import Database, DurableError
-from .readiness import promotion_report
+from .readiness import _validate_ledger, promotion_report
+
+_POSIX = os.name == "posix"
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,8 @@ class Controller:
     receipt_ids: tuple[str, ...]
 
     def run(self, request: str, pair: Pair) -> None:
+        if not _POSIX:
+            raise DurableError("UNSAFE_AUTHORITY")
         directory = self.authority.lstat()
         if (
             not stat.S_ISDIR(directory.st_mode)
@@ -96,6 +100,7 @@ class Controller:
             raise DurableError("STALE_REQUEST")
         if not self.receipt_ids:
             raise DurableError("INVALID_LEDGER")
+        _validate_ledger(self.receipt_ids)
         # One atomic, permanent claim per pair, independent of request ID.
         # Persist before issuing even the first command with side effects.
         try:

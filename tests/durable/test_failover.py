@@ -52,6 +52,9 @@ class Pair:
 
 @pytest.fixture
 def controller(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Controller:
+    if not _failover._POSIX:
+        pytest.skip("controller requires POSIX ownership and directory sync")
+
     def report(db: Database, **kwargs: object) -> PromotionReport:
         assert kwargs == dict(
             writer_fenced=True,
@@ -168,3 +171,25 @@ def test_untrusted_directory_or_empty_ledger_never_stops_writer(
 def test_invalid_wal(position: int) -> None:
     with pytest.raises(DurableError, match="INVALID_WATERMARK"):
         Position(1, 1, position)
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [(_ID, _ID), ("bad",), (_ID,) * 100001],
+    ids=["duplicate", "invalid", "large"],
+)
+def test_bad_ledger_before_claim(controller: Controller, ids: tuple[str, ...]) -> None:
+    pair = Pair()
+    with pytest.raises(DurableError, match="INVALID_LEDGER"):
+        replace(controller, receipt_ids=ids).run(_TOKEN, pair)
+    assert not (controller.authority / "attempted").exists()
+    assert pair.stops == pair.promotions == 0
+
+
+def test_unsupported_platform(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_failover, "_POSIX", False)
+    pair = Pair()
+    with pytest.raises(DurableError, match="UNSAFE_AUTHORITY"):
+        Controller(tmp_path, _TOKEN, _TARGET, (_ID,)).run(_TOKEN, pair)
+    assert not (tmp_path / "attempted").exists()
+    assert pair.stops == pair.promotions == 0

@@ -22,6 +22,16 @@ class PromotionReport:
     blockers: tuple[str, ...]
 
 
+def _validate_ledger(receipt_ids: tuple[str, ...]) -> None:
+    if (
+        not isinstance(receipt_ids, tuple)
+        or len(receipt_ids) > _MAX_RECEIPTS
+        or any(not isinstance(r, str) or not _RUN_ID.fullmatch(r) for r in receipt_ids)
+        or len(set(receipt_ids)) != len(receipt_ids)
+    ):
+        raise DurableError("INVALID_LEDGER")
+
+
 def promotion_report(
     db: Database,
     *,
@@ -50,13 +60,8 @@ def promotion_report(
         raise DurableError("INVALID_LSN")
     if receipt_ids is None:
         blockers.append("LEDGER_MISSING")
-    elif (
-        not isinstance(receipt_ids, tuple)
-        or len(receipt_ids) > _MAX_RECEIPTS
-        or any(not isinstance(r, str) or not _RUN_ID.fullmatch(r) for r in receipt_ids)
-        or len(set(receipt_ids)) != len(receipt_ids)
-    ):
-        raise DurableError("INVALID_LEDGER")
+    else:
+        _validate_ledger(receipt_ids)
 
     with db._transaction() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY")
