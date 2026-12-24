@@ -39,12 +39,18 @@ custody and site-specific retention enforcement remain open.
 
 | Phase | Delivered locally | Still open |
 | --- | --- | --- |
-| 1 | Dedicated direct NATS channel with mutual TLS, subject permissions and separation policy | Independent hosts, credential lifecycle and integration with general Agent routing |
+| 1 | Dedicated direct NATS channel with mutual TLS, subject permissions and separation policy | Fleet credential lifecycle and default Agent integration |
 | 2 | Read-only promotion and retention checks, physical standby drill on one machine | External fencing, automatic failover design, independent network failure tests and archive policy |
-| 3 | PostgreSQL shared memory and versioned checkpoint transfers | General workflow graph integration, automatic reassignment and external effect coordination |
-| 4 | Explicit remote span links and restart-safe pass/fail aggregation | General streaming recovery and distributed evaluation scheduling |
-| 5 | Local regression, package installation and CI configuration | Hosted run, independent hosts and deferred full-rate soak on a frozen release candidate |
+| 3 | PostgreSQL shared memory and versioned checkpoint transfers | Conditional graph integration, general automatic reassignment and external effect coordination |
+| 4 | Explicit remote span links and restart-safe pass/fail aggregation | General streaming recovery and hosted tracing |
+| 5 | Local regression, package installation and CI configuration | Hosted run and deferred full-rate soak on a frozen release candidate |
 | 6 · [Enterprise Hardening](plans/enterprise-hardening.md) | [State and recovery boundaries](state-durability.md), grant revocation and message validation | Identity lifecycle, isolation, audit retention and independent recovery verification |
+| 7 | [Trusted Agent discovery and routing](secure-routing.md) across three hosts | Fleet issuer rotation and live session eviction |
+| 8 | [Static distributed workflows](durable-graph.md) with ordered joins | Conditional graphs and arbitrary external effects |
+| 9 | [Controlled lab recovery](qa/recovery-boundaries.md) | Independently operated production fencing and site election |
+| 10 | [Pending-mail quotas](exchange-quota.md) | Retention enforcement and external archive custody |
+| 11 | [Distributed evaluation](durable-evaluation.md) with replay | Resumable streams and hosted tracing |
+| 12 | [Private kits](releases/distributed-work.md) and [combined trial](qa/distributed-work.md) | Hosted CI, rollback rehearsal and 24-hour soak |
 
 Phase 6 now includes a [state continuity increment](state-continuity.md)
 for shared conversation turns and facts, persistent direct requests, and
@@ -258,10 +264,11 @@ any implementation.
 3. ~~**`FileBroker`** (Tier 1.1, step one)~~ — **done.** Multi-process on one
    host, and the first genuine proof the broker contract is implementable
    twice.
-4. **NATS security enforcement** (Tier 1.1, step two) — verify the new
-   directed channel on independent hosts before extending the Agent path
-   or promoting dependent Tier 4 capabilities.
-5. **Everything else**, reordered once 3 and 4 reveal what they actually cost.
+4. **NATS security enforcement** now has [three-host evidence](qa/secure-routing.md)
+   for explicitly configured Agents. Repeat issuer rotation across the fleet.
+5. Qualify independent fencing and recovery before automatic promotion.
+6. Verify retention and archive custody, streaming recovery and release
+   rollback before hosted qualification and the deferred endurance run.
 
 The parity ledger's own guidance applies to this list too: order by runtime
 correctness, not by the number of framework checkmarks.

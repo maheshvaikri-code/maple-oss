@@ -1,5 +1,16 @@
 # Enterprise qualification coverage
 
+## December 24 supplement
+
+The [routing trial](secure-routing.md) and [combined run](distributed-work.md)
+extend coverage to live Agent discovery, denial after retirement, parallel
+workflow leases, case replay and quota recovery across three hosts.
+[Independent checks](distributed-work-independent.md) cover contention,
+upgrades and batch limits. The [earlier failover trial](three-host-pools.md)
+used a separate build. Production fencing and endurance remain open.
+
+## Historical inventory
+
 This inventory maps the [roadmap](../roadmap.md) at `28cd905` to existing
 tests and earlier local reports. Each report applies only to its recorded
 build and environment. See the [candidate results](two-host.md) for new runs and

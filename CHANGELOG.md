@@ -10,6 +10,13 @@
 
 ### Enterprise Hardening
 
+- Added opt-in trusted Agent discovery and routing, bounded static
+  workflow stages, pending-mail quotas and restart-safe evaluation
+  scheduling. Workers check the installed plan before claiming work.
+  See the [three-host results](docs/qa/distributed-work.md) and
+  [private release limits](docs/releases/distributed-work.md).
+
+
 - Added [recovery drills](docs/qa/recovery-boundaries.md) for disk-backed
   PostgreSQL crashes, lost replies around commit and automatic lab
   promotion with synchronous replica reconstruction. Recorded three-host

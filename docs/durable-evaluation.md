@@ -50,6 +50,8 @@ with TemporaryDirectory() as directory:
 ## Restart and verify
 
 Use a persistent private ledger file on one controller host for recovery.
+Use a separate ledger per database authority. The producer identifier
+includes the workspace and login but does not identify the database cluster.
 Keep the default replay window of 256 or larger. Campaign and unique case
 IDs use 1–128 ASCII letters, digits or `_.:-`. Invalid manifests raise
 `ValueError`. Pin the callbacks and fixtures to the workflow version.
