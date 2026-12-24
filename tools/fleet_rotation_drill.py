@@ -27,6 +27,22 @@ async def _ping(sender: SecureNats, receiver: SecureNats) -> bool:
     return (await receiver.receive(EDGE)).to_dict() == msg.to_dict()
 
 
+_REASON = "certificate signed by unknown authority"
+
+
+async def _require_rejection(log: Path, before: int, *, timeout: float = 1.0) -> None:
+    """Client disconnect can precede the broker log write. Never retry a login."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while True:
+        count = log.read_text().count(_REASON)
+        if count == before + 1:
+            return
+        if count != before or loop.time() >= deadline:
+            raise RuntimeError(f"Missing or ambiguous TLS rejection in {log.name}")
+        await asyncio.sleep(0.01)
+
+
 class _Broker:
     def __init__(
         self, server: str, root: Path, stack: AsyncExitStack, stale: bool
@@ -94,9 +110,8 @@ class _Broker:
 
     async def retired_rejected(self) -> bool:
         # Require a new server-side rejection per leaf on this isolated listener.
-        reason = "certificate signed by unknown authority"
         for name in ("alpha", "beta"):
-            before = self.log.read_text().count(reason)
+            before = self.log.read_text().count(_REASON)
             retired = SecureNats(
                 name,
                 LINKS,
@@ -110,10 +125,7 @@ class _Broker:
                 async with retired:
                     return False
             except (ssl.SSLError, nats.errors.Error, ConnectionError):
-                if self.log.read_text().count(reason) != before + 1:
-                    raise RuntimeError(
-                        f"Missing TLS rejection at {self.address}"
-                    ) from None
+                await _require_rejection(self.log, before)
         return True
 
     async def delivered(self) -> bool:

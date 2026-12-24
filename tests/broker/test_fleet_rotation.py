@@ -105,3 +105,19 @@ async def test_live_rotation(tmp_path: Path, stale_trust: bool) -> None:
     if not shutil.which("nats-server"):
         pytest.skip("requires nats-server with handshake_first")
     await trial(tmp_path, stale_trust=stale_trust)
+
+
+@pytest.mark.nats
+@pytest.mark.asyncio
+async def test_rejection_requires_one_new_record(tmp_path: Path) -> None:
+    from tools.fleet_rotation_drill import _require_rejection
+
+    log = tmp_path / "broker.log"
+    reason = "certificate signed by unknown authority\n"
+    log.write_text(reason)
+    asyncio.get_running_loop().call_soon(log.write_text, reason * 2)
+    await _require_rejection(log, 1)
+    for count in (2, 4):
+        log.write_text(reason * count)
+        with pytest.raises(RuntimeError, match="TLS rejection"):
+            await _require_rejection(log, 2, timeout=0.02)
