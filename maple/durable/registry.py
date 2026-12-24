@@ -167,6 +167,27 @@ BEGIN
         ) live
     );
 END $$;
+
+CREATE OR REPLACE FUNCTION maple_v1.route_live(
+    ws text, agent text, token text, peer text, requested text
+) RETURNS boolean LANGUAGE sql SECURITY DEFINER
+SET search_path=pg_catalog,maple_v1,pg_temp AS $$
+    SELECT EXISTS (
+        SELECT FROM maple_v1.agents a
+        JOIN maple_v1.agents p ON p.workspace = a.workspace
+            AND p.agent_id = peer
+        JOIN maple_v1.grants g ON g.workspace = p.workspace
+            AND g.principal = p.principal
+            AND g.role_name = 'worker' AND g.capability = requested
+        WHERE a.workspace = ws AND a.agent_id = agent AND a.incarnation = token
+            AND a.principal = session_user::text AND a.principal = a.agent_id
+            AND p.principal = p.agent_id
+            AND maple_v1.allowed(ws, 'worker', requested)
+            AND requested = ANY(a.capabilities)
+            AND requested = ANY(p.capabilities)
+            AND least(a.expires_at, p.expires_at) > clock_timestamp()
+    )
+$$;
 """
 
 
@@ -218,3 +239,42 @@ class Registry:
             list[dict[str, object]],
             self.db.call("discover_agents", self.workspace, capability, limit),
         )
+
+
+def _route_live(
+    registry: Registry, agent_id: str, incarnation: str, peer: str, capability: str
+) -> bool:
+    """Check both named registrations in one snapshot without returning tokens."""
+    return (
+        registry.db.call(
+            "route_live", registry.workspace, agent_id, incarnation, peer, capability
+        )
+        is True
+    )
+
+
+def _retire_route(db: Database, workspace: str, agent_id: str, capability: str) -> None:
+    """Revoke a worker grant and expire its entire registration atomically.
+
+    Only the authority owner has table access. Drain the retiring login's
+    sessions first so an in-flight registration cannot race the rotation.
+    A missing grant or mismatched registration raises STALE_AGENT and rolls
+    back both changes. Regranting requires a fresh registration.
+    """
+    with db._transaction() as cur:
+        cur.execute(
+            "DELETE FROM maple_v1.grants WHERE workspace=%s AND principal=%s "
+            "AND role_name='worker' AND capability=%s RETURNING 1",
+            (workspace, agent_id, capability),
+        )
+        if cur.fetchone() is None:
+            raise DurableError("STALE_AGENT")
+        cur.execute(
+            "UPDATE maple_v1.agents "
+            "SET expires_at=least(expires_at, clock_timestamp()) "
+            "WHERE workspace=%s AND agent_id=%s AND principal=agent_id "
+            "AND %s=ANY(capabilities) RETURNING 1",
+            (workspace, agent_id, capability),
+        )
+        if cur.fetchone() is None:
+            raise DurableError("STALE_AGENT")
