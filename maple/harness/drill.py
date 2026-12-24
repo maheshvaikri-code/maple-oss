@@ -209,6 +209,21 @@ def _scenario(root: Path, owner: Database, policy: str) -> dict[str, Any]:
     }
 
 
+def _private_lab() -> Path:
+    """Create a retained cluster only below a trusted local temporary root."""
+    parent = Path(tempfile.gettempdir()).resolve(strict=True)
+    # pg_ctl uses Unix sockets with a short platform-dependent path limit.
+    if len(os.fsencode(parent)) > 56:
+        raise DurableError("DRILL_TEMP_PATH_TOO_LONG")
+    for path in (parent, *parent.parents):
+        info = path.stat()
+        if info.st_uid not in (0, os.geteuid()) or (
+            info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX
+        ):
+            raise DurableError("DRILL_UNTRUSTED_TEMP")
+    return Path(tempfile.mkdtemp(prefix="maple-harness-", dir=parent))
+
+
 def run_drill() -> dict[str, Any]:
     """Run both crash cases, stop PostgreSQL and retain only a synthetic lab."""
     if sys.version_info < (3, 11):
@@ -218,7 +233,7 @@ def run_drill() -> dict[str, Any]:
     if find_spec("pg8000") is None:
         raise DurableError("DURABLE_DRIVER_MISSING")
     tools = _postgres_bin()
-    root = Path(tempfile.mkdtemp(prefix="maple-harness-", dir="/tmp"))
+    root = _private_lab()
     with _cluster(root, tools) as owner:
         owner.install()
         with owner._transaction() as cur:

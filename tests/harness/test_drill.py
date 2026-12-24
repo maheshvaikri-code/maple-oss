@@ -93,3 +93,28 @@ def test_crash_must_be_confirmed(
 def test_missing_commit_is_not_accepted_as_crash_evidence(tmp_path: Path) -> None:
     with pytest.raises(DurableError, match="DRILL_PROVIDER_UNAVAILABLE"):
         drill._check_ledger(tmp_path / "empty.sqlite", "same", False, 1)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Unix permissions")
+def test_lab_rejects_shared_unprotected_temp(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tempfile
+
+    with tempfile.TemporaryDirectory(dir="/tmp") as directory:
+        path = Path(directory)
+        path.chmod(0o777)
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: directory)
+        with pytest.raises(DurableError, match="DRILL_UNTRUSTED_TEMP"):
+            drill._private_lab()
+        assert not list(path.iterdir())
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Unix sockets")
+def test_lab_refuses_long_socket_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    long_path = tmp_path / ("d" * 60)
+    long_path.mkdir()
+    monkeypatch.setattr(drill.tempfile, "gettempdir", lambda: str(long_path))
+    with pytest.raises(DurableError, match="DRILL_TEMP_PATH_TOO_LONG"):
+        drill._private_lab()
+    assert not list(long_path.iterdir())

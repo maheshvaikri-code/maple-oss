@@ -155,6 +155,7 @@ or invalid budget. Diagnostic errors go to stderr.
 | `invalid_call`, `evaluation_failed` | Check JSON arguments, expected output, and tool order. Evaluation failure can follow successful effects. |
 | `DURABLE_DRIVER_MISSING`, `DURABLE_REQUIRES_PYTHON_311` | Install the durable extra on Python 3.11 or newer. |
 | `DRILL_POSTGRES_REQUIRED`, `DRILL_POSTGRES_17_REQUIRED`, `DRILL_UNTRUSTED_POSTGRES` | Check the tool version, PATH, ownership and permissions. Use a trusted installation. |
+| `DRILL_UNTRUSTED_TEMP`, `DRILL_TEMP_PATH_TOO_LONG` | Use a short, trusted local TMPDIR. The resolved path must fit 56 bytes. Each ancestor and the directory must be owned by root or the current user, with sticky protection wherever group or other writes are allowed. |
 | `DRILL_FAILED` or a drill mismatch | The exercise did not verify recovery. Check local permissions, disk space and the private server log. Do not count it as a pass. |
 | `FORBIDDEN`, `INVALID_STATUS` | Confirm the workspace, login grants and authority version. Do not infer provider success from a failed read. |
 
