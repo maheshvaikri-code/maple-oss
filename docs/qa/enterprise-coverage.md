@@ -2,6 +2,12 @@
 
 ## December 24 supplement
 
+The [enterprise controls record](enterprise-controls.md) adds disposable
+promotion, two-broker issuer rollover, keyed choices, custody windows,
+ordered replay and compatible worker rollback. Hosted Linux ran the same
+756 selected cases as the local export. Results do not generalize to a
+production site or a full database downgrade.
+
 The [routing trial](secure-routing.md) and [combined run](distributed-work.md)
 extend coverage to live Agent discovery, denial after retirement, parallel
 workflow leases, case replay and quota recovery across three hosts.

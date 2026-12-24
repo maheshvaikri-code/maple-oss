@@ -10,6 +10,11 @@
 
 ### Enterprise Hardening
 
+- Added private controls for fenced lab promotion, fleet credential
+  rotation, conditional keyed effects, audit custody and resumable streams.
+  Rehearsed compatible worker rollback. The [qualification report](docs/qa/enterprise-controls.md)
+  records the independent review, regression and hosted Linux results.
+
 - Added opt-in trusted Agent discovery and routing, bounded static
   workflow stages, pending-mail quotas and restart-safe evaluation
   scheduling. Workers check the installed plan before claiming work.

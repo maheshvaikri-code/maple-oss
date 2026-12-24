@@ -11,6 +11,11 @@ was not visible anywhere.
 
 ## December 24 distributed development update
 
+[Enterprise controls](qa/enterprise-controls.md) passed local regression
+and the hosted qualification branch. See the [release limits](releases/enterprise-controls.md)
+before using a private adapter. Production failover, deployment and
+the 24-hour endurance run have separate approval and evidence boundaries.
+
 [Persistent pools](agent-pools.md) held simultaneous leases on two Linux
 hosts. The Mac verified results and replacement dispatch. A separate
 [three-host trial](qa/three-host-pools.md) recovered three queued tasks
@@ -42,15 +47,15 @@ custody and site-specific retention enforcement remain open.
 | 1 | Dedicated direct NATS channel with mutual TLS, subject permissions and separation policy | Fleet credential lifecycle and default Agent integration |
 | 2 | Read-only promotion and retention checks, physical standby drill on one machine | External fencing, automatic failover design, independent network failure tests and archive policy |
 | 3 | PostgreSQL shared memory and versioned checkpoint transfers | Conditional graph integration, general automatic reassignment and external effect coordination |
-| 4 | Explicit remote span links and restart-safe pass/fail aggregation | General streaming recovery and hosted tracing |
-| 5 | Local regression, package installation and CI configuration | Hosted run and deferred full-rate soak on a frozen release candidate |
+| 4 | Explicit remote span links and restart-safe pass/fail aggregation | Sender-side recovery and hosted tracing |
+| 5 | Local regression, package installation and CI configuration | Deferred full-rate soak on a frozen release candidate |
 | 6 · [Enterprise Hardening](plans/enterprise-hardening.md) | [State and recovery boundaries](state-durability.md), grant revocation and message validation | Identity lifecycle, isolation, audit retention and independent recovery verification |
-| 7 | [Trusted Agent discovery and routing](secure-routing.md) across three hosts | Fleet issuer rotation and live session eviction |
-| 8 | [Static distributed workflows](durable-graph.md) with ordered joins | Conditional graphs and arbitrary external effects |
-| 9 | [Controlled lab recovery](qa/recovery-boundaries.md) | Independently operated production fencing and site election |
-| 10 | [Pending-mail quotas](exchange-quota.md) | Retention enforcement and external archive custody |
-| 11 | [Distributed evaluation](durable-evaluation.md) with replay | Resumable streams and hosted tracing |
-| 12 | [Private kits](releases/distributed-work.md) and [combined trial](qa/distributed-work.md) | Hosted CI, rollback rehearsal and 24-hour soak |
+| 7 | [Trusted Agent discovery and routing](secure-routing.md) across three hosts | [Local rotation](fleet-rotation.md) verified. Site-wide session eviction remains open |
+| 8 | [Static distributed workflows](durable-graph.md) with ordered joins | [One keyed choice](conditional-workflows.md) verified. General branching remains open |
+| 9 | [Controlled lab recovery](qa/recovery-boundaries.md) and [one-shot promotion](automatic-failover.md) | Independently operated production fencing and site election |
+| 10 | [Pending-mail quotas](exchange-quota.md) | [Policy checks](independent-custody.md) verified. External custody and final disposition remain open |
+| 11 | [Distributed evaluation](durable-evaluation.md) with replay | [Receiver replay](resumable-streams.md) verified. Producer recovery and trace export remain open |
+| 12 | [Private kits](releases/distributed-work.md) and [combined trial](qa/distributed-work.md) | [Hosted CI](qa/enterprise-controls.md) and [worker rollback](rollback-rehearsal.md) verified. 24-hour soak deferred |
 
 Phase 6 now includes a [state continuity increment](state-continuity.md)
 for shared conversation turns and facts, persistent direct requests, and
@@ -267,8 +272,8 @@ any implementation.
 4. **NATS security enforcement** now has [three-host evidence](qa/secure-routing.md)
    for explicitly configured Agents. Repeat issuer rotation across the fleet.
 5. Qualify independent fencing and recovery before automatic promotion.
-6. Verify retention and archive custody, streaming recovery and release
-   rollback before hosted qualification and the deferred endurance run.
+6. Verify site custody, end-to-end producer recovery and release-wide
+   rollback before the deferred endurance run.
 
 The parity ledger's own guidance applies to this list too: order by runtime
 correctness, not by the number of framework checkmarks.
