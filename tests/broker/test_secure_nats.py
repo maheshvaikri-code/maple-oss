@@ -136,6 +136,21 @@ def issue_certs(path: Path) -> None:
                 x509.BasicConstraints(ca=name == "ca", path_length=None), critical=True
             )
         )
+        if name == "ca":
+            builder = builder.add_extension(
+                x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),
+                critical=False,
+            ).add_extension(
+                x509.KeyUsage(
+                    False, False, False, False, False, True, True, False, False
+                ),
+                critical=True,
+            )
+        else:
+            builder = builder.add_extension(
+                x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
+                critical=False,
+            )
         if name == "server":
             builder = builder.add_extension(
                 x509.SubjectAlternativeName([x509.IPAddress(ip_address("127.0.0.1"))]),

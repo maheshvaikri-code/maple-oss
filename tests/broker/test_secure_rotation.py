@@ -18,7 +18,10 @@ from maple.broker.secure_nats import SecureNats, broker_config
 from maple.core.message import Message
 from maple.error.types import SecurityError
 
+from . import test_secure_nats as transport
 from .test_secure_nats import EDGE, LINKS, issue_certs, peer, policy
+
+secure_url = transport.secure_url
 
 
 @contextmanager
@@ -101,3 +104,18 @@ async def test_restart_evicts_sessions_and_rejects_retired_issuer(
             async with peer("alpha", new, url) as a, peer("beta", new, url) as b:
                 await a.send(ping)
                 assert (await b.receive(EDGE)).message_type == "PING"
+
+
+@pytest.mark.nats
+def test_lab_chain_supports_strict_verification(
+    tmp_path: Path, secure_url: str
+) -> None:
+    """Python 3.13+ uses strict X.509 verification in the default context."""
+    context = ssl.create_default_context(cafile=str(tmp_path / "ca.pem"))
+    context.verify_flags |= ssl.VERIFY_X509_STRICT
+    context.load_cert_chain(str(tmp_path / "alpha.pem"), str(tmp_path / "alpha.key"))
+    port = int(secure_url.rsplit(":", 1)[1])
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
+        with context.wrap_socket(raw, server_hostname="127.0.0.1") as conn:
+            with conn.makefile("rb") as stream:
+                assert stream.readline(4096).startswith(b"INFO ")
