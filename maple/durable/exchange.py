@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from typing import Any, Iterator
 
 from .client import encode
 from .db import Database, DurableError
@@ -31,6 +33,12 @@ REVOKE ALL ON maple_v1.mail_requests FROM PUBLIC;
 CREATE INDEX IF NOT EXISTS mail_pending ON maple_v1.mail_requests
     (workspace,recipient,created_at,request_id) WHERE result IS NULL;
 
+CREATE TABLE IF NOT EXISTS maple_v1.mail_limits (
+    workspace text PRIMARY KEY CHECK (workspace ~ '^[A-Za-z0-9_-]{1,100}$'),
+    pending_limit integer CHECK (pending_limit > 0)
+);
+REVOKE ALL ON maple_v1.mail_limits FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION maple_v1.exchange(
     ws text, op text, k text, target text, body text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
@@ -40,6 +48,7 @@ DECLARE
     rid text;
     value jsonb;
     answer jsonb;
+    capacity integer;
 BEGIN
     -- Hold grants through commit, before locking any request.
     PERFORM 1 FROM grants WHERE principal=actor AND workspace=ws
@@ -68,6 +77,26 @@ BEGIN
                 WHERE workspace=ws AND sender=actor AND submission_key=k
                 AND recipient=target AND payload=value;
             IF NOT FOUND THEN RAISE EXCEPTION 'KEY_CONFLICT'; END IF;
+            RETURN to_jsonb(rid);
+        END IF;
+        -- A shared lock keeps unlimited workspaces concurrent. Fence even
+        -- the first configuration against transactions with old snapshots.
+        PERFORM 1 FROM mail_limits WHERE workspace=ws AND pending_limit IS NULL
+            FOR SHARE;
+        IF NOT FOUND THEN
+            -- Write a row version: a lock alone could leave REPEATABLE READ
+            -- counting from a stale snapshot after another admission.
+            INSERT INTO mail_limits AS limits(workspace) VALUES(ws)
+                ON CONFLICT (workspace) DO UPDATE
+                SET pending_limit=limits.pending_limit
+                RETURNING pending_limit INTO capacity;
+            -- Count after serialization, including our tentative insert.
+            IF capacity IS NOT NULL AND EXISTS (
+                SELECT FROM mail_requests WHERE workspace=ws AND result IS NULL
+                OFFSET capacity LIMIT 1
+            ) THEN
+                RAISE EXCEPTION 'MAILBOX_FULL';
+            END IF;
         END IF;
         RETURN to_jsonb(rid);
     ELSIF op='pending' THEN
@@ -105,8 +134,8 @@ REVOKE ALL ON FUNCTION maple_v1.exchange(text,text,text,text,text) FROM PUBLIC;
 """
 
 
-def install_exchange(db: Database) -> None:
-    """Install as schema owner after Database.install(), before grants."""
+@contextmanager
+def _owner_transaction(db: Database) -> Iterator[Any]:
     with db._transaction() as cur:
         cur.execute("SELECT pg_catalog.pg_advisory_xact_lock(182731109)")
         cur.execute(
@@ -116,7 +145,27 @@ def install_exchange(db: Database) -> None:
         if not cur.fetchone():
             raise DurableError("UNTRUSTED_SCHEMA")
         cur.execute("SET LOCAL search_path=pg_catalog,maple_v1,pg_temp")
+        yield cur
+
+
+def install_exchange(db: Database) -> None:
+    """Install as schema owner after Database.install(), preserving mail limits."""
+    with _owner_transaction(db) as cur:
         cur.execute(_SQL)
+
+
+def _set_pending_limit(db: Database, workspace: str, limit: int | None) -> None:
+    """Owner-only preview. None restores unlimited admission without removing mail."""
+    _check(workspace, r"[A-Za-z0-9_-]{1,100}")
+    if limit is not None and (type(limit) is not int or not 1 <= limit < 2**31):
+        raise DurableError("INVALID_OPERATION")
+    with _owner_transaction(db) as cur:
+        cur.execute(
+            "INSERT INTO maple_v1.mail_limits(workspace,pending_limit) "
+            "VALUES(%s,%s) ON CONFLICT (workspace) DO UPDATE "
+            "SET pending_limit=excluded.pending_limit",
+            (workspace, limit),
+        )
 
 
 @dataclass(frozen=True)

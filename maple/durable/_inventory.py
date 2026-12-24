@@ -31,7 +31,12 @@ _ROWS = {
         SELECT to_jsonb(d) AS body FROM maple_v1.definitions d WHERE workspace=%s
     """,
     "capacity": """
-        SELECT to_jsonb(c) AS body FROM maple_v1.capacity c WHERE workspace=%s
+        SELECT body FROM (
+            SELECT workspace, to_jsonb(c) AS body FROM maple_v1.capacity c
+            UNION ALL
+            SELECT workspace, jsonb_build_array('mail_limit', m)
+            FROM maple_v1.mail_limits m WHERE pending_limit IS NOT NULL
+        ) AS limits WHERE workspace=%s
     """,
     "mail": """
         SELECT jsonb_build_array(m, m.result IS NULL) AS body
