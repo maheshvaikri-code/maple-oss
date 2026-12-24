@@ -179,3 +179,19 @@ def test_graph_recovery_and_ordered_join(durable_db: Database, lost: str) -> Non
     with pytest.raises(DurableError, match="IDEMPOTENCY_CONFLICT"):
         resumed.submit(client, "request", 3)
     assert client.history(rid) == before
+
+
+@pytest.mark.durable
+def test_stale_worker_topology_refused_before_claim(durable_db: Database) -> None:
+    ws = "graph-" + uuid4().hex
+    worker = replace(durable_db, user="maple_test_worker")
+    expected = compile_graph(_graph("left", "right"), "v1")
+    stale = compile_graph(_graph("right", "left"), "v1")
+    expected.define(durable_db, ws)
+    handlers = {"join": lambda payload, prior, key: list(prior.values())}
+    with pytest.raises(DurableError, match="PLAN_MISMATCH"):
+        expected.worker(worker, ws, "unauthorized", handlers)
+    durable_db.grant(worker.user, ws, "worker", "report@v1")
+    with pytest.raises(DurableError, match="PLAN_MISMATCH"):
+        stale.worker(worker, ws, "stale", handlers)
+    assert Registry(worker, ws).discover("report@v1") == []

@@ -3,6 +3,19 @@ CREATE TABLE IF NOT EXISTS maple_v1.definitions (
     workspace text, workflow text, version text, plan jsonb NOT NULL,
     PRIMARY KEY(workspace,workflow,version)
 );
+-- Workers can verify their exact pinned topology without direct table access.
+CREATE OR REPLACE FUNCTION maple_v1.matches_definition(
+    ws text, wf text, ver text, spec text
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,maple_v1,pg_temp AS $$
+    SELECT CASE WHEN octet_length(spec) BETWEEN 1 AND 65536
+        AND maple_v1.allowed(ws,'worker',wf||'@'||ver)
+    THEN EXISTS (SELECT FROM maple_v1.definitions d
+        WHERE d.workspace=ws AND d.workflow=wf AND d.version=ver
+        AND d.plan=spec::jsonb)
+    ELSE false END
+$$;
+
 CREATE TABLE IF NOT EXISTS maple_v1.runs (
     run_id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
     workspace text NOT NULL, principal text NOT NULL, submission_key text NOT NULL,

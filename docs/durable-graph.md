@@ -35,6 +35,11 @@ with plan.worker(worker_db, ws, "worker-a", handlers) as worker:
 assert client.result(receipt["run_id"]) == {"join": [6, 4]}
 ```
 
+After an upgrade rerun `Database.install()` then repeat the intended worker
+grants. Before registering, the worker compares its plan to the authorized
+definition. Wrong order, missing definition or no matching worker grant
+returns `PLAN_MISMATCH` to a caller with function access.
+
 For multiple workers, deploy the same compiled topology and version to each
 worker with distinct agent IDs. Supply only its local handlers. Ensure every
 stage has coverage. An idle poll means that worker had no claimable task.

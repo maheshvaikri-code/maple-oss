@@ -65,6 +65,12 @@ class _Plan:
             previous = stage
         if len(bound) != len(handlers):
             raise DurableError("INVALID_HANDLERS")
+        spec = definition(self.name, self.version, self.steps())
+        if (
+            db.call("matches_definition", workspace, self.name, self.version, spec)
+            is not True
+        ):
+            raise DurableError("PLAN_MISMATCH")
         return DurableWorker(db, workspace, agent_id, self.name, self.version, bound)
 
 
