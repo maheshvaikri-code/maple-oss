@@ -52,3 +52,16 @@ sequenceDiagram
 ```
 
 Rollback by withdrawing the scoped registry and restarting the host without Connect. Preserve audit storage. No Core schema changes or background services.
+
+## Data contract and inventory v1
+
+Review on 2027-01-25 or before accepting any non-synthetic data. The local operator owns access, retention and deletion of this private workspace. For this trial, expire the workspace at the end of the trial or 24 hours after creation, whichever comes first. Use a host-managed ephemeral directory with that lifetime. The library has no background deletion process. Close consumers, verify the directory belongs to this trial, and retire it through the host storage lifecycle. Do not store copies outside that boundary.
+
+| Dataset | Location under workspace | Producer | Consumers | Deletion owner | Expiry |
+|---|---|---|---|---|---|
+| Catalog v1 | catalog.csv | CLI init | catalog.lookup | Local operator | Trial end or 24 h |
+| Records v1 | records.json | CLI init | records.lookup | Local operator | Trial end or 24 h |
+| Inventory v1 | inventory.sqlite | CLI init | inventory.lookup | Local operator | Trial end or 24 h |
+| Journal v1 | audit.sqlite and SQLite sidecars | Gateway via SQLiteAudit | Host recent and CLI history | Local operator | Trial end or 24 h |
+
+Snapshot contracts are specified in [the operator guide](../connect.md). The journal uses SQLite application ID 0x4d504c43 and user version 1. It initializes only an empty, unversioned database. A nonempty unversioned file or incompatible version fails closed. Keep previous files separate when rolling back. Each connect_events row has an integer sequence key, UTC created_at, tenant, actor, operation, UUID request_id, event and terminal flag. A start can have at most one matching success, invalid, denied or failed outcome. The host controls all identifiers except requested operation names. Even a syntactically valid unknown operation name is recorded. Never embed personal data in identifiers. No payloads, approval arguments, credential aliases or results belong in the journal. The CLI displays query results on stdout, so keep terminal capture inside the same data boundary.

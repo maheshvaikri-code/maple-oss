@@ -36,7 +36,7 @@ class EnvironmentSecrets:
 
 
 _SCHEMA = """
-CREATE TABLE IF NOT EXISTS connect_events (
+CREATE TABLE connect_events (
     seq INTEGER PRIMARY KEY,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     tenant TEXT NOT NULL, actor TEXT NOT NULL, operation TEXT NOT NULL,
@@ -59,10 +59,35 @@ class SQLiteAudit:
             pass
         else:
             os.close(fd)
-        with closing(self._open()) as db:
-            db.execute(_SCHEMA)
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if (
+                db.execute("PRAGMA user_version").fetchone() == (0,)
+                and not db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+            ):
+                db.execute(_SCHEMA)
+                db.execute("CREATE INDEX tenant_events ON connect_events(tenant,seq)")
+                db.execute("PRAGMA application_id=0x4d504c43")
+                db.execute("PRAGMA user_version=1")
+            self._check_version(db)
+
+    @staticmethod
+    def _check_version(db: sqlite3.Connection) -> None:
+        if db.execute("PRAGMA application_id").fetchone() != (
+            0x4D504C43,
+        ) or db.execute("PRAGMA user_version").fetchone() != (1,):
+            raise ConnectError("audit_unavailable")
 
     def _open(self) -> sqlite3.Connection:
+        db = self._connect()
+        try:
+            self._check_version(db)
+        except Exception:
+            db.close()
+            raise
+        return db
+
+    def _connect(self) -> sqlite3.Connection:
         info = self._path.lstat()
         if (
             not stat.S_ISREG(info.st_mode)

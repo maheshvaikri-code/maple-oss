@@ -89,3 +89,25 @@ def test_journal_boundaries(tmp_path: Path) -> None:
     audit("demo", "a", "a.b", "success", "r")
     with pytest.raises(sqlite3.IntegrityError):
         audit("demo", "a", "a.b", "failed", "r")
+
+
+def test_schema_identity_and_version(tmp_path: Path) -> None:
+    from contextlib import closing
+
+    path = tmp_path / "journal"
+    audit = SQLiteAudit(path)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        db.execute("PRAGMA user_version=2")
+    with pytest.raises(ConnectError):
+        SQLiteAudit(path)
+    with pytest.raises(ConnectError):
+        audit.recent("demo")
+    foreign = tmp_path / "other"
+    foreign.touch(mode=0o600)
+    with closing(sqlite3.connect(foreign)) as db:
+        db.execute("CREATE TABLE other(id INTEGER)")
+    with pytest.raises(ConnectError):
+        SQLiteAudit(foreign)
+    with closing(sqlite3.connect(foreign)) as db:
+        assert db.execute("SELECT name FROM sqlite_master").fetchall() == [("other",)]
