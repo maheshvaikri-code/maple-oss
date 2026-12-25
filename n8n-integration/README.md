@@ -1,74 +1,108 @@
 # MAPLE n8n integration
 
-This directory is a companion n8n community-node project. It provides
-TypeScript nodes and sample workflow JSON for connecting n8n to a MAPLE host.
-It is separate from the Python package and is not included in the MAPLE 2.0.0
-wheel or source distribution.
-
-- Status: local integration source; npm publication has not been performed.
-- Runtime: Node.js 16 or newer and npm 8 or newer.
-- Package metadata: independently maintained in package.json.
-
-## Nodes
-
-The package declares three n8n nodes:
-
-- MAPLE Agent: submit work to a MAPLE endpoint.
-- MAPLE Coordinator: coordinate workflow-level operations.
-- MAPLE Resource Manager: expose resource-management actions.
-
-The exact node behavior and credential fields are defined in:
-
-- nodes/MAPLEAgent/MAPLEAgent.node.ts
-- nodes/MAPLECoordinator/MAPLECoordinator.node.ts
-- nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts
-- credentials/MAPLEApi.credentials.ts
+This companion project contains three TypeScript node definitions, a
+credential form and three sample workflows. **All three nodes import
+`../../lib/MAPLEClient`, which is missing from this checkout.** You can
+inspect the workflows locally. Building and executing the nodes requires
+the missing client and a compatible host.
 
 ## Local development
 
-~~~bash
+The [package manifest](package.json) declares Node.js 16+ and npm 8+.
+To inspect the examples from the repository root, use Node.js alone.
+
+```bash
 cd n8n-integration
-npm install
-npm run validate
-~~~
+node -e 'for (const file of process.argv.slice(1)) {
+  const workflow = JSON.parse(require("fs").readFileSync(file, "utf8"))
+  console.log(file, workflow.nodes.map(n => n.name).join(", "))
+}' workflows/*.json
+```
 
-The build and test scripts are also available separately:
+1. Locate a trigger and its target nodes in the output.
+2. Inspect the corresponding JSON `connections` to trace branches. The
+   printed order follows the node list and may differ from execution order.
+3. Match operation names and inputs to the sources below. Parsing checks
+   JSON syntax only. The package's `validate` script runs lint, Jest and
+   the build in sequence. Installing npm dependencies alone cannot resolve
+   the missing relative import.
 
-~~~bash
-npm run build
-npm test
-npm run lint
-~~~
+## Nodes
 
-The package includes local demo and launch helpers. Treat commands named
-launch:production, deploy, and publish:* as operational commands that require
-a separate human review and authorization; they are not run by the MAPLE Python
-release workflow.
+| Source | Intended operations | What to check |
+| --- | --- | --- |
+| [Agent](nodes/MAPLEAgent/MAPLEAgent.node.ts) | Send messages, create agents, execute tasks, query status and request resources | Item JSON becomes the message payload. Retrying a send may repeat work. |
+| [Coordinator](nodes/MAPLECoordinator/MAPLECoordinator.node.ts) | Create and execute workflows, coordinate agents and monitor execution | Compare sequential handoff with parallel task submission. |
+| [Resource Manager](nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts) | Request allocations and simulate release via a message | Monitoring, optimization, availability and negotiation include mock or randomized data. |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    W[Workflow JSON] --> N[n8n node definitions]
+    C[mapleApi credential form] --> N
+    N --> A[Agent]
+    N --> O[Coordinator]
+    N --> R[Resource Manager]
+    A -.-> M[Missing MAPLEClient]
+    O -.-> M
+    R -.-> M
+    M -.-> H[External broker or bridge required]
+```
+
+The [credential form](credentials/MAPLEApi.credentials.ts) describes
+WebSocket, Python bridge and hybrid settings. The host must supply
+authentication, authorization, TLS, tenant isolation and auditing. Keep
+real credentials out of exported workflows.
 
 ## Sample workflows
 
-- [AI research assistant](workflows/ai-research-assistant.json)
-- [Content creation pipeline](workflows/content-creation-pipeline.json)
-- [Customer service bot](workflows/customer-service-bot.json)
+- [AI research assistant](workflows/ai-research-assistant.json) combines coordination, resource monitoring and an agent status check.
+- [Content creation pipeline](workflows/content-creation-pipeline.json) starts on a schedule and includes a CMS publishing step.
+- [Customer service bot](workflows/customer-service-bot.json) routes technical, billing and general requests for review and response.
 
-These JSON files are examples. They do not provide a hosted MAPLE service,
-credential management, or a security boundary by themselves.
+The sequence shows the Agent's intended `sendMessage` path once the client
+is available. A connection failure stops execution before item processing.
+
+```mermaid
+sequenceDiagram
+    participant W as n8n
+    participant A as Agent node
+    participant C as Required client
+    W->>A: Supply input items and mapleApi credentials
+    A->>C: Connect
+    alt Connection fails
+        A-->>W: NodeOperationError
+    else Connected
+        loop Each input item
+            A->>C: Send header, payload and metadata
+            C-->>A: Result or error
+            A->>A: Retry eligible failures or record outcome
+        end
+        A->>C: Disconnect on normal completion
+        A-->>W: Output items
+    end
+```
+
+After retries, the node returns an error item if continue-on-fail is
+enabled. Otherwise it throws and can exit before disconnecting.
 
 ## Documentation
 
-- [Detailed integration guide](docs/README-DETAILED.md)
-- [Launch guide](LAUNCH-GUIDE.md)
-- [Core MAPLE README](../README.md)
-- [Core API reference](../docs/api-reference.md)
-- [Core best practices](../docs/best-practices.md)
-- [External-phase plan](../docs/plans/maple-publication-website-cloud-registry.md)
-
-The core runtime's authentication, authorization, TLS, tenancy, auditing, and
-network exposure remain host responsibilities. Placeholder values in example
-configuration and tests are not production credentials.
+Use the [detailed integration guide](docs/README-DETAILED.md) and
+[launch guide](LAUNCH-GUIDE.md) as design background. Verify assumptions
+against the [Core README](../README.md), [API reference](../docs/api-reference.md)
+and [best practices](../docs/best-practices.md).
 
 ## Release boundary
 
-The core release is MAPLE 2.0.0. The n8n companion package has its own npm
-metadata and release process. No npm registry write, GitHub release, cloud
-action, or website deployment is claimed by this repository state.
+`@maple/n8n-nodes-maple` has its own version, 1.1.1, independent of Python
+Core. Production launch, deployment and publication scripts require
+separate approval under the [external-phase plan](../docs/plans/maple-publication-website-cloud-registry.md).
+The manifest does not establish npm availability.
+
+## Changelog
+
+The [project changelog](../CHANGELOG.md) records Apache-2.0 adoption for
+Core and the n8n companion. See the package [license](LICENSE) and
+[notice](NOTICE) for terms and creator attribution.
