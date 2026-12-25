@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tenant scorecards · MAPLE Observe</title>
+    <link rel="stylesheet" href="/enterprise.css" />
+    <script type="module" src="/enterprise.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="row">
+        <strong>MAPLE <span>Observe</span></strong>
+        <small>Local · Read only</small>
+      </div>
+    </header>
+    <main>
+      <section id="access">
+        <small>Enterprise</small>
+        <h1>Tenant scorecards</h1>
+        <p>
+          Compare workflow quality, agent performance and model costs across two equal windows.
+        </p>
+        <form id="login" autocomplete="off">
+          <label for="token">Session token</label>
+          <input
+            id="token"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="hint status"
+          />
+          <p id="hint">
+            Enter the 64-character token from your local operator. Closing the session clears
+            this page’s data.
+          </p>
+          <button id="open">Open console →</button>
+        </form>
+      </section>
+      <div id="controls" class="row" hidden>
+        <label for="hours">Window</label>
+        <select id="hours">
+          <option value="1">Last hour</option>
+          <option value="24" selected>Last 24 hours</option>
+          <option value="168">Last 7 days</option>
+        </select>
+        <button id="refresh">Refresh</button>
+        <button id="close">Close session</button>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="report"></div>
+      <noscript>Enable JavaScript to open this console.</noscript>
+    </main>
+  </body>
+</html>
