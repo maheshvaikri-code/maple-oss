@@ -17,6 +17,7 @@ try {
         private: true,
         exports: {
           ".": { types: "./sdk.d.ts", import: "./sdk.js" },
+          "./networks": { types: "./networks.d.ts", import: "./networks.js" },
           "./agents": { types: "./agents.d.ts", import: "./agents.js" },
         },
       },
@@ -25,6 +26,12 @@ try {
     ),
   );
   for (const name of [
+    "networks",
+    "network",
+    "supervisor",
+    "cards",
+    "peers",
+    "providers",
     "inference",
     "inference-worker",
     "gpu",

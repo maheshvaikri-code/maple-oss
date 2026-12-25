@@ -88,6 +88,7 @@ test("unsigned build is deterministic and contains only the deployment files", (
     ...[
       "desk",
       "network",
+      "networks",
       "providers",
       "peers",
       "supervisor",

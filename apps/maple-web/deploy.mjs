@@ -32,6 +32,7 @@ const starter = {
 const modules = [
   "desk",
   "network",
+  "networks",
   "providers",
   "peers",
   "supervisor",

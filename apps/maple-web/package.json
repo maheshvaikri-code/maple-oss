@@ -11,6 +11,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "npm run build && node serve.mjs",
     "test": "npm run extension && node --test tests/*.test.mjs",
+    "web": "node deploy.mjs",
+    "networks": "npm run build && node tests/networks.mjs",
     "browser": "npm run build && node tests/browser.mjs",
     "pack:sdk": "npm run build && node pack-sdk.mjs",
     "inference": "npm run build && node tests/inference.mjs",

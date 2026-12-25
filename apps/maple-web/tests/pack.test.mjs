@@ -13,6 +13,12 @@ test("SDK packaging ignores source permissions", async (t) => {
   for (const file of ["../../LICENSE", "../../NOTICE", "package.json", "PLATFORM.md"])
     await copyFile(file, join(cwd, file));
   for (const name of [
+    "networks",
+    "network",
+    "supervisor",
+    "cards",
+    "peers",
+    "providers",
     "inference",
     "inference-worker",
     "gpu",
