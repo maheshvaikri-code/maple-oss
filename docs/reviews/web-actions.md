@@ -17,3 +17,7 @@ QA probe after correction
 ```
 
 The browser permission set remains activeTab and scripting. The operator must control the offline origin. If the browser loses a response after dispatch there is no guarantee of rollback. The popup reports uncertainty and does not retry.
+
+## Project review
+
+The independent project reviewer passed f0596a5 for local handoff. Scope, review closures, QA evidence, working tree and ZIP checksum were checked. No release authorization.
