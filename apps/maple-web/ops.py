@@ -34,7 +34,14 @@ def now() -> int:
 
 
 def issue(
-    root: Path, tenant: str, principal: str, role: str, path: Path, ttl: int
+    root: Path,
+    tenant: str,
+    principal: str,
+    role: str,
+    path: Path,
+    ttl: int,
+    *,
+    issued_ms: int | None = None,
 ) -> None:
     directory = _folder(root, tenant)
     _slug(principal)
@@ -46,12 +53,16 @@ def issue(
     ):
         raise ValueError("invalid signing key")
     Ledger(directory / "events.db", tenant)
+    current = now()
+    issued = current if issued_ms is None else issued_ms
+    if type(issued) is not int or not issued <= current < issued + ttl * 1000:
+        raise ValueError("invalid grant window")
     data = dict(
         tenant=tenant,
         principal=principal,
         role=role,
         token=secrets.token_hex(32),
-        issued=now(),
+        issued=issued,
         ttl=ttl,
     )
     _export(path, json.dumps(data).encode())
