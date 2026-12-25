@@ -1,0 +1,2 @@
+# MAPLE Web Observe · Phase 7
+Operators need browser workflow traces, evaluation, latency metrics and a redacted audit view. Cover comparison, local numeric summary and offline ticket classification in the two bundled pages. Include no-match, failures, cancellation and timeout. Correlate completed comparisons to existing Core Observe events. Show per-agent checks and timings where available. Report only defensible scores. Manual JSON download, bounded history and clear. Preserve SDK, Core, extension, connected jobs, storage and permissions. Local qualification only.
