@@ -1,5 +1,6 @@
 // Local integration services. No durable state or user-configurable upstream.
 import { randomUUID, sign } from "node:crypto";
+import { request } from "node:http";
 import { once } from "node:events";
 import { receiptBytes } from "./dist/peers.js";
 
@@ -172,14 +173,23 @@ export function model(enabled, nonce) {
     const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(30000)]);
     res.once("close", () => abort.abort());
     try {
-      const response = await fetch(
-        "http://127.0.0.1:6930/v1/chat/completions",
-        {
-          method: "POST",
-          redirect: "error",
-          signal,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
+      // One direct socket per request. Never inherit a proxy or follow redirects.
+      const response = await new Promise((resolve, reject) => {
+        const req = request(
+          {
+            hostname: "127.0.0.1",
+            port: 6930,
+            path: "/v1/chat/completions",
+            agent: false,
+            method: "POST",
+            signal,
+            headers: { "content-type": "application/json" },
+          },
+          resolve,
+        );
+        req.once("error", reject);
+        req.end(
+          JSON.stringify({
             model: "qwen3-8b",
             stream: true,
             stream_options: { include_usage: true },
@@ -195,15 +205,16 @@ export function model(enabled, nonce) {
               },
             ],
           }),
-        },
-      );
+        );
+      });
+
       if (
-        response.status !== 200 ||
-        !response.body ||
+        response.statusCode !== 200 ||
         !/^text\/event-stream(?:;|$)/i.test(
-          response.headers.get("content-type") ?? "",
+          response.headers["content-type"] ?? "",
         )
       ) {
+        response.destroy();
         abort.abort();
         return refuse(res, 502);
       }
@@ -211,7 +222,7 @@ export function model(enabled, nonce) {
         "content-type": "text/event-stream; charset=utf-8",
       });
       let size = 0;
-      for await (const bytes of response.body) {
+      for await (const bytes of response) {
         signal.throwIfAborted();
         if ((size += bytes.length) > 1048576) throw Error("Oversized response");
         if (!res.write(bytes)) await once(res, "drain", { signal });
