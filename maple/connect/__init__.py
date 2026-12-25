@@ -4,18 +4,29 @@
 from .business import business_inventory, business_reader
 from .chat import discord, googlechat, slack, teams, webex
 from .contract import ConnectError, Operation
+from .credentials import CredentialStore, OAuthToken
 from .data import data_inventory, data_reader
 from .devops import developer, developer_inventory
 from .email import gmail, outlook, postmark, resend, sendgrid
 from .gateway import Gateway
 from .host import EnvironmentSecrets, SQLiteAudit
 from .local import local_operations
+from .manager import ConnectorManager
 from .mcp import LoopbackClient, discover
 from .messaging import telegram, whatsapp
 from .notify import expo, line, ntfy, pushbullet, pushover
+from .reporting import ObserveSink, compatibility, connector_inventory
+from .resilience import Limits
 from .workplace import workplace_inventory, workplace_reader
 
 __all__ = [
+    "ConnectorManager",
+    "CredentialStore",
+    "OAuthToken",
+    "ObserveSink",
+    "Limits",
+    "compatibility",
+    "connector_inventory",
     "workplace_inventory",
     "workplace_reader",
     "ConnectError",

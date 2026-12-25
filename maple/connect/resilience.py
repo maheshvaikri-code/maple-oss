@@ -125,7 +125,14 @@ class Guard:
             state = "closed"
             if self._opened is not None:
                 state = "open" if cooldown else "half_open"
+            condition = "healthy" if self._successes else "unknown"
+            if self._streak:
+                condition = "degraded"
+            if state != "closed":
+                condition = "unavailable" if state == "open" else "recovering"
             return {
+                "condition": condition,
+                "consecutive_failures": self._streak,
                 "state": state,
                 "successes": self._successes,
                 "failures": self._failures,

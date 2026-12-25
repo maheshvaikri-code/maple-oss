@@ -184,8 +184,9 @@ class Gateway:
         _principal(tenant, actor)
         if not _matches(_NAME, name):
             raise ConnectError("invalid")
-        grant = (tenant, actor, name)
-        request_id = str(uuid4())
+        return self._run((tenant, actor, name), arguments, str(uuid4()))
+
+    def _run(self, grant: _Grant, arguments: Dict[str, str], request_id: str) -> Any:
         self._record(grant, "start", request_id)
         try:
             event, output = self._dispatch(grant, arguments)
@@ -215,6 +216,11 @@ class Gateway:
             )
         ):
             return "invalid", None
+        return self._execute(grant, op, args)
+
+    def _execute(
+        self, grant: _Grant, op: Operation, args: Dict[str, str]
+    ) -> Tuple[str, Any]:
         if op.approval and (
             self._approve is None or self._approve(*grant, args.copy()) is not True
         ):

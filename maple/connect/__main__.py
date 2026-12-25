@@ -17,6 +17,7 @@ from . import (
     SQLiteAudit,
     business_inventory,
     chat,
+    connector_inventory,
     data_inventory,
     developer_inventory,
     email,
@@ -40,6 +41,8 @@ def _init(root: Path) -> None:
 
 
 def _run(args: argparse.Namespace) -> Any:
+    if args.command == "inventory":
+        return connector_inventory(args.query)
     if args.command == "workplace":
         return workplace_inventory(args.query)
     if args.command == "business":
@@ -98,6 +101,12 @@ def main() -> int:
         epilog="Start with init ./desk then catalog ./desk",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    inventory = commands.add_parser(
+        "inventory", help="List built-in connector contracts and qualification offline"
+    )
+    inventory.add_argument(
+        "query", nargs="?", default="", help="Filter by provider, family or category"
+    )
     workplace = commands.add_parser(
         "workplace",
         help="List productivity, collaboration, HR and ITSM readers offline",
