@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — Observe distributed operations preview
+
+- [Stream signed telemetry](apps/maple-web/OPERATIONS.md) to paired local collectors with producer, viewer and responder permissions. Capture measured Qwen usage and route reliability, quality and billing alerts to persistent internal queues.
+
 ### Added — MAPLE Observe Enterprise preview
 
 - [Collect signed browser and Core batches](apps/maple-web/ENTERPRISE.md) in persistent per-tenant ledgers. The read-only local console compares agent, evaluation, workflow and model metrics across adjacent windows, highlights regressions and distinguishes missing usage or pricing.

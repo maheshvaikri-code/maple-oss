@@ -1,5 +1,7 @@
 # MAPLE Observe Enterprise · local operator guide
 
+See [distributed operations](OPERATIONS.md) for paired collectors, scoped roles, local Qwen metering and incident routing.
+
 Collect signed files from distinct trusted producers into tenant-specific Core ledgers. View quality, tail latency, model usage and recent event metadata through a read-only loopback console. Collection is an explicit operator action. Neither the extension nor the offline demo sends telemetry.
 
 ## Try a disposable browser producer
