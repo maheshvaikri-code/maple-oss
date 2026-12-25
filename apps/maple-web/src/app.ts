@@ -25,6 +25,7 @@ const template = document.querySelector("template")!;
 const element = (id: string) => document.getElementById(id)!;
 const button = (id: string) => document.querySelector<HTMLButtonElement>("#" + id)!;
 const input = (id: string) => document.querySelector<HTMLInputElement>("#" + id)!;
+const connected = !!document.querySelector('meta[name="maple-gateway"]');
 const notice = element("notice");
 let current: Run | undefined;
 let active: AbortController | undefined;
@@ -157,7 +158,7 @@ async function start() {
       },
     });
     showResults(data, result);
-    element("maple-offers").textContent = JSON.stringify(data.offers);
+    if (!connected) element("maple-offers").textContent = JSON.stringify(data.offers);
     window.dispatchEvent(
       new CustomEvent("maple:comparison", {
         detail: { id: result.id, request: data },
@@ -239,7 +240,7 @@ button("export").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
-if (document.querySelector('meta[name="maple-gateway"]')) {
+if (connected) {
   document.querySelector(".local")!.textContent = "Gateway enabled";
 }
 mountAssistant();

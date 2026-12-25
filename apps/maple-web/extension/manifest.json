@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "MAPLE Web · Local offers",
+  "version": "0.1.0",
+  "description": "Review a snapshot of structured offers from the local MAPLE demo on request.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "popup.html", "default_title": "Review MAPLE offers" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  }
+}
