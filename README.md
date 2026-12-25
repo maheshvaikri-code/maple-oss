@@ -447,6 +447,8 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
+[Phase 6 workplace readers](docs/connect-phase6.md) add 50 productivity, collaboration, HR and IT service management integrations. Explore the **195** built-in connectors starting with `python -m maple.connect workplace` for the newest 50. Each workplace operation returns one checked metadata field.
+
 [Phase 5 business readers](docs/connect-phase5.md) add 50 CRM, ERP and finance integrations, bringing the catalog to **145**. Inspect them offline with `python -m maple.connect business`. This preview uses synthetic responses and supports read-only checks on approved resources.
 
 [Phase 4 data and cloud](docs/connect-phase4.md) brings the built-in catalog to 95 connectors. Explore the 50 new readers with `python -m maple.connect data`. They inspect metadata without retrieving table rows or downloading object contents.

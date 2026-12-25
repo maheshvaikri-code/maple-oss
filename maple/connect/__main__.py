@@ -23,6 +23,7 @@ from . import (
     local_operations,
     messaging,
     notify,
+    workplace_inventory,
 )
 
 _PRINCIPAL = ("demo", "operator")
@@ -39,6 +40,8 @@ def _init(root: Path) -> None:
 
 
 def _run(args: argparse.Namespace) -> Any:
+    if args.command == "workplace":
+        return workplace_inventory(args.query)
     if args.command == "business":
         return business_inventory(args.query)
     if args.command == "data":
@@ -95,6 +98,13 @@ def main() -> int:
         epilog="Start with init ./desk then catalog ./desk",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    workplace = commands.add_parser(
+        "workplace",
+        help="List productivity, collaboration, HR and ITSM readers offline",
+    )
+    workplace.add_argument(
+        "query", nargs="?", default="", help="Filter by category or provider"
+    )
     business = commands.add_parser(
         "business", help="List CRM, ERP and finance readers offline"
     )

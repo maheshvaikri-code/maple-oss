@@ -2,7 +2,7 @@
 
 Use the 50 business readers to answer a narrow question about a configured resource. Each service exposes one read operation. The host chooses the resource and decides whether to authorize each call. No business reader submits orders, changes customer records or transfers money.
 
-The catalog now covers 145 built-in integrations including the [previous 95](connect-phase4.md). This count excludes tools discovered at runtime through MCP. The private preview uses synthetic provider responses. Live compatibility, permissions and account setup remain unverified.
+The Phase 5 catalog covers 145 built-in integrations including the [previous 95](connect-phase4.md). [Phase 6](connect-phase6.md) adds 50 workplace readers. This count excludes tools discovered at runtime through MCP. The private preview uses synthetic provider responses. Live compatibility, permissions and account setup remain unverified.
 
 ## Explore offline
 

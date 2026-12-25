@@ -13,8 +13,11 @@ from .local import local_operations
 from .mcp import LoopbackClient, discover
 from .messaging import telegram, whatsapp
 from .notify import expo, line, ntfy, pushbullet, pushover
+from .workplace import workplace_inventory, workplace_reader
 
 __all__ = [
+    "workplace_inventory",
+    "workplace_reader",
     "ConnectError",
     "Operation",
     "Gateway",

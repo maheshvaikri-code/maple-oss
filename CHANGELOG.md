@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- [Phase 6](docs/connect-phase6.md) adds 50 read-only workplace operations with `workplace_reader`, `workplace_inventory`, an offline CLI and a repeatable loopback HTTPS trial.
+
 - [Phase 5](docs/connect-phase5.md) adds 50 business metadata readers, the business inventory command and the Python functions `business_reader` and `business_inventory`. Each operation requires a grant and approval.
 
 - [Phase 4](docs/connect-phase4.md) adds 50 data, storage and cloud metadata readers. Search with `python -m maple.connect data`. The host selects allowed resources and provides credentials or dedicated database connections.
