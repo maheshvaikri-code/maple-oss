@@ -1,3 +1,4 @@
+import { mountAssistant } from "./widget.js";
 import { compare } from "./runtime.js";
 import { save, restore, clear, observations } from "./local.js";
 import { roles, type Request, type Run } from "./types.js";
@@ -81,6 +82,8 @@ function readInputs(): Request | undefined {
 }
 
 function reset(title: string, detail: string) {
+  element("maple-offers").textContent = "";
+  window.dispatchEvent(new CustomEvent("maple:comparison", { detail: null }));
   current = undefined;
   button("export").disabled = true;
   element("winner").textContent = title;
@@ -154,6 +157,12 @@ async function start() {
       },
     });
     showResults(data, result);
+    element("maple-offers").textContent = JSON.stringify(data.offers);
+    window.dispatchEvent(
+      new CustomEvent("maple:comparison", {
+        detail: { id: result.id, request: data },
+      }),
+    );
   } catch {
     active = undefined;
     reset(
@@ -230,5 +239,9 @@ button("export").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+if (document.querySelector('meta[name="maple-gateway"]')) {
+  document.querySelector(".local")!.textContent = "Gateway enabled";
+}
+mountAssistant();
 setInputs(demo);
 void start();

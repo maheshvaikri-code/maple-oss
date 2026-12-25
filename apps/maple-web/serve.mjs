@@ -20,9 +20,19 @@ async function loadAssets() {
   const assets = new Map();
   const files = [
     ["/", "public/index.html", "text/html"],
+    ["/widget.css", "public/widget.css", "text/css"],
     ["/style.css", "public/style.css", "text/css"],
   ];
-  for (const name of ["app", "checks", "worker", "runtime", "types", "local", "protocol"]) {
+  for (const name of [
+    "app",
+    "checks",
+    "worker",
+    "runtime",
+    "types",
+    "local",
+    "protocol",
+    "widget",
+  ]) {
     files.push([`/dist/${name}.js`, `dist/${name}.js`, "text/javascript"]);
   }
   for (const [route, file, type] of files) {
