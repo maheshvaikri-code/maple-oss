@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Web connected pilot
+
+- Embed the local MAPLE Bot guide or [pair the gateway](apps/maple-web/CONNECTED.md)
+  with Python Bot, optional local Qwen inference and a separate Core worker.
+  A saved receipt recovers the result after the browser closes.
+- Review the offline demo's structured offers with the unpacked Chromium
+  extension. Reading requires a toolbar grant and a button press.
+
 ### Added — MAPLE Web local browser pilot
 
 - [Compare offers](apps/maple-web/README.md) using three local browser workers,
