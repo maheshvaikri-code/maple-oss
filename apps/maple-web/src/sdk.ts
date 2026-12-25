@@ -178,6 +178,13 @@ async function loadInference({ signal, backend, timeoutMs = 8000 }: InferenceOpt
   }
 }
 
+function item<T>(array: T[], index: number): T {
+  const field = Object.getOwnPropertyDescriptor(array, index);
+  if (!field?.enumerable || !("value" in field))
+    throw new TypeError("Expected plain array elements");
+  return field.value;
+}
+
 function pack(weights: number[][], features: number[]) {
   if (
     !Array.isArray(weights) ||
@@ -192,10 +199,10 @@ function pack(weights: number[][], features: number[]) {
   const columns = features.length;
   const data = new Float64Array((weights.length + 1) * columns);
   for (let i = 0; i <= weights.length; i++) {
-    const row = i === 0 ? features : weights[i - 1];
+    const row = i === 0 ? features : item(weights, i - 1);
     if (!Array.isArray(row) || row.length !== columns) throw new TypeError("Invalid row");
     for (let j = 0; j < columns; j++) {
-      const n = row[j];
+      const n = item(row, j);
       if (!Number.isFinite(n) || Math.abs(n) > 100) throw new TypeError("Invalid coefficient");
       data[i * columns + j] = n;
     }

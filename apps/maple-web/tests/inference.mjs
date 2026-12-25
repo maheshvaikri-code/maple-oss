@@ -43,6 +43,18 @@ try {
         [2, 1, 1],
       ],
       features = [1, 2, -3];
+    let accessed = false;
+    const unsafe = [1, 2, -3];
+    Object.defineProperty(unsafe, 0, {
+      get() {
+        accessed = true;
+        return 1;
+      },
+    });
+    const [rejected] = await Promise.allSettled([
+      linearScores(weights, unsafe, { backend: "wasm" }),
+    ]);
+    if (accessed || rejected.status !== "rejected") throw new Error("Accessor accepted");
     const row = Array(128).fill(Math.PI);
     const full = await linearScores(Array(8).fill(row), row, { backend: "wasm" });
     if (
