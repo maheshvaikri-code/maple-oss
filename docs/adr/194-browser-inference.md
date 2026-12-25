@@ -1,0 +1,4 @@
+# 194 · Local inference within a trusted worker
+Head of AI decision. Use a reproducible first-party linear text model on synthetic tickets. Evaluate held-out inputs against a constant baseline and test ambiguous examples separately. No remote inference or generated actions. This is a classification example, with no claim of general language understanding.
+Security decision. Only the fixed inference module worker needs the WebAssembly compilation directive. Keep the existing page policy, extension, paired gateway and connect restrictions unchanged. No user bytecode or shader source. Use validated numeric tensors and explicit backend selection. A device failure in automatic mode may fall back only to local WebAssembly.
+Data decision. Do not persist questions, weights supplied by users, or predictions. Use synthetic examples on a private device. No browser data in the remote trial beyond the approved synthetic Core workload.
