@@ -1,0 +1,7 @@
+# 190 • Observe event ledger
+24 December 2026 · Local development
+Use a standard-library package in maple.observe for Python 3.8+ Core. A trusted local operator owns a private SQLite directory. Each producer is bound to an explicit tenant by the host. Only validated metadata crosses the boundary. Signed offline files let separate hosts contribute to one controller. Remote service access, real-time streaming and untrusted database files would reopen this decision. A shared hosted database simplifies multi-writer analysis but needs operations and credentials. Raw event forwarding risks content disclosure. Memory-only counters lose restart and replay guarantees.
+
+CISO design boundary — approve for trusted local accounts and stable private paths with scoped producer keys, bounded payloads, replay conflict checks, restrictive output and no remote listener. Reject unauthenticated imports. No exceptions.
+Head of Data boundary — owner controls deletion and derivative reports. IDs must be pseudonymous, never customer material. No prompts, completions, tool arguments or documents. Explicit retention cutoff with replay floor. Restore only trusted backups and reapply retention before reads.
+Head of AI boundary — deterministic comparisons, no external judge. Missing observations cannot silently pass gates. No inference, live vendor, automatic retraining or invented pricing. Evaluate on synthetic examples, document sample sizes and missing usage.
