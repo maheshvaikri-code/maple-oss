@@ -11,9 +11,14 @@ from pathlib import Path
 from socket import socket
 from threading import BoundedSemaphore, Lock
 from time import monotonic
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-__all__ = ["create_server"]
+if TYPE_CHECKING:
+    from web_sessions import Sessions
+
+Dispatch = Callable[[str, dict[str, Any]], dict[str, Any]]
+
+__all__ = ["create_server", "platform_server"]
 
 _ROOT = Path(__file__).resolve().parent
 _MODULES = "app checks worker runtime types local protocol widget"
@@ -105,6 +110,39 @@ def create_server(
     if type(ttl_seconds) is not int or ttl_seconds <= 0:
         raise ValueError("expected a positive lifetime")
     expires = monotonic() + ttl_seconds
+
+    def authenticate(value: str) -> Dispatch | None:
+        if secrets.compare_digest(value, token) and monotonic() < expires:
+            return dispatch
+        return None
+
+    return _serve(
+        port, authenticate, _ASSETS, ("/api/ask", "/api/submit", "/api/status")
+    )
+
+
+def platform_server(sessions: "Sessions", *, port: int = 4175) -> ThreadingHTTPServer:
+    """Expose only the versioned catalog API and the trusted SDK assets."""
+    assets = {
+        "/": ("public/platform.html", "text/html"),
+        "/platform.css": ("public/platform.css", "text/css"),
+    }
+    for name in ("agents", "agent-worker", "outbox", "sdk", "platform"):
+        assets[f"/dist/{name}.js"] = (f"dist/{name}.js", "text/javascript")
+    return _serve(
+        port,
+        sessions.authenticate,
+        assets,
+        ("/api/v1/session", "/api/v1/submit", "/api/v1/status"),
+    )
+
+
+def _serve(
+    port: int,
+    authenticate: Callable[[str], Dispatch | None],
+    assets: dict[str, tuple[str, str]],
+    routes: tuple[str, ...],
+) -> ThreadingHTTPServer:
     calls: deque[float] = deque()
     lock = Lock()
     workers = BoundedSemaphore(4)
@@ -169,7 +207,7 @@ def create_server(
             return True
 
         def do_GET(self) -> None:
-            asset = _ASSETS.get(self.path)
+            asset = assets.get(self.path)
             if not asset:
                 return self.send_error(404)
             filename, mime = asset
@@ -182,18 +220,15 @@ def create_server(
             self._respond(200, data, mime)
 
         def do_POST(self) -> None:
-            if self.path not in ("/api/ask", "/api/submit", "/api/status"):
+            if self.path not in routes:
                 return self.send_error(404)
             if self.headers.get_all("Origin") != [f"http://{host}"]:
                 return self.send_error(403)
             auth = self.headers.get_all("Authorization", [])
-            if (
-                len(auth) != 1
-                or not secrets.compare_digest(
-                    auth[0].encode(), f"Bearer {token}".encode()
-                )
-                or monotonic() >= expires
-            ):
+            if len(auth) != 1 or not re.fullmatch("Bearer [a-f0-9]{64}", auth[0]):
+                return self.send_error(401)
+            token = auth[0][7:]
+            if authenticate(token) is None:
                 return self.send_error(401)
             if not admit():
                 return self.send_error(429)
@@ -217,12 +252,15 @@ def create_server(
                 body = _parse(data)
             except (ValueError, RecursionError):
                 return self.send_error(400)
-            if monotonic() >= expires:
+            dispatch = authenticate(token)
+            if dispatch is None:
                 return self.send_error(401)
             if not workers.acquire(blocking=False):
                 return self.send_error(429)
             try:
                 result = dispatch(self.path.removeprefix("/api/"), body)
+            except PermissionError:
+                return self.send_error(403)
             except ValueError:
                 return self.send_error(400)
             except Exception:
