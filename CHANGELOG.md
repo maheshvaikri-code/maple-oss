@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — private HTTPS browser qualification
+
+- [Run the policy desk](apps/maple-web/NETWORKS.md#private-https-policy-desk) on three loopback origins with signed peer receipts, two separate approvals, one read-only MCP session and optional local Qwen streaming.
+- Validate schema-driven forms, HTTPS channels and bounded event streams with the Web SDK. Qualify a signed site copy in Chrome and report its manifest digest. Earlier signed static sites remain verifiable.
+
 ### Added — browser networks and static deployment preview
 
 - [Build and verify a signed agent website](apps/maple-web/NETWORKS.md) with a local CLI and a synthetic support desk. Export a content-free Observe trace after a run.

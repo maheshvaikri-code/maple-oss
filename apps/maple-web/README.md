@@ -10,6 +10,8 @@ and [operator tools](#changes-in-this-checkout) run separately.
 
 [MAPLE Web Networks](NETWORKS.md) turns a JSON graph into a static application with a local support desk. Run parallel routing and policy checks, review a draft and export a content-free trace. Use the signed builder on port 4185 for this separate demo. The SDK supports bounded supervisor decisions, host-provided model and MCP adapters, signed peer responses and text-only review cards. No new extension access is needed.
 
+The [private HTTPS policy desk](NETWORKS.md#private-https-policy-desk) runs three local sites in a disposable Chrome profile. Review a schema-defined form, verify a signed category, approve a real read-only MCP lookup and optionally stream a local Qwen 8B draft. Qualify a signed site copy before use. No customer or partner systems are involved.
+
 ## Start
 
 Use Node.js 22 or newer. From the repository root run

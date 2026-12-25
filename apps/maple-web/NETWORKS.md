@@ -125,3 +125,64 @@ See the [integrated browser example](tests/connected-network.mjs) for model-driv
 ## Verify
 
 Run `npm test` for unit and CLI checks, then `npm run networks` with Chrome installed. The latter builds a fresh signed site, starts an ephemeral loopback listener and checks a completed run, cancellation, safe rendering and trace export. By default all provider calls use fixtures. To test the operator’s fixed synthetic question against a local Qwen server at `127.0.0.1:6930`, run `MAPLE_TEST_NETWORK_QWEN=1 npm run networks`. The test host bridges one tightly checked request. It never forwards desk input. Partner and MCP responses remain synthetic.
+
+## Private HTTPS policy desk
+
+Use Chrome, OpenSSL on PATH and the Node 22+ checkout. Build a signed site as above and stop before the static serve command. For a supplied preview set `site` and `pin` to its unpacked site directory and independently trusted public key. Keep the key outside the site. Never accept a key solely because it came with a download.
+
+```sh
+site="$lab/site"
+pin="$lab/keys/public.pem"
+npm run qualify -- "$site" --public "$pin"
+npm run lab -- "$site" --public "$pin" --open
+```
+
+To include the local model, close the desk and use the following commands. No model is contacted by the launcher until you choose **Generate draft**. Qualification with the environment flag makes a real synthetic model request.
+
+```sh
+MAPLE_TEST_NETWORK_QWEN=1 npm run qualify -- "$site" --public "$pin"
+npm run lab -- "$site" --public "$pin" --open --qwen
+```
+
+Choose Billing, Access or Delivery and select **Review request**. Review the destination and choose **Allow once** or **Decline**. A second approval permits one policy read. Both expire after 30 seconds within a 60-second workflow. Use **Reset** to clear the page and start again. Closing the disposable Chrome window or pressing Ctrl-C stops the lab. Reopen it for fresh TLS keys and ports. If setup fails, check Chrome and OpenSSL availability and rebuild older static-only bundles. Never disable certificate checking globally.
+
+```mermaid
+flowchart LR
+  Pin[Trusted public key] --> Launcher[Verify signed snapshot]
+  Launcher --> Desk[desk.localhost]
+  Desk -->|HTTPS approved category| Peer[partner.localhost]
+  Desk -->|HTTPS MCP session| Tools[tools.localhost]
+  Desk -->|Optional same-origin draft| Relay[Loopback relay]
+  Relay -->|Fixed policy only| Qwen[Qwen 8B on port 6930]
+```
+
+The launcher binds three ephemeral HTTPS listeners on 127.0.0.1. Chrome trusts only these temporary certificate exceptions in its private session. The operating system trust store is unchanged. The launcher supplies a runtime profile and peer key over HTTPS. The site signature covers the static assets. The connected flow is fixed independently of the offline network.json graph. The peer signs the category receipt. The MCP policy comes from the local TLS service.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Desk
+  participant Peer
+  participant MCP
+  participant Relay
+  User->>Desk: Review category and approve sharing
+  Desk->>Peer: Category, address, capability and fresh ID
+  Peer-->>Desk: Signed category
+  Desk->>Desk: Verify receipt and match category
+  Desk->>MCP: Initialize, notify initialized, list tools
+  MCP-->>Desk: Read-only lookup schema
+  User->>Desk: Approve this lookup
+  Desk->>MCP: Call lookup with category
+  MCP-->>Desk: Policy text
+  opt Model enabled and user requests a draft
+    Desk->>Relay: Category
+    Relay-->>Desk: Provisional text, stop, usage and DONE
+    Desk-->>User: Advisory draft or clear incomplete text
+  end
+```
+
+- The SDK exports [reviewForm and validateForm](src/forms.ts) for bounded required select and text fields from data. The sample schema is supplied by the launcher. The model cannot author executable UI or trigger requests.
+- [peerChannel and mcpChannel](src/channels.ts) use exact HTTPS origins without credentials or redirects. The MCP service implements a narrow 2025-06-18 JSON response profile with empty client capabilities and a single-use read. Sessions expire after 60 seconds. Duplicate category IDs are refused for two minutes. State disappears on restart.
+- [streamChat](src/stream.ts) consumes a single-choice chat event stream. Render deltas as provisional text and clear on failure. The relay selects fixed policy text from the category and calls qwen3-8b at 127.0.0.1:6930/v1/chat/completions directly. It allows one active request, six starts per minute, 128 generated tokens, 30 seconds and 1 MiB. The client checks reported usage against 512 total tokens. Disconnect closes the upstream request. Model-side retention and compute cancellation depend on the operator’s server.
+- Qualification verifies the candidate before copying it, exercises the copy in Chrome and corrupts only that disposable copy. Without a site and pin it builds a fresh signed fixture. Record the printed integrity.json SHA-256 and whether Qwen ran.
+- Trust the local machine, launcher, signer and model service. Origin checks and temporary keys do not isolate hostile local processes. Only synthetic labels are supported. No public deployment, partner authentication, durable receipts, extension permissions or customer delivery are provided by this profile.
