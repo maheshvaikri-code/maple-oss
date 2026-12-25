@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { verifyActions } from "./actions.mjs";
 import { chromium } from "playwright";
 
 const demo = "http://127.0.0.1:4173/";
@@ -50,7 +51,7 @@ try {
   const requests = [];
   context.on("request", (req) => requests.push(req.url()));
   const rows = popup.locator("li");
-  const button = popup.getByRole("button");
+  const button = popup.getByRole("button", { name: "Read demo offers" });
   const status = popup.getByRole("status");
   const read = async (message) => {
     await button.press("Enter");
@@ -120,6 +121,12 @@ try {
   console.log(
     "MV3 passed: toolbar grant, keyboard read, unchanged demo, reset, invalid data, safe text, exact URL, no requests",
   );
+  await popup.reload();
+  await page.goto(demo);
+  await page.bringToFront();
+  await page.locator("#winner").filter({ hasText: "Northstar Supply" }).waitFor();
+  await cdp.send("Extensions.triggerAction", { id, targetId });
+  await verifyActions({ page, popup });
 } finally {
   await context.close();
 }

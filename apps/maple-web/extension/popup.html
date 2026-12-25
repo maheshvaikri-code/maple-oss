@@ -1,19 +1,52 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8" />
     <title>MAPLE Web · Local offers</title>
-    <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="popup.css" />
     <script type="module" src="extension/popup.js"></script>
   </head>
   <body>
     <main>
-      <strong>MAPLE WEB · READ ONLY</strong>
-      <h1>Offer snapshot</h1>
-      <p>Review the last comparison on <code>http://127.0.0.1:4173/</code>. Offers stay in this popup.</p>
-      <button type="button">Read demo offers</button>
+      <strong>MAPLE WEB · OFFLINE</strong>
+      <h1>Compare offers</h1>
+      <p>Only on <code>http://127.0.0.1:4173/</code></p>
+      <button type="button" id="read">Read demo offers</button>
       <p role="status"></p>
       <ol aria-label="Offers by price"></ol>
+      <section aria-label="Comparison limits">
+        <div class="pair">
+          <label
+            >Budget (USD)<input
+              id="amount"
+              inputmode="decimal"
+              maxlength="10"
+              placeholder="4500.00"
+              autocomplete="off"
+          /></label>
+          <label
+            >Delivery (days)<input
+              id="deadline"
+              inputmode="numeric"
+              maxlength="3"
+              placeholder="12"
+              autocomplete="off"
+          /></label>
+        </div>
+        <button id="preview">Preview changes</button>
+        <div id="review" hidden>
+          <p id="proposal"></p>
+          <div class="pair">
+            <button id="deny">Cancel</button>
+            <button id="apply" aria-describedby="proposal">Apply &amp; rerun</button>
+          </div>
+        </div>
+        <p id="feedback" aria-live="polite"></p>
+        <div id="result" hidden>
+          <strong>LOCAL RECEIPT</strong>
+          <pre id="receipt"></pre>
+        </div>
+      </section>
     </main>
   </body>
 </html>

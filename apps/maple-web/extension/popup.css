@@ -51,3 +51,54 @@ li {
 b {
   display: block;
 }
+body {
+  width: 334px;
+  margin: 16px;
+  font-size: 14px;
+}
+section {
+  border-top: 1px solid #cedbd7;
+  padding-top: 14px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+label {
+  font-weight: 600;
+  min-width: 0;
+}
+input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 400;
+  padding: 9px;
+  border-radius: 6px;
+  border: 1px solid #64867d;
+  margin: 5px 0 12px;
+}
+#deny,
+#read {
+  background: white;
+  color: var(--green);
+  border: 1px solid currentColor;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+#proposal {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: #e1f1ec;
+  padding: 12px;
+  border-radius: 8px;
+}
+pre {
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+}

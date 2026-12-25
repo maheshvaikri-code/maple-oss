@@ -10,12 +10,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "npm run build && node serve.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "test": "npm run extension && node --test tests/*.test.mjs",
     "browser": "npm run build && node tests/browser.mjs",
     "pack:sdk": "npm run build && node pack-sdk.mjs",
     "inference": "npm run build && node tests/inference.mjs",
     "outbox": "npm run build && node tests/outbox.mjs",
     "extension": "npm run build && node build-extension.mjs",
+    "actions": "npm run extension && node tests/extension.mjs",
     "connected": "npm run build && node tests/connected.mjs"
   },
   "devDependencies": {

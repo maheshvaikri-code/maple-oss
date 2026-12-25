@@ -1,3 +1,4 @@
+import { bindControls } from "./controls.js";
 import { parseRequest } from "../src/protocol.js";
 
 declare const chrome: {
@@ -17,7 +18,7 @@ declare const chrome: {
 };
 
 const demo = "http://127.0.0.1:4173/";
-const button = document.querySelector("button")!;
+const button = document.querySelector<HTMLButtonElement>("#read")!;
 const status = document.querySelector<HTMLElement>('[role="status"]')!;
 const list = document.querySelector("ol")!;
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -71,8 +72,12 @@ async function review(signal: AbortSignal) {
     "Sorted by price. Approval labels come from the demo. Check your budget and deadline there.";
 }
 
-button.addEventListener("click", async () => {
+const controls = bindControls(button, status, list);
+
+button.addEventListener("click", async (event) => {
+  if (!event.isTrusted || button.disabled) return;
   if (button.ariaDisabled === "true") return;
+  controls.startRead();
   button.ariaDisabled = "true";
   list.replaceChildren();
   status.textContent = "Reading offers…";
@@ -80,6 +85,7 @@ button.addEventListener("click", async () => {
   const timer = setTimeout(() => {
     controller.abort();
     status.textContent = "The demo took too long to respond. Reload it and try again.";
+    controls.endRead();
     button.ariaDisabled = "false";
   }, 5000);
   try {
@@ -91,6 +97,9 @@ button.addEventListener("click", async () => {
     }
   } finally {
     clearTimeout(timer);
-    if (!controller.signal.aborted) button.ariaDisabled = "false";
+    if (!controller.signal.aborted) {
+      controls.endRead();
+      button.ariaDisabled = "false";
+    }
   }
 });
