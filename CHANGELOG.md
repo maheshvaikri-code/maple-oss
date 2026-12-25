@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Added — local MAPLE Bot preview
+
+- Search selected text and Markdown files with the separate
+  [MAPLE Bot CLI](apps/maple-bot/README.md). Try a demo, ask one question
+  or explore matching passages interactively with source line citations.
+
 ### Licensing
 
 - Adopted Apache-2.0 for MAPLE and its n8n integration. Removed repeated

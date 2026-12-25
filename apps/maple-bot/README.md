@@ -1,0 +1,34 @@
+# MAPLE Bot • Local preview
+
+Try a support question against your own documentation before connecting a website. MAPLE Bot searches selected files on this machine and shows a matching passage with its source. It runs without a model account, web server or database.
+
+## Try it
+
+From the repository root, use Python 3.10 or newer in a virtual environment. Install both packages from this checkout.
+
+```sh
+python -m pip install . ./apps/maple-bot
+maple-bot --demo --ask "What is the returns policy?"
+```
+
+Next, try the sample bookstore. Ask about a service the document covers, then one it leaves out.
+
+```sh
+maple-bot apps/maple-bot/examples/pickup.md --ask "What are the pickup hours?"
+maple-bot apps/maple-bot/examples/pickup.md --ask "Is international shipping available?"
+```
+
+For a conversation, leave out `--ask`. Enter one question per line, then type `/quit` or send EOF. If the command is outside your PATH, use `python -m maple_bot` in the same environment.
+
+## Bring your own files
+
+Replace the example path with one or more explicit paths, quoting names that contain spaces. Review each file before including it. A result can display surrounding text. Use only public material for a public demonstration.
+
+- Select 1–16 regular UTF-8 files ending in `.md` or `.txt`, up to 64 KiB each, with distinct names. Avoid hidden files, links, control characters and directories that others can modify.
+- A bad selection stops the whole load. Correct the file and rerun. Restart after editing any source.
+- Keep questions within 512 characters. Use the words in your documents. Each question is independent.
+- A matching passage can still be irrelevant or contradict the question. Read the citation. If nothing matches, rephrase or ask the document owner. The bot cannot contact support or take action.
+- The index lives in memory. The bot saves no transcript. Your shell may retain command arguments and terminal output, so keep private questions out of shell history.
+- A completed lookup, including no match, exits with 0. Invalid input or a source error exits with 2.
+
+This preview is a local CLI. Website embedding and authenticated system access are future work.

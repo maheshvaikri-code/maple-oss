@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maple-bot"
+version = "0.1.0.dev0"
+description = "Search selected local documents for a cited passage with MAPLE."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+dependencies = ["maple-oss>=2.2.0,<3"]
+
+[project.scripts]
+maple-bot = "maple_bot.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
