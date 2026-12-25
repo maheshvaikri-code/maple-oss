@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Added — browser networks and static deployment preview
+
+- [Build and verify a signed agent website](apps/maple-web/NETWORKS.md) with a local CLI and a synthetic support desk. Export a content-free Observe trace after a run.
+- Run bounded conditional workflows in the browser SDK. Register trusted specialists, use host-provided chat and read-only MCP transports, verify consented peer receipts and render text-only review cards.
+- The extension’s existing permissions are unchanged. Partner and MCP integrations use fixtures in qualification. The optional local Qwen test uses a host bridge.
+
 ### Changed — project guides and verification
 
 - [Start with a local request and reply](README.md#quick-start), then choose between [live routing](README.md#running-distributed-agents-from-this-checkout), [recoverable work](README.md#durable-workflows) and [replicated telemetry](README.md#observe-and-evaluation). Architecture and sequence diagrams cover the nine project READMEs and the [detailed n8n guide](n8n-integration/docs/README-DETAILED.md).

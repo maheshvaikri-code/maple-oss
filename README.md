@@ -293,6 +293,10 @@ flowchart TD
 
 The [identity exchange and incident webhook](apps/maple-web/RESILIENCE.md) use an operator-configured provider and receiver. Exchange can issue a viewer or responder grant for up to five minutes. Forwarding defaults to preview. Tests used provider doubles. Live integrations and a 24-hour soak remain unqualified.
 
+## Build a browser agent network
+
+The [Web Networks guide](apps/maple-web/NETWORKS.md) walks through creating, validating, signing and serving a static support desk. A JSON graph selects trusted handlers. Independent nodes run in parallel, dependent steps receive the completed inputs and the operator can download a redacted Observe trace. The desk uses a local classifier and deterministic draft. The separate SDK supports bounded model decisions, approved MCP reads and peer receipts through host-supplied transports.
+
 ## Browser and Bot workflows
 
 The [Bot CLI](apps/maple-bot/README.md) searches selected local files and cites passages. The [Web workspace](apps/maple-web/README.md) runs multiple trusted browser workers and can display an advisory result without a server-side agent. The browser SDK also supports [numeric jobs and ticket classification](apps/maple-web/PLATFORM.md) with WebGPU or WebAssembly.

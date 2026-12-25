@@ -6,6 +6,10 @@ This is the private [`@maple/web` 0.2.0-dev.0 checkout](package.json).
 Start with the offline demo. The [connected services](#architecture)
 and [operator tools](#changes-in-this-checkout) run separately.
 
+## Build a portable agent network
+
+[MAPLE Web Networks](NETWORKS.md) turns a JSON graph into a static application with a local support desk. Run parallel routing and policy checks, review a draft and export a content-free trace. Use the signed builder on port 4185 for this separate demo. The SDK supports bounded supervisor decisions, host-provided model and MCP adapters, signed peer responses and text-only review cards. No new extension access is needed.
+
 ## Start
 
 Use Node.js 22 or newer. From the repository root run

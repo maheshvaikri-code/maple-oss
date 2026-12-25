@@ -2,6 +2,10 @@
 
 The browser SDK runs trusted, bundled module workers. It can also synchronize selected jobs through a paired loopback gateway. The original offline comparison, extension and Bot pilot keep their existing entry points.
 
+## Declarative networks
+
+See the [network SDK and deployment guide](NETWORKS.md) for `@maple/web/networks`. The private package includes graph validation, conditional parallel runs, supervisor decisions, provider adapters and consent-gated peer replies. The stand-alone CLI builds and verifies a separate static webroot. Network callbacks run in the host unless explicitly bound to a worker.
+
 ## Run agents in your application
 
 Use Node 22+ and run `npm ci --ignore-scripts` and `npm run build` in this directory. Serve the compiled ES modules together under `/dist/` on a trusted origin with a same-origin worker policy. Keep the generated declarations next to the JavaScript. Import the following in a module.
