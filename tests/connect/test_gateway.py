@@ -17,7 +17,7 @@ ARGS = {"key": "abc"}
 
 @pytest.mark.parametrize("bad", ["", "a/b", "*", "a\n", 1, "x" * 129])
 def test_invalid_identity_never_audited(bad: Any) -> None:
-    audit = Mock()
+    audit = Mock(return_value=None)
     gateway = Gateway([OP], [GRANT], audit=audit)
     for principal in [(bad, "reader"), ("org", bad)]:
         with pytest.raises(ConnectError, match="invalid"):
@@ -48,19 +48,19 @@ def test_invalid_identity_never_audited(bad: Any) -> None:
 )
 def test_malformed_registration(bad: Any) -> None:
     with pytest.raises(ConnectError, match="invalid"):
-        Gateway([replace(OP, **bad)], [], audit=Mock())
+        Gateway([replace(OP, **bad)], [], audit=Mock(return_value=None))
 
 
 def test_duplicates_unknown_and_wildcard_grants_rejected() -> None:
     with pytest.raises(ConnectError):
-        Gateway([OP, OP], [], audit=Mock())
+        Gateway([OP, OP], [], audit=Mock(return_value=None))
     for grant in [("*", "reader", OP.name), ("org", "reader", "unknown.op")]:
         with pytest.raises(ConnectError):
-            Gateway([OP], [grant], audit=Mock())
+            Gateway([OP], [grant], audit=Mock(return_value=None))
 
 
 def test_exact_grants_discovery_and_dispatch() -> None:
-    audit = Mock()
+    audit = Mock(return_value=None)
     approve = Mock(return_value=True)
     grants = [GRANT, ("org", "reader", "a.b")]
     gateway = Gateway(
@@ -98,7 +98,7 @@ def test_exact_grants_discovery_and_dispatch() -> None:
     ],
 )
 def test_invalid_arguments_precede_approval(bad: Any) -> None:
-    audit, approve, resolve = Mock(), Mock(), Mock()
+    audit, approve, resolve = Mock(return_value=None), Mock(), Mock()
     gateway = Gateway(
         [replace(OP, credential="alias")],
         [GRANT],
@@ -121,7 +121,7 @@ def test_core_handler_cannot_bypass_approval(answer: Any) -> None:
     gateway = Gateway(
         [replace(OP, credential="alias", handler=handler)],
         [GRANT],
-        audit=Mock(),
+        audit=Mock(return_value=None),
         approve=answer,
         resolve=resolve,
     )
@@ -136,7 +136,7 @@ def test_core_handler_cannot_bypass_approval(answer: Any) -> None:
 
 
 def test_core_binding_snapshot_and_rotation() -> None:
-    audit, resolve = Mock(), Mock(side_effect=["one", "two"])
+    audit, resolve = Mock(return_value=None), Mock(side_effect=["one", "two"])
     handler = Mock(side_effect=lambda args, secret: args)
 
     def approve(t: str, a: str, n: str, args: Any) -> bool:
@@ -196,7 +196,7 @@ def test_audit_failure_closed_without_retry(stage: str) -> None:
     ],
 )
 def test_bad_results_and_exceptions_are_contained(output: Any) -> None:
-    audit = Mock()
+    audit = Mock(return_value=None)
     handler = Mock(side_effect=[output])
     gateway = Gateway(
         [replace(OP, approval=False, handler=handler, credential="alias")],
@@ -218,7 +218,7 @@ def test_credential_failure_no_dispatch(resolver: Any) -> None:
     gateway = Gateway(
         [replace(OP, approval=False, handler=handler, credential="alias")],
         [GRANT],
-        audit=Mock(),
+        audit=Mock(return_value=None),
         resolve=resolver,
     )
     with pytest.raises(ConnectError, match="^failed$"):
@@ -238,7 +238,9 @@ def test_audit_explicit_failure_before_approval(sink: Any) -> None:
 def test_bounded_result_snapshot() -> None:
     value = ["β" * 32766]
     gateway = Gateway(
-        [replace(OP, approval=False, handler=lambda *_: value)], [GRANT], audit=Mock()
+        [replace(OP, approval=False, handler=lambda *_: value)],
+        [GRANT],
+        audit=Mock(return_value=None),
     )
     snapshot = gateway.call(*GRANT, ARGS)
     assert snapshot == value
@@ -246,3 +248,35 @@ def test_bounded_result_snapshot() -> None:
     assert len(snapshot) == 1
     with pytest.raises(ConnectError, match="failed"):
         gateway.call(*GRANT, ARGS)
+
+
+@pytest.mark.parametrize("bad", [{"self": "x"}, {"cancellation": "x"}, {1: "x"}, None])
+async def test_registry_rejects_unsafe_expansion(bad: Any) -> None:
+    audit = Mock(return_value=None)
+    registry = Gateway([OP], [GRANT], audit=audit).registry("org", "reader")
+    assert registry.execute(OP.name, bad).is_err()
+    assert (await registry.execute_async(OP.name, bad)).is_err()
+    audit.assert_not_called()
+
+
+async def _async_events() -> Any:
+    yield "unwritten"
+
+
+@pytest.mark.parametrize(
+    "sink",
+    [
+        lambda *_: 0,
+        lambda *_: iter(()),
+        lambda *_: _async_events(),
+        lambda *_: (x for x in ("unwritten",)),
+    ],
+)
+def test_non_acknowledging_audit_stops_dispatch(sink: Any) -> None:
+    handler = Mock()
+    gateway = Gateway(
+        [replace(OP, handler=handler, approval=False)], [GRANT], audit=sink
+    )
+    with pytest.raises(ConnectError, match="audit_unavailable"):
+        gateway.call(*GRANT, ARGS)
+    handler.assert_not_called()

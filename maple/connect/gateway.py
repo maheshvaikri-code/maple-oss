@@ -8,6 +8,7 @@ from dataclasses import replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from uuid import uuid4
 
+from ..autonomy.execution import CancellationToken
 from ..autonomy.tools import Tool, ToolRegistry
 from ..core.result import Result
 from .contract import ConnectError, Operation
@@ -73,11 +74,54 @@ def _snapshot(value: Any, secret: Optional[str]) -> Any:
     return json.loads(text)
 
 
+class _ScopedRegistry(ToolRegistry):
+    """Validate a detached snapshot before Core expands arguments into keywords."""
+
+    @staticmethod
+    def _safe(name: str, arguments: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if not _matches(_NAME, name) or type(arguments) is not dict:
+            return None
+        data = arguments.copy()
+        if any(
+            not _matches(_FIELD, key) or key in {"self", "cancellation"} for key in data
+        ):
+            return None
+        return data
+
+    def execute(
+        self,
+        name: str,
+        arguments: Dict[str, Any],
+        *,
+        cancellation: Optional[CancellationToken] = None,
+    ) -> Result[Any, Dict[str, Any]]:
+        data = self._safe(name, arguments)
+        if data is None:
+            return Result.err(
+                {"errorType": "CONNECT_INVALID", "message": "Invalid tool call."}
+            )
+        return super().execute(name, data, cancellation=cancellation)
+
+    async def execute_async(
+        self,
+        name: str,
+        arguments: Dict[str, Any],
+        *,
+        cancellation: Optional[CancellationToken] = None,
+    ) -> Result[Any, Dict[str, Any]]:
+        data = self._safe(name, arguments)
+        if data is None:
+            return Result.err(
+                {"errorType": "CONNECT_INVALID", "message": "Invalid tool call."}
+            )
+        return await super().execute_async(name, data, cancellation=cancellation)
+
+
 class Gateway:
     """Exact grants with per-call confirmation, resolution and audit.
 
     Supply synchronous, thread-safe callbacks. Audit must persist each event
-    or raise. The host authenticates both principal identifiers.
+    and return None or raise. The host authenticates both principal identifiers.
     """
 
     def __init__(
@@ -130,7 +174,7 @@ class Gateway:
             result = False
         if inspect.iscoroutine(result):
             result.close()
-        if result is False or inspect.isawaitable(result):
+        if result is not None:
             raise ConnectError("audit_unavailable")
 
     def call(
@@ -200,7 +244,7 @@ class Gateway:
 
     def registry(self, tenant: str, actor: str) -> ToolRegistry:
         """Build a fresh Core registry whose handlers recheck policy on every call."""
-        registry = ToolRegistry()
+        registry = _ScopedRegistry()
         for op in self.search(tenant, actor):
             registry.register(
                 Tool(
