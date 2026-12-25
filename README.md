@@ -445,6 +445,20 @@ expiry is the recovery mechanism when a local holder crashes. `TaskQueue` and
 semantics. Nothing in these local primitives silently upgrades an external
 side effect to exactly once.
 
+## MAPLE Connect
+
+[MAPLE Connect](docs/connect.md) gives agents a searchable catalog with exact tenant and actor grants. Try CSV, JSON and SQLite lookups locally. Discover allowlisted tools from a trusted loopback MCP server and approve each call. The Python SDK supports host credential resolution, a persistent audit journal and Core ToolRegistry integration.
+
+```sh
+work=$(mktemp -d)
+python -m maple.connect init "$work/desk"
+python -m maple.connect catalog "$work/desk"
+python -m maple.connect call "$work/desk" inventory.lookup A1
+python -m maple.connect history "$work/desk"
+```
+
+See [architecture and workflow](docs/adr/202-connect.md) for the trust boundaries and trial lifetime.
+
 ## Integrations and protocol boundaries
 
 The Python package contains ten adapter modules under `maple/adapters`. Each

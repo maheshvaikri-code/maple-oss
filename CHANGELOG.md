@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Connect
+
+- [Create and search a private connector catalog](docs/connect.md) with three read-only snapshot connectors and a loopback MCP client.
+- Bind approved operations to Core tools with exact grants, explicit credential aliases and a versioned local SQLite audit journal. Includes a synthetic CLI workspace and failure-path tests.
+
 ### Added — private HTTPS browser qualification
 
 - [Run the policy desk](apps/maple-web/NETWORKS.md#private-https-policy-desk) on three loopback origins with signed peer receipts, two separate approvals, one read-only MCP session and optional local Qwen streaming.
