@@ -95,7 +95,8 @@ class Incidents:
             db.execute("""CREATE TABLE IF NOT EXISTS incidents (
                 id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
                 code TEXT NOT NULL, queue TEXT NOT NULL, last_end_ms INTEGER NOT NULL,
-                opened_ms INTEGER NOT NULL, acknowledged_ms INTEGER, acknowledged_by TEXT,
+                opened_ms INTEGER NOT NULL,
+                acknowledged_ms INTEGER, acknowledged_by TEXT,
                 resolved_ms INTEGER, resolved_by TEXT,
                 CHECK ((acknowledged_ms IS NULL) = (acknowledged_by IS NULL)),
                 CHECK ((resolved_ms IS NULL) = (resolved_by IS NULL)),
@@ -105,9 +106,8 @@ class Incidents:
                 """CREATE UNIQUE INDEX IF NOT EXISTS active ON incidents(kind,name,code)
                           WHERE resolved_ms IS NULL"""
             )
-            db.execute(
-                """CREATE INDEX IF NOT EXISTS history ON incidents(kind,name,code,last_end_ms)"""
-            )
+            db.execute("""CREATE INDEX IF NOT EXISTS history
+                   ON incidents(kind,name,code,last_end_ms)""")
 
     @contextmanager
     def _transaction(self, *, initialize: bool = False) -> Iterator[sqlite3.Connection]:
@@ -158,7 +158,8 @@ class Incidents:
                 if added >= remaining:
                     raise ValueError("incident capacity exhausted")
                 db.execute(
-                    """INSERT INTO incidents(id,kind,name,code,queue,last_end_ms,opened_ms)
+                    """INSERT INTO incidents
+                    (id,kind,name,code,queue,last_end_ms,opened_ms)
                     VALUES(?,?,?,?,?,?,?)""",
                     (
                         secrets.token_hex(16),
