@@ -447,7 +447,9 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
-[Phase 3 engineering status](docs/connect-phase3.md) adds 25 read-only developer and DevOps integrations, bringing the built-in count to 45. Search with `python -m maple.connect devops`. The host assigns aliases to specific resources. Agents cannot supply endpoints or commands.
+[Phase 4 data and cloud](docs/connect-phase4.md) brings the built-in catalog to 95 connectors. Explore the 50 new readers with `python -m maple.connect data`. They inspect metadata without retrieving table rows or downloading object contents.
+
+[Phase 3 engineering status](docs/connect-phase3.md) adds 25 read-only developer and DevOps integrations, bringing the Phase 3 count to 45. Search with `python -m maple.connect devops`. The host assigns aliases to specific resources. Agents cannot supply endpoints or commands.
 
 [Phase 2 messaging](docs/connect-phase2.md) includes 17 outbound connectors across email, workplace chat, notifications, WhatsApp and Telegram. Run `python -m maple.connect messaging` to inspect them offline. A trusted host configures exact recipients, approvals and credential aliases. The demo below stays offline.
 

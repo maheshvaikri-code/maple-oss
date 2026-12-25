@@ -4,7 +4,7 @@
 import base64
 import json
 from http.client import HTTPSConnection
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Dict, List, Mapping, Optional
 
 from ... import __version__
 from ..contract import ConnectError, Operation
@@ -29,6 +29,10 @@ _MAX_REPLY = 1024 * 1024
 
 def developer_inventory(query: str = "") -> List[Data]:
     """Search supported profiles offline. This function never grants access."""
+    return _inventory(_GROUPS, query)
+
+
+def _inventory(groups: Mapping[str, Dict[str, Profile]], query: str) -> List[Data]:
     if type(query) is not str or len(query) > 128:
         raise ConnectError("invalid")
     return [
@@ -41,7 +45,7 @@ def developer_inventory(query: str = "") -> List[Data]:
             "auth": profile.auth,
             "approval": True,
         }
-        for group, profiles in _GROUPS.items()
+        for group, profiles in groups.items()
         for key, profile in sorted(profiles.items())
         if query.casefold() in f"{key}.read {profile.title} {group}".casefold()
     ]
@@ -79,6 +83,10 @@ def _headers(profile: Profile, secret: Optional[str]) -> Dict[str, str]:
         user, _, password = secret.partition(":")
         require(bool(user and password))
         headers["Authorization"] = "Basic " + base64.b64encode(secret.encode()).decode()
+    elif scheme.startswith("header:"):
+        header = scheme.partition(":")[2]
+        require(_matches(r"[A-Za-z][A-Za-z0-9-]{0,63}", header))
+        headers[header] = secret
     elif scheme in ("bearer", "token"):
         headers["Authorization"] = (
             "Bearer " if scheme == "bearer" else "token "
@@ -149,37 +157,29 @@ def developer(
     Resource tuples follow developer_inventory(). Only operator-hosted profiles
     take a DNS authority. Public profiles reject credentials.
     """
-    if (
-        type(provider) is not str
-        or provider not in _PROFILES
-        or not isinstance(resources, Mapping)
-        or not 1 <= len(resources) <= 256
-    ):
+    return _reader(_PROFILES, provider, resources, host, credential)
+
+
+def _reader(
+    profiles: Dict[str, Profile],
+    provider: str,
+    resources: Mapping[str, Parts],
+    host: Optional[str],
+    credential: Optional[str],
+) -> Operation:
+    if type(provider) is not str or provider not in profiles:
         raise ConnectError("invalid")
-    profile = _PROFILES[provider]
+    profile = profiles[provider]
     authority = _authority(profile, host)
-    if credential is not None and (
-        profile.auth == "none"
-        or not _matches(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", credential)
-    ):
-        raise ConnectError("invalid")
-    targets: Dict[str, Tuple[Parts, str]] = {}
-    for alias, parts in resources.items():
-        if (
-            not _matches(_COMPONENT, alias)
-            or type(parts) is not tuple
-            or len(parts) != len(profile.params)
-            or not all(_matches(_COMPONENT, p) for p in parts)
-        ):
-            raise ConnectError("invalid")
-        # Only URI-unreserved segments can enter the trusted template.
-        targets[alias] = (parts, profile.path.format(*parts))
+    alias = _credential(provider, credential, profile.auth == "none")
+    targets = _targets(resources, len(profile.params))
 
     def lookup(args: Dict[str, str], secret: Optional[str]) -> Data:
         target = targets.get(args["resource"])
         if target is None:
             raise ConnectError("denied")
-        parts, path = target
+        parts = target
+        path = profile.path.format(*parts)
         try:
             data = _read(authority, path, _headers(profile, secret))
             if provider == "jenkins":
@@ -197,5 +197,30 @@ def developer(
         f"Read approved {profile.title} metadata.",
         ("resource",),
         lookup,
-        credential=None if profile.auth == "none" else credential or provider,
+        credential=alias,
     )
+
+
+def _credential(
+    provider: str, credential: Optional[str], public: bool = False
+) -> Optional[str]:
+    if credential is not None and (
+        public or not _matches(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", credential)
+    ):
+        raise ConnectError("invalid")
+    return None if public else credential or provider
+
+
+def _targets(resources: Mapping[str, Parts], arity: int) -> Dict[str, Parts]:
+    if not isinstance(resources, Mapping) or not 1 <= len(resources) <= 256:
+        raise ConnectError("invalid")
+    targets = dict(resources)
+    for alias, parts in targets.items():
+        if (
+            not _matches(_COMPONENT, alias)
+            or type(parts) is not tuple
+            or len(parts) != arity
+            or not all(_matches(_COMPONENT, p) for p in parts)
+        ):
+            raise ConnectError("invalid")
+    return targets

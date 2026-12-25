@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- [Phase 4](docs/connect-phase4.md) adds 50 data, storage and cloud metadata readers. Search with `python -m maple.connect data`. The host selects allowed resources and provides credentials or dedicated database connections.
+
 - [Phase 3](docs/connect-phase3.md) adds 25 metadata readers for engineering teams. List the profiles offline, grant individual operations and expose only operator-selected resources. Provider behavior was exercised with synthetic fixtures.
 
 - [Phase 2](docs/connect-phase2.md) adds five email, five workplace chat and five notification connectors alongside WhatsApp and Telegram. Search the offline inventory with `python -m maple.connect messaging`. Provider requests are tested with synthetic fixtures only.

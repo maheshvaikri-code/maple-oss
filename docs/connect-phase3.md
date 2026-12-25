@@ -1,6 +1,6 @@
 # MAPLE Connect Phase 3 · engineering status
 
-Use this release to give an agent a scoped view of a repository, project, build, deployment or package. The SDK includes 25 developer and DevOps providers. Together with the [17 messaging operations](connect-phase2.md) and [three snapshot readers](connect.md), the offline inventory covers **45 built-in connectors**. Dynamic MCP tools are counted separately.
+Use this release to give an agent a scoped view of a repository, project, build, deployment or package. The SDK includes 25 developer and DevOps providers. Together with the [17 messaging operations](connect-phase2.md) and [three snapshot readers](connect.md), Phase 3 covers **45 built-in connectors**. [Phase 4](connect-phase4.md) adds 50 data and cloud operations. Dynamic MCP tools are counted separately.
 
 ## Explore offline
 
