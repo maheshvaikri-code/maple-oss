@@ -26,15 +26,21 @@ try {
     page.locator(selector).filter({ hasText: text }).waitFor();
   await page.goto(origin);
   await visible("#winner", "Northstar Supply");
+  const marker = page.locator("#maple-offers");
+  assert.match(await marker.getAttribute("data-run-id"), /^[0-9a-f-]{36}$/);
+  assert.equal(await marker.getAttribute("data-winner"), "0");
   assert.equal(workers.length, 3);
   if (process.env.MAPLE_SCREENSHOT)
     await page.screenshot({ path: process.env.MAPLE_SCREENSHOT, fullPage: true });
   await page.fill("#name0", "PrivateSupplier");
   await visible("#winner", "Ready to compare");
   assert.equal(await page.isDisabled("#export"), true);
+  assert.equal(await marker.getAttribute("data-run-id"), null);
+  assert.equal(await marker.getAttribute("data-winner"), null);
   await page.fill("#budget", "3800");
   await page.click("#run");
   await visible("#winner", "No match");
+  assert.equal(await marker.getAttribute("data-winner"), "none");
   await page.click("#save");
   await visible("#notice", "Inputs saved");
   await page.reload();

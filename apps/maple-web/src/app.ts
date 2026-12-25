@@ -83,7 +83,10 @@ function readInputs(): Request | undefined {
 }
 
 function reset(title: string, detail: string) {
-  element("maple-offers").textContent = "";
+  const snapshot = element("maple-offers");
+  snapshot.textContent = "";
+  delete snapshot.dataset.runId;
+  delete snapshot.dataset.winner;
   window.dispatchEvent(new CustomEvent("maple:comparison", { detail: null }));
   current = undefined;
   button("export").disabled = true;
@@ -158,7 +161,12 @@ async function start() {
       },
     });
     showResults(data, result);
-    if (!connected) element("maple-offers").textContent = JSON.stringify(data.offers);
+    if (!connected) {
+      const snapshot = element("maple-offers");
+      snapshot.dataset.runId = result.id;
+      snapshot.dataset.winner = String(result.winner ?? "none");
+      snapshot.textContent = JSON.stringify(data.offers);
+    }
     window.dispatchEvent(
       new CustomEvent("maple:comparison", {
         detail: { id: result.id, request: data },

@@ -49,6 +49,8 @@ try {
     await page.goto(url);
     await page.locator("#winner").filter({ hasText: "Northstar Supply" }).waitFor();
     assert.equal(await page.locator("#maple-offers").textContent(), "");
+    assert.equal(await page.locator("#maple-offers").getAttribute("data-run-id"), null);
+    assert.equal(await page.locator("#maple-offers").getAttribute("data-winner"), null);
     const bot = (key) => page.locator('[data-bot="' + key + '"]');
     await bot("toggle").click();
     assert.equal(await bot("token").inputValue(), "");
