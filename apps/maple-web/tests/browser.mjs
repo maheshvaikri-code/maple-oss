@@ -140,6 +140,16 @@ try {
   assert.ok(await bot("panel").evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.keyboard.press("Escape");
   assert.ok(await bot("toggle").evaluate((el) => document.activeElement === el));
+  const prior = workers.length;
+  await page.goto(origin + "/desk");
+  assert.ok(await page.isHidden("#pair"));
+  await page.click("#calculate");
+  await visible("#local", "Sum 120");
+  assert.equal(workers.length - prior, 2);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.fill("#values", "0,,1");
+  await page.click("#calculate");
+  await visible("#local", "Check the number list");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log(

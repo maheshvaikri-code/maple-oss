@@ -1,6 +1,12 @@
 import { connect, summarize, GatewayError, type Entry } from "./sdk.js";
 
 const el = (id: string) => document.getElementById(id)!;
+if (document.querySelector('meta[name="maple-gateway"][content="enabled"]')) {
+  el("intro").textContent = "Run two agents in this browser or save a job for Core.";
+  el("guide").hidden = true;
+  el("connection").hidden = false;
+  el("queue-panel").hidden = false;
+}
 const token = el("token") as HTMLInputElement;
 const values = el("values") as HTMLTextAreaElement;
 const local = el("local");

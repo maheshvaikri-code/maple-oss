@@ -16,7 +16,7 @@
     </header>
     <main>
       <h1>Workflow desk</h1>
-      <p>Run two agents in this browser or save a job for Core.</p>
+      <p id="intro">Run two agents in this browser. Your numbers stay on this device.</p>
       <div class="layout">
         <section>
           <small>01 &nbsp; / &nbsp; BROWSER</small>
@@ -30,7 +30,19 @@
             >Ready to calculate sum, minimum and maximum.</output
           >
         </section>
-        <section>
+        <section id="guide">
+          <small>02 &nbsp; / &nbsp; WORKERS</small>
+          <h2>How it runs</h2>
+          <h3>Sum agent</h3>
+          <p>Adds your numbers in one browser worker.</p>
+          <h3>Range agent</h3>
+          <p>
+            Finds the smallest and largest values in a second worker. The page combines the two
+            results.
+          </p>
+          <a href="/">Try the supplier comparison →</a>
+        </section>
+        <section hidden id="connection">
           <small>02 &nbsp; / &nbsp; CONNECTION</small>
           <h2>Core session</h2>
           <label for="token">Session token</label>
@@ -47,7 +59,7 @@
           <output id="identity">Unpaired</output>
         </section>
       </div>
-      <section>
+      <section hidden id="queue-panel">
         <small>03 &nbsp; / &nbsp; SYNC</small>
         <h2>Job queue</h2>
         <p>

@@ -141,3 +141,12 @@ li span {
     grid-template-columns: 1fr;
   }
 }
+
+h3 {
+  font-size: 1rem;
+  margin-bottom: 4px;
+}
+a {
+  color: #086753;
+  font-weight: 600;
+}

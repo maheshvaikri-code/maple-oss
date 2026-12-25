@@ -20,10 +20,17 @@ async function loadAssets() {
   const assets = new Map();
   const files = [
     ["/", "public/index.html", "text/html"],
+    ["/desk", "public/platform.html", "text/html"],
+    ["/platform.css", "public/platform.css", "text/css"],
     ["/widget.css", "public/widget.css", "text/css"],
     ["/style.css", "public/style.css", "text/css"],
   ];
   for (const name of [
+    "agents",
+    "agent-worker",
+    "sdk",
+    "platform",
+    "outbox",
     "app",
     "checks",
     "worker",
