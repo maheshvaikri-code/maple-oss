@@ -139,6 +139,16 @@ try {
   await page.fill("#values", "1,2");
   await page.click("#calculate");
   await page.locator("#local").filter({ hasText: "Sum 3" }).waitFor();
+  // A host that lacks the optional panel must still run its workers.
+  await page.route(origin + "/desk", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('<div id="observe"></div>', "");
+    await route.fulfill({ response, body });
+  });
+  await page.reload();
+  assert.equal(await page.locator("#observe").count(), 0);
+  await page.click("#calculate");
+  await page.locator("#local").filter({ hasText: "Sum 120" }).waitFor();
   assert.deepEqual(violations, []);
   console.log(
     "Observe passed: Core trace correlation, no-match, cancellation, timeout, failure, clear during run, reload, summary, WASM, review, keyboard, 320px and local-only requests.",

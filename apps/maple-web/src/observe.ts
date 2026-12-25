@@ -3,21 +3,22 @@ import { mountPanel } from "./panel.js";
 import type { Workflow, Status, Assessment } from "./trace-types.js";
 
 const history = new History();
-const root = document.getElementById("observe")!;
+const root = document.getElementById("observe");
 let refresh: (() => void) | undefined;
 
 function unavailable() {
   history.clear();
-  root.textContent = "Trace history unavailable. Reload to restart Observe.";
+  if (root) root.textContent = "Trace history unavailable. Reload to restart Observe.";
   refresh = undefined;
 }
 
 try {
-  refresh = mountPanel(
-    root,
-    () => history.snapshot(),
-    () => history.clear(),
-  );
+  if (root)
+    refresh = mountPanel(
+      root,
+      () => history.snapshot(),
+      () => history.clear(),
+    );
 } catch {
   unavailable();
 }
