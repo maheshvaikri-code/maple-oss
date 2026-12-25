@@ -181,20 +181,20 @@ Use the slug before `.read` for the provider. Each route below shows the HTTPS a
 
 | Operation | GET target | Parameters | Credential | Result |
 |---|---|---|---|---|
-| adyen.read | `management-live.adyen.com/v3/merchants/{}` | merchant_id | header:X-API-Key | status |
-| dodopayments.read | `live.dodopayments.com/products/{}` | product_id | bearer | is_recurring |
-| flutterwave.read | `api.flutterwave.com/v3/payment-plans/{}` | plan_id | bearer | interval |
-| freshbooks.read | `api.freshbooks.com/accounting/account/{}/invoices/invoices/{}` | account_id, invoice_id | bearer | status |
-| gocardless.read | `api.gocardless.com/payments/{}` | payment_id | bearer | status |
-| lago.read | `api.getlago.com/api/v1/plans/{}` | plan_code | bearer | pay_in_advance |
-| lemonsqueezy.read | `api.lemonsqueezy.com/v1/products/{}` | product_id | bearer | status |
-| mollie.read | `api.mollie.com/v2/payments/{}` | payment_id | bearer | status |
-| orb.read | `api.withorb.com/v1/plans/{}` | plan_id | bearer | status |
-| paddle.read | `api.paddle.com/products/{}` | product_id | bearer | status |
-| paypal.read | `api-m.paypal.com/v1/billing/plans/{}` | plan_id | bearer | status |
-| paystack.read | `api.paystack.co/plan/{}` | plan_code | bearer | send_invoices |
-| polar.read | `api.polar.sh/v1/products/{}` | product_id | bearer | is_archived |
-| razorpay.read | `api.razorpay.com/v1/payments/{}` | payment_id | basic | captured |
-| square.read | `connect.squareup.com/v2/locations/{}` | location_id | bearer | status |
-| stripe.read | `api.stripe.com/v1/products/{}` | product_id | bearer | active |
-| wise.read | `api.wise.com/2026Q4/transfers/{}` | transfer_id | bearer | status |
+| adyen.read | `management-live.adyen.com/v3/merchants/{0}` | merchant_id | header:X-API-Key | status |
+| dodopayments.read | `live.dodopayments.com/products/{0}` | product_id | bearer | is_recurring |
+| flutterwave.read | `api.flutterwave.com/v3/payment-plans/{0}` | plan_id | bearer | interval |
+| freshbooks.read | `api.freshbooks.com/accounting/account/{0}/invoices/invoices/{1}` | account_id, invoice_id | bearer | status |
+| gocardless.read | `api.gocardless.com/payments/{0}` | payment_id | bearer | status |
+| lago.read | `api.getlago.com/api/v1/plans/{0}` | plan_code | bearer | pay_in_advance |
+| lemonsqueezy.read | `api.lemonsqueezy.com/v1/products/{0}` | product_id | bearer | status |
+| mollie.read | `api.mollie.com/v2/payments/{0}` | payment_id | bearer | status |
+| orb.read | `api.withorb.com/v1/plans/{0}` | plan_id | bearer | status |
+| paddle.read | `api.paddle.com/products/{0}` | product_id | bearer | status |
+| paypal.read | `api-m.paypal.com/v1/billing/plans/{0}` | plan_id | bearer | status |
+| paystack.read | `api.paystack.co/plan/{0}` | plan_code | bearer | send_invoices |
+| polar.read | `api.polar.sh/v1/products/{0}` | product_id | bearer | is_archived |
+| razorpay.read | `api.razorpay.com/v1/payments/{0}` | payment_id | basic | captured |
+| square.read | `connect.squareup.com/v2/locations/{0}` | location_id | bearer | status |
+| stripe.read | `api.stripe.com/v1/products/{0}` | product_id | bearer | active |
+| wise.read | `api.wise.com/2026Q4/transfers/{0}` | transfer_id | bearer | status |

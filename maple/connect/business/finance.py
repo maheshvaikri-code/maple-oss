@@ -18,7 +18,8 @@ Paddle: https://developer.paddle.com/api-reference/products/get-product/
 PayPal: https://developer.paypal.com/api/subscriptions/v1/plans-get
 Paystack: https://paystack.com/docs/api/plan/
 Polar: https://polar.sh/docs/api-reference/2026-10/products/get-product
-Razorpay (Basic key_id:key_secret): https://razorpay.com/docs/api/payments/fetch-with-id/
+Razorpay (Basic key_id:key_secret)
+https://razorpay.com/docs/api/payments/fetch-with-id/
 Square: https://developer.squareup.com/reference/square/locations-api/retrieve-location
 Stripe: https://docs.stripe.com/api/products/retrieve
 https://docs.stripe.com/api/authentication
