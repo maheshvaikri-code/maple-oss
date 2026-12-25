@@ -60,6 +60,9 @@ def test_scoped_developer_read(provider: str) -> None:
         assert registry.execute(op.name, args).is_err()
         resolver.assert_not_called()
         approval.return_value = True
+        with pytest.raises(ConnectError, match="^failed$"):
+            gateway.call(*grant, {"resource": "unknown"})
+        assert audit.call_args.args[3] == "failed"
         for invalid in (
             {"resource": "other"},
             {**args, "url": "https://invalid.example"},
