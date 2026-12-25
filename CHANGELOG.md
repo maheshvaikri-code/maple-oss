@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Web platform
+
+- Build a private [Web SDK](apps/maple-web/PLATFORM.md) with typed module workers and a local numeric workflow.
+- Pair a dedicated gateway with scoped Core identities, submitter and reader rights, an offline IndexedDB queue and recoverable receipts for comparison and numeric jobs.
+
 ### Added — MAPLE Web connected pilot
 
 - Embed the local MAPLE Bot guide or [pair the gateway](apps/maple-web/CONNECTED.md)
