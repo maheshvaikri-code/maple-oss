@@ -147,6 +147,7 @@ def whatsapp(
             or not isinstance(messages, list)
             or len(messages) != 1
             or not isinstance(messages[0], dict)
+            or messages[0].get("message_status", "accepted") != "accepted"
         ):
             raise ConnectError("failed")
         message_id = messages[0].get("id")
