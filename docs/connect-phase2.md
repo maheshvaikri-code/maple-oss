@@ -92,7 +92,7 @@ sequenceDiagram
 
 The transport uses a ten-second socket timeout per blocking operation and caps replies at 64 KiB. It does not follow redirects or retry. A success result contains status accepted and may include message_id. A provider ticket or request identifier is not evidence of delivery. If a POST or final audit write fails, check the sender’s records before deciding whether to submit again. There is no cross-call deduplication guarantee.
 
-Keep message text, recipient IDs, device tokens and credentials out of logs. Disable HTTP tracing. Use opaque operation and actor names in the audit journal. Treat all provider data as untrusted. The host controls any separate reconciliation record. Follow the [local data lifetime](adr/202-connect.md#data-contract-and-inventory-v1). This preview does not receive inbound events, verify delivery, provision OAuth consent, manage provider retention or send automatically.
+Keep message text, recipient IDs, device tokens and credentials out of logs. Disable HTTP tracing. Use opaque operation and actor names in the audit journal. Treat all provider data as untrusted. Treat provider receipt IDs as sensitive. Google Chat resource names can include the destination space ID. The host controls any separate reconciliation record. Follow the [local data lifetime](adr/202-connect.md#data-contract-and-inventory-v1). This preview does not receive inbound events, verify delivery, provision OAuth consent, manage provider retention or send automatically.
 
 ## Provider configuration
 
