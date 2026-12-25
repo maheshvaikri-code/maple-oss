@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- [Phase 5](docs/connect-phase5.md) adds 50 business metadata readers, the business inventory command and the Python functions `business_reader` and `business_inventory`. Each operation requires a grant and approval.
+
 - [Phase 4](docs/connect-phase4.md) adds 50 data, storage and cloud metadata readers. Search with `python -m maple.connect data`. The host selects allowed resources and provides credentials or dedicated database connections.
 
 - [Phase 3](docs/connect-phase3.md) adds 25 metadata readers for engineering teams. List the profiles offline, grant individual operations and expose only operator-selected resources. Provider behavior was exercised with synthetic fixtures.

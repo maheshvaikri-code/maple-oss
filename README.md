@@ -447,6 +447,8 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
+[Phase 5 business readers](docs/connect-phase5.md) add 50 CRM, ERP and finance integrations, bringing the catalog to **145**. Inspect them offline with `python -m maple.connect business`. This preview uses synthetic responses and supports read-only checks on approved resources.
+
 [Phase 4 data and cloud](docs/connect-phase4.md) brings the built-in catalog to 95 connectors. Explore the 50 new readers with `python -m maple.connect data`. They inspect metadata without retrieving table rows or downloading object contents.
 
 [Phase 3 engineering status](docs/connect-phase3.md) adds 25 read-only developer and DevOps integrations, bringing the Phase 3 count to 45. Search with `python -m maple.connect devops`. The host assigns aliases to specific resources. Agents cannot supply endpoints or commands.

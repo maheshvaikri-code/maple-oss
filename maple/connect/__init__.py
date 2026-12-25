@@ -1,6 +1,7 @@
 # Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
 """MAPLE Connect. Install trusted operations behind an actor-scoped gateway."""
 
+from .business import business_inventory, business_reader
 from .chat import discord, googlechat, slack, teams, webex
 from .contract import ConnectError, Operation
 from .data import data_inventory, data_reader
@@ -17,6 +18,8 @@ __all__ = [
     "ConnectError",
     "Operation",
     "Gateway",
+    "business_reader",
+    "business_inventory",
     "data_reader",
     "data_inventory",
     "developer",

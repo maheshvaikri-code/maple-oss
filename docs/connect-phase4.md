@@ -1,6 +1,6 @@
 # MAPLE Connect Phase 4 · databases, storage and cloud
 
-Phase 4 adds 50 read-only service and database connectors. The built-in catalog now contains **95 connectors** including [25 engineering readers](connect-phase3.md), [17 messaging operations](connect-phase2.md) and [three local snapshot readers](connect.md). Counts describe service integrations, not enabled accounts. Multiple services from one vendor count separately where their APIs and target resources differ. Dynamic MCP tools are separate.
+Phase 4 adds 50 read-only service and database connectors. The Phase 4 catalog contains **95 connectors** including [25 engineering readers](connect-phase3.md), [17 messaging operations](connect-phase2.md) and [three local snapshot readers](connect.md). Counts describe service integrations, not enabled accounts. Multiple services from one vendor count separately where their APIs and target resources differ. Dynamic MCP tools are separate. [Phase 5](connect-phase5.md) adds 50 business readers.
 
 ## Explore without credentials
 

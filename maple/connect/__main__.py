@@ -15,6 +15,7 @@ from . import (
     ConnectError,
     Gateway,
     SQLiteAudit,
+    business_inventory,
     chat,
     data_inventory,
     developer_inventory,
@@ -38,6 +39,8 @@ def _init(root: Path) -> None:
 
 
 def _run(args: argparse.Namespace) -> Any:
+    if args.command == "business":
+        return business_inventory(args.query)
     if args.command == "data":
         return data_inventory(args.query)
     if args.command == "devops":
@@ -92,6 +95,12 @@ def main() -> int:
         epilog="Start with init ./desk then catalog ./desk",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    business = commands.add_parser(
+        "business", help="List CRM, ERP and finance readers offline"
+    )
+    business.add_argument(
+        "query", nargs="?", default="", help="Filter by category or provider"
+    )
     data = commands.add_parser(
         "data", help="List data, storage and cloud readers offline"
     )
