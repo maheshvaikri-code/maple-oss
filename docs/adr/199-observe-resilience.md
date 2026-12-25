@@ -4,3 +4,6 @@ Accepted for private qualification. Each sender owns a local durable outbox and 
 CISO boundary. Use a fixed HTTPS introspection endpoint and exact issuer, audience and subject mappings. Trust the provider over certificate-checked TLS. No identity headers or free role selection. Revocation delay is bounded by the short grant lifetime. Only explicit operator delivery may send allowlisted incident fields to a configured trusted HTTPS receiver. No redirects. No live integrations in qualification.
 
 Head of Data boundary. Keep secrets out of argv, reports and spool. Bind each queue to its tenant and producer. Protect storage with private local directories. Retain pending rows until both copies confirm. Backpressure on capacity. Operators manage encrypted volumes, ledger retention, backups, receiver deduplication and idempotency history.
+
+## Repository role co-signs · 25 December 2026
+Independent CISO and Head of Data role reviews of 2bfeab4..817300b both granted G1 co-sign for local private qualification only. CISO confirmed the trusted-port boundary, bounded grants and explicit incident delivery. No security exception. Head of Data confirmed tenant and route binding, bounded retention and matching post-recovery digests. Neither approval covers live providers, three-host qualification or production.

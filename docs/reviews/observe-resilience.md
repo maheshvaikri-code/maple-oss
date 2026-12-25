@@ -27,3 +27,5 @@ lost receipt + second outage + restart: 101 exact rows per ledger
 ```
 
 The rate limit remains in force. These tests do not measure sustained throughput. See [qualification](../qa/observe-resilience.md).
+
+The independent project reviewer approved local G6 entry for private qualification at 817300b after verifying the brief against the artifacts and confirming only documentation changed since 88d6650. The reviewer did not rerun tests. Site admission, monitored three-host evidence, protected merge council and release remain open.
