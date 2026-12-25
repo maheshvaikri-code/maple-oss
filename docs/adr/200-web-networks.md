@@ -1,0 +1,6 @@
+# 200 · Data-defined networks and trusted implementations
+Private Web SDK preview. Keep data-only graphs separate from deployment-owned callbacks. Steps reference capabilities by name. Deny unknown names and cycles before dispatch. Bound inputs, branches, elapsed time and declared inference budgets. Host callbacks are trusted and must cooperate with abort. No eval, model-generated markup, downloaded handlers or user-provided network destinations. Browser workers give concurrency only. Reuse the existing fixed local classifier.
+
+CISO boundary. Loopback or trusted static origin, self-only CSP. Owner pins bundle verification key outside the webroot. Verify before serving. No extension or external page integration. Use an explicit one-time consent hook and pinned synthetic peer identity, never ambient grants. MCP and models use host-provided transports only. No credentials in manifests.
+Head of Data boundary. Synthetic fixtures, volatile run state, content-free event exports by user request. Retain no prompts or responses in browser storage. Existing outbox and Core handle separate durable jobs.
+Head of AI boundary. Deterministic mock for offline demonstrations. Label inference provenance, bound usage and refuse invalid provider outputs. No autonomous effect or external model default.
