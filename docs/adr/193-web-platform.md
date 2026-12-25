@@ -1,0 +1,6 @@
+# 193 · Trusted worker catalog and scoped durable sync
+Use trusted bundled modules and bounded JSON jobs. Reuse Core durable definitions and PostgreSQL permissions, with a browser-local gateway and independently located Core database and workers. TLS for TCP, private sockets for local use. Keep the original paired pilot separate. No remote code, arbitrary endpoints or direct browser database credentials.
+
+CISO decision. Map expiring high-entropy session handles to configured tenant, principal, rights and a dedicated Core login. No browser authority over that mapping. Deny mismatched scope and unauthenticated reads. Explicit revocation. Keep identity provider integration at the trusted host boundary. Use one private browser profile per principal. Same-origin code and a local administrator can read browser storage.
+
+Data decision. Only explicit queued numeric inputs, stable operation IDs, scope and receipts are stored. No session secrets or supplier identities in the queue. Remove records explicitly and respect Core retention separately. Explicit foreground synchronization uses Core idempotency as the arbiter after ambiguous delivery. No background browser authority. Use synthetic inputs in tests.
