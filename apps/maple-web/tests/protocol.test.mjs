@@ -56,3 +56,8 @@ test("bind task and result to the worker, parent and workflow", () => {
     assert.throws(() => readResult(task, modified));
   }
 });
+
+test("the worker role set is immutable for JavaScript clients", async () => {
+  const { roles } = await import("../dist/types.js");
+  assert.ok(Object.isFrozen(roles));
+});

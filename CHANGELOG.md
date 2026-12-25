@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Web local browser pilot
+
+- [Compare offers](apps/maple-web/README.md) using three local browser workers,
+  optional input checkpoints and a manual Observe export. This advisory demo
+  cannot place orders or control other sites.
+
 ### Added — MAPLE Observe development preview
 
 - [Observe](docs/observe.md) adds private tenant ledgers, signed batch exchange,

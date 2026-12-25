@@ -1,5 +1,5 @@
 /** All monetary values are integer US cents. No operation places an order. */
-export const roles = ["cost", "delivery", "policy"] as const;
+export const roles = Object.freeze(["cost", "delivery", "policy"] as const);
 export type Role = (typeof roles)[number];
 export interface Offer {
   name: string;

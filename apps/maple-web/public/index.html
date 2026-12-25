@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Supplier comparison · MAPLE Web</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/dist/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M20 0l4.3 9 5-2.6-2.6 13 6-6 1.5 3.5 5.8-1.1-3.8 8.1 3 1.5-10 6.3 1.2 4-9.5-1.7.6 6h-3l.6-6-9.5 1.7 1.2-4-10-6.3 3-1.5L0 15.8l5.8 1.1 1.5-3.5 6 6-2.6-13 5 2.6z"
+            />
+          </svg>
+          MAPLE <span>Web</span>
+        </div>
+        <span class="local">Local only</span>
+        <button id="export" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+          </svg>
+          Export metrics
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>Supplier comparison</h1>
+      <p>Find the lowest-priced approved offer that meets your budget and delivery deadline.</p>
+      <noscript>Enable JavaScript to compare offers in this browser.</noscript>
+      <div class="workspace">
+        <div>
+          <form autocomplete="off">
+            <fieldset id="fields">
+              <div class="limits">
+                <label
+                  >Budget (USD)
+                  <span class="field"
+                    >$<input
+                      id="budget"
+                      type="number"
+                      required
+                      min="0.01"
+                      step="0.01"
+                      max="1000000"
+                  /></span>
+                </label>
+                <label
+                  >Max delivery
+                  <span class="field"
+                    ><input id="maxDays" type="number" required min="1" max="365" />days</span
+                  >
+                </label>
+              </div>
+              <h2>Supplier offers</h2>
+              <table aria-label="Supplier offers">
+                <thead>
+                  <tr>
+                    <th>Supplier</th>
+                    <th>Price (USD)</th>
+                    <th>Days</th>
+                    <th>Approved</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </fieldset>
+            <div class="actions">
+              <small>Advisory only. No orders are placed.</small>
+              <button class="primary" id="run">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 4l13 8-13 8Z" fill="currentColor" />
+                </svg>
+                Run comparison
+              </button>
+              <button type="button" id="cancel" hidden>Cancel</button>
+            </div>
+          </form>
+          <section class="checkpoint">
+            <div>
+              <h2>Local checkpoint</h2>
+              <small>Save one set of inputs in this browser.</small>
+            </div>
+            <div class="tools">
+              <button id="save">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 4h12l4 4v12H4zM8 4v6h7V4M8 20v-6h8v6" />
+                </svg>
+                Save
+              </button>
+              <button id="restore">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 4v6h6M4 9a8.5 8.5 0 1 1 .5 7M12 7v5l3 2" />
+                </svg>
+                Restore
+              </button>
+              <button id="clear">Clear saved</button>
+            </div>
+            <p role="status" id="notice"></p>
+          </section>
+        </div>
+        <div class="results">
+          <section class="summary" role="status" aria-atomic="true">
+            <div class="eyebrow">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-6" />
+              </svg>
+              Recommendation
+            </div>
+            <h2 id="winner">Ready to compare</h2>
+            <div id="quote"></div>
+            <p id="reason"></p>
+          </section>
+          <section class="checks">
+            <h2>Agent checks</h2>
+            <div id="cost">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M15 8h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9m3-10v2m0 8v2" />
+              </svg>
+              <strong>Cost</strong><small></small><span></span>
+            </div>
+            <div id="delivery">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 17H2V5h12v12H8m6-9h4l4 5v4h-2m-4 0h-2" />
+                <circle cx="6" cy="17" r="2" />
+                <circle cx="18" cy="17" r="2" />
+              </svg>
+              <strong>Delivery</strong><small></small><span></span>
+            </div>
+            <div id="policy">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 13l2 2 4-4" />
+              </svg>
+              <strong>Approval</strong><small></small><span></span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <template id="offer">
+      <tr>
+        <td>
+          <span class="supplier"
+            ><b aria-hidden="true"></b><input required maxlength="64" type="text"
+          /></span>
+        </td>
+        <td>
+          <label
+            ><span class="mobile">Price (USD)</span
+            ><span class="field"
+              >$<input type="number" required min="0.01" max="1000000" step="0.01" /></span
+          ></label>
+        </td>
+        <td>
+          <label
+            ><span class="mobile">Days</span><input type="number" required min="1" max="365"
+          /></label>
+        </td>
+        <td>
+          <label class="approval"
+            ><input type="checkbox" /><span class="mobile">Approved</span></label
+          >
+        </td>
+        <td><span class="outcome"></span></td>
+      </tr>
+    </template>
+  </body>
+</html>
