@@ -1,11 +1,11 @@
 body {
   --green: #08634e;
-  margin: 20px;
-  width: 300px;
+  margin: 16px;
+  width: 334px;
   color: #182c2b;
   background: #f5f8f7;
   font:
-    15px/1.45 system-ui,
+    14px/1.45 system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -50,11 +50,6 @@ li {
 }
 b {
   display: block;
-}
-body {
-  width: 334px;
-  margin: 16px;
-  font-size: 14px;
 }
 section {
   border-top: 1px solid #cedbd7;

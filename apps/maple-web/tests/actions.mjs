@@ -88,6 +88,26 @@ export async function verifyActions({ page, popup }) {
   await popup.reload();
 
   await propose();
+  // Close the popup while the browser is still resolving the active tab.
+  await popup.evaluate(() => {
+    const query = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = async (options) => {
+      const tabs = await query(options);
+      window.dispatchEvent(new PageTransitionEvent("pagehide"));
+      return tabs;
+    };
+    window.dispatches = 0;
+    chrome.scripting.executeScript = async () => {
+      window.dispatches++;
+      return [];
+    };
+  });
+  await confirm.press("Enter");
+  await popup.waitForFunction(() => document.querySelector("#amount").value === "");
+  assert.ok(await preview.isEnabled());
+  assert.equal(await popup.evaluate(() => window.dispatches), 0);
+  await popup.reload();
+  await propose();
   const oldRun = await page.getAttribute("#maple-offers", "data-run-id");
   await page.reload();
   await page.locator("#winner").filter({ hasText: "Northstar Supply" }).waitFor();

@@ -16,6 +16,7 @@ export type Permit = Readonly<{
   maxDays: number;
   winner: number | null;
   expiresAt: number;
+  monotonicDeadline: number;
 }>;
 
 const lifetimeMs = 30_000;
@@ -84,6 +85,7 @@ export function preview(snapshot: Snapshot, budgetText: string, daysText: string
     maxDays,
     winner,
     expiresAt: start + lifetimeMs,
+    monotonicDeadline: performance.timeOrigin + monotonic + lifetimeMs,
   });
   let pending = true;
   return Object.freeze({

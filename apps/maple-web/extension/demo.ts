@@ -198,8 +198,9 @@ async function compareDemo(url: string, action: Action | null): Promise<Page | O
 }
 
 /** Read the completed top-frame comparison for validation by preview(). */
-export async function capture(): Promise<Snapshot> {
+export async function capture(live: () => boolean): Promise<Snapshot> {
   const tabId = await activeDemo();
+  if (!live()) throw new Error("Preview cancelled");
   const results = await chrome.scripting.executeScript({
     target: { tabId, frameIds: [0] },
     world: "ISOLATED",
@@ -219,14 +220,22 @@ export async function capture(): Promise<Snapshot> {
 }
 
 /** Dispatch a consumed permit once. A missing acknowledgement cannot rule out a write. */
-export async function apply(permit: Permit): Promise<Outcome> {
+export async function apply(permit: Permit, live: () => boolean): Promise<Outcome> {
   const { tabId, documentId } = permit.before;
   const started = Date.now();
-  const deadline =
-    performance.timeOrigin + performance.now() + Math.min(8000, permit.expiresAt - started);
+  const deadline = Math.min(
+    permit.monotonicDeadline,
+    performance.timeOrigin + performance.now() + 8000,
+  );
   let dispatched = false;
   try {
-    if ((await activeDemo()) !== tabId || Date.now() >= permit.expiresAt) return "refused";
+    if (
+      (await activeDemo()) !== tabId ||
+      !live() ||
+      Date.now() >= permit.expiresAt ||
+      performance.timeOrigin + performance.now() >= deadline
+    )
+      return "refused";
     dispatched = true;
     const results = await chrome.scripting.executeScript({
       target: { tabId, documentIds: [documentId] },

@@ -133,3 +133,49 @@ test("receipt hashes only redacted fields for each terminal outcome", async () =
   await assert.rejects(receipt(snapshot.offers, "unknown"));
   await assert.rejects(receipt(id, snapshot.offers));
 });
+
+test("dispatch keeps the original monotonic deadline across wall skew and tab lookup", async (t) => {
+  const { apply } = await import("../dist/extension/extension/demo.js");
+  let mono = 0,
+    wall = 100000,
+    delay = 0,
+    live = true;
+  t.mock.method(performance, "now", () => mono);
+  t.mock.method(Date, "now", () => wall);
+  const deadlines = [];
+  const previous = globalThis.chrome;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previous;
+  });
+  globalThis.chrome = {
+    tabs: {
+      async query() {
+        mono += delay;
+        return [{ id: snapshot.tabId, url: "http://127.0.0.1:4173/" }];
+      },
+    },
+    scripting: {
+      async executeScript({ args }) {
+        deadlines.push(args[1].deadline - performance.timeOrigin);
+        return [];
+      },
+    },
+  };
+  for (const [ms, active] of [
+    [0, true],
+    [500, true],
+    [0, false],
+  ]) {
+    mono = 0;
+    wall = 100000;
+    const plan = preview(snapshot, "1", "2");
+    mono = 29900;
+    wall += 24900;
+    delay = ms;
+    live = active;
+    const result = await apply(plan.take(), () => live);
+    assert.equal(result, ms || !active ? "refused" : "unknown");
+    assert.deepEqual(deadlines, [30000]);
+  }
+});

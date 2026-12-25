@@ -69,7 +69,13 @@ export function bindControls(read: HTMLButtonElement, status: HTMLElement, list:
     }
   }
   for (const field of [amount, days]) field.addEventListener("input", clear);
-  window.addEventListener("pagehide", clear);
+  window.addEventListener("pagehide", () => {
+    clear();
+    lock(false);
+    amount.value = days.value = "";
+    list.replaceChildren();
+    status.textContent = "";
+  });
   start.addEventListener("click", async (event) => {
     if (!event.isTrusted || start.disabled || pending) return;
     clear();
@@ -79,7 +85,10 @@ export function bindControls(read: HTMLButtonElement, status: HTMLElement, list:
     lock(true);
     feedback.textContent = "Checking the offline comparison…";
     try {
-      const snapshot = await bounded(capture(), 5000);
+      const snapshot = await bounded(
+        capture(() => current === revision),
+        5000,
+      );
       if (current !== revision) return;
       const plan = preview(snapshot, amount.value, days.value);
       const winner =
@@ -104,9 +113,11 @@ export function bindControls(read: HTMLButtonElement, status: HTMLElement, list:
       feedback.textContent = "";
       deny.focus();
     } catch {
-      if (current === revision)
+      if (current === revision) {
+        clear();
         feedback.textContent =
           "Run the offline demo first. Change at least one limit. Enter $0.01–$1,000,000 without commas and 1–365 whole days.";
+      }
     } finally {
       lock(false);
     }
@@ -128,7 +139,10 @@ export function bindControls(read: HTMLButtonElement, status: HTMLElement, list:
     const current = revision;
     lock(true);
     feedback.textContent = "Checking the new comparison…";
-    const outcome = await bounded(apply(permit), 8000).catch(() => "unknown" as const);
+    const outcome = await bounded(
+      apply(permit, () => current === revision),
+      8000,
+    ).catch(() => "unknown" as const);
     if (current === revision) await finish(plan.id, outcome);
   });
   return {
