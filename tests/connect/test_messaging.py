@@ -177,6 +177,7 @@ class TestMessaging:
             "truncated",
             "wrong_type",
             "rejected",
+            "rejected_status",
             "bad_id",
             "wrong_recipient",
         ],
@@ -211,6 +212,17 @@ class TestMessaging:
                     {**TG_REPLY, "ok": False}
                     if self.bot
                     else {**WA_REPLY, "messaging_product": "other"}
+                )
+            elif fault == "rejected_status":
+                reply = (
+                    {**TG_REPLY, "ok": 1}
+                    if self.bot
+                    else {
+                        **WA_REPLY,
+                        "messages": [
+                            {"id": "wamid.fixture", "message_status": "rejected"}
+                        ],
+                    }
                 )
             elif fault == "bad_id":
                 reply = (
