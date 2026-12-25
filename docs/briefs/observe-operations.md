@@ -1,0 +1,2 @@
+# Phase 9 · distributed Observe operations
+Enable near-real-time signed telemetry, collector failover, principal-bound authorization, measured Qwen usage and incident routing for the private controller. Maintain browser isolation. Verify separate producer, viewer and responder identities, cross-tenant denial, missing coverage, restart and lost acknowledgement replay. Qualify across Mac and two Linux hosts only after current site admission. No production workloads, remote listeners, notifications, infrastructure promotion or long soak.
