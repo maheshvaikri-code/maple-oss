@@ -1,3 +1,4 @@
+import { regressionV1, heldOutV2 } from "./ticket-fixtures.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { start } from "../serve.mjs";
@@ -15,6 +16,26 @@ try {
   });
   page.on("pageerror", (e) => violations.push(e.message));
   await page.goto(origin + "/desk");
+  await page.route(
+    origin + "/dist/inference.js",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const interrupted = await page.evaluate(async () => {
+    const { classifyTicket, linearScores } = await import("/dist/sdk.js");
+    const abort = new AbortController();
+    const first = classifyTicket("reset password", { timeoutMs: 100, backend: "wasm" });
+    const second = linearScores([[1], [2]], [1], { signal: abort.signal });
+    setTimeout(() => abort.abort(), 20);
+    return Promise.race([
+      Promise.allSettled([first, second]).then((rs) => rs.map((r) => r.reason?.name)),
+      new Promise((resolve) => setTimeout(() => resolve("overdue"), 400)),
+    ]);
+  });
+  assert.deepEqual(interrupted, ["TimeoutError", "AbortError"]);
   const report = await page.evaluate(async () => {
     const { classifyTicket, linearScores } = await import("/dist/sdk.js");
     const weights = [
@@ -22,6 +43,13 @@ try {
         [2, 1, 1],
       ],
       features = [1, 2, -3];
+    const row = Array(128).fill(Math.PI);
+    const full = await linearScores(Array(8).fill(row), row, { backend: "wasm" });
+    if (
+      full.scores.length !== 8 ||
+      full.scores.some((n) => Math.abs(n - 128 * Math.PI ** 2) > 0.001)
+    )
+      throw new Error("Maximum tensor mismatch");
     const original = [...features];
     const pending = linearScores(weights, original, { backend: "wasm" });
     original[0] = 7;
@@ -61,6 +89,38 @@ try {
   if (report.gpu)
     assert.deepEqual(report.gpu, { backend: "webgpu", scores: report.wasm.scores });
   console.log("Chrome automatic backend", report.auto.backend, "WebGPU parity", !!report.gpu);
+  for (const [name, set] of Object.entries({ regressionV1, heldOutV2 })) {
+    const samples = Object.entries(set).flatMap(([label, items]) =>
+      items.map((text) => ({ text, label })),
+    );
+    const check = await page.evaluate(
+      async ({ samples, hasGPU }) => {
+        const { classifyTicket } = await import("/dist/sdk.js");
+        let correct = 0,
+          differences = 0;
+        for (const { text, label } of samples) {
+          const wasm = await classifyTicket(text, { backend: "wasm" });
+          if (wasm.label === label) correct++;
+          if (hasGPU) {
+            const gpu = await classifyTicket(text, { backend: "webgpu" });
+            if (gpu.label !== wasm.label) differences++;
+          }
+        }
+        return { correct, differences };
+      },
+      { samples, hasGPU: !!report.gpu },
+    );
+    assert.ok(check.correct / samples.length >= 0.85);
+    assert.equal(check.differences, 0);
+    console.log(
+      name,
+      check.correct,
+      "of",
+      samples.length,
+      "correct",
+      report.gpu ? "both engines matched" : "WebAssembly only",
+    );
+  }
   await page.selectOption("#backend", "wasm");
   await page.fill("#ticket", "Track package");
   await page.click("#classify");

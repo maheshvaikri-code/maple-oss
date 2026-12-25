@@ -151,8 +151,58 @@ export async function connect(token: string) {
 
 export type { Backend, InferenceOptions, Prediction } from "./inference.js";
 import type { InferenceOptions } from "./inference.js";
-import { snapshot } from "./agents.js";
 
+// An import itself cannot be cancelled. Stop waiting and never dispatch late work.
+async function loadInference({ signal, backend, timeoutMs = 8000 }: InferenceOptions = {}) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000)
+    throw new RangeError("Expected 1–30000 ms");
+  signal?.throwIfAborted();
+  const deadline = performance.now() + timeoutMs;
+  const timeout = () => new DOMException("Inference timed out", "TimeoutError");
+  let timer: number | undefined;
+  let abort: (() => void) | undefined;
+  try {
+    const guard = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(timeout()), timeoutMs);
+      abort = () => reject(signal?.reason);
+      signal?.addEventListener("abort", abort, { once: true });
+    });
+    const api = await Promise.race([import("./inference.js"), guard]);
+    signal?.throwIfAborted();
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining < 1) throw timeout();
+    return { api, options: { signal, backend, timeoutMs: remaining } };
+  } finally {
+    clearTimeout(timer);
+    if (abort) signal?.removeEventListener("abort", abort);
+  }
+}
+
+function pack(weights: number[][], features: number[]) {
+  if (
+    !Array.isArray(weights) ||
+    weights.length < 2 ||
+    weights.length > 8 ||
+    !Array.isArray(features) ||
+    !features.length ||
+    features.length > 128
+  )
+    throw new TypeError("Invalid shape");
+  // Fixed-size copy before loading modules. Encode doubles rather than variable-length JSON numbers.
+  const columns = features.length;
+  const data = new Float64Array((weights.length + 1) * columns);
+  for (let i = 0; i <= weights.length; i++) {
+    const row = i === 0 ? features : weights[i - 1];
+    if (!Array.isArray(row) || row.length !== columns) throw new TypeError("Invalid row");
+    for (let j = 0; j < columns; j++) {
+      const n = row[j];
+      if (!Number.isFinite(n) || Math.abs(n) > 100) throw new TypeError("Invalid coefficient");
+      data[i * columns + j] = n;
+    }
+  }
+  const packed = btoa(String.fromCharCode(...new Uint8Array(data.buffer)));
+  return { packed, columns };
+}
 /** Fixed local linear inference. Supply 2–8 rows and 1–128 features. */
 export async function linearScores(
   weights: number[][],
@@ -160,15 +210,16 @@ export async function linearScores(
   options?: InferenceOptions,
 ) {
   options?.signal?.throwIfAborted();
-  // Capture bounded inputs before loading the optional inference modules.
-  const input = snapshot({ weights, features }) as { weights: number[][]; features: number[] };
-  const config = { ...options };
-  return (await import("./inference.js")).score(input.weights, input.features, config);
+  const { packed, columns } = pack(weights, features);
+  const model = await loadInference(options);
+  return model.api.score(packed, columns, model.options);
 }
 
 /** Classify synthetic English tickets locally. No network model or external action. */
 export async function classifyTicket(text: string, options?: InferenceOptions) {
-  options?.signal?.throwIfAborted();
-  const config = { ...options };
-  return (await import("./inference.js")).classify(text, config);
+  const model = await loadInference(options);
+  const { weights, features } = model.api.ticketFeatures(text);
+  const { packed, columns } = pack(weights, features);
+  const { scores, backend } = await model.api.score(packed, columns, model.options);
+  return { model: model.api.MODEL_ID, backend, label: model.api.ticketLabel(scores) };
 }
