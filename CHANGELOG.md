@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Web local comparison controls
+
+- The [Chromium extension](apps/maple-web/README.md#change-the-limits-once) can preview and apply a one-time budget and delivery change on the offline demo. It verifies the new comparison and shows a redacted receipt. The read-only offer list remains available with the same permissions.
+
 ### Added — MAPLE Web inference
 
 - The private v0.2.0-dev.0 browser SDK runs bounded linear scoring with WebGPU and WebAssembly. The [offline workflow desk](apps/maple-web/PLATFORM.md#browser-native-inference) demonstrates synthetic support-ticket classification with a manual review option.

@@ -22,7 +22,15 @@ Open **MAPLE Bot** and ask about budgets, deadlines, approval, privacy or checkp
 
 Keep the offline demo running. In a second terminal under `apps/maple-web`, run `npm run extension`. In a disposable Chromium profile, enable developer mode at `chrome://extensions`, choose **Load unpacked**, and select `apps/maple-web/dist/extension`. On the exact [demo page](http://127.0.0.1:4173/), complete a comparison. Click the extension icon and then **Read demo offers**. The popup lists supplier names, prices, lead times and reported approval flags by price. Check budget and deadline eligibility on the page itself.
 
-The extension uses a temporary active-tab grant and scripting permission. It reads only the main frame's structured snapshot on request. Edits clear that snapshot. Other URLs, fragments and the connected gateway are excluded. No host permissions, background process, page writes or network requests. Use only a trusted demo at that address. Remove the development extension after use.
+### Change the limits once
+
+In the same popup, enter both a budget ($0.01–$1,000,000, without commas) and a delivery limit (1–365 whole days). Try `4500.25` and `12` with the initial offers. Select **Preview changes**. Check the old and new limits and predicted supplier (Apex Industrial). Choose **Cancel** or **Apply & rerun** within 30 seconds. Editing the proposal or closing the popup invalidates a pending confirmation. A changed comparison needs a fresh preview.
+
+Only the two limits can change. The page reruns the three workers once. **Verified** means a new run matched the prediction, including a possible no-match result. If the result is unknown or the popup closes after confirmation, inspect the page before doing anything else. The extension never retries automatically.
+
+The popup shows a temporary receipt with a random action ID, UTC time, outcome and SHA-256 checksum over those fields. It omits offers, limits and browser identifiers. The checksum provides no proof of identity. Closing the popup discards the receipt.
+
+Use a dedicated disposable profile and a trusted offline demo. The extension uses only `activeTab` and `scripting`. It checks the top frame, document, completed comparison and current fields. Other URLs, fragments and the connected gateway are excluded. It has no host permissions, background process, storage or external requests. Remove the development extension after use. To run the automated checks with Playwright Chromium installed and the demo running, use `npm run actions`. See the [qualification record](../../docs/qa/web-actions.md).
 
 ## Embed the SDK
 
