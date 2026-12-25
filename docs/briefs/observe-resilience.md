@@ -1,0 +1,4 @@
+# Observe resilience · Phase 10
+Class L, enterprise and startup profiles. Extend the private Web operations tools only. A restartable sender must deliver immutable signed telemetry to two independent private collectors, keep delivering to a survivor during outage and repair the missing copy after restart. Validate receipts, conflicting replays, ordered backlog, bounds and exact ledger equality. Test a bounded local load. Qualify on disposable hosts only with fresh monitoring approval.
+
+Allow operator exchange of verified upstream identities for least privilege viewer or responder grants. Support explicit external incident forwarding with retry-safe identifiers. Test both against doubles without live provider calls. Retain existing browser permissions. Exclude production changes, database elections, unattended external sends, hosted publication and the deferred 24-hour soak.
