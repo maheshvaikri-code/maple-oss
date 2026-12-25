@@ -136,3 +136,28 @@ def test_complete_match_after_many_partial_hits(tmp_path: Path) -> None:
     paths[-1].write_bytes(b"alpha beta " + b"data " * 100)
     answer = Bot.load(paths).ask("alpha beta")
     assert answer and answer.startswith("[9.md:1-1]")
+
+
+def test_whitespace_prefix_preserves_searchable_suffix(tmp_path: Path) -> None:
+    path = tmp_path / "test.md"
+    path.write_bytes(b"\n" * 1000 + b"returns." + b"." * 200)
+    assert Bot.load([path]).ask("returns") == "[test.md:1001-1001]\nreturns" + "." * 193
+
+
+def test_long_word_crossing_window_retains_source_lines(tmp_path: Path) -> None:
+    path = tmp_path / "notes.txt"
+    word = "z" * 512
+    passage = "." * 300 + word + "\nEnd"
+    path.write_bytes(("\n" * 700 + passage + "\n").encode())
+    bot = Bot.load([path])
+    assert bot.ask(word) == f"[notes.txt:701-702]\n{passage}"
+    assert bot.ask(word[:200]) is None
+
+
+def test_maximum_batch_indexes_last_window(tmp_path: Path) -> None:
+    paths = [tmp_path / f"{i}.md" for i in range(16)]
+    for path in paths:
+        path.write_bytes(b"." * 65536)
+    paths[-1].write_bytes(b"." * 65531 + b"final")
+    answer = Bot.load(paths).ask("final")
+    assert answer and answer.startswith("[15.md:1-1]") and answer.endswith("final")

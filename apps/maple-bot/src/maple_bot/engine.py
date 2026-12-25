@@ -19,6 +19,10 @@ from maple.autonomy.retrieval import (
 MAX_QUESTION_CHARS = 512
 _MAX_SOURCES = 16
 _MAX_BYTES = 64 * 1024
+_WINDOW_CHARS = 1200
+# Even the longest searchable word must fit intact in at least one window.
+_STEP = _WINDOW_CHARS - MAX_QUESTION_CHARS
+_MAX_WINDOWS = _MAX_SOURCES * ((_MAX_BYTES + _STEP - 1) // _STEP)
 _DEMO = "Returns policy: You can return unused items within 30 days."
 _STOP_WORDS = {"a", "an", "the", "is", "are", "what"}
 _WORD = re.compile(r"\b\w+\b")
@@ -75,11 +79,26 @@ class Bot:
             raise BotError("Choose files with distinct names.")
         texts = {path.name: _read(path) for path in paths} or {"demo.md": _DEMO}
         index = InMemoryLexicalRetriever(
-            TextChunker(ChunkingPolicy(overlap_chars=64)), max_results=100_000
+            TextChunker(ChunkingPolicy(max_chars=_WINDOW_CHARS, overlap_chars=0)),
+            max_documents=_MAX_WINDOWS,
+            max_chunks=_MAX_WINDOWS,
+            max_results=_MAX_WINDOWS,
         )
-        for name, text in texts.items():
-            if index.add_document(Document(name, text, SourceRef(name))).is_err():
-                raise BotError("Unable to index the selection. Try smaller files.")
+        # Advance independently of whitespace trimming so no source text is skipped.
+        for source_id, (name, text) in enumerate(texts.items()):
+            for offset in range(0, len(text), _STEP):
+                window_end = offset + _WINDOW_CHARS
+                window = text[offset:window_end]
+                document = Document(
+                    f"{source_id:02}:{offset:05}",
+                    window,
+                    SourceRef(name),
+                    {"offset": offset},
+                )
+                if index.add_document(document).is_err():
+                    raise BotError("Unable to index the selection. Try smaller files.")
+                if window_end >= len(text):
+                    break
         return cls(tuple(texts), texts, index)
 
     def ask(self, question: str) -> str | None:
@@ -108,8 +127,10 @@ class Bot:
             if terms != set(hit.matched_terms):
                 continue
             chunk = hit.chunk
-            text = self._texts[chunk.document_id]
-            start, end = chunk.start_char, chunk.end_char
+            text = self._texts[chunk.source.uri]
+            offset = chunk.metadata["offset"]
+            start = offset + chunk.start_char
+            end = offset + chunk.end_char
             # A character window can split a long word into apparent tokens.
             whole = {
                 m.group().casefold()
@@ -120,5 +141,5 @@ class Bot:
                 continue
             first = 1 + text.count("\n", 0, start)
             last = first + chunk.text.count("\n")
-            return f"[{chunk.document_id}:{first}-{last}]\n{chunk.text}"
+            return f"[{chunk.source.uri}:{first}-{last}]\n{chunk.text}"
         return None
