@@ -209,3 +209,11 @@ def test_prune_racing_append_cannot_reintroduce_expired_rows(db: Path) -> None:
     assert (added, deleted) in ((2, 1), (0, 0))
     assert ledger.read() == ([TWO] if added else [])
     assert Ledger(db, "tenant").floor_ms == 20
+
+
+def test_empty_restore_never_reinitializes(db: Path) -> None:
+    db.touch(mode=0o600)
+    for tenant in ("other", "tenant"):
+        with pytest.raises(ValueError):
+            Ledger(db, tenant)
+        assert db.read_bytes() == b""

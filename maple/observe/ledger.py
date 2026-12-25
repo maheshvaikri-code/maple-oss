@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import stat
+import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,6 +39,27 @@ def _private_path(path: Path) -> Path:
     ):
         raise ValueError("use a private ledger directory (0700)")
     return path.parent.resolve(strict=True) / path.name
+
+
+@contextmanager
+def _open_lock(directory: Path) -> Iterator[None]:
+    """Serialize first open across processes, including exclusive file creation."""
+    import fcntl
+
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise ValueError("ledger directory busy") from None
+                time.sleep(0.01)
+        yield
+    finally:
+        os.close(descriptor)
 
 
 def _initialize(db: sqlite3.Connection, tenant: str, capacity: int) -> None:
@@ -74,14 +96,18 @@ class Ledger:
         self._capacity = capacity
         try:
             self._path = _private_path(path)
-            try:
-                os.close(os.open(self._path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
-            except FileExistsError:
-                pass  # Existing files are checked before every transaction.
+            with _open_lock(self._path.parent):
+                try:
+                    os.close(
+                        os.open(self._path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+                    )
+                    created = True
+                except FileExistsError:
+                    created = False
+                with self._transaction(initialize=created):
+                    pass
         except OSError as exc:
             raise ValueError("cannot open private ledger") from exc
-        with self._transaction(initialize=True):
-            pass
 
     @property
     def tenant(self) -> str:
@@ -104,6 +130,7 @@ class Ledger:
                 not stat.S_ISREG(info.st_mode)
                 or info.st_uid != os.geteuid()
                 or info.st_nlink != 1
+                or (not initialize and info.st_size == 0)
                 or stat.S_IMODE(info.st_mode) != 0o600
             ):
                 raise ValueError("use an owner-only regular ledger file (0600)")
