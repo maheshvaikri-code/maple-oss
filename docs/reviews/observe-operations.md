@@ -22,3 +22,11 @@ local Qwen request failed or invalid response missing bytes 10
 ```
 
 Residual limitations include bearer possession as identity, trusted controller files, timestamp-based recurrence and a shared disk. No external release decision.
+
+The project reviewer approved 6f8f585 for local handoff only. The additional restart probe stopped both collectors and reopened the same local state.
+
+```text
+restart replay 0 incidents 1
+```
+
+The three-host result is limited to e945e78. No production or remote release approval.
