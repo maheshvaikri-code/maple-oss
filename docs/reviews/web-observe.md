@@ -12,3 +12,5 @@ Reviewer evidence
 after calculate: Sum 120 · Minimum 12 · Maximum 36
 Passed 49/50/51 cap and pagehide during comparison
 ```
+
+The independent project reviewer approved a6a0a97 for local handoff after comparing the brief, ADR, diff and recorded results. Documentation only since 59cfb00. No external release.
