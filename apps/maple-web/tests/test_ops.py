@@ -109,6 +109,41 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(record["acknowledged_by"], "lead")
         self.assertEqual(record["resolved_by"], "lead")
 
+        self.assertEqual(
+            send(self.batch, self.tokens["sensor"], self.ports)["added"], 0
+        )
+        self.assertEqual(self.post("lead", "scan", {})[1]["opened"], 0)
+        self.assertEqual(self.post("lead", "incidents", {})[1]["items"], [record])
+        event = Event(
+            "north",
+            "sensor",
+            "new",
+            "trace",
+            time.time_ns() // 1000000,
+            "agent",
+            "error",
+            "cost",
+        )
+        send(sign([event], self.key), self.tokens["sensor"], self.ports)
+        self.assertEqual(len(self.post("lead", "incidents", {})[1]["items"]), 2)
+
+    def test_shared_and_rotated_secrets(self):
+        other = self.root / "south"
+        other.mkdir(mode=0o700)
+        key = other / "another.key"
+        key.touch(mode=0o600)
+        key.write_bytes(self.key)
+        grant = self.root / "extra"
+        issue(self.root, "south", "another", "producer", grant, 600)
+        with self.assertRaises(ValueError):
+            unexpected = serve(self.root, self.files + [grant], 0)
+            unexpected.server_close()
+        newkey = secrets.token_bytes(32)
+        (self.org / "sensor.key").write_bytes(newkey)
+        event = Event("north", "sensor", "changed", "trace", 123, "agent", "ok", "cost")
+        with self.assertRaises(ValueError):
+            send(sign([event], newkey), self.tokens["sensor"], self.ports)
+
     def test_revocation_and_origin(self):
         for tenant, producer in [("other", "sensor"), ("north", "another")]:
             event = Event(tenant, producer, "e", "t", 123, "agent", "ok", "demo")

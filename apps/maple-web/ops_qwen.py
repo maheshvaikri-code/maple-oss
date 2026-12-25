@@ -2,6 +2,9 @@
 
 import json
 import time
+from threading import Timer
+from contextlib import closing
+from ops_sender import _expire
 from dataclasses import replace
 from http.client import HTTPConnection, HTTPException
 from uuid import uuid4
@@ -33,15 +36,26 @@ def _request(prompt: str) -> dict:
     ).encode()
     if len(body) > _MAX_REQUEST:
         raise ValueError("request too large")
+    deadline = time.monotonic() + 30
     connection = HTTPConnection("127.0.0.1", 6930, timeout=30)
     try:
         connection.request(
             "POST", "/v1/chat/completions", body, {"Content-Type": "application/json"}
         )
-        response = connection.getresponse()
-        if response.status != 200:
-            raise ValueError("unexpected status")
-        raw = response.read(_MAX_RESPONSE + 1)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or connection.sock is None:
+            raise TimeoutError()
+        timer = Timer(remaining, _expire, args=(connection.sock,))
+        timer.start()
+        try:
+            with closing(connection.getresponse()) as response:
+                if response.status != 200:
+                    raise ValueError("unexpected status")
+                raw = response.read(_MAX_RESPONSE + 1)
+                if response.length or time.monotonic() >= deadline:
+                    raise ValueError("incomplete or late response")
+        finally:
+            timer.cancel()
     finally:
         connection.close()
     if len(raw) > _MAX_RESPONSE:

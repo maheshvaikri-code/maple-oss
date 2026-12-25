@@ -31,6 +31,7 @@ class QwenTests(unittest.TestCase):
         self.connection = self.http.return_value
         self.response = self.connection.getresponse.return_value
         self.response.status = 200
+        self.response.length = 0
         self.reply(_REPLY)
 
     def reply(self, data: object) -> None:
@@ -58,6 +59,16 @@ class QwenTests(unittest.TestCase):
         self.assertNotIn("private", str(exc.exception))
         self.assertEqual(self.connection.request.call_count, 3)
         self.assertEqual(self.connection.close.call_count, 3)
+
+    def test_truncated_http_response(self) -> None:
+        self.response.length = 10
+        with self.assertRaises(ValueError):
+            complete(*_ARGS)
+
+    def test_slow_response_exceeds_total_deadline(self) -> None:
+        with patch("ops_qwen.time.monotonic", side_effect=[1, 2, 32]):
+            with self.assertRaises(ValueError):
+                complete(*_ARGS)
 
     def test_invalid_responses(self) -> None:
         for body in (

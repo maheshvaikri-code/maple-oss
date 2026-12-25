@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from maple.observe.contract import _END_MS, _identifier, _integer
+from maple.observe.contract import Event, _END_MS, _identifier, _integer
 
 WINDOW_MS = 86_400_000
 _CAPACITY = 20_000
@@ -60,6 +60,30 @@ def _alerts(report: dict, tenant: str) -> set[tuple[str, str, str]]:
                 raise ValueError("invalid alert code")
             result.add((kind, name, code))
     return result
+
+
+def _evidence(
+    rows: list[Event], start: int, tenant: str
+) -> dict[tuple[str, str, str], int]:
+    """Newest contributing time per alert, independent of scan time."""
+    latest: dict[tuple[str, str, str], int] = {}
+    for row in rows:
+        if row.tenant != tenant:
+            raise ValueError("wrong tenant")
+        if row.timestamp_ms < start:
+            continue
+        name = {"workflow": row.workflow, "model": row.model}.get(row.kind, row.agent)
+        for code, applies in (
+            ("errors", row.status == "error"),
+            ("p95_regression", row.duration_ms is not None),
+            ("quality_drop", row.score_bp is not None),
+            ("usage_missing", row.kind == "model" and row.prompt_tokens is None),
+            ("pricing_missing", row.kind == "model" and not row.rate_id),
+        ):
+            if applies:
+                key = (row.kind, name, code)
+                latest[key] = max(latest.get(key, 0), row.timestamp_ms)
+    return latest
 
 
 def _private(path: Path, mode: int) -> None:
@@ -133,16 +157,22 @@ class Incidents:
         except (sqlite3.Error, OSError) as exc:
             raise ValueError("incident storage unavailable") from exc
 
-    def scan(self, report: dict) -> int:
+    def scan(self, report: dict, rows: list[Event] | None = None) -> int:
         """Open once per active key. Only a newer window can reopen a resolved key."""
         alerts = sorted(_alerts(report, self._tenant))
-        end = report["end_ms"]
+        window_end = report["end_ms"]
+        evidence = (
+            _evidence(rows, window_end - WINDOW_MS, self._tenant)
+            if rows is not None
+            else None
+        )
         added = 0
         with self._transaction() as db:
             remaining = (
                 _CAPACITY - db.execute("SELECT count(*) FROM incidents").fetchone()[0]
             )
             for key in alerts:
+                end = window_end if evidence is None else evidence[key]
                 if db.execute(
                     """UPDATE incidents SET last_end_ms=max(last_end_ms,?)
                     WHERE kind=? AND name=? AND code=? AND resolved_ms IS NULL""",

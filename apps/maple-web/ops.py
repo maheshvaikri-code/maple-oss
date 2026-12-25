@@ -16,7 +16,7 @@ from typing import Any
 
 from enterprise import _ASSETS, _folder, _slug
 from gateway import Dispatch, _parse, _serve
-from maple.observe import Ledger, ingest
+from maple.observe import Event, Ledger, ingest
 from maple.observe.__main__ import _export, _private_bytes
 from observe_scores import scorecard
 from ops_incidents import Incidents, WINDOW_MS
@@ -130,13 +130,23 @@ class Session:
         except (OSError, ValueError):
             return False
 
-    def report(self, width: int) -> dict:
+    def window(self, width: int) -> tuple[dict, list[Event]]:
         end = now() + 1
         start = end - 2 * width
         rows = self.db.read(start, end)
         if self.db.floor_ms > start:
             raise ValueError("history unavailable")
-        return scorecard(rows, self.tenant, end, width)
+        return scorecard(rows, self.tenant, end, width), rows
+
+    def scan(self) -> int:
+        report, rows = self.window(WINDOW_MS)
+        return self.incidents.scan(report, rows)
+
+    def signing_key(self, root: Path) -> bytes:
+        key = _private_bytes(_folder(root, self.tenant) / (self.principal + ".key"), 32)
+        if len(key) != 32:
+            raise ValueError("invalid producer key")
+        return key
 
 
 def serve(root: Path, grants: list[Path], port: int) -> ThreadingHTTPServer:
@@ -147,6 +157,14 @@ def serve(root: Path, grants: list[Path], port: int) -> ThreadingHTTPServer:
         {(s.tenant, s.principal) for s in sessions}
     ) != len(sessions):
         raise ValueError("duplicate identity")
+
+    pinned: dict[tuple[str, str], bytes] = {}
+    for account in sessions:
+        if account.role == "producer":
+            key = account.signing_key(root)
+            if any(secrets.compare_digest(key, other) for other in pinned.values()):
+                raise ValueError("duplicate producer key")
+            pinned[(account.tenant, account.principal)] = key
 
     def authenticate(token: str) -> Dispatch | None:
         session = None
@@ -168,12 +186,14 @@ def serve(root: Path, grants: list[Path], port: int) -> ThreadingHTTPServer:
                 batch = base64.b64decode(body["batch"], validate=True)
                 if not 1 <= len(batch) <= 11000:
                     raise ValueError("invalid batch size")
-                key = _private_bytes(
-                    _folder(root, user.tenant) / (user.principal + ".key"), 32
-                )
+                key = user.signing_key(root)
+                if not secrets.compare_digest(
+                    key, pinned[(user.tenant, user.principal)]
+                ):
+                    raise PermissionError()
                 added = ingest(user.db, batch, producer=user.principal, key=key)
                 try:
-                    user.incidents.scan(user.report(WINDOW_MS))
+                    user.scan()
                 except ValueError:
                     # Already committed. Signal an ambiguous delivery, safe to replay.
                     raise RuntimeError("scan unavailable") from None
@@ -181,12 +201,12 @@ def serve(root: Path, grants: list[Path], port: int) -> ThreadingHTTPServer:
             if route == "score" and set(body) == {"hours"}:
                 hours = body["hours"]
                 if type(hours) is int and hours in (1, 24, 168):
-                    report = user.report(hours * 3600000)
+                    report, _ = user.window(hours * 3600000)
                     if not user.authorized():
                         raise PermissionError()
                     return dict(report, expires_in_ms=user.remaining())
             if route == "scan" and not body:
-                return {"opened": user.incidents.scan(user.report(WINDOW_MS))}
+                return {"opened": user.scan()}
             if route == "incidents" and not body:
                 return {"items": user.incidents.list()}
             if route == "transition" and set(body) == {"id", "action"}:
