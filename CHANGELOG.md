@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- Add [WhatsApp Business and Telegram Bot text operations](docs/connect.md#whatsapp-and-telegram) with exact destination lists and per-request approval. Verified with offline HTTP doubles only.
+
 - [Create and search a private connector catalog](docs/connect.md) with three read-only snapshot connectors and a loopback MCP client.
 - Bind approved operations to Core tools with exact grants, explicit credential aliases and a versioned local SQLite audit journal. Includes a synthetic CLI workspace and failure-path tests.
 

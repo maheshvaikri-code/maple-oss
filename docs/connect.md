@@ -84,3 +84,73 @@ The bundled client uses HTTP on 127.0.0.1 at /mcp and negotiates protocol 2025-0
 | local_error | A direct snapshot read failed. Check layout, size and duplicate IDs. |
 
 The CLI writes JSON on success. It returns 2 for usage errors, 3 for policy or validation errors and 4 for workspace failures. Private identifiers, secrets and customer content do not belong on the command line.
+
+## WhatsApp and Telegram
+
+The messaging phase includes **WhatsApp Business Cloud API** and **Telegram Bot API**. Each connector supplies one explicit outbound operation. The CLI demo keeps its three read-only data operations. Construct messaging operations in a trusted Python host. No polling, webhooks, group discovery, attachments, templates, bulk dispatch or automatic replies are included.
+
+| Operation | Operator configuration | Agent inputs |
+|---|---|---|
+| whatsapp.send | Sender phone number ID, supported Graph version, allowed international numbers in digits, token alias | recipient, text |
+| telegram.send | Allowed numeric chat IDs, token alias for the chosen bot | recipient, text |
+
+### Inspect the catalog without sending
+
+This example uses synthetic identifiers, a temporary journal and no token resolver. The host refuses the request. The Graph version illustrates the format only. For an authorized integration, select a version supported by your account.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from maple.connect import ConnectError, Gateway, SQLiteAudit, telegram, whatsapp
+
+operations = [
+    whatsapp("123456789012345", "v23.0", ["15550100123"]),
+    telegram(["123456789"]),
+]
+with TemporaryDirectory() as directory:
+    gateway = Gateway(
+        operations,
+        [("demo", "operator", op.name) for op in operations],
+        audit=SQLiteAudit(Path(directory) / "audit.sqlite"),
+        approve=lambda *_: False,
+    )
+    assert [op.name for op in gateway.search("demo", "operator")] == [
+        "telegram.send", "whatsapp.send"
+    ]
+    try:
+        gateway.call("demo", "operator", "telegram.send",
+                     {"recipient": "123456789", "text": "Synthetic example"})
+    except ConnectError as error:
+        assert error.code == "denied"
+    else:
+        raise AssertionError("Expected refusal")
+```
+
+### Operating boundary
+
+Use a separate gateway for each tenant and sender. Register only the intended operations. A grant applies to **every** recipient allowed by that operation. Use separate registries and gateway configurations for actors with different recipient lists. Keep raw handlers out of agent code. The default credential aliases are whatsapp and telegram. Bind each alias to the corresponding tenant’s token through the host resolver. Never pass a token as a tool argument. Disable HTTP debug output and redact request paths in host tracing because the Telegram API embeds the bot credential in the path.
+
+Before approving, show the operator the authenticated tenant, sender, destination and complete plain text. Require a new decision for each request and verify applicable provider consent and messaging restrictions. Free-form WhatsApp text cannot replace a required template. A Telegram group ID can address multiple people. The operator must know the audience. Approving a request can expose its content to the provider. No live account was used in this preview.
+
+```mermaid
+sequenceDiagram
+    actor Operator
+    participant Agent
+    participant Connect
+    participant Provider
+    Agent->>Connect: Request recipient and text
+    Connect->>Connect: Record start and check grant
+    Connect->>Operator: Review exact request
+    alt Denied
+        Connect-->>Agent: Refusal without a send
+    else Approved
+        Connect->>Connect: Resolve token and validate recipient
+        Connect->>Provider: Single HTTPS POST
+        Provider-->>Connect: API response
+        Connect-->>Agent: Acceptance receipt or bounded error
+    end
+```
+
+Plain text is limited to 1,024 characters. A successful result contains status accepted and a message_id. It cannot establish delivery or a read receipt. A timeout, malformed reply or missing terminal audit event can occur after a provider accepted a message. **Do not retry automatically.** Check the sender’s records before making any new request. The audit journal omits message content, recipients, tokens and provider response bodies. The host controls any separate reconciliation record.
+
+See [Meta’s text message request](https://www.postman.com/meta/whatsapp-business-platform/request/8gvd47s/send-text-message) and [Telegram’s sendMessage method](https://core.telegram.org/bots/api#sendmessage). The [offline tests](../tests/connect/test_messaging.py) use simulated provider responses.

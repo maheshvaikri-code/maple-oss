@@ -447,6 +447,8 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
+[WhatsApp and Telegram](docs/connect.md#whatsapp-and-telegram) are opt-in outbound text connectors. A trusted host configures recipients and a token resolver. Every send requires approval. The demo below stays offline.
+
 [MAPLE Connect](docs/connect.md) gives agents a searchable catalog with exact tenant and actor grants. Try CSV, JSON and SQLite lookups locally. Discover allowlisted tools from a trusted loopback MCP server and approve each call. The Python SDK supports host credential resolution, a persistent audit journal and Core ToolRegistry integration.
 
 ```sh

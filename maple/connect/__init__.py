@@ -6,6 +6,7 @@ from .gateway import Gateway
 from .host import EnvironmentSecrets, SQLiteAudit
 from .local import local_operations
 from .mcp import LoopbackClient, discover
+from .messaging import telegram, whatsapp
 
 __all__ = [
     "ConnectError",
@@ -16,4 +17,6 @@ __all__ = [
     "local_operations",
     "LoopbackClient",
     "discover",
+    "telegram",
+    "whatsapp",
 ]
