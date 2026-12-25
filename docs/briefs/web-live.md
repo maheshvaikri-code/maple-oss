@@ -1,0 +1,3 @@
+# Browser integrations · private qualification
+
+Class L, enterprise and startup profiles. Complete the remaining Web Networks integrations on isolated local HTTPS origins only. Exercise a signed support desk with interactive schema-defined forms, a separately addressed signed peer, a real read-only MCP HTTP service and streamed local qwen3-8b output. Exercise denial, cancellation, invalid messages, corruption and fresh deployment verification. Record the release gate and all limitations. No public deployment, real partners, added page permissions, account access, external messages or certificate installation.
