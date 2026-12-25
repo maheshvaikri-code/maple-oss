@@ -1,12 +1,10 @@
 # MAPLE Web
 
-See [resilience](RESILIENCE.md) for independent collector disks, durable delivery, identity exchange and incident webhooks.
-
-See [distributed operations](OPERATIONS.md) for paired collectors, scoped roles, local Qwen metering and incident routing.
-
 Compare three offers on a local page. Cost, delivery and approval checks run in separate browser workers. MAPLE Web recommends the cheapest offer that passes all three checks. If prices tie, earlier delivery wins, then input order. The result is advisory. The default page needs no model, extension or account. No mode can place orders.
 
-See the [Web SDK and durable workflow guide](PLATFORM.md) for reusable agents, scoped sessions and offline synchronization. With the local server running, open the [workflow desk](http://127.0.0.1:4173/desk) for a two-agent numeric example and [on-device support-ticket classification](PLATFORM.md#browser-native-inference) using WebGPU or WebAssembly.
+This is the private [`@maple/web` 0.2.0-dev.0 checkout](package.json).
+Start with the offline demo. The [connected services](#architecture)
+and [operator tools](#changes-in-this-checkout) run separately.
 
 ## Start
 
@@ -18,9 +16,128 @@ npm ci --ignore-scripts
 npm start
 ```
 
-Open [the local workspace](http://127.0.0.1:4173/). The initial comparison uses examples. Raise the delivery limit from 7 to 12 days to make a cheaper offer eligible. Lower the budget to $3,800 to see the no-match state. Change the numbers and run again. Stop the server with Ctrl+C.
+Open [the local workspace](http://127.0.0.1:4173/). Keep the server running while you try both pages. Stop it with Ctrl+C.
+
+1. The initial comparison runs automatically. **Northstar Supply** wins at $4,250.
+2. Raise the delivery limit from 7 to 12 days and run again. **Apex Industrial** now qualifies at $3,950.
+3. Lower the budget to $3,800 and rerun. **No match** means every offer failed at least one check.
+4. Visit the [workflow desk](http://127.0.0.1:4173/desk) to compute a sum and bounds in parallel or classify a synthetic ticket. Try “I was charged twice” with WebAssembly. Expect `billing`. The page takes no action on the ticket.
 
 Open **MAPLE Bot** and ask about budgets, deadlines, approval, privacy or checkpoints. This built-in guide uses local rules. For another trusted page, serve the compiled modules and `public/widget.css` together, link the stylesheet and import `/dist/widget.js` as a module. Add `<maple-bot></maple-bot>` to the page or call the module's `mountAssistant()` once. The [connected pilot guide](CONNECTED.md) covers Python Bot, local Qwen and durable comparisons.
+
+## Architecture
+
+The [static server](serve.mjs) serves pages and modules on loopback.
+The comparison and desk run in your browser. Each optional gateway serves
+its own page on a different origin. Starting the demo never starts a gateway.
+
+```mermaid
+flowchart TD
+    Demo["Offline demo on 4173"] --> Compare["Comparison and rule guide"]
+    Demo --> Desk["Workflow desk"]
+    Compare --> Checks["Cost, delivery and policy workers"]
+    Desk --> Agents["Summary or inference workers"]
+    Compare --> History["Page-local Observe"]
+    Desk --> History
+    Pilot["Paired pilot on 4174"] --> Bot["Python Bot or optional local Qwen"]
+    Pilot -->|Optional comparison| Core["PostgreSQL and Core workers"]
+    Portal["Scoped portal on 4175"] --> Queue["IndexedDB outbox"]
+    Queue -->|Manual sync via gateway| Core
+```
+
+| Choose a workflow | What crosses the browser boundary |
+|---|---|
+| [Offline comparison](#embed-the-sdk) or [desk](PLATFORM.md#run-agents-in-your-application) | Workers run trusted local modules. The [synthetic ticket model](PLATFORM.md#browser-native-inference) can try WebGPU then WebAssembly locally. It can abstain. There is no cloud fallback. |
+| [Connected pilot](CONNECTED.md) | A single operator pairs for 15 minutes. Python Bot searches approved files. Optional Qwen receives just the question. A separate action can submit a durable comparison. The pilot has no tenant isolation. |
+| [Scoped portal](PLATFORM.md#pair-and-synchronize) | A submitter explicitly syncs summaries or comparisons without supplier names. Readers can check their own receipts. Only fixed Core workflows execute on the server. Use separate logins and profiles, private loopback gateways and synthetic inputs. |
+
+## Comparison workflow
+
+```mermaid
+flowchart TD
+    Start["Validate input snapshot"] --> Cost["Within budget?"]
+    Start --> Days["Meets deadline?"]
+    Start --> Policy["Approved?"]
+    Cost --> Filter["Keep offers passing all three"]
+    Days --> Filter
+    Policy --> Filter
+    Filter --> Any{"Eligible offers?"}
+    Any -->|No| Miss["No match"]
+    Any -->|Yes| Rank["Sort by price, days, input order"]
+    Rank --> Winner["Recommend first offer"]
+```
+
+### Local run sequence
+
+[The page](src/app.ts) observes each attempt. The [runtime](src/runtime.ts)
+validates replies and terminates all workers when the attempt ends.
+An incomplete run cannot produce a recommendation.
+
+```mermaid
+sequenceDiagram
+    participant Page
+    participant Runtime
+    participant Workers as Three workers
+    participant Observe as Local Observe
+    Page->>Runtime: Compare a snapshot
+    Runtime->>Workers: Dispatch one task per role
+    Workers-->>Runtime: Return independent verdicts
+    alt All replies validated before deadline
+        Runtime-->>Page: Checks and winner index or null
+        Page->>Observe: Evaluate and record with run ID
+    else Error, timeout or cancellation
+        Runtime-->>Page: Reject comparison
+        Page->>Observe: Record failed or cancelled attempt
+    end
+```
+
+### Durable job sequence
+
+On the [paired portal](PLATFORM.md#sdk-transport-and-identity), the
+[SDK](src/sdk.ts) saves up to 100 jobs including receipts per scope.
+If sync stops before acknowledgement, retry with the same saved ID.
+Core deduplicates within the workspace and principal. No background
+sync runs. Closing the page before sync leaves the job local.
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant Queue as IndexedDB
+    participant Gateway
+    participant Core
+    participant Worker
+    Browser->>Queue: Enqueue job and stable ID
+    Browser->>Gateway: Sync pending job with submitter session
+    Gateway->>Core: Submit in authenticated scope
+    Core-->>Gateway: Receipt
+    Gateway-->>Browser: Receipt
+    Browser->>Queue: Save receipt
+    Note over Browser,Queue: Page can close after submission
+    Worker->>Core: Claim work and record result
+    Browser->>Gateway: Check receipt with valid session
+    Gateway->>Core: Read status
+    Core-->>Gateway: State and available result
+    Gateway-->>Browser: Display status
+```
+
+## Changes in this checkout
+
+The [unreleased history](../../CHANGELOG.md#unreleased) tracks the browser
+pilot, one-time extension controls, private SDK, durable jobs, on-device
+inference and Observe. Choose the collection mode by what must persist.
+
+| Mode | Storage and operator actions |
+|---|---|
+| [Page history](#inspect-browser-runs-with-maple-observe) | Inspect recent runs or download unsigned JSON. Nothing streams automatically. |
+| [Enterprise](ENTERPRISE.md) | Explicitly sign and collect trusted browser reports or Core batches. Compare adjacent windows in a read-only tenant console, including regression alerts and model costs when usage and prices are known. |
+| [Distributed operations](OPERATIONS.md) | Two processes share one host and disk. Producer, viewer and responder grants separate ingestion, inspection and incident handling. Meter local Qwen usage and route alerts to internal queues. |
+| [Independent collectors](RESILIENCE.md) | Persist signed events until both disks confirm. Schedule retries and switch reads manually. Choose one incident authority. Provider credential exchange and explicit signed webhook delivery are optional external actions. |
+
+The [three-host job trial](../../docs/qa/web-site-trial.md) recovered
+synthetic results after Chrome closed. A separate [collector trial](../../docs/qa/observe-resilience.md)
+confirmed 18 events on both sides after a listener outage. Neither trial
+establishes automatic failover, recovery from disk loss or a production
+availability target. Live identity providers and webhook receivers remain unverified.
 
 ## Inspect browser runs with MAPLE Observe
 
@@ -88,7 +205,7 @@ Export metrics produces a local JSON array for MAPLE Observe. The workflow and t
 
 ## Protocol scope
 
-The SDK emits only local `TASK_REQUEST` and `TASK_RESULT` envelopes in a closed subset of [maple.mailbox/0.1](../../docs/mailbox.md). It uses structured addresses, canonical UUIDv4 IDs, UTC whole seconds and one run context. Reply validation checks the reversed route and original identity. Addresses identify local roles and do not authenticate other websites. The SDK includes no general mailbox decoder, remote federation, arbitrary code execution, background job or access to other tabs.
+The offline comparison runtime emits only local `TASK_REQUEST` and `TASK_RESULT` envelopes in a closed subset of [maple.mailbox/0.1](../../docs/mailbox.md). It uses structured addresses, canonical UUIDv4 IDs, UTC whole seconds and one run context. Reply validation checks the reversed route and original identity. Addresses identify local roles and do not authenticate other websites. The comparison runtime has no general mailbox decoder, remote federation, background job or access to other tabs. Custom agents use the separate [trusted module API](PLATFORM.md#run-agents-in-your-application). Never let users or models supply worker URLs.
 
 ## Verification
 
