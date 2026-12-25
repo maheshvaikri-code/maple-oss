@@ -1,0 +1,7 @@
+# 208 · Workplace resource metadata
+
+Extend the existing fixed HTTPS reader instead of a general query proxy or vendor SDKs. The proxy would let callers select arbitrary resources and SDKs add account configuration and dependencies. Each operation owns one documented GET route and one scalar projection. Restrict HR to organizational, job, recruiting or scheduling configuration. Exclude employee and candidate records. Exclude document bodies and credentials from selected results. Responses may include unrelated sensitive fields in host memory. No live data in this qualification.
+
+Agent alias → scoped registry → exact grant and per-call approval → tenant resolver → immutable target lookup → single HTTPS request → response identity, type and range checks → caller. The host must reject unknown aliases during approval and bind accounts, parent scopes and DNS. A service failure affects only that call. Reject redirects and malformed responses. Apply the existing 1 MiB limit, ten-second socket timeout, 256-alias bound and no retries. Roll back by withdrawing the operation and retiring the preview.
+
+Reuse ADR 207's data inventory and threat model. Synthetic fixtures are maintained in source. Operator-owned synthetic credentials and replies remain in process memory. The existing ADR 202 journal contains only opaque principal IDs, operation, event, timestamp and request ID. Retire the trial workspace at trial end or 24 hours, whichever comes first. Reopen for security, data and privacy review before live use or by 2027-01-25. No exception requested.
