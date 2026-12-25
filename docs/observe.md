@@ -115,3 +115,40 @@ maple-observe --db "$db" --tenant demo check --kind eval --start-ms 2000 --end-m
 ```
 
 Expect `quality_drop` and exit 1. Add `--format html` and redirect stdout to keep an alert snapshot. Use `report` with the same options to view alerts without failing the command. Scripted checks run once per invocation. Configure an external scheduler for periodic evaluation. Use the [Bot integration guide](../apps/maple-bot/README.md) for opt-in local hit and miss observations.
+
+## Evaluate Bot with the Core harness
+
+Use the one-shot check after every fixture run. This example has one exact-answer case and one deliberate abstention. Use a fresh trace for each execution and preserve the same event IDs if retrying an interrupted upload. The local evaluator sees answers. Observe receives only metadata.
+
+```python
+from pathlib import Path
+from time import time_ns
+from uuid import uuid4
+from maple_bot.engine import Bot
+from maple.autonomy.evaluation import EvalCase, EvaluationHarness
+from maple.observe import Ledger, eval_event
+
+bot = Bot.load([])
+cases = [
+    EvalCase("returns", "returns policy", expected_output=(
+        "[demo.md:1-1]\nReturns policy: You can return unused items within 30 days."
+    )),
+    EvalCase("abstain", "international shipping", expected_output=None),
+]
+results = EvaluationHarness().run(cases, bot.ask).unwrap()
+ledger = Ledger(Path("observe-lab/eval.db"), "demo")
+trace = uuid4().hex
+rows = [
+    eval_event(result, tenant="demo", producer="fixtures-v1", agent="bot",
+               event_id=f"{trace}.{result.case_id}", trace_id=trace,
+               timestamp_ms=time_ns() // 1_000_000, kind="retrieval")
+    for result in results.results
+]
+assert ledger.append(rows) == len(cases)
+```
+
+```sh
+maple-observe --db observe-lab/eval.db --tenant demo check --kind retrieval --min-count 2 --min-quality-bp 10000 --max-error-bp 0
+```
+
+Use a dedicated database or an explicit time window for each CI run. A historical aggregate can otherwise hide a recent regression. A miss in operational Bot telemetry can be a correct abstention in an evaluation. The two signals answer different questions.
