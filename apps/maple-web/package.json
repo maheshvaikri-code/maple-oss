@@ -16,6 +16,7 @@
     "inference": "npm run build && node tests/inference.mjs",
     "outbox": "npm run build && node tests/outbox.mjs",
     "extension": "npm run build && node build-extension.mjs",
+    "observe": "npm run build && node tests/observe.mjs",
     "actions": "npm run extension && node tests/extension.mjs",
     "connected": "npm run build && node tests/connected.mjs"
   },

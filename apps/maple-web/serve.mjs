@@ -23,6 +23,7 @@ async function loadAssets() {
     ["/desk", "public/platform.html", "text/html"],
     ["/platform.css", "public/platform.css", "text/css"],
     ["/widget.css", "public/widget.css", "text/css"],
+    ["/observe.css", "public/observe.css", "text/css"],
     ["/style.css", "public/style.css", "text/css"],
   ];
   for (const name of [
@@ -37,6 +38,10 @@ async function loadAssets() {
     "platform",
     "outbox",
     "app",
+    "evaluate",
+    "observe",
+    "panel",
+    "history",
     "checks",
     "worker",
     "runtime",

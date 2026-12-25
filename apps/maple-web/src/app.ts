@@ -1,3 +1,5 @@
+import { observe, failure } from "./observe.js";
+import { assessComparison } from "./evaluate.js";
 import { mountAssistant } from "./widget.js";
 import { compare } from "./runtime.js";
 import { save, restore, clear, observations } from "./local.js";
@@ -153,6 +155,7 @@ async function start() {
   if (interacting) button("cancel").focus({ preventScroll: true });
   button("clear").disabled = button("restore").disabled = button("save").disabled = true;
   reset("Comparing offers…", "Three agents are checking these inputs.");
+  const finish = observe("comparison");
   try {
     const result = await compare(data, {
       signal: controller.signal,
@@ -160,6 +163,11 @@ async function start() {
         element(role).querySelector("small")!.textContent = "Checked";
       },
     });
+    finish(
+      result.winner === null ? "miss" : "ok",
+      () => assessComparison(data, result),
+      result.id,
+    );
     showResults(data, result);
     if (!connected) {
       const snapshot = element("maple-offers");
@@ -172,7 +180,8 @@ async function start() {
         detail: { id: result.id, request: data },
       }),
     );
-  } catch {
+  } catch (error) {
+    finish(failure(error, controller.signal));
     active = undefined;
     reset(
       controller.signal.aborted ? "Comparison canceled" : "Comparison failed",

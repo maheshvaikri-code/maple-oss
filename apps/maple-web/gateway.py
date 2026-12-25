@@ -21,9 +21,11 @@ Dispatch = Callable[[str, dict[str, Any]], dict[str, Any]]
 __all__ = ["create_server", "platform_server"]
 
 _ROOT = Path(__file__).resolve().parent
-_MODULES = "app checks worker runtime types local protocol widget"
+_OBSERVE = "evaluate observe panel history types local protocol agents"
+_MODULES = "app checks worker runtime widget " + _OBSERVE
 _ASSETS = {
     "/": ("public/index.html", "text/html"),
+    "/observe.css": ("public/observe.css", "text/css"),
     "/style.css": ("public/style.css", "text/css"),
     "/widget.css": ("public/widget.css", "text/css"),
     **{
@@ -125,9 +127,10 @@ def platform_server(sessions: "Sessions", *, port: int = 4175) -> ThreadingHTTPS
     """Expose only the versioned catalog API and the trusted SDK assets."""
     assets = {
         "/": ("public/platform.html", "text/html"),
+        "/observe.css": ("public/observe.css", "text/css"),
         "/platform.css": ("public/platform.css", "text/css"),
     }
-    for name in ("agents", "agent-worker", "outbox", "sdk", "platform"):
+    for name in ("agent-worker", "outbox", "sdk", "platform", *_OBSERVE.split()):
         assets[f"/dist/{name}.js"] = (f"dist/{name}.js", "text/javascript")
     return _serve(
         port,

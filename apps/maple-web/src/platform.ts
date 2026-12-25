@@ -1,3 +1,5 @@
+import { observe, failure, forget } from "./observe.js";
+import { assessSummary } from "./evaluate.js";
 import { classifyTicket, connect, summarize, GatewayError, type Entry } from "./sdk.js";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -27,6 +29,7 @@ network();
 function refresh() {
   const writable = client?.identity.role === "submitter";
   for (const button of document.querySelectorAll("button")) {
+    if (button.closest("#observe")) continue;
     button.disabled =
       busy ||
       (button.id === "pair" && !!client) ||
@@ -37,6 +40,7 @@ function refresh() {
   values.disabled = busy;
 }
 function disconnect() {
+  forget();
   generation++;
   client?.close();
   client = undefined;
@@ -137,7 +141,17 @@ values.oninput = () => {
   local.textContent = "Run locally to update the result.";
 };
 run("calculate", async () => {
-  const { sum, min, max } = await summarize(numbers());
+  const input = numbers();
+  const finish = observe("summary");
+  let result;
+  try {
+    result = await summarize(input);
+  } catch (error) {
+    finish(failure(error));
+    throw error;
+  }
+  finish("ok", () => assessSummary(input, result));
+  const { sum, min, max } = result;
   return "Sum " + sum + " · Minimum " + min + " · Maximum " + max;
 });
 run("pair", async () => {
@@ -206,13 +220,18 @@ el("classify").onclick = async () => {
   if (engine !== "auto" && engine !== "webgpu" && engine !== "wasm") return;
   const controller = new AbortController();
   inference = controller;
+  const finish = observe("classification");
   prediction.textContent = "Running locally…";
   try {
     const answer = await classifyTicket(ticket.value, {
       backend: engine,
       signal: controller.signal,
     });
-    if (inference !== controller) return;
+    if (inference !== controller) return finish("cancelled");
+    finish(answer.label === "uncertain" ? "review" : "ok", () => ({
+      grade: "unscored",
+      spans: [{ agent: answer.backend, grade: "unscored", durationMs: null }],
+    }));
     const team =
       answer.label === "uncertain"
         ? "Uncertain. Review manually."
@@ -224,6 +243,7 @@ el("classify").onclick = async () => {
       " · " +
       answer.model;
   } catch (error) {
+    finish(failure(error, controller.signal));
     if (inference === controller)
       prediction.textContent =
         error instanceof TypeError
