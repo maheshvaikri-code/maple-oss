@@ -1,0 +1,95 @@
+# Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+"""Single-user operator CLI for a private demo workspace."""
+
+import argparse
+import json
+import os
+import sqlite3
+import stat
+import sys
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+
+from . import ConnectError, Gateway, SQLiteAudit, local_operations
+
+_PRINCIPAL = ("demo", "operator")
+
+
+def _init(root: Path) -> None:
+    root.mkdir(mode=0o700)
+    (root / "catalog.csv").write_text("id,name\nA1,Bolt\n", encoding="utf-8")
+    (root / "records.json").write_text('[{"id":"A1","unit":"box"}]', encoding="utf-8")
+    with closing(sqlite3.connect(root / "inventory.sqlite")) as db, db:
+        db.execute("CREATE TABLE items(id TEXT PRIMARY KEY,name TEXT,quantity INTEGER)")
+        db.execute("INSERT INTO items VALUES('A1','Bolt',24)")
+    SQLiteAudit(root / "audit.sqlite")
+
+
+def _run(args: argparse.Namespace) -> Any:
+    root = args.directory
+    if args.command == "init":
+        _init(root)
+        return {"initialized": True}
+    info = root.lstat()
+    if not stat.S_ISDIR(info.st_mode) or (
+        os.name == "posix" and (info.st_mode & 0o077 or info.st_uid != os.getuid())
+    ):
+        raise ConnectError("private_directory_required")
+    journal = root / "audit.sqlite"
+    if not journal.is_file():
+        raise ConnectError("audit_unavailable")
+    audit = SQLiteAudit(journal)
+    if args.command == "history":
+        return audit.recent(_PRINCIPAL[0])
+    ops = local_operations(root)
+    gateway = Gateway(ops, [(*_PRINCIPAL, op.name) for op in ops], audit=audit)
+    if args.command == "catalog":
+        return [
+            dict(
+                name=op.name,
+                description=op.description,
+                fields=op.fields,
+                approval=op.approval,
+            )
+            for op in gateway.search(*_PRINCIPAL, args.query)
+        ]
+    return gateway.call(*_PRINCIPAL, args.operation, {"id": args.id})
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m maple.connect",
+        description=__doc__,
+        epilog="Start with init ./desk then catalog ./desk",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command, description in (
+        ("init", "Create a new private directory of synthetic records"),
+        ("catalog", "Search available operations by name or description"),
+        ("call", "Look up one row, for example call ./desk inventory.lookup A1"),
+        ("history", "Show the latest 50 audit events, newest first"),
+    ):
+        sub = commands.add_parser(command, help=description, description=description)
+        sub.add_argument("directory", type=Path)
+        if command == "catalog":
+            sub.add_argument("query", nargs="?", default="")
+        if command == "call":
+            sub.add_argument("operation")
+            sub.add_argument("id")
+    try:
+        print(json.dumps(_run(parser.parse_args()), sort_keys=True, allow_nan=False))
+    except ConnectError as error:
+        print(error.code, file=sys.stderr)
+        return 3
+    except FileExistsError:
+        print("directory_exists", file=sys.stderr)
+        return 4
+    except (OSError, sqlite3.Error, ValueError):
+        print("workspace_unavailable", file=sys.stderr)
+        return 4
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

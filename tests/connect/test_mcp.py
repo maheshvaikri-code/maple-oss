@@ -216,6 +216,29 @@ def test_loopback_protocol(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
                         body["method"] == "tools/call"
                         and body["params"]["name"] == "read"
                     )
+            from maple.connect import Gateway
+
+            decisions = iter([False, True])
+            audit: List[Any] = []
+            gateway = Gateway(
+                [op],
+                [("demo", "agent", op.name)],
+                approve=lambda *_: next(decisions),
+                audit=lambda *args: audit.append(args),
+            )
+            registry = gateway.registry("demo", "agent")
+            assert registry.execute(op.name, {"item": "no"}).is_err()
+            assert len(seen) == 9
+            assert registry.execute(op.name, {"item": "yes"}).unwrap() == {
+                "content": [{"type": "text", "text": "yes"}]
+            }
+            assert len(seen) == 12
+            assert [event[3] for event in audit] == [
+                "start",
+                "denied",
+                "start",
+                "success",
+            ]
         finally:
             server.shutdown()
             thread.join()
