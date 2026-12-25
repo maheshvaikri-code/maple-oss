@@ -40,7 +40,7 @@ function consent(
     kind === "peer" ? "Verify the category?" : "Read the policy?",
     description,
   );
-  el("allow").focus();
+  el("state").focus();
   return new Promise<boolean>((resolve) => {
     const expiry = performance.now() + 30000;
     const timer = setTimeout(() => finish(false), 30000);

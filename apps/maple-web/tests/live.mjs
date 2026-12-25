@@ -91,10 +91,24 @@ try {
   await prepare();
   await page.click("#reset");
   assert.equal(requests.length, 0);
+  async function repeatEnter() {
+    const count = requests.length;
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    assert.equal(
+      await page
+        .locator("#state")
+        .evaluate((el) => el === document.activeElement),
+      true,
+    );
+    assert.equal(requests.length, count);
+  }
   async function prepare() {
     await select.selectOption({ label: "Billing" });
     await page.getByRole("button", { name: "Review request" }).press("Enter");
     await page.locator("#allow").waitFor({ state: "visible", timeout: 3000 });
+    await repeatEnter();
   }
   await prepare();
   assert.equal(requests.length, 0);
@@ -105,6 +119,7 @@ try {
   await prepare();
   await page.click("#allow");
   await page.waitForSelector('[data-state="tool"]');
+  await repeatEnter();
   assert.equal(requests.filter((r) => r[0] === peerOrigin).length, 1);
   assert.equal(requests.filter((r) => r[0] === mcpOrigin).length, 3);
   await page.click("#deny");
