@@ -1,6 +1,6 @@
 # MAPLE Connect
 
-Use a host-controlled catalog to give an agent a narrow set of operations. The first local release includes three built-in data connectors and a gateway for discovering approved MCP tools. The number of available operations depends on the host’s grants and connected services.
+Use a host-controlled catalog to give an agent a narrow set of operations. The SDK includes three local data connectors, [17 Phase 2 messaging connectors](connect-phase2.md) and a gateway for discovering approved MCP tools. The number of available operations depends on the host’s grants and connected services.
 
 [Architecture and sequence diagrams](adr/202-connect.md) · [Implementation](../maple/connect) · [Tests](../tests/connect)
 

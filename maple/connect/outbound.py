@@ -97,7 +97,5 @@ def post(
             connection.close()
     except Exception:
         # Never expose request details in an exception chain.
-        failure = ConnectError("failed")
-    else:
-        failure = ConnectError("failed")
-    raise failure
+        reply = None
+    raise ConnectError("failed")

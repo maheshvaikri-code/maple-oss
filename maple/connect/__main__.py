@@ -11,7 +11,16 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import ConnectError, Gateway, SQLiteAudit, local_operations
+from . import (
+    ConnectError,
+    Gateway,
+    SQLiteAudit,
+    chat,
+    email,
+    local_operations,
+    messaging,
+    notify,
+)
 
 _PRINCIPAL = ("demo", "operator")
 
@@ -27,6 +36,19 @@ def _init(root: Path) -> None:
 
 
 def _run(args: argparse.Namespace) -> Any:
+    if args.command == "messaging":
+        groups = {
+            "email": email,
+            "chat": chat,
+            "notifications": notify,
+            "mobile": messaging,
+        }
+        return [
+            {"category": category, "operation": name + ".send", "approval": True}
+            for category, module in groups.items()
+            for name in sorted(module.__all__)
+            if args.query.casefold() in f"{category} {name}.send"
+        ]
     root = args.directory
     if args.command == "init":
         _init(root)
@@ -64,6 +86,12 @@ def main() -> int:
         epilog="Start with init ./desk then catalog ./desk",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    providers = commands.add_parser(
+        "messaging", help="List supported messaging providers offline"
+    )
+    providers.add_argument(
+        "query", nargs="?", default="", help="Filter by category or name"
+    )
     for command, description in (
         ("init", "Create a new private directory of synthetic records"),
         ("catalog", "Search available operations by name or description"),
