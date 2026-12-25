@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- [Phase 3](docs/connect-phase3.md) adds 25 metadata readers for engineering teams. List the profiles offline, grant individual operations and expose only operator-selected resources. Provider behavior was exercised with synthetic fixtures.
+
 - [Phase 2](docs/connect-phase2.md) adds five email, five workplace chat and five notification connectors alongside WhatsApp and Telegram. Search the offline inventory with `python -m maple.connect messaging`. Provider requests are tested with synthetic fixtures only.
 
 - Add [WhatsApp Business and Telegram Bot text operations](docs/connect.md#whatsapp-and-telegram) with exact destination lists and per-request approval. Verified with offline HTTP doubles only.

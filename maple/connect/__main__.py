@@ -16,6 +16,7 @@ from . import (
     Gateway,
     SQLiteAudit,
     chat,
+    developer_inventory,
     email,
     local_operations,
     messaging,
@@ -36,6 +37,8 @@ def _init(root: Path) -> None:
 
 
 def _run(args: argparse.Namespace) -> Any:
+    if args.command == "devops":
+        return developer_inventory(args.query)
     if args.command == "messaging":
         groups = {
             "email": email,
@@ -86,6 +89,12 @@ def main() -> int:
         epilog="Start with init ./desk then catalog ./desk",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    devops = commands.add_parser(
+        "devops", help="List developer metadata readers offline"
+    )
+    devops.add_argument(
+        "query", nargs="?", default="", help="Filter by category or provider"
+    )
     providers = commands.add_parser(
         "messaging", help="List supported messaging providers offline"
     )

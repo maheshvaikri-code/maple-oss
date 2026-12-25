@@ -1,6 +1,6 @@
 # MAPLE Connect Phase 2 · messaging
 
-The original fifteen providers and the two requested additions share one approval flow. The SDK exposes **17 outbound operations**. The separate CSV, JSON and SQLite readers bring the built-in inventory to 20. Dynamically discovered MCP tools are counted separately.
+The original fifteen providers and the two requested additions share one approval flow. The SDK exposes **17 outbound operations**. The separate CSV, JSON and SQLite readers bring the Phase 2 inventory to 20. [Phase 3](connect-phase3.md) adds 25 developer and DevOps connectors. Dynamically discovered MCP tools are counted separately.
 
 ## Explore without credentials
 

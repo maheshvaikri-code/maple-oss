@@ -447,6 +447,8 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
+[Phase 3 engineering status](docs/connect-phase3.md) adds 25 read-only developer and DevOps integrations, bringing the built-in count to 45. Search with `python -m maple.connect devops`. The host assigns aliases to specific resources. Agents cannot supply endpoints or commands.
+
 [Phase 2 messaging](docs/connect-phase2.md) includes 17 outbound connectors across email, workplace chat, notifications, WhatsApp and Telegram. Run `python -m maple.connect messaging` to inspect them offline. A trusted host configures exact recipients, approvals and credential aliases. The demo below stays offline.
 
 [MAPLE Connect](docs/connect.md) gives agents a searchable catalog with exact tenant and actor grants. Try CSV, JSON and SQLite lookups locally. Discover allowlisted tools from a trusted loopback MCP server and approve each call. The Python SDK supports host credential resolution, a persistent audit journal and Core ToolRegistry integration.

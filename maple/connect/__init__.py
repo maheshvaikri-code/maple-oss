@@ -3,6 +3,7 @@
 
 from .chat import discord, googlechat, slack, teams, webex
 from .contract import ConnectError, Operation
+from .devops import developer, developer_inventory
 from .email import gmail, outlook, postmark, resend, sendgrid
 from .gateway import Gateway
 from .host import EnvironmentSecrets, SQLiteAudit
@@ -15,6 +16,8 @@ __all__ = [
     "ConnectError",
     "Operation",
     "Gateway",
+    "developer",
+    "developer_inventory",
     "EnvironmentSecrets",
     "SQLiteAudit",
     "local_operations",
