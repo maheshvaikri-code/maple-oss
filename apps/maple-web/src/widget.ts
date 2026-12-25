@@ -14,15 +14,13 @@ function guide(question: string): string {
   return "I can explain budget, approval, delivery, privacy and checkpoints. Try asking how delivery works.";
 }
 
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
 function comparison(detail: unknown) {
   if (!detail || typeof detail !== "object" || !("id" in detail) || !("request" in detail))
     return;
   const { id, request } = detail;
-  if (
-    typeof id !== "string" ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
-  )
-    return;
+  if (typeof id !== "string" || !uuid.test(id)) return;
   const { budgetCents, maxDays, offers } = parseRequest(request);
   return {
     id,
@@ -276,7 +274,7 @@ class MapleBot extends HTMLElement {
           action === "submit" &&
           "receipt" in data &&
           typeof data.receipt === "string" &&
-          /^[!-~]{1,256}$/.test(data.receipt)
+          uuid.test(data.receipt)
         ) {
           receipt.value = data.receipt;
           confirm.checked = false;
@@ -285,10 +283,11 @@ class MapleBot extends HTMLElement {
           action === "status" &&
           "status" in data &&
           typeof data.status === "string" &&
-          /^[A-Za-z_-]{1,48}$/.test(data.status) &&
+          ["queued", "running", "succeeded", "failed", "cancelled"].includes(data.status) &&
           "winner" in data
         ) {
           const index = data.winner;
+          if (index !== null && data.status !== "succeeded") throw new Error("Invalid winner");
           if (
             index !== null &&
             !(typeof index === "number" && Number.isInteger(index) && index >= 0 && index < 32)
@@ -296,7 +295,11 @@ class MapleBot extends HTMLElement {
             throw new Error("Invalid offer");
           output.textContent =
             data.status +
-            (index === null ? "" : " · Offer " + (index + 1) + " (index " + index + ")") +
+            (index === null
+              ? data.status === "succeeded"
+                ? " · No match"
+                : ""
+              : " · Offer " + (index + 1) + " (index " + index + ")") +
             " · Advisory only.";
         } else throw new Error("Unexpected gateway response");
       } catch {

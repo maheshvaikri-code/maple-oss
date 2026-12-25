@@ -128,6 +128,18 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (process.env.MAPLE_MOBILE)
     await page.screenshot({ path: process.env.MAPLE_MOBILE, fullPage: true });
+  await page.setViewportSize({ width: 320, height: 550 });
+  const bot = (key) => page.locator('[data-bot="' + key + '"]');
+  await bot("toggle").click();
+  assert.equal(await bot("token").count(), 0);
+  assert.equal(await bot("route").count(), 0);
+  assert.equal(await bot("submit").count(), 0);
+  await bot("question").fill("How do I save?");
+  await bot("question").press("Enter");
+  assert.match(await bot("answer").innerText(), /including supplier names/);
+  assert.ok(await bot("panel").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.keyboard.press("Escape");
+  assert.ok(await bot("toggle").evaluate((el) => document.activeElement === el));
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log(

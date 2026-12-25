@@ -48,6 +48,7 @@ try {
     });
     await page.goto(url);
     await page.locator("#winner").filter({ hasText: "Northstar Supply" }).waitFor();
+    assert.equal(await page.locator("#maple-offers").textContent(), "");
     const bot = (key) => page.locator('[data-bot="' + key + '"]');
     await bot("toggle").click();
     assert.equal(await bot("token").inputValue(), "");
@@ -165,6 +166,48 @@ try {
     console.log(
       "Chrome passed: renewed consent, anonymous replay, queued receipt and fresh-client worker recovery.",
     );
+  }
+  const last = await open();
+  await last.bot("token").fill(token);
+  await last.bot("route").selectOption("bot");
+  await last.bot("question").fill("ignored");
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const endpoint = url + "api/ask";
+  await last.page.route(
+    endpoint,
+    async (route) => {
+      await gate;
+      await route.fulfill({ json: { answer: "stale" } });
+    },
+    { times: 1 },
+  );
+  await Promise.all([last.page.waitForRequest(endpoint), last.bot("ask").click()]);
+  await last.bot("cancel").click();
+  assert.match(await last.bot("answer").innerText(), /Stopped waiting/);
+  release();
+  const markup = "<b>untrusted</b>";
+  await last.page.route(endpoint, (route) => route.fulfill({ json: { answer: markup } }));
+  await last.post("ask", "ask");
+  assert.equal(await last.bot("answer").innerText(), markup);
+  assert.equal(await last.bot("answer").locator("b").count(), 0);
+  await last.page.route(url + "api/submit", (route) =>
+    route.fulfill({ json: { receipt: "bad" } }),
+  );
+  await last.bot("confirm").check();
+  await last.post("submit", "submit");
+  assert.equal(await last.bot("receipt").inputValue(), "");
+  await last.bot("receipt").fill("d1f0cf1c-a7ce-49c3-b63c-efc40130cd87");
+  for (const status of ["queued", "invented"]) {
+    await last.page.route(
+      url + "api/status",
+      (route) => route.fulfill({ json: { status, winner: 1 } }),
+      { times: 1 },
+    );
+    await last.post("status", "status");
+    assert.match(await last.bot("result").innerText(), /Request failed/);
   }
   assert.deepEqual(errors, []);
 } finally {
