@@ -7,9 +7,12 @@ let active = 0;
 function select({ offers }: Request, checks: Check[]): number | null {
   let best: number | null = null;
   for (const [index, offer] of offers.entries()) {
-    if (!checks.every(check => check.passed[index])) continue;
-    if (best === null || offer.cents < offers[best].cents ||
-        (offer.cents === offers[best].cents && offer.days < offers[best].days)) {
+    if (!checks.every((check) => check.passed[index])) continue;
+    if (
+      best === null ||
+      offer.cents < offers[best].cents ||
+      (offer.cents === offers[best].cents && offer.days < offers[best].days)
+    ) {
       best = index;
     }
   }
@@ -51,7 +54,8 @@ export async function compare(input: Request, options: Options = {}): Promise<Ru
         const launched = performance.now();
         const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
         workers.push(worker);
-        worker.onerror = worker.onmessageerror = () => reject(new Error(role + " worker failed"));
+        worker.onerror = worker.onmessageerror = () =>
+          reject(new Error(role + " worker failed"));
         worker.onmessage = (event: MessageEvent<unknown>) => {
           worker.onmessage = null;
           try {

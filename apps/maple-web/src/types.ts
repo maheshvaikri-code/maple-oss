@@ -12,7 +12,10 @@ export interface Request {
   budgetCents: number;
   maxDays: number;
 }
-export interface Address { name: string; domain: string }
+export interface Address {
+  name: string;
+  domain: string;
+}
 export interface Envelope<T> {
   header: {
     messageId: string;

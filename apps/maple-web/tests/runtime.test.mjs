@@ -34,7 +34,9 @@ function workers(t, failAt) {
     reply(data = evaluate(this.assignment)) {
       this.onmessage?.({ data });
     }
-    terminate() { this.terminated++; }
+    terminate() {
+      this.terminated++;
+    }
   };
   t.after(() => {
     if (previous === undefined) delete globalThis.Worker;
@@ -44,7 +46,7 @@ function workers(t, failAt) {
   return pool;
 }
 
-test("bad input, out-of-range deadlines and pre-cancel launch nothing", async t => {
+test("bad input, out-of-range deadlines and pre-cancel launch nothing", async (t) => {
   const pool = workers(t);
   await assert.rejects(compare({ ...input, offers: [] }), TypeError);
   for (const timeoutMs of [0, 30001, 1.5, NaN, Infinity, null, "1"]) {
@@ -54,14 +56,14 @@ test("bad input, out-of-range deadlines and pre-cancel launch nothing", async t 
   assert.equal(pool.length, 0);
 });
 
-test("partial startup failure stops previously started workers", async t => {
+test("partial startup failure stops previously started workers", async (t) => {
   const pool = workers(t, 1);
   await assert.rejects(compare(input), /construction failed/);
   assert.equal(pool.length, 1);
 });
 
 for (const event of ["onerror", "onmessageerror"]) {
-  test(event + " rejects and stops all workers", async t => {
+  test(event + " rejects and stops all workers", async (t) => {
     const pool = workers(t);
     const run = compare(input);
     pool[1][event]({});
@@ -69,17 +71,17 @@ for (const event of ["onerror", "onmessageerror"]) {
   });
 }
 
-test("rejects a valid response bound to a different request", async t => {
+test("rejects a valid response bound to a different request", async (t) => {
   const pool = workers(t);
   const first = compare(input);
   const second = compare(input);
   pool[0].reply(evaluate(pool[3].assignment));
   await assert.rejects(first, TypeError);
-  pool.slice(3).forEach(worker => worker.reply());
+  pool.slice(3).forEach((worker) => worker.reply());
   assert.equal((await second).winner, 1);
 });
 
-test("deadlines reject stalled comparisons", async t => {
+test("deadlines reject stalled comparisons", async (t) => {
   const pool = workers(t);
   for (const timeoutMs of [1, undefined]) {
     t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -91,36 +93,41 @@ test("deadlines reject stalled comparisons", async t => {
   assert.equal(pool.length, 6);
 });
 
-test("overload fails immediately, cancellation releases capacity", async t => {
+test("overload fails immediately, cancellation releases capacity", async (t) => {
   const pool = workers(t);
   const control = new AbortController();
   const runs = Array.from({ length: 4 }, () => compare(input, { signal: control.signal }));
   await assert.rejects(compare(input), /busy/i);
   assert.equal(pool.length, 12);
   control.abort();
-  await Promise.all(runs.map(run => assert.rejects(run, { name: "AbortError" })));
+  await Promise.all(runs.map((run) => assert.rejects(run, { name: "AbortError" })));
   const next = compare(input, { timeoutMs: 30000 });
-  pool.slice(12).forEach(worker => worker.reply());
+  pool.slice(12).forEach((worker) => worker.reply());
   assert.equal((await next).winner, 1);
 });
 
-test("progress callback can cancel the final check", async t => {
+test("progress callback can cancel the final check", async (t) => {
   const pool = workers(t);
   const controller = new AbortController();
   const run = compare(input, {
     signal: controller.signal,
-    onCheck(role) { if (role === "policy") controller.abort(); },
+    onCheck(role) {
+      if (role === "policy") controller.abort();
+    },
   });
-  pool.forEach(worker => worker.reply());
+  pool.forEach((worker) => worker.reply());
   await assert.rejects(run, { name: "AbortError" });
 });
 
-test("parallel results retain role order, inclusive bounds and stable tie breaks", async t => {
+test("parallel results retain role order, inclusive bounds and stable tie breaks", async (t) => {
   const pool = workers(t);
   const request = structuredClone(input);
   const progress = [];
   const run = compare(request, {
-    onCheck(role, passed) { progress.push(role); passed.fill(false); },
+    onCheck(role, passed) {
+      progress.push(role);
+      passed.fill(false);
+    },
   });
   request.offers[0].cents = 1;
   assert.equal(pool.length, 3);
@@ -130,12 +137,18 @@ test("parallel results retain role order, inclusive bounds and stable tie breaks
   }
   const result = await run;
   assert.deepEqual(progress, ["policy", "delivery", "cost"]);
-  assert.deepEqual(result.checks.map(check => check.role), ["cost", "delivery", "policy"]);
-  assert.deepEqual(result.checks.map(check => check.passed), [
-    [true, true, true, true, true, false],
-    [true, true, true, false, true, true],
-    [true, true, true, true, false, true],
-  ]);
+  assert.deepEqual(
+    result.checks.map((check) => check.role),
+    ["cost", "delivery", "policy"],
+  );
+  assert.deepEqual(
+    result.checks.map((check) => check.passed),
+    [
+      [true, true, true, true, true, false],
+      [true, true, true, false, true, true],
+      [true, true, true, true, false, true],
+    ],
+  );
   assert.equal(result.winner, 1);
   for (const check of result.checks) {
     assert.equal(check.result.payload.packet.contextId, result.id);
@@ -143,7 +156,7 @@ test("parallel results retain role order, inclusive bounds and stable tie breaks
   }
 });
 
-test("cheapest eligible offer wins, no eligible offers gives null", async t => {
+test("cheapest eligible offer wins, no eligible offers gives null", async (t) => {
   const pool = workers(t);
   for (const winner of [0, null]) {
     const run = compare({
@@ -151,31 +164,40 @@ test("cheapest eligible offer wins, no eligible offers gives null", async t => {
       budgetCents: winner === null ? 1 : 100,
       offers: [{ ...input.offers[0], cents: 99 }, ...input.offers.slice(1)],
     });
-    pool.slice(-3).forEach(worker => worker.reply());
+    pool.slice(-3).forEach((worker) => worker.reply());
     assert.equal((await run).winner, winner);
   }
 });
 
-test("worker rejects malformed, unknown and misdirected assignments", t => {
+test("worker rejects malformed, unknown and misdirected assignments", (t) => {
   const pool = workers(t);
   const run = compare(input);
   const { task } = pool[0].assignment;
-  for (const value of [null, { task }, { role: "other", task }, { role: "policy", task },
-                       { role: "cost", task, extra: true }]) {
+  for (const value of [
+    null,
+    { task },
+    { role: "other", task },
+    { role: "policy", task },
+    { role: "cost", task, extra: true },
+  ]) {
     assert.throws(() => evaluate(value), TypeError);
   }
-  pool.forEach(worker => worker.reply());
+  pool.forEach((worker) => worker.reply());
   return run;
 });
 
-test("a post failure and a throwing progress handler both clean up", async t => {
+test("a post failure and a throwing progress handler both clean up", async (t) => {
   const pool = workers(t);
   const mock = t.mock.method(Worker.prototype, "postMessage", () => {
     throw new Error("post failed");
   });
   await assert.rejects(compare(input), /post failed/);
   mock.mock.restore();
-  const run = compare(input, { onCheck() { throw new Error("progress failed"); } });
+  const run = compare(input, {
+    onCheck() {
+      throw new Error("progress failed");
+    },
+  });
   pool.at(-1).reply();
   await assert.rejects(run, /progress failed/);
   assert.equal(pool.length, 4);
