@@ -1,0 +1,3 @@
+# 202 · Host-owned connector gateway
+
+Keep connector registration entirely in trusted Python. One Gateway per host holds immutable operations, exact per-tenant actor grants, a just-in-time resolver and a host confirmation callback. No grants by default. Validate bounded string inputs before asking. Every MCP operation requires independent approval, even when read-only. Create fresh Core registries bound to one principal. Keep policy checks inside handlers. Avoid exposing credentials or untrusted remote descriptions as catalog metadata. Use SQLite for local audit with no payloads. Record start before handler execution and terminal outcome after it. A missing outcome is indeterminate and never automatically retried. No worker isolation or distributed audit claim.
