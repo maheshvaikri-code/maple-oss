@@ -1,0 +1,5 @@
+# Local Bot plan and frozen interfaces
+
+1. AC1–3, engine in apps/maple-bot/src/maple_bot/engine.py. BotError(ValueError), Bot.load(paths: list[Path]) -> Bot (empty list selects demo with returns policy), Bot.sources: tuple[str, ...], Bot.ask(question: str) -> str | None. Output contains filename and 1-based line range. Refuse more than 16 paths, duplicate basenames, hidden or non-md/txt files, symlinks, non-regular files, invalid or empty input, terminal controls, over 64 KiB per file, blank or over 512 character question. Single chunk must contain all significant terms. Prove with tests/test_bot_engine.py.
+2. AC1–4, separate installable maple-bot in apps/maple-bot, src layout. python -m maple_bot or maple-bot followed by either --demo or explicit paths and optional --ask TEXT. Missing selection is usage error. Interactive until EOF or /quit. Exit 0 on result or no match, 2 on error. Verify tests/test_bot_cli.py and isolated wheel smoke.
+3. Independent review, full regression, user guide. Roll back by uninstalling the separate package. No changes to user files. No publication.
