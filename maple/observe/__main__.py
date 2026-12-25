@@ -206,6 +206,20 @@ def _report(db: Ledger, args: argparse.Namespace) -> int:
             codes.append("sample_low")
         if prior is not None and len(prior) < args.min_count:
             codes.append("baseline_sample_low")
+        if (
+            args.min_quality_bp is not None or args.max_quality_drop_bp is not None
+        ) and current["scored"] < args.min_count:
+            codes.append("scored_sample_low")
+        if args.max_p95_ms is not None and current["timed"] < args.min_count:
+            codes.append("timed_sample_low")
+        if args.max_cost_nusd is not None and current["model_calls"] < args.min_count:
+            codes.append("model_sample_low")
+        if (
+            args.max_quality_drop_bp is not None
+            and baseline is not None
+            and baseline["scored"] < args.min_count
+        ):
+            codes.append("baseline_scored_sample_low")
     if args.format == "html":
         print(render(current, codes, baseline=baseline))
     elif args.format == "prometheus":

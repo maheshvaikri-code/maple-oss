@@ -46,7 +46,7 @@ maple-observe --db "$db" --tenant demo check --kind model --max-cost-nusd 100000
 
 The check command exits 0 when its configured conditions pass, 1 when a gate fires and 2 on bad input or storage failure. Route exit 1 to your existing release gate or on-call system. Investigate exit 2 as a collection failure. Never translate missing observations into zero traffic or zero spend. Feed Prometheus text to a host-controlled collector and keep access private. These are window snapshots. Do not add overlapping snapshots.
 
-Quality is the floor of mean basis points over scored observations. Error rate uses explicit error status rounded up in basis points, with denied, cancelled and missed outcomes counted separately. Use 10,000 basis points for 100%. Latency percentiles use nearest rank over timed observations. Review coverage before interpreting any average. A successful model record can represent an entire agent run when using the terminal adapter. Cost per success includes failed attempts in the numerator. To compare individual models, instrument at one consistent granularity across all producers.
+Quality is the floor of mean basis points over scored observations. Error rate uses explicit error status rounded up in basis points, with denied, cancelled and missed outcomes counted separately. Use 10,000 basis points for 100%. The minimum count applies to the selected events and separately to the relevant scored, timed or model sample for each enabled gate. Quality comparisons also require enough scored baseline events. Latency percentiles use nearest rank over timed observations. Review coverage before interpreting any average. A successful model record can represent an entire agent run when using the terminal adapter. Cost per success includes failed attempts in the numerator. To compare individual models, instrument at one consistent granularity across all producers.
 
 ## Restore and retain
 
@@ -56,7 +56,7 @@ maple-observe --db observe-lab/snapshot.db --tenant demo report --kind model
 maple-observe --db "$db" --tenant demo prune --before-ms 1
 ```
 
-Prune previews the count. Only add `--confirm` after operator approval and checking a private backup. Confirmation advances a durable minimum accepted timestamp even when the preview found no rows. Events older than that cutoff can no longer be ingested. Keep producer IDs stable and never recycle event identities. After restoring a snapshot, isolate it, reapply the latest approved cutoff and replay retained signed batches before switching readers. Restore does not automatically reconcile newer writes. Roll back the integration by disabling optional collection. Existing databases stay in place.
+Prune previews the count. Only add `--confirm` after operator approval and checking a private backup. Confirmation advances a durable minimum accepted timestamp even when the preview found no rows. Events older than that cutoff can no longer be ingested. Keep producer IDs stable and never recycle event identities. After restoring a snapshot, isolate it, reapply the latest approved cutoff and replay retained signed batches before switching readers. Restore does not automatically reconcile newer writes. An existing zero-byte file is treated as a failed restore. Preserve it for investigation and restore into a fresh location. Roll back the integration by disabling optional collection. Existing databases stay in place.
 
 ## Exchange between hosts
 
@@ -67,7 +67,7 @@ maple-observe --db "$db" --tenant demo export observe-lab/batch.obs --producer e
 maple-observe --db observe-lab/controller.db --tenant demo ingest observe-lab/batch.obs --producer example --key-file "$key_path"
 ```
 
-The sender signs at most 1,000 records and 2 MiB per file. Split larger exports by timestamp range. Transfer files via an approved channel. Keep them for recovery until the controller has accepted the batch and taken a backup. Reimporting the exact batch adds zero records. Reusing a producer and event ID with different metadata rejects the entire transaction. Never modify timestamps to get around a retention rejection. If two hosts collect the same observations, designate one authoritative producer to avoid double charging.
+The sender signs at most 1,000 records and 2 MiB per file. Split larger exports by timestamp range. If one producer exceeds the batch limit in a single millisecond, take one Ledger.read snapshot, filter it by producer and use sign on slices of at most 1,000 events. Transfer files via an approved channel. Keep them for recovery until the controller has accepted the batch and taken a backup. Reimporting the exact batch adds zero records. Reusing a producer and event ID with different metadata rejects the entire transaction. Never modify timestamps to get around a retention rejection. If two hosts collect the same observations, designate one authoritative producer to avoid double charging.
 
 ## Capacity and reliability
 

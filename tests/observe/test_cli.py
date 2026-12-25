@@ -158,3 +158,49 @@ def test_agent_goal_with_real_stream(tmp_path: Path) -> None:
     assert observer.failures == 0 and len(events) == 2
     assert "private" not in repr(events)
     assert summarize(events)["cost_nusd"] == 19
+
+
+def test_gate_counts_evidence_not_just_rows(tmp_path: Path) -> None:
+    from maple.observe import Event
+
+    db = tmp_path / "checks"
+    Ledger(db, "demo").append(
+        [
+            Event(
+                "demo",
+                "one",
+                str(i),
+                "test",
+                i,
+                "eval",
+                "ok",
+                "test",
+                duration_ms=1 if i % 2 else None,
+                score_bp=10000 if i % 2 else None,
+            )
+            for i in range(4)
+        ]
+    )
+    result = json.loads(
+        run(
+            db,
+            "check",
+            "--min-count",
+            "2",
+            "--start-ms",
+            "2",
+            "--end-ms",
+            "4",
+            "--baseline",
+            "--max-quality-drop-bp",
+            "100",
+            "--max-p95-ms",
+            "10",
+            code=1,
+        )
+    )
+    assert set(result["alerts"]) == {
+        "scored_sample_low",
+        "timed_sample_low",
+        "baseline_scored_sample_low",
+    }
