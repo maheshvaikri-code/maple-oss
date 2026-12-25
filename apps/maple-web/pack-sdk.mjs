@@ -49,6 +49,7 @@ try {
   }
   for (const file of ["LICENSE", "NOTICE"])
     await copyFile("../../" + file, join(staging, file));
+  await copyFile("NETWORKS.md", join(staging, "NETWORKS.md"));
   await copyFile("PLATFORM.md", join(staging, "README.md"));
   // Normalize only the library copies inside the private staging directory.
   for (const file of await readdir(staging)) await chmod(join(staging, file), 0o644);

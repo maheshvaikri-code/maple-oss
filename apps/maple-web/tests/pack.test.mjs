@@ -10,7 +10,13 @@ test("SDK packaging ignores source permissions", async (t) => {
   t.after(() => rm(dir, { recursive: true, force: true }));
   const cwd = join(dir, "apps", "maple-web");
   await mkdir(join(cwd, "dist"), { recursive: true });
-  for (const file of ["../../LICENSE", "../../NOTICE", "package.json", "PLATFORM.md"])
+  for (const file of [
+    "../../LICENSE",
+    "../../NOTICE",
+    "package.json",
+    "PLATFORM.md",
+    "NETWORKS.md",
+  ])
     await copyFile(file, join(cwd, file));
   for (const name of [
     "networks",
@@ -40,4 +46,11 @@ test("SDK packaging ignores source permissions", async (t) => {
     return readFile(join(cwd, "dist", "maple-web-" + version + ".tgz"));
   }
   assert.ok((await pack(0o600)).equals(await pack(0o644)));
+  const name = join(cwd, "dist", "maple-web-" + version + ".tgz");
+  const entries = execFileSync("tar", ["-tzf", name], { encoding: "utf8" })
+    .trim()
+    .split(/\r?\n/);
+  for (const file of ["NETWORKS.md", "networks.js", "networks.d.ts"])
+    assert.ok(entries.includes("package/" + file), file);
+  assert.ok(!entries.some((file) => /\.pem$|desk\.js$/.test(file)));
 });

@@ -4,7 +4,7 @@ Turn a data-only workflow into a self-contained browser application. The starter
 
 ## Build your first desk
 
-Use Node 22+ in a trusted checkout. Run these POSIX commands from the repository root. Each directory under the temporary lab must be new. The signing key stays outside the site.
+Use Node 22+ in a trusted checkout. The SDK tarball provides library modules only. Use the checkout for the CLI, tests and linked sources. Run these POSIX commands from the repository root. Each directory under the temporary lab must be new. The signing key stays outside the site.
 
 ```sh
 cd apps/maple-web
@@ -85,11 +85,11 @@ sequenceDiagram
 | Timing | 1–60,000 ms per run. Cancellation ends the wait. Trusted handlers must honor AbortSignal. Synchronous code cannot be preempted. |
 | Limits | 1–16 nodes and 1–16 dispatched steps. Each ready wave splits the remaining 1–16,384 token budget. The starter reports mock code-point units separately from real model usage. |
 | Inputs | Strings up to 16,384 UTF-16 units in the SDK. The desk limits tickets to 500 printable characters. Each handler receives the original input plus its direct, completed dependencies. |
-| Conditions | Add `"when":{"node":"policy","equals":"clear"}` to a node that depends on policy. A false or missing condition skips the node. Joins may run with fewer results. Skipping the final output fails the run. |
+| Conditions | Add `"when":{"node":"policy","equals":"clear"}` to a node that depends on policy. Omit the condition to run unconditionally. With a condition, a missing or nonmatching dependency result skips the node. Joins may run with fewer results. Skipping the final output fails the run. |
 | Built-ins | `classify` runs the local model, `policy` checks a few example patterns, `echo` returns text and `draft` requires routing and policy evidence for a suggested response. The policy example cannot detect every secret. |
 | Failure | An unavailable capability fails before dispatch. A failed step cancels its siblings. Runs are volatile, with no implicit replay or undo. For persisted work see [scoped durable sync](PLATFORM.md). |
 
-The trace uses the synthetic tenant `demo` and producer `web`. All emitted agent and workflow records share a trace ID. Only explicit export leaves the page. Event names come from the graph, so use opaque identifiers. This preview does not automatically sign or upload the trace.
+The trace uses the synthetic tenant `demo` and producer `web`. All emitted agent and workflow records share a trace ID. The operator owns downloaded trace files and their retention. Clear cannot remove downloaded copies. Event names come from the graph, so use opaque identifiers. This preview does not automatically sign or upload the trace.
 
 ## Build a custom browser application
 
