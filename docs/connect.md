@@ -4,6 +4,10 @@ Use a host-controlled catalog to give an agent a narrow set of operations. The S
 
 [Architecture and sequence diagrams](adr/202-connect.md) · [Implementation](../maple/connect) · [Tests](../tests/connect)
 
+## Manage connectors
+
+[Phase 7](connect-phase7.md) covers access changes, credential lifetimes, circuit recovery and MAPLE Observe. Search every packaged contract with `python -m maple.connect inventory`. Install operations through ConnectorManager to apply the new controls. The local demo below uses the original Gateway.
+
 ## Try it locally
 
 From a checkout with MAPLE’s Python requirements installed, run these commands in a POSIX shell. The first command creates a fresh private workspace with three synthetic snapshots.

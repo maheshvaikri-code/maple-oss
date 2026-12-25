@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- [Phase 7](docs/connect-phase7.md) adds opt-in connector management, revision-checked access, credential rotation and OAuth refresh through host callbacks, per-binding rate and concurrency limits, circuit recovery, passive health, compatibility reporting, a searchable inventory and local Observe events.
+
 - [Phase 6](docs/connect-phase6.md) adds 50 read-only workplace operations with `workplace_reader`, `workplace_inventory`, an offline CLI and a repeatable loopback HTTPS trial.
 
 - [Phase 5](docs/connect-phase5.md) adds 50 business metadata readers, the business inventory command and the Python functions `business_reader` and `business_inventory`. Each operation requires a grant and approval.
