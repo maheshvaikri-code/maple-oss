@@ -108,8 +108,16 @@ export function tools() {
     if (method === "initialize") {
       if (
         sid ||
-        params?.protocolVersion !== version ||
-        !params.clientInfo?.name
+        !exact(params, "protocolVersion", "capabilities", "clientInfo") ||
+        params.protocolVersion !== version ||
+        !exact(params.capabilities) ||
+        !exact(params.clientInfo, "name", "version") ||
+        ![params.clientInfo.name, params.clientInfo.version].every(
+          (value) =>
+            typeof value === "string" &&
+            value.length <= 128 &&
+            value.trim().length > 0,
+        )
       )
         return refuse(res);
       if (sessions.size >= 64) return refuse(res, 429);

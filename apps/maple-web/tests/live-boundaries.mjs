@@ -74,6 +74,16 @@ export async function boundaries(lab) {
       clientInfo: { name: "probe", version: "1" },
     },
   };
+  for (const params of [
+    { protocolVersion: init.params.protocolVersion, clientInfo: { name: 123 } },
+    { ...init.params, capabilities: [] },
+    { ...init.params, clientInfo: { name: "bad", version: " " } },
+    { ...init.params, clientInfo: { name: "x".repeat(129), version: "1" } },
+  ]) {
+    const refused = await call(mcpOrigin, "/mcp", { ...init, params });
+    assert.equal(refused.code, 400);
+    assert.equal(refused.headers["mcp-session-id"], undefined);
+  }
   const response = await call(mcpOrigin, "/mcp", init);
   assert.equal(response.code, 200);
   const headers = {
