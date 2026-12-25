@@ -101,7 +101,7 @@ def test_size_is_bounded_integer(bad: object) -> None:
         PROFILES["onedrive"].project({"id": "item", "size": bad}, ("item",))
 
 
-@pytest.mark.parametrize("bad", ["-1", "١", "1.0", str(2**63), 1])
+@pytest.mark.parametrize("bad", ["-1", "١", "1.0", "0" * 19 + "1", str(2**63), 1])
 def test_metageneration_is_decimal_string(bad: object) -> None:
     with pytest.raises(ConnectError):
         PROFILES["gcs"].project({"name": "bucket", "metageneration": bad}, ("bucket",))

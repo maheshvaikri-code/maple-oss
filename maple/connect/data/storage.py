@@ -67,8 +67,10 @@ def _site(data: Data, parts: Parts) -> Data:
 def _bucket(data: Data, parts: Parts) -> Data:
     _identify(data, parts[0], "name")
     version = field(data, "metageneration", str)
-    require(version.isascii() and version.isdecimal() and int(version) < 2**63)
-    return {"metageneration": int(version)}
+    require(1 <= len(version) <= 19 and version.isascii() and version.isdecimal())
+    number = int(version)
+    require(number < 2**63)
+    return {"metageneration": number}
 
 
 def _account(data: Data, parts: Parts) -> Data:
