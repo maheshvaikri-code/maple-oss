@@ -111,3 +111,18 @@ def test_schema_identity_and_version(tmp_path: Path) -> None:
         SQLiteAudit(foreign)
     with closing(sqlite3.connect(foreign)) as db:
         assert db.execute("SELECT name FROM sqlite_master").fetchall() == [("other",)]
+
+
+def test_empty_foreign_database_is_not_claimed(tmp_path: Path) -> None:
+    from contextlib import closing
+
+    path = tmp_path / "foreign"
+    path.touch(mode=0o600)
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("PRAGMA application_id=123")
+    with pytest.raises(ConnectError, match="audit_unavailable"):
+        SQLiteAudit(path)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA application_id").fetchone() == (123,)
+        assert db.execute("PRAGMA user_version").fetchone() == (0,)
+        assert db.execute("SELECT name FROM sqlite_master").fetchall() == []

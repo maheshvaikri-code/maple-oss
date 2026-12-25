@@ -63,6 +63,7 @@ class SQLiteAudit:
             db.execute("BEGIN IMMEDIATE")
             if (
                 db.execute("PRAGMA user_version").fetchone() == (0,)
+                and db.execute("PRAGMA application_id").fetchone() == (0,)
                 and not db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
             ):
                 db.execute(_SCHEMA)
