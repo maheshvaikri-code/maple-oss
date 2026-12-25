@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Web inference
+
+- The private v0.2.0-dev.0 browser SDK runs bounded linear scoring with WebGPU and WebAssembly. The [offline workflow desk](apps/maple-web/PLATFORM.md#browser-native-inference) demonstrates synthetic support-ticket classification with a manual review option.
+- The [three-host trial](docs/qa/web-site-trial.md) exercised durable Web jobs after Chrome exited, with receipts verified after reopening.
+
 ### Added — MAPLE Web platform
 
 - Build a private [Web SDK](apps/maple-web/PLATFORM.md) with typed module workers and a local numeric workflow.

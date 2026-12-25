@@ -96,3 +96,22 @@ The v1 JSON endpoints are POST-only at the exact portal origin. Send a Bearer ha
 Run `npm run pack:sdk` to create a private local SDK archive under dist. Install that archive by path or serve its ES modules together. Preserve agent-worker.js alongside agents.js. The archive contains the browser library only. Run `npm test`, `npm run browser`, `npm run outbox` and `npm run connected` from source. Set PYTHON to the Core interpreter. The existing connected guide explains PostgreSQL unit tests.
 
 For the full browser trial use only disposable databases. Provision login roles alpha, peer, beta and runner. As owner after db.install(), run platform_core.install for north with alpha and runner, and south with beta and runner. Grant peer submitter on north using db.grant. Set MAPLE_PLATFORM_TRIAL=1 and the Core database environment with MAPLE_PG_USER=alpha. For TCP supply test passwords via TRIAL_ALPHA, TRIAL_PEER, TRIAL_BETA and TRIAL_RUNNER. Run `python3 tests/platform_trial.py` with Chrome installed. The trial submits synthetic jobs, simulates offline operation and discards a successful response before replay. Remove the temporary environment and stop test services after verification.
+
+## Browser-native inference
+
+Open [the offline desk](http://127.0.0.1:4173/desk) after `npm start`. Try “I was charged twice” or “Where is my package?” in the support-team example. Select automatic, WebGPU only or WebAssembly only. The desk displays the engine that returned the result. An uncertain answer calls for manual review. No ticket is routed, stored by the application or sent to a provider.
+
+The private v0.2.0-dev.0 package includes both engines. Serve all the modules side by side without renaming the files. Use a secure context and a same-origin module worker policy. The included server permits WebAssembly compilation only in the response policy of `/dist/inference-worker.js`. It retains `connect-src 'none'` on the desk and worker. Keep the fixed module and shader trusted. No general script evaluation is required. The paired Core portal does not serve these optional modules. Use the offline desk or your own trusted SDK host.
+
+```js
+import { classifyTicket, linearScores } from "/dist/sdk.js";
+const suggestion = await classifyTicket("Reset my password", { backend: "auto" });
+const result = await linearScores([[1, -2], [3, 1]], [2, 1], { backend: "wasm" });
+// result.scores is [0, 7]
+```
+
+Both functions accept an optional `backend` of `auto`, `wasm` or `webgpu`, an AbortSignal named `signal` and `timeoutMs` from 1 to 30000, default 8000. The deadline includes loading the optional modules. Cancellation stops waiting and prevents late dispatch. The browser may finish fetching a module. Automatic mode tries WebGPU with a four-second GPU budget and can fall back locally to WebAssembly within the overall deadline. An explicit engine request fails if that engine is unavailable. No cloud fallback. Use `npm run inference` for Chrome verification.
+
+`linearScores` accepts 2–8 rows and one matching vector of 1–128 features. Use dense arrays of finite numbers within ±100. Each score is the row's dot product with the vector. The payload uses packed doubles within the existing 16 KiB cap. WebGPU uses 32-bit arithmetic and WebAssembly uses 64-bit arithmetic. Floating-point results can vary, especially near decision boundaries. The caller supplies the numbers, never executable kernels.
+
+`classifyTicket` takes 1–500 printable characters and returns model, backend and label. The bundled `maple-ticket-en-v1` computes cosine similarity to three class centroids learned from 36 synthetic English support examples. It uses binary word features and ignores selected generic terms. It returns uncertain below 0.1 similarity or when the next team scores at least 40% of the best score. Labels are billing, access, delivery and uncertain. Similarities are not probabilities. This is a small classification example with limited vocabulary. It cannot generate text or assess real customer cases reliably. Use synthetic examples only.

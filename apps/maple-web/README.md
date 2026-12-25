@@ -2,7 +2,7 @@
 
 Compare three offers on a local page. Cost, delivery and approval checks run in separate browser workers. MAPLE Web recommends the cheapest offer that passes all three checks. If prices tie, earlier delivery wins, then input order. The result is advisory. The default page needs no model, extension or account. No mode can place orders.
 
-See the [Web SDK and durable workflow guide](PLATFORM.md) for reusable agents, scoped sessions and offline synchronization. With the local server running, open the [workflow desk](http://127.0.0.1:4173/desk) for a two-agent numeric example.
+See the [Web SDK and durable workflow guide](PLATFORM.md) for reusable agents, scoped sessions and offline synchronization. With the local server running, open the [workflow desk](http://127.0.0.1:4173/desk) for a two-agent numeric example and [on-device support-ticket classification](PLATFORM.md#browser-native-inference) using WebGPU or WebAssembly.
 
 ## Start
 
