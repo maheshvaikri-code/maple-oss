@@ -138,7 +138,7 @@ def local_operations(directory: Union[str, Path]) -> List[Operation]:
 
         return Operation(
             f"{name}.lookup",
-            f"Find a {name} entry by exact ID.",
+            f"Find an entry in {name} by exact ID.",
             ("id",),
             lookup,
             approval=False,
