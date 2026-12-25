@@ -1,0 +1,15 @@
+{
+  "name": "@maple/web",
+  "version": "0.1.0-dev.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node serve.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "browser": "npm run build && node tests/browser.mjs"
+  },
+  "devDependencies": {"typescript": "5.9.3", "playwright": "1.61.1"}
+}

@@ -1,0 +1,8 @@
+# 191 · Browser workers for local advisory tasks
+Use native module workers and a typed, static SDK in apps/maple-web. One page owns bounded requests and invokes three short-lived workers. Independent checks return typed verdicts. Validate identity, request binding and result shape before reducing. On errors stop all workers. IndexedDB holds one optional operator-selected snapshot. Rerun the full calculation after restart. No background job relies on tab life.
+
+A Python-in-WASM port would allow more direct reuse but adds binary and portability costs. A hosted API allows durable work but requires server identity, transport and credential management. Reopen before either is necessary. This pilot implements a narrow mailbox subset on a local trusted origin. It cannot authenticate remote senders.
+
+Security boundary (CISO) — local operator, trusted bundled code, fixed worker URL and roles, strict browser policy, no external network, dynamic code, automation authority, service worker or arbitrary handlers. A worker provides concurrency, not isolation from malicious same-origin code. ADR 143 remains in force.
+Data boundary (Head of Data) — transient inputs by default. Only save explicit non-sensitive offers on the local origin. User clears or replaces that checkpoint. No analytics network calls. Export synthetic identifiers and timings only. Revisit retention and access control before tenant data. No model or approval authority.
+Build dependencies — TypeScript 5.9.3 provides the strict compiler. Playwright 1.61.1 drives installed Chrome only for local test pages. Both are established Apache-2.0 tools pinned as dev dependencies. Four installed packages, npm audit returned zero vulnerabilities. No runtime packages.
