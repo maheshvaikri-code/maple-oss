@@ -1,0 +1,76 @@
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+legend {
+  font-weight: 700;
+  font-size: 1.18rem;
+  padding: 0;
+  margin-bottom: 18px;
+}
+select,
+input {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  padding: 11px;
+  margin: 6px 0 12px;
+  border-radius: 10px;
+  border: 1px solid #aabcb4;
+  background: white;
+  color: var(--ink);
+}
+button[type="submit"],
+#allow,
+#generate {
+  background: var(--accent);
+  color: white;
+  padding: 11px 16px;
+}
+button[type="submit"]:hover:enabled,
+#allow:hover,
+#generate:hover {
+  background: var(--ink);
+}
+button[type="submit"] {
+  width: 100%;
+  margin: 8px 0;
+}
+#state {
+  font-weight: 600;
+}
+#detail,
+#explain {
+  color: var(--dim);
+  margin: 12px 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+#model {
+  margin-top: 20px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+#draft {
+  white-space: pre-wrap;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+#evidence:empty:before {
+  content: "No policy retrieved yet.";
+  color: var(--dim);
+}
+#badge {
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+[role="alert"],
+[data-state="error"] #state {
+  color: #93281e;
+}
+a {
+  color: var(--accent);
+}

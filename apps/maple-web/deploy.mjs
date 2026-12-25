@@ -14,6 +14,8 @@ import { mkdir, open, readdir, realpath, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, extname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { validateNetwork } from "./dist/network.js";
 
 const starter = {
@@ -32,6 +34,9 @@ const starter = {
 const modules = [
   "desk",
   "network",
+  "stream",
+  "channels",
+  "forms",
   "networks",
   "providers",
   "peers",
@@ -119,6 +124,11 @@ async function loadKey(path, isPublic) {
   return key;
 }
 
+const connectedAssets = new Map([
+  ["live.html", "networks/live.html"],
+  ["live.css", "networks/live.css"],
+  ["live.js", "dist/live.js"],
+]);
 function manifest(graph, signed) {
   return json({
     version: 1,
@@ -138,7 +148,7 @@ function integrity(files) {
 
 async function build(graph, out, keyPath) {
   const files = new Map();
-  for (const [name, source] of sources)
+  for (const [name, source] of [...sources, ...connectedAssets])
     files.set(name, await read(new URL(source, import.meta.url)));
   const network = json(graph);
   if (network.length > maxConfigBytes)
@@ -155,12 +165,18 @@ async function build(graph, out, keyPath) {
   await writeNew(out, files);
 }
 
-async function snapshot(dir, pin) {
+export async function snapshot(dir, pin) {
   // Derive names and signing mode locally. Bundle metadata never chooses paths or a trust root.
-  const names = [...sources.keys(), "network.json", "agent-manifest.json"];
+  const entries = await readdir(dir, { withFileTypes: true });
+  // Recognize the exact historical v1 asset inventory for previously signed sites.
+  const modern = entries.some((e) => e.name === "live.html");
+  const legacyOmissions = new Set(["stream.js", "forms.js", "channels.js"]);
+  const assets = modern
+    ? [...sources.keys(), ...connectedAssets.keys()]
+    : [...sources.keys()].filter((name) => !legacyOmissions.has(name));
+  const names = [...assets, "network.json", "agent-manifest.json"];
   const expected = new Set([...names, "integrity.json"]);
   if (pin) expected.add("integrity.sig");
-  const entries = await readdir(dir, { withFileTypes: true });
   if (
     entries.length !== expected.size ||
     entries.some((entry) => !entry.isFile() || !expected.has(entry.name))
@@ -193,7 +209,7 @@ async function snapshot(dir, pin) {
   return files;
 }
 
-const policy = [
+export const policy = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
@@ -204,7 +220,7 @@ const policy = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
-const types = {
+export const types = {
   ".js": "text/javascript",
   ".html": "text/html",
   ".css": "text/css",
@@ -295,9 +311,13 @@ async function main([command, ...args]) {
   }
 }
 
-try {
-  await main(process.argv.slice(2));
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
-}
+if (
+  process.argv[1] &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+)
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }

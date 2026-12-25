@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmod, copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -19,6 +26,9 @@ test("SDK packaging ignores source permissions", async (t) => {
   ])
     await copyFile(file, join(cwd, file));
   for (const name of [
+    "stream",
+    "channels",
+    "forms",
     "networks",
     "network",
     "supervisor",
@@ -42,7 +52,10 @@ test("SDK packaging ignores source permissions", async (t) => {
   const { version } = JSON.parse(await readFile("package.json", "utf8"));
   async function pack(mode) {
     await chmod(join(cwd, "dist/sdk.js"), mode);
-    execFileSync(process.execPath, [resolve("pack-sdk.mjs")], { cwd, stdio: "pipe" });
+    execFileSync(process.execPath, [resolve("pack-sdk.mjs")], {
+      cwd,
+      stdio: "pipe",
+    });
     return readFile(join(cwd, "dist", "maple-web-" + version + ".tgz"));
   }
   assert.ok((await pack(0o600)).equals(await pack(0o644)));

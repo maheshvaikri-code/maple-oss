@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MAPLE • Policy desk</title>
+    <link rel="stylesheet" href="./desk.css" />
+    <link rel="stylesheet" href="./live.css" />
+    <script type="module" src="./live.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <strong
+          ><svg aria-hidden="true" viewBox="0 0 32 32">
+            <path
+              fill="currentColor"
+              d="M16 1l4 8 4-2-2 10 6-5 1 4 3 1-8 7 1 3-8-1v5h-2v-5l-8 1 1-3-8-7 3-1 1-4 6 5L8 7l4 2z"
+            />
+          </svg>
+          MAPLE</strong
+        ><span class="divider">Networks</span>
+        <span class="local">Local only</span>
+      </div>
+    </header>
+    <main id="workspace" data-state="loading">
+      <p class="kicker">Connected workspace</p>
+      <h1>Policy desk</h1>
+      <p class="intro">
+        Verify a support category, read the local policy, then review a draft.
+        You approve category sharing and policy lookup separately.
+      </p>
+      <div class="grid">
+        <section>
+          <div id="proposal"></div>
+          <small>Only a sample category is shared. No customer data.</small>
+        </section>
+        <section>
+          <div class="heading">
+            <h2>Request review</h2>
+            <button id="reset" class="link">Reset</button>
+          </div>
+          <p id="state" role="status">Checking the local profile…</p>
+          <p id="detail"></p>
+          <div id="consent" hidden>
+            <button id="allow">Allow once</button>
+            <button id="deny">Decline</button>
+          </div>
+          <button id="cancelLive" hidden>Cancel</button>
+        </section>
+      </div>
+      <section>
+        <div class="heading">
+          <h2>Support policy</h2>
+          <span id="badge"></span>
+        </div>
+        <div id="evidence"></div>
+        <div id="model" hidden>
+          <p id="explain">
+            Generate a draft using this category’s policy on the local Qwen 8B
+            server. Review it before use.
+          </p>
+          <button id="generate" aria-describedby="explain">
+            Generate draft
+          </button>
+          <p id="draft"></p>
+          <small id="usage" role="status"></small>
+        </div>
+      </section>
+      <footer>
+        MAPLE Web · Local HTTPS <a href="./index.html">Offline desk</a>
+      </footer>
+    </main>
+  </body>
+</html>

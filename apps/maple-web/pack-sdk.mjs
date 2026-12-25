@@ -1,11 +1,21 @@
 // Package only the browser library. Never include a workspace, profile or environment.
 import { execFileSync } from "node:child_process";
-import { chmod, readdir, copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  readdir,
+  copyFile,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 const staging = await mkdtemp(join(tmpdir(), "maple-sdk-"));
 try {
-  const { name, version, license } = JSON.parse(await readFile("package.json", "utf8"));
+  const { name, version, license } = JSON.parse(
+    await readFile("package.json", "utf8"),
+  );
   await writeFile(
     join(staging, "package.json"),
     JSON.stringify(
@@ -26,6 +36,9 @@ try {
     ),
   );
   for (const name of [
+    "stream",
+    "channels",
+    "forms",
     "networks",
     "network",
     "supervisor",
@@ -52,10 +65,17 @@ try {
   await copyFile("NETWORKS.md", join(staging, "NETWORKS.md"));
   await copyFile("PLATFORM.md", join(staging, "README.md"));
   // Normalize only the library copies inside the private staging directory.
-  for (const file of await readdir(staging)) await chmod(join(staging, file), 0o644);
+  for (const file of await readdir(staging))
+    await chmod(join(staging, file), 0o644);
   execFileSync(
     "npm",
-    ["pack", "--offline", "--ignore-scripts", "--pack-destination", resolve("dist")],
+    [
+      "pack",
+      "--offline",
+      "--ignore-scripts",
+      "--pack-destination",
+      resolve("dist"),
+    ],
     { cwd: staging, stdio: "inherit" },
   );
 } finally {

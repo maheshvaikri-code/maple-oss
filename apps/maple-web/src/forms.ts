@@ -122,12 +122,14 @@ export function reviewForm(
   const error = document.createElement("p");
   error.id = "review-error-" + ++formNumber;
   error.setAttribute("role", "alert");
-  const controls = proposal.fields.map((field) => {
+  const controls = proposal.fields.map((field, index) => {
     const label = document.createElement("label");
     const control = makeControl(field);
     control.required = true;
-    label.append(field.label, control);
-    group.append(label);
+    control.id = error.id + "-" + index;
+    label.htmlFor = control.id;
+    label.textContent = field.label;
+    group.append(label, control);
     return { field, control };
   });
   const button = document.createElement("button");
