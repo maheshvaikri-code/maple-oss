@@ -2,9 +2,14 @@
 
 import argparse
 import sys
+import time
 from io import TextIOWrapper
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
+from uuid import uuid4
+
+if TYPE_CHECKING:
+    from maple.observe import Ledger
 
 from .engine import MAX_QUESTION_CHARS, Bot, BotError
 
@@ -17,7 +22,32 @@ class _Parser(argparse.ArgumentParser):
         super().error("Check the arguments. Run maple-bot --help for examples.")
 
 
-def _chat(bot: Bot) -> None:
+def _answer(bot: Bot, question: str, ledger: "Ledger | None") -> None:
+    started = time.monotonic_ns()
+    answer = bot.ask(question)
+    if ledger is not None:
+        from maple.observe import Event
+
+        identity = uuid4().hex
+        ledger.append(
+            [
+                Event(
+                    ledger.tenant,
+                    "maple-bot",
+                    identity,
+                    identity,
+                    time.time_ns() // 1_000_000,
+                    "bot",
+                    "ok" if answer else "miss",
+                    "local-bot",
+                    (time.monotonic_ns() - started) // 1_000_000,
+                )
+            ]
+        )
+    print(answer or _NO_MATCH, flush=True)
+
+
+def _chat(bot: Bot, ledger: "Ledger | None") -> None:
     tty = sys.stdin.isatty()
     if tty:
         print("Ask one question per line. Type /quit to finish.", file=sys.stderr)
@@ -31,7 +61,7 @@ def _chat(bot: Bot) -> None:
         question = line.decode("utf-8").removesuffix("\r\n").removesuffix("\n")
         if question == "/quit":
             return
-        print(bot.ask(question) or _NO_MATCH, flush=True)
+        _answer(bot, question, ledger)
 
 
 def main() -> int:
@@ -51,7 +81,15 @@ def main() -> int:
         default=[],
         help="ask once and exit (otherwise read questions until /quit or EOF)",
     )
+    parser.add_argument(
+        "--observe",
+        type=Path,
+        help="record anonymous outcomes in a private Observe ledger",
+    )
+    parser.add_argument("--tenant", help="pseudonymous tenant ID for --observe")
     args = parser.parse_args()
+    if (args.observe is None) != (args.tenant is None):
+        parser.exit(2, "maple-bot: Supply --observe and --tenant together.\n")
     if args.demo == bool(args.files):
         parser.exit(2, "maple-bot: Choose either --demo or one or more source files.\n")
     if len(args.ask) > 1:
@@ -62,15 +100,22 @@ def main() -> int:
             stream.reconfigure(encoding="utf-8")
     try:
         bot = Bot.load(args.files)
+        ledger = None
+        if args.observe is not None:
+            from maple.observe import Ledger
+
+            ledger = Ledger(args.observe, args.tenant)
         print("Sources:", ", ".join(bot.sources), file=sys.stderr)
         if args.ask:
-            print(bot.ask(args.ask[0]) or _NO_MATCH, flush=True)
+            _answer(bot, args.ask[0], ledger)
         else:
-            _chat(bot)
+            _chat(bot, ledger)
     except BotError as exc:
         parser.exit(2, f"maple-bot: {exc}\n")
     except UnicodeDecodeError:
         parser.exit(2, "maple-bot: Enter questions in UTF-8.\n")
+    except (ImportError, ValueError):
+        parser.exit(2, "maple-bot: Check Observe version, tenant and private ledger.\n")
     except OSError:
         parser.exit(2, "maple-bot: Check file access and terminal connections.\n")
     except KeyboardInterrupt:

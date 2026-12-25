@@ -38,3 +38,15 @@ Replace the example path with one or more explicit paths, quoting names that con
 - A completed lookup, including no match, exits with 0. Invalid input or a source error exits with 2.
 
 This preview is a local CLI. Website embedding and authenticated system access are future work.
+
+## Optional local Observe recording
+
+With Core and Bot installed from the Observe checkout on macOS or Linux, create a private directory and opt in for a session.
+
+```sh
+mkdir -m 700 bot-metrics
+maple-bot --demo --observe bot-metrics/events.db --tenant sample --ask "returns policy"
+maple-observe --db bot-metrics/events.db --tenant sample report --kind bot
+```
+
+Each valid lookup writes an opaque ID, timestamp, duration and hit or miss with the tenant and fixed Bot labels. Neither the query, filename nor passage enters Observe. Ordinary CLI output still shows source names and results. If explicitly requested recording fails, the CLI exits with 2 before printing the affected answer. Without both options, recording is off. See the [operator guide](../../docs/observe.md).

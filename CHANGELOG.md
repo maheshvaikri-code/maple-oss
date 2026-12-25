@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Observe development preview
+
+- [Observe](docs/observe.md) adds private tenant ledgers, signed batch exchange,
+  opt-in agent and Bot metrics, eval and workflow checks, versioned token
+  pricing, regression gates, trace inspection and offline HTML, Prometheus
+  and JSON reports. Ledger commands require local POSIX storage.
+
 ### Added — local MAPLE Bot preview
 
 - Search selected text and Markdown files with the separate

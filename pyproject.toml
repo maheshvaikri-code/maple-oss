@@ -111,6 +111,7 @@ Changelog = "https://github.com/maheshvaikri-code/maple-oss/CHANGELOG.md"
 
 [project.scripts]
 maple = "maple.cli:main"
+maple-observe = "maple.observe.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["maple*"]
