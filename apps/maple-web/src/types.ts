@@ -32,7 +32,7 @@ export interface Envelope<T> {
       profile: "maple.mailbox/0.1";
       from: Address;
       to: Address;
-      inReplyTo?: { domain: string; messageId: string };
+      inReplyTo?: { origin: string; messageId: string };
     };
     correlationId?: string;
   };
