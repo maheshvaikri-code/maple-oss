@@ -2,6 +2,8 @@
 
 Use Observe to answer three questions about a release. Did the workflow finish correctly? What changed in latency and quality? Can we account for every reported model token? This development build runs on a trusted local POSIX host. It starts no listener and sends no telemetry by default.
 
+For a read-only tenant console and signed browser imports, see [MAPLE Observe Enterprise](../apps/maple-web/ENTERPRISE.md).
+
 ## Install and try a synthetic tenant
 
 From the Observe checkout, use Python 3.10+ for the combined Core and Bot demo. Use a new directory owned by your account.

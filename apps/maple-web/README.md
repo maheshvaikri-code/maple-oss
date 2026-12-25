@@ -20,6 +20,8 @@ Open **MAPLE Bot** and ask about budgets, deadlines, approval, privacy or checkp
 
 ## Inspect browser runs with MAPLE Observe
 
+The [Enterprise operator guide](ENTERPRISE.md) covers signed collection from multiple producers, persistent tenant history, model costs and regression alerts.
+
 Expand **MAPLE Observe** below the results on the [comparison page](http://127.0.0.1:4173/) or [workflow desk](http://127.0.0.1:4173/desk). Select a row to see its full trace ID, start time, elapsed time, status, evaluation and agent checks. Each page tracks its own latest 50 completed attempts, newest first. The comparison page runs its example automatically.
 
 | Workflow | What the checks mean |

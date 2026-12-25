@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Observe Enterprise preview
+
+- [Collect signed browser and Core batches](apps/maple-web/ENTERPRISE.md) in persistent per-tenant ledgers. The read-only local console compares agent, evaluation, workflow and model metrics across adjacent windows, highlights regressions and distinguishes missing usage or pricing.
+
 ### Added — MAPLE Web Observe
 
 - [Inspect recent browser runs](apps/maple-web/README.md#inspect-browser-runs-with-maple-observe), review agent and workflow checks, compare median and P95 latency, and download a redacted history. Completed comparisons share trace IDs with the existing Core export.
