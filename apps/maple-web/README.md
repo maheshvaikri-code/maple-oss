@@ -18,6 +18,22 @@ Open [the local workspace](http://127.0.0.1:4173/). The initial comparison uses 
 
 Open **MAPLE Bot** and ask about budgets, deadlines, approval, privacy or checkpoints. This built-in guide uses local rules. For another trusted page, serve the compiled modules and `public/widget.css` together, link the stylesheet and import `/dist/widget.js` as a module. Add `<maple-bot></maple-bot>` to the page or call the module's `mountAssistant()` once. The [connected pilot guide](CONNECTED.md) covers Python Bot, local Qwen and durable comparisons.
 
+## Inspect browser runs with MAPLE Observe
+
+Expand **MAPLE Observe** below the results on the [comparison page](http://127.0.0.1:4173/) or [workflow desk](http://127.0.0.1:4173/desk). Select a row to see its full trace ID, start time, elapsed time, status, evaluation and agent checks. Each page tracks its own latest 50 completed attempts, newest first. The comparison page runs its example automatically.
+
+| Workflow | What the checks mean |
+|---|---|
+| Comparison | Recompute budget, deadline and approval decisions and independently rank eligible offers. A correct no-match earns a pass with status `miss`. Wrong agent results or a wrong winner earn `mismatch`. Timings include worker startup and messaging. |
+| Numeric summary | Recompute sum and range against the input. Sum and bounds have separate grades. |
+| Ticket classification | Show which engine ran. `review` means the classifier abstained. Predictions are unscored because the page has no ground truth. |
+
+A dash means per-agent timing is unavailable. P50 and P95 use the nearest rank across all retained attempts, including failures, timeouts and cancellations. They measure elapsed time from local dispatch through evaluation. Parallel worker durations overlap. The failure count includes timeouts. Cancelled attempts count separately. Only scored workflows count as evaluated. Traces exclude form edits and rejected comparison or numeric inputs before dispatch, remote jobs and chat. These local workers report no LLM token usage.
+
+**Download JSON** saves an unsigned snapshot of the visible history and window metrics. The file contains operational metadata including trace IDs, time, outcomes and checks. It omits supplier details, input values, ticket text, prediction labels, raw errors and credentials. **Export metrics** on the comparison page still produces four Core Observe v1 events for the current comparison. Match their `trace_id` to the local run ID. The history snapshot is a separate diagnostic format.
+
+**Clear history** also excludes attempts already in flight. Leaving or reloading the page clears the window. Downloads remain on your device. Observe adds no background transmission, durable audit store or browser permissions. Run `npm run observe` with local Chrome installed to verify the dashboard. See [qualification](../../docs/qa/web-observe.md).
+
 ## Review offers in Chromium
 
 Keep the offline demo running. In a second terminal under `apps/maple-web`, run `npm run extension`. In a disposable Chromium profile, enable developer mode at `chrome://extensions`, choose **Load unpacked**, and select `apps/maple-web/dist/extension`. On the exact [demo page](http://127.0.0.1:4173/), complete a comparison. Click the extension icon and then **Read demo offers**. The popup lists supplier names, prices, lead times and reported approval flags by price. Check budget and deadline eligibility on the page itself.

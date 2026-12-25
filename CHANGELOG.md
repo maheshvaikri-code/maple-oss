@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Web Observe
+
+- [Inspect recent browser runs](apps/maple-web/README.md#inspect-browser-runs-with-maple-observe), review agent and workflow checks, compare median and P95 latency, and download a redacted history. Completed comparisons share trace IDs with the existing Core export.
+
 ### Added — MAPLE Web local comparison controls
 
 - The [Chromium extension](apps/maple-web/README.md#change-the-limits-once) can preview and apply a one-time budget and delivery change on the offline demo. It verifies the new comparison and shows a redacted receipt. The read-only offer list remains available with the same permissions.
