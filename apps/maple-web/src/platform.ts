@@ -1,4 +1,4 @@
-import { connect, summarize, GatewayError, type Entry } from "./sdk.js";
+import { classifyTicket, connect, summarize, GatewayError, type Entry } from "./sdk.js";
 
 const el = (id: string) => document.getElementById(id)!;
 if (document.querySelector('meta[name="maple-gateway"][content="enabled"]')) {
@@ -6,6 +6,8 @@ if (document.querySelector('meta[name="maple-gateway"][content="enabled"]')) {
   el("guide").hidden = true;
   el("connection").hidden = false;
   el("queue-panel").hidden = false;
+} else {
+  el("inference").hidden = false;
 }
 const token = el("token") as HTMLInputElement;
 const values = el("values") as HTMLTextAreaElement;
@@ -183,3 +185,51 @@ run("sync", async () => {
   return "Sync complete. Check a receipt for the latest result.";
 });
 refresh();
+
+const ticket = el("ticket") as HTMLInputElement;
+const backend = el("backend") as HTMLSelectElement;
+const prediction = el("prediction");
+let inference: AbortController | undefined;
+function invalidate() {
+  inference?.abort();
+  inference = undefined;
+  prediction.textContent = "For review only. No automatic routing.";
+}
+ticket.oninput = backend.onchange = invalidate;
+window.addEventListener("pagehide", () => {
+  invalidate();
+  ticket.value = "";
+});
+el("classify").onclick = async () => {
+  invalidate();
+  const engine = backend.value;
+  if (engine !== "auto" && engine !== "webgpu" && engine !== "wasm") return;
+  const controller = new AbortController();
+  inference = controller;
+  prediction.textContent = "Running locally…";
+  try {
+    const answer = await classifyTicket(ticket.value, {
+      backend: engine,
+      signal: controller.signal,
+    });
+    if (inference !== controller) return;
+    const team =
+      answer.label === "uncertain"
+        ? "Uncertain. Review manually."
+        : "Suggested team · " + answer.label;
+    prediction.textContent =
+      team +
+      " · " +
+      (answer.backend === "wasm" ? "WebAssembly" : "WebGPU") +
+      " · " +
+      answer.model;
+  } catch (error) {
+    if (inference === controller)
+      prediction.textContent =
+        error instanceof TypeError
+          ? "Enter a short printable ticket."
+          : "Local inference unavailable. Check the engine selection and try again.";
+  } finally {
+    if (inference === controller) inference = undefined;
+  }
+};

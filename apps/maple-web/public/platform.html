@@ -59,6 +59,32 @@
           <output id="identity">Unpaired</output>
         </section>
       </div>
+      <section hidden id="inference">
+        <small>03 &nbsp; / &nbsp; ON-DEVICE INFERENCE</small>
+        <h2>Suggest a support team</h2>
+        <p>
+          Try a short synthetic English ticket. This local model can suggest billing, access or
+          delivery. It never sends a ticket.
+        </p>
+        <label for="ticket">Ticket description</label>
+        <input
+          id="ticket"
+          maxlength="500"
+          autocomplete="off"
+          spellcheck="false"
+          value="I was charged twice on my card"
+        />
+        <label for="backend">Inference engine</label>
+        <select id="backend">
+          <option value="auto">Automatic · WebGPU or WebAssembly</option>
+          <option value="webgpu">WebGPU only</option>
+          <option value="wasm">WebAssembly only</option>
+        </select>
+        <button id="classify">Suggest team</button>
+        <output id="prediction" aria-live="polite"
+          >For review only. No automatic routing.</output
+        >
+      </section>
       <section hidden id="queue-panel">
         <small>03 &nbsp; / &nbsp; SYNC</small>
         <h2>Job queue</h2>

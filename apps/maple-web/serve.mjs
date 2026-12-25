@@ -26,6 +26,11 @@ async function loadAssets() {
     ["/style.css", "public/style.css", "text/css"],
   ];
   for (const name of [
+    "inference",
+    "inference-worker",
+    "gpu",
+    "wasm",
+    "ticket-model",
     "agents",
     "agent-worker",
     "sdk",
@@ -53,7 +58,11 @@ async function loadAssets() {
 export async function start(port = 4173) {
   const assets = await loadAssets();
   const server = createServer((req, res) => {
-    res.setHeader("Content-Security-Policy", policy);
+    const csp =
+      req.url === "/dist/inference-worker.js"
+        ? policy.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
+        : policy;
+    res.setHeader("Content-Security-Policy", csp);
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");

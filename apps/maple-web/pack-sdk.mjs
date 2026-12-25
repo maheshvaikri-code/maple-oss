@@ -24,7 +24,17 @@ try {
       2,
     ),
   );
-  for (const name of ["sdk", "agents", "agent-worker", "outbox"]) {
+  for (const name of [
+    "inference",
+    "inference-worker",
+    "gpu",
+    "wasm",
+    "ticket-model",
+    "sdk",
+    "agents",
+    "agent-worker",
+    "outbox",
+  ]) {
     for (const ext of ["js", "d.ts"]) {
       const file = name + "." + ext;
       await copyFile("dist/" + file, join(staging, file));

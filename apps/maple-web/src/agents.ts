@@ -9,7 +9,7 @@ function invalid(): never {
 }
 
 // Bound traversal before encoding. Reject lossy conversions, sparse arrays and accessors.
-function snapshot(value: unknown): unknown {
+export function snapshot(value: unknown): unknown {
   let nodes = 2048;
   let chars = maxBytes;
   function visit(item: unknown, depth: number) {

@@ -12,7 +12,17 @@ test("SDK packaging ignores source permissions", async (t) => {
   await mkdir(join(cwd, "dist"), { recursive: true });
   for (const file of ["../../LICENSE", "../../NOTICE", "package.json", "PLATFORM.md"])
     await copyFile(file, join(cwd, file));
-  for (const name of ["sdk", "agents", "agent-worker", "outbox"])
+  for (const name of [
+    "inference",
+    "inference-worker",
+    "gpu",
+    "wasm",
+    "ticket-model",
+    "sdk",
+    "agents",
+    "agent-worker",
+    "outbox",
+  ])
     for (const ext of ["js", "d.ts"]) {
       const path = "dist/" + name + "." + ext;
       await copyFile(path, join(cwd, path));

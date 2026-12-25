@@ -150,3 +150,14 @@ a {
   color: #086753;
   font-weight: 600;
 }
+#inference select {
+  display: block;
+  max-width: 100%;
+  font: inherit;
+  background: white;
+  color: inherit;
+  border: 1px solid #78988f;
+  border-radius: 9px;
+  padding: 10px;
+  margin: 6px 0 14px;
+}

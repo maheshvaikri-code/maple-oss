@@ -148,3 +148,27 @@ export async function connect(token: string) {
     },
   });
 }
+
+export type { Backend, InferenceOptions, Prediction } from "./inference.js";
+import type { InferenceOptions } from "./inference.js";
+import { snapshot } from "./agents.js";
+
+/** Fixed local linear inference. Supply 2–8 rows and 1–128 features. */
+export async function linearScores(
+  weights: number[][],
+  features: number[],
+  options?: InferenceOptions,
+) {
+  options?.signal?.throwIfAborted();
+  // Capture bounded inputs before loading the optional inference modules.
+  const input = snapshot({ weights, features }) as { weights: number[][]; features: number[] };
+  const config = { ...options };
+  return (await import("./inference.js")).score(input.weights, input.features, config);
+}
+
+/** Classify synthetic English tickets locally. No network model or external action. */
+export async function classifyTicket(text: string, options?: InferenceOptions) {
+  options?.signal?.throwIfAborted();
+  const config = { ...options };
+  return (await import("./inference.js")).classify(text, config);
+}
