@@ -138,7 +138,14 @@ class EnterpriseTests(unittest.TestCase):
                 finally:
                     conn.close()
 
-            status, north = request("north")
+            with patch(
+                "enterprise.secrets.compare_digest", wraps=secrets.compare_digest
+            ) as compare:
+                status, north = request("north")
+                self.assertEqual(
+                    compare.call_count, 4
+                )  # both readers before and after parsing
+
             self.assertEqual(status, 200)
             self.assertEqual(north["recent"][0]["trace_id"], "trace")
             self.assertEqual(north["expires_in_ms"], 10000)

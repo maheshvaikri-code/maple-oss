@@ -134,7 +134,7 @@ function show(data, selected) {
     row.append(label, select);
     summary.append(row, details);
   } else {
-    summary.append(node("p", "No events in either window. Try a longer window."));
+    summary.append(node("p", "No scorecard groups in either window. Try a longer window."));
   }
 
   const audit = node("section");
@@ -168,6 +168,7 @@ function closeSession(message, error = false) {
   bearer = "";
   token.value = "";
   report.replaceChildren();
+  hours.disabled = false;
   byId("controls").hidden = true;
   byId("access").hidden = false;
   status.toggleAttribute("data-error", error);
@@ -208,7 +209,13 @@ async function load() {
     });
     if (pending !== request) return;
     if (!response.ok) {
-      closeSession("Access denied. Check your session token and try again.", true);
+      const reason =
+        response.status === 400
+          ? "The comparison is unavailable. Choose a shorter window and reconnect."
+          : response.status === 401 || response.status === 403
+            ? "Access denied. Check your session token and try again."
+            : "Console unavailable. Try again later.";
+      closeSession(reason, true);
       return;
     }
     const data = await response.json();

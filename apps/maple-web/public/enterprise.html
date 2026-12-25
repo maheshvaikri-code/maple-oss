@@ -37,15 +37,16 @@
           <button id="open">Open console →</button>
         </form>
       </section>
-      <div id="controls" class="row" hidden>
+      <div class="row">
         <label for="hours">Window</label>
         <select id="hours">
           <option value="1">Last hour</option>
           <option value="24" selected>Last 24 hours</option>
           <option value="168">Last 7 days</option>
         </select>
-        <button id="refresh">Refresh</button>
-        <button id="close">Close session</button>
+        <div id="controls" class="row" hidden>
+          <button id="refresh">Refresh</button> <button id="close">Close session</button>
+        </div>
       </div>
       <p id="status" role="status"></p>
       <div id="report"></div>

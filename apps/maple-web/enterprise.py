@@ -74,7 +74,10 @@ def console(
     def authenticate(token: str) -> Dispatch | None:
         if remaining() <= 0:
             return None
-        ledger = readers.get(token)
+        ledger = None
+        for candidate, reader in readers.items():
+            if secrets.compare_digest(candidate, token):
+                ledger = reader
         if ledger is None:
             return None
 

@@ -69,6 +69,9 @@ from maple.observe import Event, RateCard, usage, sign
 folder=Path(sys.argv[1])/"north"
 key=secrets.token_bytes(32)
 now=int(time.time()*1000)-1000
+from maple.observe import Ledger
+south=Ledger(Path(sys.argv[1])/"south"/"events.db","south")
+assert south.prune(now-12*3600000,confirm=True)==0
 rows=[]
 for i in range(6):
     current=i>=3
@@ -170,6 +173,15 @@ for name,data in [("model.key",key),("usage",sign(rows,key))]:
   await page.click("#close");
   release();
   assert.equal(await page.textContent("#report"), "");
+  await page.reload();
+  await page.fill("#token", keys[1]);
+  await page.click("#open");
+  await page
+    .locator("#status")
+    .filter({ hasText: /shorter window/i })
+    .waitFor();
+  assert.equal(await page.textContent("#report"), "");
+  await page.selectOption("#hours", "1");
   await login(1);
   assert.doesNotMatch(await page.textContent("#report"), /metered|north|model-trace/);
   assert.deepEqual(
