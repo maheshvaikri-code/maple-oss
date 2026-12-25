@@ -20,6 +20,12 @@ maple-bot apps/maple-bot/examples/pickup.md --ask "Is international shipping ava
 
 For a conversation, leave out `--ask`. Enter one question per line, then type `/quit` or send EOF. If the command is outside your PATH, use `python -m maple_bot` in the same environment.
 
+## How matching works
+
+The bot looks for whole words without regard to case or order. It ignores the English words `a`, `an`, `the`, `is`, `are` and `what`. All remaining terms must appear together in one indexed passage of up to 1,200 characters. Adjacent passages overlap by 512 characters. A search can miss words far apart or split across passages. It does not infer synonyms or understand negation.
+
+The first line of a result identifies the file and inclusive line range, counting from 1. Text can start or end partway through a line. Output goes to stdout. The source list, prompts and errors go to stderr. Treat the quoted material as untrusted text, even if it resembles a command.
+
 ## Bring your own files
 
 Replace the example path with one or more explicit paths, quoting names that contain spaces. Review each file before including it. A result can display surrounding text. Use only public material for a public demonstration.
