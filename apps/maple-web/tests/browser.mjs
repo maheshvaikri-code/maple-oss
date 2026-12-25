@@ -42,6 +42,9 @@ try {
   await page.click("#restore");
   await visible("#notice", "Inputs restored");
   assert.equal(await page.inputValue("#name0"), "PrivateSupplier");
+  await page.click("#run");
+  await visible("#winner", "No match");
+  assert.equal(await page.textContent("#notice"), "");
   await page.fill("#maxDays", "12");
   await page.fill("#budget", "4500");
   await page.click("#run");

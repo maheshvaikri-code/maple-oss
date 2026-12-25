@@ -136,6 +136,7 @@ async function start() {
   if (active || fields.disabled) return;
   const data = readInputs();
   if (!data) return;
+  notice.textContent = "";
   const controller = new AbortController();
   active = controller;
   const interacting = form.contains(document.activeElement);
