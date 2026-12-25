@@ -12,3 +12,5 @@ Ran 15 tests in 0.037s
 OK
 Enterprise Chrome passed: browser download, signing, two producers, replay, two tenant sessions, synthetic metering, regression alert, close and isolation.
 ```
+
+The independent project reviewer approved e0c0376 for local handoff after checking the scope, recorded QA and clean diff. No external release.
