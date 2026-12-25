@@ -1,0 +1,2 @@
+# Documentation contracts
+Preserve existing linked anchors and attribution, use relative paths to versioned files and portable fenced Mermaid. Each README includes an architecture view, workflow steps, sequence diagram and contextual changes linked to CHANGELOG.md. Root owns the cross-component map and changelog. Separate writers own apps, demos/examples, and launch/site/n8n respectively. Check links, render diagrams locally, exercise documented local entry points, review scope and record evidence. Use source and tests directly because no local graph index is available.

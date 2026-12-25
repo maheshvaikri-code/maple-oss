@@ -1,0 +1,2 @@
+# Repository documentation refresh
+Update all nine tracked project READMEs with current implementation status, workflows, architecture and sequence views, tested entry points and relevant changelog links. Distinguish release history, checkout previews, synthetic trials and deployment limits. Internal .Doctrine manuals describe the governance framework and stay untouched. No runtime, public API, publication or deployment changes.
