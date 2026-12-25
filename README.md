@@ -7,130 +7,128 @@
 **Creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)**
 
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
-[![Python](https://img.shields.io/badge/Python-3.8%20%7C%203.9%20%7C%203.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/Python-CI%203.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![CI](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/Docs-mapleagent.org-blue)](https://mapleagent.org)
 
-> An agent can be clever and still be unreliable. MAPLE gives that agent a
-> typed message, a bounded tool, a resource budget, a durable checkpoint, and
-> an explainable result — so the host can decide what happens next.
+MAPLE is a Python runtime for agents that exchange typed messages, call tools and carry work across process restarts. Run two agents in memory, connect separate hosts through NATS, or put recoverable jobs in PostgreSQL. The [Bot](apps/maple-bot/README.md) and [Web](apps/maple-web/README.md) applications are separate entry points.
 
-**Distributed workflows in this checkout** · [Recover a ticket after a
-worker crash](docs/durable-runtime.md) with optional PostgreSQL, versioned
-worker discovery, independent approvals and an operator CLI. The synthetic
-pilot uses Python 3.11+. Local usage requires no database.
+[Quick start](#quick-start) · [Architecture](#architecture) · [Distributed agents](#running-distributed-agents-from-this-checkout) · [Durable workflows](#durable-workflows) · [Mailbox](#mailbox-protocol) · [Observe](#observe-and-evaluation) · [Changelog](CHANGELOG.md)
 
-## The problem
+**Choose a build.** [VERSION](VERSION) records the 2.2.0 release baseline. The distributed runtime, mailbox, Harness, Bot, Web and Observe guides here describe the **development checkout**. Use the source tree containing these guides to try those features. Record `git rev-parse HEAD` alongside the package version for reproducible results.
 
-Multi-agent systems fail quietly.
+## Installation
 
-An agent sends a message to a peer that never started. The send returns
-success. A queue fills; the framework buffers past its own limit until the
-process is killed. A security control is configured, the transport does not
-implement it, and nothing says so. Each of these looks identical to working
-software right up until it does not.
+For the published Core package, install `python -m pip install maple-oss` in a virtual environment. For this branch, start at the repository root. Python 3.12 is a convenient common interpreter. The [Core metadata](pyproject.toml) declares Python 3.8+, the [CI matrix](.github/workflows/ci.yml) covers 3.10–3.12, and the durable driver requires 3.11+.
 
-The failures are not exotic. They are the ordinary consequence of a system that
-reports what it *attempted* instead of what *happened*.
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+python -m maple.cli doctor --json
+```
 
-## What MAPLE does about it
+On Windows activate with `.venv\Scripts\Activate.ps1`. The doctor runs offline. Look for `"ready": true`. It checks local capabilities, without probing a broker, database or model provider.
 
-MAPLE is a Python multi-agent runtime and protocol layer. Its organising
-principle is that **every outcome is legible**: a message is delivered, refused
-with a typed error, or counted as undeliverable. There is no fourth case where
-it simply vanishes.
+| To run | Add to the checkout | First exercise |
+|---|---|---|
+| Core or Harness | Base install | [Exchange a message](#quick-start) or [test tool decisions](docs/harness.md) |
+| Live agents across hosts | `python -m pip install -e '.[nats]'` and a NATS server | [Echo request](#try-a-worker-and-requester) |
+| Recoverable workers | `python -m pip install -e '.[durable]'` and a disposable PostgreSQL 17 instance | [Crash and recover](docs/durable-runtime.md) |
+| Local document lookup | `python -m pip install ./apps/maple-bot` | [Try Bot with bundled text](apps/maple-bot/README.md) |
+| Browser workers | [Web setup](apps/maple-web/README.md) with its own Node dependencies | Compare offers and inspect a trace |
+| Agent and model metrics | Local POSIX storage, Core and Bot for the combined demo | [Synthetic tenant](docs/observe.md) |
+| Visual workflows | [Separate n8n package](n8n-integration/README.md) | Inspect a sample workflow before configuring a host |
+
+## Quick Start
+
+### Typed agent messaging
+
+Run this in one Python process. The worker handles a request and returns a correlated reply. No API key, server or model is needed.
 
 ```python
 from maple import Agent, Config, Message
 
-agent = Agent(Config(agent_id="planner", broker_url="memory://team"))
-agent.start()
+worker = Agent(Config(agent_id="worker", broker_url="memory://demo"))
+caller = Agent(Config(agent_id="caller", broker_url="memory://demo"))
 
-result = agent.send(Message(message_type="PLAN", receiver="coder", payload={"task": "..."}))
+@worker.handler("ECHO")
+def echo(message: Message) -> Message:
+    return Message("ECHO_REPLY", payload=message.payload)
 
-if result.is_err():
-    error = result.unwrap_err()
-    if error["errorType"] == "QUEUE_FULL":
-        ...    # the consumer is behind - shed, slow down, or retry
-    elif error["errorType"] == "UNROUTABLE":
-        ...    # nobody is listening on that name
+received = []
+
+@caller.handler("ECHO_REPLY")
+def record_reply(message: Message) -> None:
+    # The ordinary inbox also sees replies on this in-memory broker.
+    received.append(message.message_id)
+
+worker.start()
+caller.start()
+try:
+    request = Message("ECHO", receiver="worker", payload={"text": "Hello, MAPLE!"})
+    result = caller.request(request, timeout="3s")
+    if result.is_ok():
+        reply = result.unwrap()
+        assert reply.sender == worker.agent_id and reply.message_type == "ECHO_REPLY"
+        print(reply.sender, reply.payload["text"])
+    else:
+        print(result.unwrap_err()["errorType"])
+finally:
+    caller.stop()
+    worker.stop()
 ```
 
-Failure arrives as a value with a machine-readable type, not as a silence you
-discover in production. That same discipline runs through the rest of the
-system: tools are approved before they execute, resources are negotiated
-against a budget, runs checkpoint so they can resume, and a control that cannot
-be enforced refuses rather than pretending.
+Expect `worker Hello, MAPLE!`. A send can succeed before the recipient has handled the message. Use a request when you need a reply and a durable receipt when you need to retrieve a result after the caller exits.
 
-## The loop
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant B as In-memory broker
+    participant W as Worker
+    C->>B: ECHO with correlation ID
+    B->>W: Dispatch to registered handler
+    alt Reply within deadline
+        W-->>B: ECHO_REPLY
+        B-->>C: Correlate reply and check sender
+    else Deadline expires
+        C->>C: Return TIMEOUT and reconcile before retry
+    end
+```
 
-An agent begins with a goal. A dependable system begins with boundaries. MAPLE
-connects those boundaries around the loop that turns intent into work:
+For a second offline check run `python -m maple.cli harness test`. [Harness](docs/harness.md) checks the outcome and the attempted tool sequence, including denied and over-budget cases. The simulated ticket uses no external account.
 
-`goal → model decision → validated tool → typed result → event/checkpoint`
+## Architecture
 
-Every transition is inspectable. A host can approve a tool before it runs,
-return a failure as data, checkpoint a run, redact an event, or cancel a
-cooperative operation. Credentials, deployment, tenancy, and external side
-effects remain the host's — MAPLE makes the local contract explicit and
-testable.
+The applications can run independently. Choose where to keep state before choosing a transport.
 
-That loop is useful on a laptop, inside a service, or as a building block in a
-larger platform.
+```mermaid
+flowchart TD
+    App["Python host"] --> Core["Core agents, tools and workflows"]
+    Bot["Bot CLI"] --> Files["Selected local sources"]
+    Web["MAPLE Web"] --> Workers["Browser workers and IndexedDB"]
+    Web -->|Explicit pairing| Gateway["Loopback gateway"]
+    Gateway -->|Selected pilot| BotAPI["Python Bot or local inference"]
+    Gateway -->|Scoped jobs| Jobs["Durable client"]
+    Core -->|Live messages| Broker["Memory, FileBroker or NATS"]
+    Core -->|Recoverable work| Jobs
+    Jobs --> PG[("PostgreSQL authority")]
+    Pool["Trusted worker pool"] -->|Claim and commit| PG
+    Core -.->|Opt in| Obs["Observe events"]
+    Bot -.->|Opt in| Obs
+    Web -.->|Manual export| Obs
+    Obs --> Ledger[("Private tenant ledgers")]
+```
 
-## Three layers
-
-1. **Protocol** — typed messages, resource requirements, priorities, errors,
-   and interoperability formats.
-2. **Runtime** — brokers, discovery, state, leases, security, scheduling, and
-   observability.
-3. **Autonomy SDK** — ReAct agents, tools, model providers, workflows, memory,
-   retrieval, approvals, handoffs, sessions, and evaluations.
-
-You can use the protocol without the autonomy layer, and the runtime without
-either. The layers are separable on purpose.
-
-## What was new in 2.1.0
-
-2.1.0 was a correctness release. Every change closed a case where a control
-silently did nothing. Kept here because the migration notes still apply to
-anyone coming from 2.0.0.
-
-| Change | Before | Now |
-| --- | --- | --- |
-| **Backpressure** | A "bounded" queue overflowed into an unbounded list; 25,000 sends were all accepted with 15,000 held in memory | `send()` refuses with `QUEUE_FULL` and the caller can act |
-| **Undeliverable messages** | Delivered to zero handlers and discarded with no error, counter, or log | Counted in `get_statistics()`, logged once per receiver, and available through a dead-letter hook |
-| **Transport security** | A `nats://` agent accepted `require_links` and enforced nothing | Construction refuses a transport that cannot honor the configured controls |
-| **Broker configuration** | `import maple` pinned the broker to a throwaway config; every later `SecurityConfig` was discarded | Configuration reaches the broker; importing has no side effects |
-| **Scoped runtimes** | Every `broker_url` returned the same process-wide bus, so separate tenants saw each other in discovery | `memory://tenant-a` and `memory://tenant-b` are isolated buses and registries |
-| **Transport contract** | The two brokers shared no interface and had drifted six methods apart | A `Broker` protocol with a conformance suite every transport must pass |
-
-**2.1.0 changes behavior.** These are corrections to controls that did nothing,
-not new restrictions — but code that relied on the previous behavior will
-notice. A `send()` that always succeeded can now fail, and agents on different
-`broker_url` values no longer share a bus. See the
-[changelog](CHANGELOG.md) for the migration notes.
-
-## What is new in 2.2.0
-
-2.2.0 continues what 2.1.0 started. 2.1.0 fixed controls that silently did
-nothing; 2.2.0 fixes the same class one layer out — numbers that never left the
-process, shutdowns that discarded work while returning cleanly, configuration
-accepted and ignored, waits that never woke, and a transport that had never once
-connected.
-
-One item changes what MAPLE *is*: `FileBroker` makes it multi-process on one
-host.
-
-| Change | What it means |
-| --- | --- |
-| **Metrics leave the process** ([ADR-162](docs/adr/162-metrics-export-without-a-dependency.md)) | Thirteen components implement `get_statistics()` and none of it escaped. `maple.monitoring` renders Prometheus text using only the standard library — no new dependency. MAPLE renders; the host serves. |
-| **Two clocks, and a drain on shutdown** ([ADR-163](docs/adr/163-two-clocks-and-a-drain-phase.md)) | Durations no longer ride the wall clock, so an NTP step cannot skip a circuit-breaker window or hold one open. `stop()` drains queued work to a deadline and *reports* what it could not. |
-| **Configuration is validated** ([ADR-164](docs/adr/164-configuration-is-validated-at-construction.md)) | Nine invalid configurations were accepted silently. It also closed a hole in ADR-157: `NATS://` and `nats:/` fell back to the in-process broker, so a typo defeated a fail-closed guarantee. |
-| **Waits end when their subject does** ([ADR-165](docs/adr/165-waits-end-when-the-thing-they-wait-for-does.md)) | A thread parked in `receive()` never woke after `stop()`. It now returns `AGENT_STOPPED`. |
-| **Delivery on a signal** ([ADR-166](docs/adr/166-deliver-on-a-signal-not-a-poll.md)) | The broker's 10 ms poll cost latency on every hop — p50 4.8 ms, now 0.33 ms. |
-| **`FileBroker`** ([ADR-167](docs/adr/167-file-broker-multi-process-on-one-host.md)) | **MAPLE is no longer a single-process runtime.** A file-backed transport carries messages between processes on one host, and it passes the broker conformance suite unchanged. |
+| Boundary | What survives | Recovery contract |
+|---|---|---|
+| In-process agents | Application-owned state for the process lifetime | Start handlers and establish subscriptions again after exit |
+| FileBroker | Local spool shared by processes on one host | [File transport contract](docs/adr/167-file-broker-multi-process-on-one-host.md) |
+| Core NATS | Live traffic and a bounded in-process outbound queue | Reconnect can resume queued sends. A process exit loses the queue |
+| Durable runtime | Versioned definitions, tasks, approvals and results in PostgreSQL | Return with a receipt, renew leases and reconcile ambiguous effects |
+| Web portal | Queued submissions and receipts in the browser profile | Reopen and explicitly sync. Server work can continue after tab closure |
+| Observe | Signed batches in the sender outbox, events in local collector ledgers | Track confirmations separately and repair a missing copy on a later drain |
 
 ## Running distributed agents from this checkout
 
@@ -198,12 +196,146 @@ policies when constructing a NATS agent.
   guarantees delivery. See [ADR-171](docs/adr/171-distributed-agent-requests.md)
   and the [two-server verification guide](docs/distributed-agents.md).
 
+## Durable workflows
+
+Choose a [durable exchange](docs/durable-exchange.md) for one request and reply that must survive a disconnect. Choose a [durable workflow](docs/durable-runtime.md) for multiple steps, independent approval or a recoverable external action. Both use PostgreSQL. NATS is optional.
+
+In the [ticket exercise](docs/durable-runtime.md#submit-approve-crash-and-recover), the client submits once and keeps the run ID. A separate login approves the inspected revision. The first worker exits after the example ticket service commits. A replacement can retry because the service remembers the effect key.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant D as PostgreSQL
+    participant W as Worker
+    participant A as Approver
+    participant S as Ticket service
+    participant R as Replacement
+    C->>D: Submit request with stable key
+    D-->>C: Run receipt
+    W->>D: Claim and complete initial step
+    A->>D: Inspect run and approve current revision
+    W->>D: Claim approved work
+    W->>S: Post with effect key
+    Note over W,S: Service commits, worker exits before recording success
+    R->>D: Claim recoverable work after lease expiry
+    R->>S: Retry with same effect key
+    S-->>R: Existing update ID
+    R->>D: Commit result
+    C->>D: Read using receipt
+    D-->>C: Completed result
+```
+
+Two calls can produce one update when the provider honors the key. If the provider cannot deduplicate an uncertain effect, [reconcile the outcome](docs/reconcile.md) before issuing more work.
+
+| Operator task | Implemented path | Boundary |
+|---|---|---|
+| Find workers and route notices | [Registry and directed routing](docs/secure-routing.md), [secure NATS](docs/secure-nats.md) | Keep identities, grants and subjects aligned. Live notices can be lost |
+| Keep capacity available | [Persistent agent pools](docs/agent-pools.md) | 1–32 slots per process with registration and claim renewal. Handler memory stays in that process |
+| Define work | [Static graphs](docs/durable-graph.md), [conditional steps](docs/conditional-workflows.md), [resumable streams](docs/resumable-streams.md) | Install trusted handlers locally. A request cannot ship executable code |
+| Bound and inspect traffic | [Pending mail quotas](docs/exchange-quota.md), [evaluation scheduling](docs/durable-evaluation.md), [cross-agent traces](docs/distributed-monitoring.md) | Evaluation workers execute a fixed roster of synthetic cases |
+| Audit and recover | [Audit archive](docs/audit-archive.md), [independent custody](docs/independent-custody.md), [restore evidence](docs/enterprise-reconciliation.md) | Check external receipts and effects before resuming dispatch |
+| Maintain a fleet | [Credential rotation](docs/fleet-rotation.md), [worker rollback](docs/rollback-rehearsal.md), [failover drill](docs/automatic-failover.md) | A disposable lab handoff requires exclusion of the old writer. Production promotion remains an operator decision |
+
+## Mailbox protocol
+
+[AgentInbox and WorkBox interoperability](docs/mailbox.md) uses the optional `maple.mailbox/0.1` profile. People type `research#aroora.ai`. On the wire, sender and recipient are structured objects. The revision 3 adapter alone translates legacy `research||aroora.ai` addresses. The profile leaves both applications unchanged.
+
+```python
+from maple.core.mailbox import AgentAddress
+
+address = AgentAddress.parse("research#AROORA.AI")
+assert address.to_dict() == {"name": "research", "domain": "aroora.ai"}
+assert address.url_component() == "research%23aroora.ai"
+```
+
+```mermaid
+sequenceDiagram
+    participant F as Sending gateway
+    participant T as Trusted receiving gateway
+    participant I as Inbox store
+    F->>T: TASK_REQUEST with stable ID
+    T->>T: Verify authenticated domain and validate context
+    T->>I: Commit message, duplicate key and receipt
+    I-->>T: Saved receipt
+    T-->>F: ACK for delivery
+    opt Original ACK lost
+        F->>T: Retry identical envelope
+        T-->>F: Reuse committed ACK
+    end
+    T-->>F: TASK_RESULT when assignment finishes
+```
+
+The host must authenticate explicitly configured peers and store receipts before acknowledging. An ACK confirms delivery only. At-least-once delivery requires duplicate suppression. Keep the complete compact JSON context within **64 KiB**, including reference descriptors. See [conformance checks](docs/qa/mailbox.md) and [legacy tests](docs/qa/mailbox-legacy.md).
+
+## Observe and evaluation
+
+Use [Observe](docs/observe.md) to compare agent, workflow, tool and model events by trace and reporting window. Inspect outcome and evaluation scores alongside latency, retries, token usage and cost. A missing usage count or unknown rate stays unknown. The priced subtotal covers only priced events. Keep prompts and customer content out of identifiers.
+
+1. **Collect** with opt-in [Bot recording](apps/maple-bot/README.md), [browser history](apps/maple-web/README.md#inspect-browser-runs-with-maple-observe) or [Core events](docs/observe.md). Use offline HTML, JSON or Prometheus output for local review.
+2. **Compare** adjacent windows in the [tenant console](apps/maple-web/ENTERPRISE.md). Check the sample count and missing measurements before interpreting a regression.
+3. **Investigate** reliability, quality and billing incidents with [responder grants](apps/maple-web/OPERATIONS.md). Keep one collector authoritative for incident transitions.
+4. **Recover** interrupted delivery with the [replicated outbox](apps/maple-web/RESILIENCE.md). It holds up to 10,000 pending events. A scheduled or manual drain advances each destination independently.
+
+```mermaid
+flowchart TD
+    E["Signed event"] --> Q[("Local SQLite outbox")]
+    Q --> D["Drain each collector in order"]
+    D --> A["Collector A"]
+    D --> B["Collector B"]
+    A --> R{"Both receipts verified?"}
+    B --> R
+    R -->|Yes| Done["Remove pending row"]
+    R -->|No| Keep["Keep missing destination pending"]
+    Keep -->|Next drain| D
+```
+
+**What the trial proved.** In the [25 December three-host exercise](docs/qa/observe-resilience.md) the Mac sent six events to both Linux collectors. With the aroora listener stopped, the KVM accepted twelve more. After restart, repair and a duplicate replay, both ledgers matched all **18 events**, with **zero pending**. This tests listener recovery. It does not establish host failover, automatic read switching or sustained throughput.
+
+The [identity exchange and incident webhook](apps/maple-web/RESILIENCE.md) use an operator-configured provider and receiver. Exchange can issue a viewer or responder grant for up to five minutes. Forwarding defaults to preview. Tests used provider doubles. Live integrations and a 24-hour soak remain unqualified.
+
+## Browser and Bot workflows
+
+The [Bot CLI](apps/maple-bot/README.md) searches selected local files and cites passages. The [Web workspace](apps/maple-web/README.md) runs multiple trusted browser workers and can display an advisory result without a server-side agent. The browser SDK also supports [numeric jobs and ticket classification](apps/maple-web/PLATFORM.md) with WebGPU or WebAssembly.
+
+```mermaid
+flowchart TD
+    Start["Open a local workspace"] --> Mode{"Choose a task"}
+    Mode -->|Compare offers| Checks["Cost, delivery and policy workers"]
+    Checks --> Choice["Show a recommendation or no match"]
+    Mode -->|Look up a passage| Pair["Pair the connected pilot"]
+    Pair --> Search["Python Bot returns a citation or no match"]
+    Mode -->|Submit server work| Portal["Pair the scoped portal"]
+    Portal --> Save["Store submission in IndexedDB"]
+    Save -->|Explicit sync| Job["Core workers process a fixed workflow"]
+    Job --> Read["Retrieve result with a receipt"]
+```
+
+The [extension](apps/maple-web/README.md#change-the-limits-once) can read structured offers on the exact local demo after a user gesture. Its single edit requires preview and confirmation within 30 seconds. It changes budget and delivery limits, reruns comparison and returns a redacted receipt. It cannot place orders or control external sites.
+
 ## Capability surface
 
-The following is the shipped and tested local surface. **Preview** means a
+The following capabilities describe local Core behavior. **Preview** means a
 bounded or opt-in contract that is ready for local integration and still
 requires the host to supply policy, persistence, credentials, or operations.
 It does not claim a hosted control plane or automatic distributed behavior.
+
+### The loop
+
+In an autonomous run the host supplies the model, allowed tools and budgets. The following workflow shows where policy can interrupt a proposed action.
+
+```mermaid
+flowchart TD
+    Goal["Goal and initial context"] --> Budget{"Within run limits?"}
+    Budget -->|No| Stop["Return stop reason"]
+    Budget -->|Yes| Decision{"Model decision"}
+    Decision -->|Answer| Final["Return final result"]
+    Decision -->|Tool call| Validate["Validate tool name and arguments"]
+    Validate --> Policy{"Valid and authorized?"}
+    Policy -->|No| Deny["Report refusal without running tool"]
+    Policy -->|Yes| Run["Invoke registered handler"]
+    Run --> Record["Record typed result and update context"]
+    Record --> Budget
+```
 
 ### Agent execution and tools
 
@@ -309,7 +441,7 @@ side effect to exactly once.
 
 ## Integrations and protocol boundaries
 
-The Python package contains eleven adapter modules under `maple/adapters`. Each
+The Python package contains ten adapter modules under `maple/adapters`. Each
 one is a translation boundary, not a claim that an external runtime is bundled
 inside MAPLE:
 
@@ -323,72 +455,26 @@ inside MAPLE:
 | LangGraph | `langgraph_adapter.py` | MAPLE-backed graph state and node integration. |
 | OpenAI SDK | `openai_sdk_adapter.py` | OpenAI-compatible message and tool format translation. |
 | IBM ACP | `acp_adapter.py` | ACP message and capability translation. |
+| Doctrine | `doctrine_adapter.py` | Typed work packages, gate results and references to hashed artifacts. |
 | S2.dev | `s2_adapter.py` | Optional durable stream and state backend integration. |
 
-The sibling [n8n integration](n8n-integration/README.md) provides TypeScript
-nodes and sample workflows. Each adapter is a deliberately narrow translation
+Each adapter is a deliberately narrow translation
 boundary: it maps messages, tools, or capabilities into MAPLE contracts while
 leaving identity, credentials, and deployment with the host.
 
-## Installation
+## Core recipes
 
-The core package supports Python 3.8+.
+[Tool registration](#autonomous-agent-with-a-safe-local-tool) · [Teams](#multi-agent-orchestration) · [Links and state](#secure-links-state-and-pubsub) · [Authentication](#explicit-authentication-configuration) · [Resource budgets](#typed-failures-and-resource-budgets) · [Queues](#durable-local-queues-and-workflows) · [Retrieval](#memory-retrieval-and-citations) · [Sessions](#sessions-events-and-code-blocks)
 
-~~~bash
-python -m pip install maple-oss
-python -m pip install "maple-oss[llm]"          # OpenAI and Anthropic SDKs
-python -m pip install "maple-oss[security]"     # JWT and SSH crypto extras
-python -m pip install "maple-oss[performance]"  # optional speedups
-python -m pip install "maple-oss[adapters]"     # HTTP adapter dependency
-python -m pip install "maple-oss[s2]"           # S2.dev integration
-python -m pip install "maple-oss[dev]"          # test and quality tooling
-~~~
-
-For a source checkout:
-
-~~~bash
-git clone https://github.com/maheshvaikri-code/maple-oss.git
-cd maple-oss
-python -m pip install -e ".[dev,llm,security,adapters]"
-~~~
-
-Verify the installed package and offline doctor:
-
-~~~bash
-python -c "import maple; print(maple.__version__)"
-python -m maple.cli doctor --json
-~~~
-
-## Quick Start
-
-### Typed agent messaging
-
-~~~python
-from maple import Agent, Config, Message, Priority, Result
-
-agent = Agent(Config(agent_id="worker", broker_url="memory://local"))
-agent.start()
-sent: Result = agent.send(
-    Message(
-        message_type="TASK_REQUEST",
-        receiver="specialist",
-        priority=Priority.HIGH,
-        payload={"task": "summarize", "document_id": "doc-42"},
-    )
-)
-if sent.is_ok():
-    print("queued", sent.unwrap())
-else:
-    print("send failed", sent.unwrap_err())
-agent.stop()
-~~~
+Install optional extras from [pyproject.toml](pyproject.toml) as needed. The model examples use the `llm` extra. Authentication examples use `security`. Keep keys out of shell history and source control.
 
 ### Autonomous agent with a safe local tool
 
-This example uses a small AST parser rather than evaluating model text as
-Python. Credentials are read from the environment and are not placed in code.
+Set `OPENAI_API_KEY` through the environment for both setup examples below.
+The calculator recognizes one addition or multiplication of two integer
+literals. It never executes model text as Python.
 
-~~~python
+```python
 import ast
 import operator
 import os
@@ -439,7 +525,7 @@ agent.register_tool(
         handler=calculate,
     )
 )
-~~~
+```
 
 ### Multi-agent orchestration
 
@@ -447,7 +533,9 @@ Teams are explicit objects. A supervisor can decompose a goal while specialist
 agents execute bounded work; the orchestrator returns typed per-member results
 and preserves the host's control over model credentials and side effects.
 
-~~~python
+```python
+import os
+
 from maple import AutonomousAgent, AutonomousConfig, Config, LLMConfig
 from maple.autonomy.orchestrator import AgentOrchestrator, TeamMember
 
@@ -472,47 +560,28 @@ team_id = orchestrator.form_team(
         TeamMember(researcher, role="worker", capabilities=["research"]),
     ],
 ).unwrap()
-result = orchestrator.execute_supervised(team_id, "Review the approved report")
-~~~
+print(team_id)
+```
+
+The example constructs a team without making a provider request. Calling `execute_supervised` can send inputs to a model provider and incur charges.
 
 ### Secure links, state, and pub/sub
 
-For message-level protection, construct the agent with a host-owned
-`SecurityConfig`, establish a bounded link, and attach that link to the message.
-State stores expose versioned reads and updates; the broker also supports topic
-subscriptions for notifications that do not need request/response semantics.
+A link handshake needs a live peer that answers the challenge. Before enabling `require_links`, provision the trust policy on both ends. This offline example verifies that a missing security configuration returns a typed error. It also exercises a separate local store. For cross-host notifications, follow the [secure routing guide](docs/secure-routing.md).
 
-~~~python
-import os
-
-from maple import Config, Message, Priority, SecurityConfig
-from maple import Agent
+```python
+from maple import Agent, Config
 from maple.state import ConsistencyLevel, StateStore
 
-agent = Agent(
-    Config(
-        agent_id="secure-worker",
-        broker_url="memory://local",
-        security=SecurityConfig(
-            auth_type="token",
-            credentials=os.environ["MAPLE_AGENT_TOKEN"],
-            require_links=True,
-        ),
-    )
-)
-link = agent.establish_link("specialist", lifetime_seconds=3_600).unwrap()
-secure_message = Message(
-    message_type="SENSITIVE_DATA",
-    receiver="specialist",
-    priority=Priority.HIGH,
-    payload={"status": "ready"},
-).with_link(link)
-agent.send_with_link(secure_message, "specialist")
+agent = Agent(Config(agent_id="local", broker_url="memory://policy"))
+result = agent.establish_link("specialist")
+assert result.is_err()
+assert result.unwrap_err()["errorType"] == "NO_SECURITY_CONFIG"
 
 state = StateStore(consistency=ConsistencyLevel.STRONG)
 state.set("mission_status", {"phase": "active"}).unwrap()
 print(state.get("mission_status").unwrap())
-~~~
+```
 
 The link handshake is a protocol boundary, not a replacement for TLS or host
 identity management. Hosts remain responsible for secret rotation, trust roots,
@@ -525,7 +594,7 @@ the host must provide a secret through a secret manager or environment
 variable, and the secret must contain at least 32 UTF-8 bytes. A missing or
 short secret returns a typed `JWT_SECRET_NOT_CONFIGURED` result.
 
-~~~python
+```python
 import os
 
 from maple.security import AuthenticationConfig, AuthenticationManager
@@ -541,7 +610,7 @@ issued = auth.generate_jwt(
 if issued.is_ok():
     verified = auth.verify_token(issued.unwrap())
     print(verified.unwrap().principal)
-~~~
+```
 
 The configuration object keeps policy visible at the call site. Hosts should
 rotate secrets outside the process, avoid logging tokens, and treat revocation
@@ -554,7 +623,7 @@ without turning expected validation, capacity, or transport failures into
 unstructured exceptions. Resource requests carry the budget alongside the
 message so the receiving host can accept, reject, or negotiate it.
 
-~~~python
+```python
 from maple import Message, Priority, Result
 from maple.resources import ResourceRange, ResourceRequest, TimeConstraint
 
@@ -576,7 +645,7 @@ def accept(result: Result) -> str:
     if result.is_err():
         return f"rejected: {result.unwrap_err()}"
     return f"accepted: {result.unwrap()}"
-~~~
+```
 
 ### Durable local queues and workflows
 
@@ -585,7 +654,7 @@ Use the in-memory queue while shaping a system, then move to
 part of the deployment contract. Queue transitions are ownership-checked and
 bounded; restart recovery is explicitly at-least-once.
 
-~~~python
+```python
 from maple.task_management import TaskPriority, TaskQueue
 
 queue = TaskQueue(max_queue_size=100)
@@ -598,14 +667,14 @@ task_id = submitted.unwrap()
 queue.assign_task(task_id, "worker-agent").unwrap()
 queue.start_task(task_id, "worker-agent").unwrap()
 queue.complete_task(task_id, "worker-agent", {"status": "done"}).unwrap()
-~~~
+```
 
 For stateful branches, a `Workflow` gives each node a read-only context and
 commits bounded JSON state at node boundaries. The same model supports
 conditional routing, bounded fan-out/fan-in, retry policies, checkpoint
 stores, and explicit resume.
 
-~~~python
+```python
 from maple import Workflow
 
 workflow = Workflow("normalize-document")
@@ -618,7 +687,7 @@ workflow.add_edge("normalize", None).unwrap()
 
 run = workflow.run({"text": "  Hello MAPLE  "}).unwrap()
 assert run.status == "completed"
-~~~
+```
 
 ### Memory, retrieval, and citations
 
@@ -627,7 +696,7 @@ keeps source references attached to results so an application can decide how
 to cite or display them. Embedding generation and corpus authorization remain
 host-owned.
 
-~~~python
+```python
 from maple import Document, InMemoryLexicalRetriever, SourceRef
 from maple.autonomy import WorkingMemory
 
@@ -644,7 +713,7 @@ retriever.add_document(
 ).unwrap()
 hits = retriever.search("source references", top_k=3).unwrap()
 print(hits[0].chunk.source.uri)
-~~~
+```
 
 For restartable local search, replace the in-memory retriever with
 `FileLexicalRetriever` or `FileVectorRetriever`. Both use bounded versioned
@@ -659,7 +728,7 @@ data-only forking. Event streams retain a bounded, redacted window and expose
 cursor-based reads. Code-block extraction creates content-addressed artifacts;
 it never executes model-produced Python, shell, browser, or computer-use code.
 
-~~~python
+```python
 from maple import EventStream, InMemorySessionStore, SessionMessage
 
 sessions = InMemorySessionStore()
@@ -678,7 +747,7 @@ events.publish(
 ).unwrap()
 batch = events.read(limit=10).unwrap()
 print(batch.events[0].event_type)
-~~~
+```
 
 The durable variants (`FileSessionStore`, `FileEventJournal`, and the local
 run/checkpoint stores) are suitable for one host or a shared local filesystem.
@@ -687,7 +756,7 @@ automatic background scheduling.
 
 ### Code blocks remain data
 
-~~~python
+```python
 from maple.autonomy import InMemoryArtifactStore, extract_code_blocks, materialize_code_block
 
 model_text = "```python\nprint('stored as data')\n```"
@@ -696,48 +765,10 @@ store = InMemoryArtifactStore()
 for block in blocks:
     artifact = materialize_code_block(store, block).unwrap()
     print(artifact.artifact_id, artifact.size)
-~~~
+```
 
 The artifact boundary validates sizes, names, UTF-8 bytes, and SHA-256
 identity. It does not run Python, shell, browser, or computer-use code.
-
-## Architecture
-
-MAPLE is intentionally layered so a host can adopt the smallest useful
-surface first:
-
-~~~text
-maple/
-├── core/             Message, Result[T, E], serialization, and type contracts
-├── agent/            Agent lifecycle, configuration, handlers, and routing
-├── autonomy/         ReAct loops, tools, memory, retrieval, runs, events, and workflows
-├── broker/           In-memory and optional broker-backed message delivery
-├── discovery/        Agent registry, capabilities, health, and failure detection
-├── resources/        Resource ranges, allocation, negotiation, and local leases
-├── security/         Authentication, authorization, cryptographic links, and redaction
-├── state/            State stores, consistency, and synchronization
-├── task_management/  Bounded queues, scheduling, workers, and result collection
-└── adapters/         A2A, MCP, FIPA ACL, ACP, S2.dev, and ecosystem translations
-~~~
-
-The autonomy loop sits above the protocol/runtime layer:
-
-~~~text
-goal
-  │
-  ▼
-model provider ──► validated tool ──► typed Result[T, E]
-  │                                      │
-  └────────────── event + checkpoint ◄───┘
-                         │
-                         ▼
-                    host decision
-~~~
-
-This shape makes the important transitions inspectable. A tool can be
-approved before execution, a failure can be returned as data, a run can be
-checkpointed before a later side effect, and an event can be redacted before
-it reaches a subscriber or exporter.
 
 ## Operational boundaries
 
@@ -777,46 +808,22 @@ broker.
 
 ## n8n companion integration
 
-The repository also contains a separate TypeScript integration for visual
-workflows. It provides MAPLE Agent, MAPLE Coordinator, and MAPLE Resource
-Manager nodes plus sample workflows. The integration is not part of the
-Python wheel or source distribution and has its own Node/npm validation loop.
-
-~~~bash
-cd n8n-integration
-npm install
-npm run validate
-~~~
-
-The node package submits work to a host; it does not provide hosted MAPLE,
-credential storage, tenancy, or deployment by itself. See the
-[integration README](n8n-integration/README.md) for node fields and sample
-workflows.
-
-| Node | Purpose |
-| --- | --- |
-| **MAPLE Agent** | Submit bounded agent work to a configured MAPLE host. |
-| **MAPLE Coordinator** | Orchestrate workflow steps and collect typed results. |
-| **MAPLE Resource Manager** | Surface resource-aware allocation in a visual flow. |
-
-The included workflows are starting points for research, content, and
-customer-service automations. They remain host integrations: credentials,
-network policy, deployment, and external effects are configured outside the
-Python runtime.
+The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and Resource Manager definitions and three example workflows. All three node definitions reference a missing `MAPLEClient` module. The [workflow review](n8n-integration/docs/README-DETAILED.md) shows how multiple branches can reach the same external action. The guide shows how to inspect workflow JSON while that build dependency is unavailable.
 
 ## Examples and companion integrations
 
+- [Adapter demonstrations](demo/README.md) and their offline checks.
 - [Examples](examples/README.md) - small core and autonomy examples.
 - [External demo package](demo_package/README.md) - interactive demos; not
   included in the core wheel or sdist.
 - [n8n integration](n8n-integration/README.md) - TypeScript nodes and sample
-  workflows; not included in the Python distribution.
+  workflows distributed separately from Python.
 - [Launch materials](LAUNCH/README.md) - local launch/demo helpers and their
   publication boundary.
 
 ## Testing and quality
 
-~~~bash
+```bash
 python -m pytest tests/ -q
 python -m pytest tests/security/ -q
 python -m pytest tests/autonomy/ -q
@@ -828,25 +835,10 @@ python -m isort --check-only maple
 python -m flake8 maple/ --max-line-length=88
 python -m compileall -q maple
 python -m maple.cli doctor --json
-~~~
+```
 
 **The full suite is the release gate.** Focused suites are useful while
 iterating on a boundary, but nothing ships on a subset.
-
-On the **2.1.0 tag** the release run completed with **2,040 passed, 1 skipped**
-at 79% statement coverage. On **`main`** at the time of writing: **2,348 passed,
-2 skipped** at 80% statement coverage, both from the same run.
-
-Both are dated measurements rather than standing claims — they move with every
-commit, so re-run the suite on your exact checkout rather than trusting a number
-in a README. Nothing written here authorizes publication.
-
-One caveat stated rather than hidden: a small group of autonomy tests that start
-a real loopback HTTP server flake intermittently under full-suite load on
-Windows (`ConnectionAbortedError`), a different one each run. It reproduces on
-an unmodified tree, passes in isolation, and is tracked as its own defect — so a
-run of `main` may show one such failure that is not a regression in what you
-changed.
 
 The offline doctor (`python -m maple.cli doctor --json`) checks core,
 evaluation, events, execution, interop, retrieval, server, and session
@@ -855,6 +847,18 @@ readiness without making a network request.
 QA and review records live under [docs/qa/](docs/qa/) and
 [docs/reviews/](docs/reviews/); architecture decisions under
 [docs/adr/](docs/adr/).
+
+## Changes in this checkout
+
+| Area | What changed | Evidence |
+|---|---|---|
+| Messaging | Bounded NATS sends, correlated requests and explicit routing policies | [Reconnect checks](docs/qa/nats-reconnect.md) |
+| Durable work | PostgreSQL receipts, worker pools, static stages, approval gates and keyed effects | [Pool trial](docs/qa/three-host-pools.md) and [enterprise controls](docs/qa/enterprise-controls.md) |
+| Mailbox | Structured addresses, context limits, receipts and legacy translation | [Mailbox profile](docs/mailbox.md) |
+| Applications | Local citations, browser workers, offline submissions and scoped gateways | [Browser job trial](docs/qa/web-site-trial.md) |
+| Observe | Agent and workflow evaluations, token costs, incident routing and independent telemetry replicas | [Resilience verification](docs/qa/observe-resilience.md) |
+
+See the [unreleased changelog](CHANGELOG.md#unreleased) for the complete development history, including Apache-2.0 adoption. Earlier distributions retain their original terms.
 
 ## Release status
 
@@ -877,6 +881,47 @@ Website source lives in `website/public_html/` and is not tracked by Git; see
 [website/README.md](website/README.md) for its status and the deployment
 checklist.
 
+## What was new in 2.1.0
+
+2.1.0 was a correctness release. Every change closed a case where a control
+silently did nothing. Kept here because the migration notes still apply to
+anyone coming from 2.0.0.
+
+| Change | Before | Now |
+| --- | --- | --- |
+| **Backpressure** | A "bounded" queue overflowed into an unbounded list; 25,000 sends were all accepted with 15,000 held in memory | `send()` refuses with `QUEUE_FULL` and the caller can act |
+| **Undeliverable messages** | Delivered to zero handlers and discarded with no error, counter, or log | Counted in `get_statistics()`, logged once per receiver, and available through a dead-letter hook |
+| **Transport security** | A `nats://` agent accepted `require_links` and enforced nothing | Construction refuses a transport that cannot honor the configured controls |
+| **Broker configuration** | `import maple` pinned the broker to a throwaway config; every later `SecurityConfig` was discarded | Configuration reaches the broker; importing has no side effects |
+| **Scoped runtimes** | Every `broker_url` returned the same process-wide bus, so separate tenants saw each other in discovery | `memory://tenant-a` and `memory://tenant-b` are isolated buses and registries |
+| **Transport contract** | The two brokers shared no interface and had drifted six methods apart | A `Broker` protocol with a conformance suite every transport must pass |
+
+**2.1.0 changes behavior.** These are corrections to controls that did nothing,
+not new restrictions — but code that relied on the previous behavior will
+notice. A `send()` that always succeeded can now fail, and agents on different
+`broker_url` values no longer share a bus. See the
+[changelog](CHANGELOG.md) for the migration notes.
+
+## What is new in 2.2.0
+
+2.2.0 continues what 2.1.0 started. 2.1.0 fixed controls that silently did
+nothing; 2.2.0 fixes the same class one layer out — numbers that never left the
+process, shutdowns that discarded work while returning cleanly, configuration
+accepted and ignored, waits that never woke, and a transport that had never once
+connected.
+
+One item changes what MAPLE *is*: `FileBroker` makes it multi-process on one
+host.
+
+| Change | What it means |
+| --- | --- |
+| **Metrics leave the process** ([ADR-162](docs/adr/162-metrics-export-without-a-dependency.md)) | Thirteen components implement `get_statistics()` and none of it escaped. `maple.monitoring` renders Prometheus text using only the standard library — no new dependency. MAPLE renders; the host serves. |
+| **Two clocks, and a drain on shutdown** ([ADR-163](docs/adr/163-two-clocks-and-a-drain-phase.md)) | Durations no longer ride the wall clock, so an NTP step cannot skip a circuit-breaker window or hold one open. `stop()` drains queued work to a deadline and *reports* what it could not. |
+| **Configuration is validated** ([ADR-164](docs/adr/164-configuration-is-validated-at-construction.md)) | Nine invalid configurations were accepted silently. It also closed a hole in ADR-157: `NATS://` and `nats:/` fell back to the in-process broker, so a typo defeated a fail-closed guarantee. |
+| **Waits end when their subject does** ([ADR-165](docs/adr/165-waits-end-when-the-thing-they-wait-for-does.md)) | A thread parked in `receive()` never woke after `stop()`. It now returns `AGENT_STOPPED`. |
+| **Delivery on a signal** ([ADR-166](docs/adr/166-deliver-on-a-signal-not-a-poll.md)) | The broker's 10 ms poll cost latency on every hop — p50 4.8 ms, now 0.33 ms. |
+| **`FileBroker`** ([ADR-167](docs/adr/167-file-broker-multi-process-on-one-host.md)) | **MAPLE is no longer a single-process runtime.** A file-backed transport carries messages between processes on one host, and it passes the broker conformance suite unchanged. |
+
 ## Documentation map
 
 - [Getting started](docs/getting-started.md)
@@ -891,7 +936,7 @@ checklist.
 - [Framework parity ledger](docs/agent-framework-parity.md) - per-capability
   evidence behind each status
 - [Changelog](CHANGELOG.md)
-- [Architecture decisions](docs/adr/) - 167 records, including the 2.1.0
+- [Architecture decisions](docs/adr/) include the 2.1.0
   delivery contract ([157](docs/adr/157-broker-configuration-fidelity-and-fail-closed-transport.md),
   [159](docs/adr/159-backpressure-observable-delivery-and-a-race-free-delivery-path.md)),
   scoping ([160](docs/adr/160-agent-scope-and-runtime-lifetimes.md)), and the
@@ -900,8 +945,9 @@ checklist.
 
 ## Project structure
 
-~~~text
+```text
 maple-oss/
+├── apps/                  Separate Bot and Web applications
 ├── maple/                 Python runtime and public package
 ├── docs/                  specifications, ADRs, plans, reviews, and QA records
 ├── tests/                 Python regression and contract tests
@@ -909,18 +955,18 @@ maple-oss/
 ├── demo/                  adapter-focused demonstrations
 ├── demo_package/          external interactive demo package
 ├── n8n-integration/       companion TypeScript integration
-├── website/               held static website assets and website notes
+├── website/               historical static site handoff notes
 ├── pyproject.toml         package metadata and optional dependencies
 ├── VERSION                Python package version
 └── CHANGELOG.md           release history
-~~~
+```
 
 ## Contributing
 
-~~~bash
+```bash
 python -m pip install -e ".[dev,llm,security,adapters]"
 python -m pytest tests/ -q
-~~~
+```
 
 Keep behavior changes covered by tests, preserve local versus hosted
 boundaries, and update the relevant docs, changelog, and review/QA artifact.

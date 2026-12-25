@@ -1,11 +1,6 @@
 # MAPLE n8n integration guide
 
-This guide documents the local companion package in n8n-integration. It
-contains TypeScript nodes, credentials, and sample workflows for connecting
-n8n to a host that exposes MAPLE operations.
-
-The package is separate from the Python package. It is not included in the
-MAPLE 2.0.0 wheel or source distribution, and no npm publication is claimed.
+Use this guide to review the three workflow exports before connecting any endpoint. The [node package](../README.md) is separate from Core. The required `lib/MAPLEClient` implementation is absent, so execution against an n8n host remains unverified.
 
 ## Requirements
 
@@ -16,23 +11,19 @@ MAPLE 2.0.0 wheel or source distribution, and no npm publication is claimed.
 
 ## Build and test
 
-From this directory:
+Follow the [local inventory check](../README.md#local-development) from the repository root. A complete build would require the client, dependencies and a compatible n8n host. The [manifest](../package.json) defines `validate` as lint, tests and build. JSON inspection alone cannot verify node execution.
 
-~~~bash
-npm install
-npm run validate
-~~~
+## Architecture
 
-The individual commands are:
+The [research workflow](../workflows/ai-research-assistant.json) connects a single coordinator output to three branches. The completion branch has no incoming dependency on the other two. Treat completion as a response to coordination, without assuming either check has finished.
 
-~~~bash
-npm run lint
-npm test
-npm run build
-~~~
-
-The build emits the files referenced by package.json. The package test suite
-is local integration coverage; it does not validate a hosted MAPLE deployment.
+```mermaid
+flowchart TD
+    Request["Research Request"] --> Coordinator["MAPLE Coordinator"]
+    Coordinator --> Monitor["Monitor Resources"]
+    Coordinator --> Status["Check Agent Status"]
+    Coordinator --> Response["Research Complete"]
+```
 
 ## Nodes
 
@@ -51,35 +42,44 @@ Implementation and credential boundaries:
 - nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts
 - credentials/MAPLEApi.credentials.ts
 
-After a successful build, install the package into the operator's n8n
-environment according to n8n's community-node procedure. The repository does
-not deploy n8n or create a hosted MAPLE service.
-
 ## Sample workflows
 
 - [AI research assistant](../workflows/ai-research-assistant.json)
 - [Content creation pipeline](../workflows/content-creation-pipeline.json)
 - [Customer service bot](../workflows/customer-service-bot.json)
 
-Import these files only into a test or operator-controlled n8n instance.
-Review endpoints, credential fields, payloads, and data retention before
-connecting real systems.
+Review the [content pipeline](../workflows/content-creation-pipeline.json) with outbound effects disabled. Each of the three branches points directly to the publishing node. There is no explicit merge step. This diagram traces connections, without assuming scheduling order or reporting a live publication.
+
+```mermaid
+sequenceDiagram
+    participant D as Daily schedule
+    participant C as Pipeline coordinator
+    participant I as Image step
+    participant S as Social posts
+    participant M as Resource monitor
+    participant P as CMS node
+    D->>C: Start scheduled workflow
+    par Image path
+        C->>I: Generate image
+        I->>P: Route output
+    and Social path
+        C->>S: Generate posts
+        S->>P: Route output
+    and Monitoring path
+        C->>M: Inspect resources
+        M->>P: Route output
+    end
+```
+
+Before enabling a workflow, verify the following in an isolated test instance.
+
+1. Count every route into an action. The customer service export reaches the response step both directly from quality assurance and through satisfaction tracking.
+2. Decide whether an action requires one combined input or one effect per branch. Check retries against a test receiver that records duplicate identifiers.
+3. Review credentials, destinations and retention. Keep schedule and publishing nodes disabled until the operator approves their effects.
 
 ## Local launch helpers
 
-The package contains local demo helpers:
-
-~~~bash
-npm run demo
-npm run demo:quick
-npm run demo:full
-npm run launch
-~~~
-
-Commands named launch:production, deploy, publish:npm, and publish:github are
-operational commands. They require a separate human review and authorization.
-They are not part of the Python release workflow and were not run for MAPLE
-2.0.0.
+Review the package scripts before invoking them. Demo output does not demonstrate host connectivity. Production launch, deployment and publication are separate operator actions.
 
 ## Security and release boundaries
 
@@ -103,3 +103,7 @@ README](../../README.md), [API reference](../../docs/api-reference.md), and
 - [Core best practices](../../docs/best-practices.md)
 - [External-phase plan](../../docs/plans/maple-publication-website-cloud-registry.md)
 - [2.0.0 release checklist](../../docs/releases/v2.0.0.md)
+
+## Changelog
+
+This guide now traces the exported branches and identifies the missing client. The workflows and package version are unchanged. See the [repository changelog](../../CHANGELOG.md#unreleased).

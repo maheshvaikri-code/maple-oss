@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Changed — project guides and verification
+
+- [Start with a local request and reply](README.md#quick-start), then choose between [live routing](README.md#running-distributed-agents-from-this-checkout), [recoverable work](README.md#durable-workflows) and [replicated telemetry](README.md#observe-and-evaluation). Architecture and sequence diagrams cover the nine project READMEs and the [detailed n8n guide](n8n-integration/docs/README-DETAILED.md).
+- Added implementation maps to [Bot](apps/maple-bot/README.md), [Web](apps/maple-web/README.md) and [examples](examples/README.md). Clarified which [adapter demos](demo/README.md), [interactive demos](demo_package/README.md), [launch checks](LAUNCH/README.md), [n8n workflows](n8n-integration/README.md) and [site assets](website/README.md) can run from this checkout.
+- Recorded the [three-host Observe trial](docs/qa/observe-resilience.md). One collector continued accepting telemetry during a listener outage. Repair and duplicate replay left both ledgers with the same 18 synthetic events and zero pending rows.
+
 ### Added — Observe resilience preview
 
 - Persist signed events and track independent collector confirmations across outages and restarts.
