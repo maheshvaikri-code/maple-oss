@@ -44,6 +44,7 @@ class Guard:
             raise ConnectError("invalid")
         self._limits = limits
         self._clock = clock
+        self._last: Optional[float] = None
         self._lock = Lock()
         self._starts: Deque[float] = deque()
         self._generation = object()
@@ -55,9 +56,26 @@ class Guard:
         self._failures = 0
         self._rejections = dict(rate_limited=0, busy=0, circuit_open=0)
 
+    def _now(self) -> float:
+        try:
+            value = self._clock()
+            if (
+                type(value) in (int, float)
+                and -sys.float_info.max <= value <= sys.float_info.max
+                and (self._last is None or value >= self._last)
+            ):
+                self._last = float(value)
+                return self._last
+        except Exception:
+            pass
+        raise ConnectError("failed")
+
     def _cooldown(self, now: float) -> float:
         if self._opened is None:
-            return 0
+            if self._streak < self._limits.failures:
+                return 0
+            # A clock fault during trip defers the whole cooldown until recovery.
+            self._opened = now
         return max(0.0, self._limits.cooldown - (now - self._opened))
 
     def _rate_wait(self, now: float) -> float:
@@ -70,7 +88,7 @@ class Guard:
     def acquire(self) -> object:
         """Reserve one call. Always finish an admitted ticket exactly once."""
         with self._lock:
-            now = self._clock()
+            now = self._now()
             if self._probe is not None or self._cooldown(now):
                 code = "circuit_open"
             elif len(self._active) >= self._limits.concurrency:
@@ -114,13 +132,14 @@ class Guard:
                 return
             self._streak += 1
             if self._streak >= self._limits.failures:
-                self._opened = self._clock()
                 self._generation = object()
+                self._opened = None
+                self._opened = self._now()
 
     def snapshot(self) -> Dict[str, object]:
         """Report passive health. Retry delay covers timed limits only."""
         with self._lock:
-            now = self._clock()
+            now = self._now()
             cooldown = self._cooldown(now)
             state = "closed"
             if self._opened is not None:

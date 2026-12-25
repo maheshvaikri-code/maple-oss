@@ -4,7 +4,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -135,3 +135,32 @@ def test_simultaneous_admissions_are_bounded(recovering: bool) -> None:
             guard.finish(ticket, "success")
     assert guard.snapshot()["successes"] == expected
     assert guard.snapshot()["state"] == "closed"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, 9, 10**500, None])
+def test_clock_fault_cannot_skip_cooldown_or_leak(bad: Any) -> None:
+    now: Any = 10
+
+    def clock() -> float:
+        if now is None:
+            raise ValueError("private clock context")
+        return cast(float, now)
+
+    guard = Guard(Limits(failures=1, cooldown=5), clock)
+    ticket = guard.acquire()
+    now = bad
+    with pytest.raises(ConnectError, match="^failed$") as error:
+        guard.finish(ticket, "failed")
+    assert error.value.__context__ is None
+    for read in (guard.snapshot, guard.acquire):
+        with pytest.raises(ConnectError, match="^failed$") as error:
+            read()
+        assert error.value.__context__ is None
+    now = 90
+    assert guard.snapshot()["retry_after"] == 5
+    assert guard.snapshot()["in_flight"] == 0
+    with pytest.raises(ConnectError, match="circuit_open"):
+        guard.acquire()
+    now = 95
+    guard.finish(guard.acquire(), "success")
+    assert guard.snapshot()["condition"] == "healthy"
