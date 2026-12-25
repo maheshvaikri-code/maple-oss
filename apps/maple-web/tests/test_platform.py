@@ -14,6 +14,9 @@ from maple.durable import Database, DurableClient
 
 class PlatformTests(unittest.TestCase):
     def setUp(self) -> None:
+        grant = patch.object(Database, "call", return_value=True)
+        self.allowed = grant.start()
+        self.addCleanup(grant.stop)
         self.sessions = Sessions("lab")
         self.client = DurableClient(Database("alice", "postgres"), "alpha")
         self.token = self.sessions.issue(self.client, "submitter")
@@ -43,6 +46,12 @@ class PlatformTests(unittest.TestCase):
             return res.status, json.loads(data)
         finally:
             conn.close()
+
+    def test_missing_grant(self) -> None:
+        self.allowed.return_value = False
+        with self.assertRaises(PermissionError):
+            self.sessions.issue(self.client, "reader")
+        self.assertEqual(self.post(self.token, "v1/session")[0], 403)
 
     def test_scope(self) -> None:
         code, identity = self.post(self.token, "v1/session")

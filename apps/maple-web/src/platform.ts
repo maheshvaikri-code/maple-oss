@@ -33,6 +33,8 @@ function disconnect() {
   client?.close();
   client = undefined;
   token.value = "";
+  values.value = "";
+  local.textContent = "Run locally to calculate a new result.";
   jobs.replaceChildren();
   el("identity").textContent = "Unpaired";
   notice.textContent = "Pair to open your queue.";
@@ -141,7 +143,16 @@ run("pair", async () => {
   }
   client = session;
   const { tenant, principal, role } = session.identity;
-  await render(session);
+  try {
+    await render(session);
+  } catch (error) {
+    if (client === session) {
+      client = undefined;
+      session.close();
+      jobs.replaceChildren();
+    }
+    throw error;
+  }
   if (client === session)
     el("identity").textContent = tenant + " / " + principal + " · " + role;
   return "Paired. Review queued data before syncing.";

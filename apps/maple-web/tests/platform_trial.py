@@ -27,6 +27,8 @@ tokens = dict(
     alpha=issue("alpha", "north"),
     reader=issue("alpha", "north", "reader"),
     peer=issue("peer", "north"),
+    peer_reader=issue("peer", "north", "reader"),
+    beta_reader=issue("beta", "south", "reader"),
     beta=issue("beta", "south"),
 )
 

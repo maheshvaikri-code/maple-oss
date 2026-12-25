@@ -13,6 +13,11 @@ import platform_core
 from maple.durable import DurableClient
 
 
+def _check_login(client: DurableClient) -> None:
+    if client.db.call("allowed", client.workspace, "submitter", "") is not True:
+        raise PermissionError("Missing Core grant")
+
+
 @dataclass(frozen=True)
 class _Grant:
     client: DurableClient
@@ -24,6 +29,7 @@ class _Grant:
         if action == "v1/session":
             if body:
                 raise ValueError
+            _check_login(self.client)
             return dict(
                 scope=self.scope,
                 tenant=self.client.workspace,
@@ -60,6 +66,7 @@ class Sessions:
             or not re.fullmatch("[A-Za-z0-9_-]{1,100}", client.workspace)
         ):
             raise ValueError("Invalid session grant")
+        _check_login(client)
         scope = hashlib.sha256(
             f"{self._realm}/{client.workspace}/{login}".encode()
         ).hexdigest()

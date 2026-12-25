@@ -21,6 +21,21 @@ try {
       errors.push("session exposed");
   });
   await page.goto(origin);
+  await page.evaluate(() => {
+    IDBFactory.prototype.open = () => {
+      throw new Error("Storage denied");
+    };
+  });
+  await page.fill("#token", tokens.alpha);
+  await page.click("#pair");
+  await page
+    .locator("#notice")
+    .filter({ hasText: /failed/i })
+    .waitFor();
+  assert.ok(await page.isDisabled("#sync"));
+  assert.ok(await page.isDisabled("#queue"));
+  assert.ok(await page.isEnabled("#pair"));
+  await page.reload();
   await page.fill("#values", "-3, 4, 7");
   await page.click("#calculate");
   await page.locator("#local").filter({ hasText: "8" }).waitFor();
@@ -45,7 +60,12 @@ try {
       .filter({ hasText: /north|south/ })
       .waitFor();
   };
-  await pair(tokens.beta);
+  await page.click("#disconnect");
+  await page.fill("#token", tokens.beta);
+  await page.click("#pair");
+  await page.locator("#identity").filter({ hasText: "beta" }).waitFor();
+  assert.equal(await page.inputValue("#values"), "");
+  assert.ok(!(await page.innerText("#local")).includes("Sum 8"));
   assert.equal(await page.locator("#jobs li").count(), 0);
   await pair(tokens.alpha);
   await page.locator("#jobs").filter({ hasText: "Pending" }).waitFor();
@@ -98,7 +118,8 @@ try {
         const client = await connect(token);
         try {
           result[label] = await client.status("summary", receipt);
-        } catch {
+        } catch (error) {
+          if (error.status !== 400) throw error;
           result[label] = "denied";
         }
       }
@@ -112,6 +133,8 @@ try {
     reader: expected,
     beta: "denied",
     peer: "denied",
+    peer_reader: "denied",
+    beta_reader: "denied",
   });
   const second = await fresh.evaluate(async (token) => {
     const { connect } = await import("/dist/sdk.js");
