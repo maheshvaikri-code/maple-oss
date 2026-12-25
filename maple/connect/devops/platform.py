@@ -28,16 +28,16 @@ def _identify(data: Data, parts: Parts, *paths: str) -> None:
     require(tuple(field(data, path, str) for path in paths) == parts)
 
 
-def _count(data: Data, path: str) -> int:
+def _count(data: Data, path: str, bits: int = 63) -> int:
     count = field(data, path, int)
-    require(count >= 0)
+    require(0 <= count < 2**bits)
     return count
 
 
 def _scale(data: Data, parts: Parts) -> Data:
     _identify(data, parts, "metadata.namespace", "metadata.name")
     require(data.get("kind") == "Scale" and data.get("apiVersion") == "autoscaling/v1")
-    return {"replicas": _count(data, "status.replicas")}
+    return {"replicas": _count(data, "status.replicas", 31)}
 
 
 def _repository(data: Data, parts: Parts) -> Data:

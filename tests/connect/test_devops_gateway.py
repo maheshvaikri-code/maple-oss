@@ -189,3 +189,14 @@ def test_reject_broken_response(status: int, body: bytes) -> None:
             op.handler({"resource": "lib"}, None)
         assert failed.value.__context__ is None
     assert wire.written.count(b"GET ") == 1
+
+
+def test_integer_token_limit_before_conversion() -> None:
+    op = developer("npm", {"test": ("widget",)})
+    raw = b'{"name":"widget","version":"1.0","unused":' + b"8" * 1000 + b"}"
+    wire = Wire(200, raw)
+    with patch.object(
+        HTTPSConnection, "connect", lambda conn: setattr(conn, "sock", wire)
+    ):
+        with pytest.raises(ConnectError):
+            op.handler({"resource": "test"}, None)

@@ -93,6 +93,12 @@ def _headers(profile: Profile, secret: Optional[str]) -> Dict[str, str]:
     return headers
 
 
+def _integer(raw: str) -> int:
+    # Enforce a resource bound even on runtimes without an integer digit cap.
+    require(len(raw) <= 20)
+    return int(raw)
+
+
 def _read(host: str, path: str, headers: Dict[str, str]) -> Data:
     connection = HTTPSConnection(host, timeout=10)
     try:
@@ -117,7 +123,10 @@ def _read(host: str, path: str, headers: Dict[str, str]) -> Data:
     finally:
         connection.close()
     data = json.loads(
-        raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_constant
+        raw.decode("utf-8"),
+        object_pairs_hook=_unique,
+        parse_constant=_invalid_constant,
+        parse_int=_integer,
     )
     if (
         not isinstance(data, dict)

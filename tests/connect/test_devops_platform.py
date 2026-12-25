@@ -142,3 +142,20 @@ def test_platform_projection(slug: str) -> None:
 
 def test_all_platform_profiles_have_fixtures() -> None:
     assert PROFILES.keys() == CASES.keys() == EXPECTED.keys()
+
+
+@pytest.mark.parametrize(
+    "provider,limit", [("kubernetes", 2**31), ("docker", 2**63), ("grafana", 2**63)]
+)
+def test_platform_integer_bounds(provider: str, limit: int) -> None:
+    parts, raw = CASES[provider]
+    data = deepcopy(raw)
+    path = EXPECTED[provider][2].split(".")
+    target = data
+    for component in path[:-1]:
+        target = target[component]
+    target[path[-1]] = limit - 1
+    assert limit - 1 in PROFILES[provider].project(data, parts).values()
+    target[path[-1]] = limit
+    with pytest.raises(ConnectError):
+        PROFILES[provider].project(data, parts)
