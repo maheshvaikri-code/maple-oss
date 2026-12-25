@@ -1,0 +1,3 @@
+# 204 · One connector per messaging provider
+
+Share the existing gateway, approval and metadata-only journal. Use reviewed Python factories with fixed TLS destinations. Do not expose a generic outbound HTTP tool. Configuration lives in trusted host code. Keep provider-specific response checks in each adapter. A successful response may carry no stable ID. Never invent a receipt ID. A failed call may have had a side effect. No retries. Registration and catalog enumeration make no requests. The host owns recipient consent, token scopes and tenant isolation. No new persistent dataset. Synthetic verification uses transient fixtures and ADR 202 retention. Live use requires separate approval. Remove the operations and replace scoped registries to roll back.
