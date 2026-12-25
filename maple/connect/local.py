@@ -86,7 +86,8 @@ def _inventory(path: Path, key: str) -> Optional[_Row]:
     uri = path.as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
         table = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE name='items' AND type='table' AND rootpage>0"
+            "SELECT 1 FROM sqlite_master "
+            "WHERE name='items' AND type='table' AND rootpage>0"
         ).fetchone()
         if not table:
             raise ConnectError("local_error")
@@ -105,7 +106,7 @@ def _inventory(path: Path, key: str) -> Optional[_Row]:
 
 
 def local_operations(directory: Union[str, Path]) -> List[Operation]:
-    """Register read-only operations for a host directory. Call via Gateway with {"id":"a"}."""
+    """Register read-only directory lookups. Call via Gateway with {"id":"a"}."""
     root = Path(directory).absolute()
 
     def operation(
