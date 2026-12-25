@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Workflow desk · MAPLE Web</title>
+    <link rel="stylesheet" href="/platform.css" />
+    <script type="module" src="/dist/platform.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong>MAPLE <span>Web</span></strong
+        ><span id="network"></span>
+      </div>
+    </header>
+    <main>
+      <h1>Workflow desk</h1>
+      <p>Run two agents in this browser or save a job for Core.</p>
+      <div class="layout">
+        <section>
+          <small>01 &nbsp; / &nbsp; BROWSER</small>
+          <h2>Numeric summary</h2>
+          <label for="values">Comma-separated integers</label>
+          <textarea id="values" rows="3" maxlength="2500" spellcheck="false">
+24, 18, 36, 12, 30</textarea>
+          <p>Use up to 256 values between −1,000,000 and 1,000,000.</p>
+          <button id="calculate">Run locally</button>
+          <output id="local" aria-live="polite"
+            >Ready to calculate sum, minimum and maximum.</output
+          >
+        </section>
+        <section>
+          <small>02 &nbsp; / &nbsp; CONNECTION</small>
+          <h2>Core session</h2>
+          <label for="token">Session token</label>
+          <input
+            type="password"
+            id="token"
+            maxlength="64"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p>Use a private browser profile and synthetic data. The token stays in memory.</p>
+          <button id="pair">Pair session</button>
+          <button class="secondary" id="disconnect" disabled>Disconnect</button>
+          <output id="identity">Unpaired</output>
+        </section>
+      </div>
+      <section>
+        <small>03 &nbsp; / &nbsp; SYNC</small>
+        <h2>Job queue</h2>
+        <p>
+          Queue saves the current values on this device. Sync sends all pending jobs in this
+          account to Core. Forget removes a local copy only.
+        </p>
+        <button id="queue" disabled>Queue summary</button>
+        <button class="secondary" id="sync" disabled>Sync pending</button>
+        <p role="status" id="notice">Pair to open your queue.</p>
+        <ul id="jobs"></ul>
+      </section>
+    </main>
+  </body>
+</html>
