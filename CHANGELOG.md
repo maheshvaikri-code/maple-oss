@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Observe resilience preview
+
+- Persist signed events and track independent collector confirmations across outages and restarts.
+- Exchange introspected identities for short viewer or responder grants. Preview and explicitly send signed incident updates. See the [operator guide](apps/maple-web/RESILIENCE.md).
+
 ### Added — Observe distributed operations preview
 
 - [Stream signed telemetry](apps/maple-web/OPERATIONS.md) to paired local collectors with producer, viewer and responder permissions. Capture measured Qwen usage and route reliability, quality and billing alerts to persistent internal queues.

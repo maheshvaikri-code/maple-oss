@@ -1,5 +1,7 @@
 # MAPLE Observe · distributed operations preview
 
+For separate storage and durable replication use the [resilience guide](RESILIENCE.md).
+
 Run two independent collector processes on **one trusted POSIX controller**, with a local SQLite ledger per tenant. Each process can ingest, route alerts and serve the existing dashboard. A second process covers collector failure. The host, disk and operator account are still shared failure domains. Keep all listeners on loopback. Never put these ledgers on network storage.
 
 ## Start a private lab

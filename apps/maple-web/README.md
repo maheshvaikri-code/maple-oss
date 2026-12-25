@@ -1,5 +1,7 @@
 # MAPLE Web
 
+See [resilience](RESILIENCE.md) for independent collector disks, durable delivery, identity exchange and incident webhooks.
+
 See [distributed operations](OPERATIONS.md) for paired collectors, scoped roles, local Qwen metering and incident routing.
 
 Compare three offers on a local page. Cost, delivery and approval checks run in separate browser workers. MAPLE Web recommends the cheapest offer that passes all three checks. If prices tie, earlier delivery wins, then input order. The result is advisory. The default page needs no model, extension or account. No mode can place orders.
