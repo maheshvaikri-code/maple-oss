@@ -42,8 +42,14 @@ function request(prompt: string, limit: number) {
 /** Deterministic offline echo. One mock token per Unicode code point. */
 export function mockModel(prompt: string, limit: number) {
   request(prompt, limit);
-  const output = Array.from("Mock: " + prompt).slice(0, limit);
-  return { text: output.join(""), tokens: output.length };
+  let text = "";
+  let tokens = 0;
+  for (const point of "Mock: " + prompt) {
+    if (tokens === limit || text.length + point.length > maxText) break;
+    text += point;
+    tokens++;
+  }
+  return { text, tokens };
 }
 
 async function invoke(signal: AbortSignal, run: () => Promise<unknown>) {

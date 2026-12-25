@@ -300,3 +300,27 @@ test("aborting and throwing synchronously leaves no rejected callback behind", a
     { name: "AbortError" },
   );
 });
+
+test("mock responses fit the runtime UTF-16 limit without splitting a code point", async () => {
+  const { runNetwork } = await import("../dist/network.js");
+  const registry = new Map([
+    ["mock", async ({ input, maxTokens }) => mockModel(input, maxTokens)],
+  ]);
+  const plan = {
+    version: 1,
+    name: "demo",
+    nodes: [{ id: "one", capability: "mock", after: [] }],
+    output: "one",
+    maxSteps: 1,
+    timeoutMs: 1000,
+    maxTokens: 16384,
+  };
+  for (const prefix of ["", "a"]) {
+    const input = prefix + "😄".repeat(8190);
+    const result = await runNetwork(plan, input, registry);
+    const expected = "Mock: " + prefix + "😄".repeat(prefix ? 8188 : 8189);
+    assert.equal(result.output.length, expected.length);
+    assert.equal(result.output, expected);
+    assert.equal(result.tokens, [...expected].length);
+  }
+});
