@@ -1,0 +1,2 @@
+# Phase 8 · MAPLE Observe Enterprise
+Operators need centralized distributed trace collection, persistent audit history, separate agent and workflow evaluations, token and cost attribution, tenant-scoped dashboards and performance regression alerts. Bridge the Phase 7 JSON download to the existing signed Core exchange. Verify restart, deduplication, conflicts, sales-free synthetic rates, missing evidence, tenant isolation and expiration. Keep disconnected operation, no production or publication.
