@@ -1,0 +1,7 @@
+# Phase 5 frozen integration contract
+
+Each package owns maple/connect/business/GROUP.py and tests/connect/test_business_GROUP.py only. GROUP is crm (17), erp (16) or finance (17). Distinct vendor services only. CRM includes customer support and marketing. ERP includes commerce, inventory and fulfillment. Finance includes payment, accounting and subscription billing. Finance owns invoicing, ERP owns shopping platforms, CRM owns marketing. Check previous inventories for collisions.
+
+Use ..devops.profile Profile, Data, Parts, field, require exactly as in Phase 4. Export PROFILES keyed by lowercase service slug. Tests export CASES mapping slug to (parts_tuple, valid_response_dict). Each confirmed first-party GET route requires supported auth (bearer, basic or header:Exact-Header), object JSON, operator host or fixed host, static headers only, no extra auth parameters. Cite provider docs in module. No secret-bearing targets. Validate returned identity against configured parts, reject malformed data and project only bool, bounded integer or allowlisted enum metadata. No raw free text. Test expected result and route independently, mismatched IDs and malformed fields. Public documentation research only. No remote API requests, accounts or provider trials.
+
+Parent integrates business_reader and business_inventory, business CLI, synthetic gateway and rejection tests, guide, QA, private package and fresh reviews. Follow ADR 207.
