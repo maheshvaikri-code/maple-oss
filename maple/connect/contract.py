@@ -1,3 +1,4 @@
+# Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
 """Host-facing contract for trusted MAPLE Connect plugins."""
 
 from dataclasses import dataclass, field

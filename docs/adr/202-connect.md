@@ -30,7 +30,9 @@ sequenceDiagram
     participant Audit
     participant Tool
     Agent->>Gateway: Invoke granted operation
-    Gateway->>Gateway: Validate identity, grant and fields
+    Gateway->>Gateway: Validate identity and operation syntax
+    Gateway->>Audit: Persist start before execution
+    Gateway->>Gateway: Check exact grant and fields
     opt Approval required
         Gateway->>Host: Request decision for this input
         Host-->>Gateway: Allow or deny
@@ -39,7 +41,6 @@ sequenceDiagram
         Gateway->>Audit: Record refusal
         Gateway-->>Agent: Bounded error
     else Permitted
-        Gateway->>Audit: Persist start before execution
         opt Credential required
             Gateway->>Host: Resolve tenant alias
         end
