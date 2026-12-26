@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
-from typing import Any
+from typing import Any, Type
 from unittest.mock import Mock, patch
 
 import pytest
@@ -169,9 +169,9 @@ def test_disable_while_waiting(stage: str) -> None:
         assert store.status("lab", "stripe")["expires_at"] == 55
 
 
-def test_rate_circuit_and_observe(tmp_path: Path) -> None:
+def test_rate_circuit_and_observe(tmp_path: Path, ledger_type: Type[Ledger]) -> None:
     now = 0
-    ledger = Ledger(tmp_path / "ledger", "lab")
+    ledger = ledger_type(tmp_path / "ledger", "lab")
     audit = SQLiteAudit(tmp_path / "audit")
     resolve = Mock(return_value="private-token")
     handler = Mock(side_effect=[RuntimeError("private-token"), {"active": True}])

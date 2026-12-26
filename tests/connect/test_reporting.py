@@ -4,7 +4,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Type
 
 import pytest
 
@@ -13,8 +13,10 @@ from maple.connect.reporting import ObserveSink, compatibility, connector_invent
 from maple.observe import Ledger
 
 
-def test_invalid_reporting_inputs_leave_ledger_empty(tmp_path: Path) -> None:
-    ledger = Ledger(tmp_path / "events", "org")
+def test_invalid_reporting_inputs_leave_ledger_empty(
+    tmp_path: Path, ledger_type: Type[Ledger]
+) -> None:
+    ledger = ledger_type(tmp_path / "events", "org")
     sink = ObserveSink(ledger)
     duration: Any
     for tenant, actor, event, request, duration in [
@@ -78,8 +80,10 @@ def test_compatibility_checks_shape_independently_of_alias_or_handler(
     assert compatibility(replace(op, name="partner.send")) == "custom"
 
 
-def test_terminal_events_concurrently_preserve_outcomes_only(tmp_path: Path) -> None:
-    ledger = Ledger(tmp_path / "events", "org")
+def test_terminal_events_concurrently_preserve_outcomes_only(
+    tmp_path: Path, ledger_type: Type[Ledger]
+) -> None:
+    ledger = ledger_type(tmp_path / "events", "org")
     sink = ObserveSink(ledger)
     statuses = dict(
         success="ok",
@@ -111,10 +115,12 @@ def test_terminal_events_concurrently_preserve_outcomes_only(tmp_path: Path) -> 
     assert b"private.content" not in (tmp_path / "events").read_bytes()
 
 
-def test_long_ids_are_distinct_even_from_their_encoded_forms(tmp_path: Path) -> None:
+def test_long_ids_are_distinct_even_from_their_encoded_forms(
+    tmp_path: Path, ledger_type: Type[Ledger]
+) -> None:
     first, second = "a" * 128, "a" * 127 + "b"
     mapped = ObserveSink.identifier(first)
-    ledger = Ledger(tmp_path / "events", mapped, capacity=1)
+    ledger = ledger_type(tmp_path / "events", mapped, capacity=1)
     sink = ObserveSink(ledger, "host")
     for other in (second, mapped):
         with pytest.raises(ConnectError, match="^invalid$"):
