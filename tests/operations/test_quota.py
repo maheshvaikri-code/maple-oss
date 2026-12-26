@@ -165,3 +165,31 @@ def test_process_contention(path: Path) -> None:
         barrier = manager.Barrier(3)
         jobs = [pool.submit(_compete, path, barrier) for _ in range(3)]
         assert sum(job.result(timeout=30) for job in jobs) == 8
+
+
+@pytest.mark.parametrize(
+    "trigger,second",
+    [
+        ("UPDATE OF entries ON state", 59),
+        ("UPDATE OF last_seen ON state", 60),
+        ("DELETE ON usage", 60),
+    ],
+)
+def test_silent_metadata_failure_rolls_back(
+    path: Path, trigger: str, second: int
+) -> None:
+    with patch.object(quota, "time", return_value=59) as clock:
+        budget = Quota(path, {"actor": 1})
+        assert budget.consume({"actor": "original"}) == 0
+        with closing(sqlite3.connect(path)) as db:
+            db.execute(
+                f"CREATE TRIGGER interrupt BEFORE {trigger} BEGIN SELECT RAISE(IGNORE); END"
+            )
+            clock.return_value = second
+            for _ in range(2):
+                with pytest.raises(QuotaError):
+                    budget.consume({"actor": "next"})
+            assert db.execute("SELECT last_seen, entries FROM state").fetchall() == [
+                (59, 1)
+            ]
+            assert db.execute("SELECT label FROM usage").fetchall() == [("original",)]

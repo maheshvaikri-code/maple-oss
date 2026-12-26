@@ -177,14 +177,17 @@ class Quota(Budget):
         if type(entries) is not int or not 0 <= entries <= _CAPACITY:
             raise QuotaError("invalid quota cardinality")
         if now // self._window != previous // self._window:
-            db.execute("DELETE FROM usage")
+            if db.execute("DELETE FROM usage").rowcount != entries:
+                raise QuotaError("incomplete quota rollover")
             entries = 0
         # Advance the clock even on denial so rollback cannot reopen a window.
         if now != previous:
-            db.execute(
+            updated = db.execute(
                 "UPDATE state SET last_seen = ?, entries = ?",
                 (now, entries),
             )
+            if updated.rowcount != 1:
+                raise QuotaError("incomplete clock update")
 
         charges = []
         for name, label in scopes.items():
@@ -207,5 +210,6 @@ class Quota(Budget):
             )
             if written.rowcount != len(charges):
                 raise QuotaError("incomplete quota write")
-            db.execute("UPDATE state SET entries = ?", (entries,))
+            if db.execute("UPDATE state SET entries = ?", (entries,)).rowcount != 1:
+                raise QuotaError("incomplete cardinality update")
         return 0
