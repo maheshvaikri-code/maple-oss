@@ -70,3 +70,5 @@ This profile stays on loopback. It supplies no public ingress protection or orga
 The HTTP bearer boundary accepts at most 4096 UTF-8 bytes. POST requires an application/json object with one length header. Use only `{"approved": true}` or `{"approved": false}` at an approval decision. Submit a new request to change arguments. For human responses omit actor_id or supply the authenticated subject. An unauthenticated TLS peer never reaches HTTP. Invalid bearer credentials return 401. Policy or audit denial returns 403. Invalid JSON returns 400.
 
 Run the identity step of [CI](../.github/workflows/ci.yml) with the security extra and pytest installed. It requires both the token and policy suites and named end-to-end cases in the [Phase 1 checker](engineering-gates.md). No external identity provider is contacted.
+
+The ten-second socket timeout bounds inactivity. There is no listener-wide worker limit. Some unknown paths within broad scope families can reach the admission callbacks before dispatch rejects them. Always use an exact method and path allowlist and treat admission records as attempts. Keep this listener private.
