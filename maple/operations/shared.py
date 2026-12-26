@@ -48,6 +48,16 @@ class SharedQuota(Budget):
             ):
                 raise ConnectError("control_unavailable")
             used = row["usage"]
+            # Validate the entire authority, even when expiring the window.
+            for stored, balance in used.items():
+                scope, _, identity = stored.partition("/")
+                if (
+                    scope not in self._limits
+                    or not _label(identity)
+                    or type(balance) is not int
+                    or not 1 <= balance <= self._limits[scope]
+                ):
+                    raise ConnectError("control_unavailable")
             if row["seen"] // self._window != now // self._window:
                 used = row["usage"] = {}
             row["seen"] = now
@@ -55,8 +65,6 @@ class SharedQuota(Budget):
             for name, label in scopes.items():
                 key = name + "/" + label
                 spent = used.get(key, 0)
-                if type(spent) is not int or spent < 0:
-                    raise ConnectError("control_unavailable")
                 if spent + cost > self._limits[name]:
                     return row, self._window - now % self._window
                 charges[key] = spent + cost

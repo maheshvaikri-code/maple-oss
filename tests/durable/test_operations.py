@@ -38,3 +38,37 @@ def test_shared_operations(durable_db):
     assert invoke(9) == 429
     with pytest.raises(QuotaError):
         SharedQuota(store, name, {"tenant": 5}).initialize()
+
+
+@pytest.mark.durable
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("bad", -2),
+        ("actor/other", True),
+        ("actor/other", 0),
+        ("actor/other", 4),
+        ("unknown/value", 1),
+        ("actor/", 1),
+        ("actor/a/b", 1),
+    ],
+)
+def test_shared_corruption_blocks_unrelated_calls_and_rollover(durable_db, key, value):
+    store = PostgresControlStore(durable_db.connect)
+    store.initialize()
+    name = uuid4().hex
+    quota = SharedQuota(store, name, {"actor": 3})
+    quota.initialize()
+    for expired in (False, True):
+
+        def corrupt(row, now):
+            row["usage"] = {key: value}
+            row["seen"] = 0 if expired else int(now)
+            return row, None
+
+        store.transact("maple.ops/" + name, "quota", corrupt)
+        with pytest.raises(QuotaError):
+            quota.consume({"actor": "different"})
+        with pytest.raises(QuotaError):
+            quota.initialize()
+        assert store.read("maple.ops/" + name, "quota")["usage"] == {key: value}
