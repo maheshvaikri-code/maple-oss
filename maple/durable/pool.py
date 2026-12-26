@@ -10,6 +10,7 @@ from contextlib import ExitStack
 from threading import Event
 from typing import Any, Callable, Dict, Mapping
 
+from ._connections import _pooled
 from .db import Database, DurableError
 from .worker import DurableWorker
 
@@ -28,8 +29,13 @@ def run_pool(
     stop: Event,
     idle_seconds: float = 1.0,
     lease_seconds: int = 15,
+    connection_limit: int | None = None,
 ) -> None:
     """Serve until stopped, then drain admitted polls and withdraw every slot.
+
+    connection_limit opts into 1–32 reusable worker sessions scoped to this
+    invocation. None keeps a fresh connection per transaction. Session checkout
+    times out after ten seconds. Reconcile uncertain outcomes before retrying.
 
     Give each process a distinct prefix and a fresh Event. Set it to drain
     and never clear it. Infrastructure failures also set it and propagate
@@ -60,6 +66,9 @@ def run_pool(
 
     try:
         with ExitStack() as registrations:
+            if connection_limit is not None:
+                # Registered first so sessions outlive final worker withdrawal.
+                db = registrations.enter_context(_pooled(db, connection_limit))
             workers = []
             for slot in range(1, size + 1):
                 if stop.is_set():

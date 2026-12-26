@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
 from dataclasses import replace
 from math import ceil
 from multiprocessing import get_context
@@ -18,7 +17,6 @@ from uuid import uuid4
 import pytest
 
 from maple.durable import Database, DurableClient, DurableError, Registry
-from maple.durable._connections import _pooled
 from maple.durable.pool import run_pool
 
 pytestmark = pytest.mark.durable
@@ -48,28 +46,28 @@ def _serve(
         return [os.getpid(), payload]
 
     with patch.object(Database, "connect", counted):
-        with _pooled(db, 2) if pooled else nullcontext(db) as workers:
-            # run_pool accepts a threading.Event. Bridge the parent's drain
-            # signal without keeping a child alive if its pool fails early.
-            with ThreadPoolExecutor(1) as executor:
-                future = executor.submit(
-                    run_pool,
-                    workers,
-                    workspace,
-                    db.user,
-                    "echo",
-                    "1",
-                    {"echo": echo},
-                    size=2,
-                    stop=stop,
-                    idle_seconds=0.05,
-                )
-                try:
-                    while not future.done() and not drain.wait(0.05):
-                        continue
-                finally:
-                    stop.set()
-                future.result()
+        # run_pool accepts a threading.Event. Bridge the parent's drain
+        # signal without keeping a child alive if its pool fails early.
+        with ThreadPoolExecutor(1) as executor:
+            future = executor.submit(
+                run_pool,
+                db,
+                workspace,
+                db.user,
+                "echo",
+                "1",
+                {"echo": echo},
+                size=2,
+                connection_limit=2 if pooled else None,
+                stop=stop,
+                idle_seconds=0.05,
+            )
+            try:
+                while not future.done() and not drain.wait(0.05):
+                    continue
+            finally:
+                stop.set()
+            future.result()
 
 
 def _burst(
@@ -195,3 +193,21 @@ def test_two_process_capacity(durable_db: Database, pooled: bool) -> None:
         "connection_opens": opens,
     }
     print(json.dumps(summary, sort_keys=True))
+
+
+@pytest.mark.parametrize("limit", [0, True, 33])
+def test_public_pool_refuses_invalid_limit(limit: int) -> None:
+    stop = Event()
+    with pytest.raises(DurableError, match="INVALID_POOL"):
+        run_pool(
+            Database("worker", "lab"),
+            "lab",
+            "node",
+            "echo",
+            "1",
+            {},
+            size=1,
+            stop=stop,
+            connection_limit=limit,
+        )
+    assert stop.is_set()
