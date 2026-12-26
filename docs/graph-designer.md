@@ -95,6 +95,8 @@ flowchart TD
 
 ## Limits and recovery
 
+Designer simulates local execution. Test `run.recover` rules separately with a durable worker, which checks recovery between sequential nodes. A successful local replay does not verify those checks.
+
 One store holds one history of up to 256 versions and 1,024 runs. A version supports up to 64 flat nodes and one studio policy. A run has at most 16,384 recorded decisions. The API caps requests at 512 KiB. Stricter graph, policy and [Harness](guardrail-integrations.md) limits still apply. Use a new private file when history fills. Stop the server before archiving a persistent file. Keep that archive as private as the original.
 
 The designer provides no multi-host access, live execution, SSO or automatic deployment. A valid simulation says nothing about external system availability. Use the [qualification record](qa/graph-designer.md) for the tested environment and open checks.
