@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Append-only, host-owned audit history and estimated usage (ADR 211)."""
 
 from typing import Any, Callable, Dict, List, Mapping

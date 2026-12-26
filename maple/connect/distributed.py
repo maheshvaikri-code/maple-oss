@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Host-owned, writer-backed registry. Only trusted local code can execute."""
 
 import json

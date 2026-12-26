@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Offline HTML snapshot of a single Observe window."""
 
 from __future__ import annotations

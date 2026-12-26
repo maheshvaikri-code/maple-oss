@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Deterministic window metrics for a single tenant's deduplicated ledger."""
 
 from __future__ import annotations

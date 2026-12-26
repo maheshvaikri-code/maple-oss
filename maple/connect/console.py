@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Tenant-specific WSGI application behind a trusted HTTPS session host."""
 
 import hmac

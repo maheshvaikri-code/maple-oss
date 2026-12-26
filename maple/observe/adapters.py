@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Opt-in metadata projections from Core. Supply trusted pseudonymous IDs only.
 
 >>> result = EvalResult("fixture", True, 1.0)

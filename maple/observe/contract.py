@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Observe v1 metadata. Callers must supply pseudonymous IDs, never user content.
 
 >>> event = Event("org", "svc", "e", "trace", 0, "model", "ok", "a", model="m")

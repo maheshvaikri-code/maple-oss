@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Regional admission and host-controlled single-writer failover."""
 
 from threading import Lock

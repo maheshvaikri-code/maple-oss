@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Local Observe storage. Trust the operator, database and stable POSIX paths.
 
 Use dedicated owner-only directories on a local filesystem with SQLite locking.

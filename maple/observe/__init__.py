@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """MAPLE Observe. Opt-in, content-free metrics for trusted local hosts."""
 
 from .adapters import AgentObserver, eval_event, workflow_event

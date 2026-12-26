@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Authenticated offline Observe v1 exchange. Payloads are not encrypted.
 
 Bind a unique random 32-byte key to each authorized tenant and producer.

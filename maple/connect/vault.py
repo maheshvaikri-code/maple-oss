@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Host-configured, uncached Vault KV v2 credential lookup."""
 
 import inspect

@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """In-memory credentials for trusted hosts. Never persist or log token objects."""
 
 import inspect

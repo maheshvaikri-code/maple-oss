@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Pinned issuer access tokens for host-managed SSO sessions."""
 
 import base64
