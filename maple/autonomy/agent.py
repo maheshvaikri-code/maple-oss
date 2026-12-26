@@ -7,9 +7,11 @@ import logging
 import threading
 import time
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     Dict,
@@ -39,6 +41,7 @@ from ..llm.types import (
     ToolCall,
     ToolResult,
 )
+from ._stage_policy import Decision
 from .approval import ApprovalRequest, ApprovalStore
 from .contracts import (
     Guardrail,
@@ -63,6 +66,21 @@ from .tools import (
     _normalize_handoff_context,
     create_builtin_tools,
 )
+
+if TYPE_CHECKING:
+    from .guardrails import Guardrails
+
+
+class _BlockedTool(ToolResult):
+    """A non-retryable denial which must never enter model context."""
+
+
+def _stage_error() -> Dict[str, Any]:
+    return {
+        "errorType": "AGENT_STAGE_BLOCKED",
+        "message": "Agent policy blocked execution.",
+    }
+
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +147,10 @@ class AutonomousConfig:
     structured output; the default ``0`` preserves fail-fast behavior.
     ``model_retry_policy`` enables bounded retries for explicitly classified
     transient provider failures; it is disabled by default.
+    ``guardrails`` optionally enforces synchronous host policy on detached
+    stage values. Only explicit allow decisions permit dispatch or release.
+    Guarded runs serialize tool dispatch and suppress intermediate model
+    chunk events and payload-bearing decision logs.
     """
 
     llm: LLMConfig
@@ -146,6 +168,7 @@ class AutonomousConfig:
     max_output_retries: int = 0
     stream_model_events: bool = False
     model_retry_policy: Optional[ModelRetryPolicy] = None
+    guardrails: Optional["Guardrails"] = None
 
 
 class AutonomousAgent(Agent):
@@ -233,6 +256,43 @@ class AutonomousAgent(Agent):
 
         # Decision logger
         self._decision_logger = None
+
+    def _blocked(self, stage: str, target: str, value: Any) -> bool:
+        policy = self.autonomy_config.guardrails
+        if policy is None:
+            return False
+        try:
+            decision = policy.check(stage, target, deepcopy(value))
+            return (
+                type(decision) is not Decision
+                or type(decision.effect) is not str
+                or decision.effect != "allow"
+            )
+        except Exception:
+            # Policy exceptions and copy failures can contain protected values.
+            return True
+
+    def _tool_block(
+        self, tool: Tool, call_id: str, phase: str, value: Any
+    ) -> Optional[_BlockedTool]:
+        stages = ["tool." + phase]
+        if "delegation" in tool.tags or "handoff" in tool.tags:
+            stages.append("handoff." + phase)
+        if phase == "before" and tool.name in ("read_state", "write_state"):
+            stages.append("memory." + tool.name.split("_")[0])
+        if any(self._blocked(stage, tool.name, value) for stage in stages):
+            return _BlockedTool(call_id, json.dumps(_stage_error()), True)
+        return None
+
+    def _remember(self, tool: str, step: int, result: ToolResult) -> bool:
+        key = f"tool:{tool}:{step}"
+        content = result.content[:500]
+        if self._blocked(
+            "memory.write", self.agent_id, {"key": key, "content": content}
+        ):
+            return False
+        self.memory.working.add(key=key, content=content)
+        return True
 
     def register_tool(self, tool: Tool) -> Result[None, Dict]:
         """Register an additional tool."""
@@ -436,10 +496,27 @@ class AutonomousAgent(Agent):
                 approval_id=request.approval_id,
                 effect_uncertain=True,
             )
-        return ToolResult(
+        result = ToolResult(
             tool_call_id=request.tool_call_id,
             content=outcome["content"],
             is_error=outcome["is_error"],
+        )
+        if self.autonomy_config.guardrails is None:
+            return result
+        registered = self.tool_registry.get(request.tool_name)
+        if registered.is_err():
+            return _BlockedTool(request.tool_call_id, json.dumps(_stage_error()), True)
+        tool = registered.unwrap()
+        arguments = request.arguments
+        if (
+            request.decision is not None
+            and request.decision.edited_arguments is not None
+        ):
+            arguments = request.decision.edited_arguments
+        return (
+            self._tool_block(tool, request.tool_call_id, "before", arguments)
+            or self._tool_block(tool, request.tool_call_id, "after", result)
+            or result
         )
 
     @staticmethod
@@ -539,6 +616,8 @@ class AutonomousAgent(Agent):
             skip_approval=True,
             cancellation=cancellation,
         )
+        if isinstance(result, _BlockedTool):
+            return result
         recorder = getattr(self._approval_store, "record_execution", None)
         if not callable(recorder):
             return result
@@ -969,6 +1048,25 @@ class AutonomousAgent(Agent):
             trace.append(normalized.unwrap())
         return Result.ok(tuple(trace))
 
+    def _stop_blocked_run(
+        self, state: Optional[_RunState], goal: Goal
+    ) -> Result[Goal, Dict[str, Any]]:
+        """Quarantine denied payloads and prevent re-dispatch on resume."""
+        step_count = len(goal.reasoning_trace)
+        goal.reasoning_trace.clear()
+        saved = self._checkpoint_run(
+            state,
+            goal,
+            (),
+            status="failed",
+            step_count=step_count,
+            output_retries_used=0,
+            error=_stage_error(),
+        )
+        if saved.is_err():
+            return Result.err(saved.unwrap_err())
+        return Result.ok(goal)
+
     def _checkpoint_run(
         self,
         state: Optional[_RunState],
@@ -1216,6 +1314,8 @@ class AutonomousAgent(Agent):
         ):
             return Result.err(self._cancellation_error(checkpoint.run_id))
 
+        if self._blocked("run.start", self.agent_id, checkpoint.description):
+            return Result.err(_stage_error())
         messages = list(checkpoint.messages)
         if checkpoint.pending_approval_id is not None:
             if self._approval_store is None:
@@ -1279,6 +1379,8 @@ class AutonomousAgent(Agent):
                         "message": "The pending approval request has an invalid state.",
                     }
                 )
+            if isinstance(tool_result, _BlockedTool):
+                return Result.err(_stage_error())
             replaced = self._replace_pending_tool_result(messages, tool_result)
             if replaced.is_err():
                 return Result.err(replaced.unwrap_err())
@@ -1370,6 +1472,8 @@ class AutonomousAgent(Agent):
                     }
                 )
             tool_result = self._human_input_result(input_request)
+            if self._blocked("tool.after", "request_human_input", tool_result):
+                return Result.err(_stage_error())
             replaced = self._replace_pending_tool_result(messages, tool_result)
             if replaced.is_err():
                 return Result.err(replaced.unwrap_err())
@@ -1437,6 +1541,8 @@ class AutonomousAgent(Agent):
         else:
             goal.status = self._goal_status_for_error(resumed.unwrap_err())
             goal.result = resumed.unwrap_err()
+            if goal.result.get("errorType") == "AGENT_STAGE_BLOCKED":
+                return self._stop_blocked_run(state, goal)
         if goal.status != "paused" and goal.session_id is not None:
             session_turn = _SessionTurn(
                 session_id=goal.session_id,
@@ -1464,6 +1570,8 @@ class AutonomousAgent(Agent):
         if cancellation_result.is_err():
             return Result.err(cancellation_result.unwrap_err())
         cancellation = cancellation_result.unwrap()
+        if self._blocked("run.start", self.agent_id, description):
+            return Result.err(_stage_error())
         input_guardrail_events: List[GuardrailEvent] = []
         input_guardrails = run_guardrails(
             description,
@@ -1538,6 +1646,8 @@ class AutonomousAgent(Agent):
             else:
                 goal.status = self._goal_status_for_error(result.unwrap_err())
                 goal.result = result.unwrap_err()
+                if goal.result.get("errorType") == "AGENT_STAGE_BLOCKED":
+                    return self._stop_blocked_run(run_state, goal)
             if goal.status != "paused":
                 session_record = self._record_session_turn(session_turn, goal)
                 if session_record.is_err():
@@ -1725,6 +1835,10 @@ class AutonomousAgent(Agent):
         2. ACT: Execute tool calls or send messages
         3. REFLECT: Assess progress, update memory, decide if done
         """
+        if initial_messages is None and self._blocked(
+            "memory.read", self.agent_id, goal.description
+        ):
+            return Result.err(_stage_error())
         messages = (
             list(initial_messages)
             if initial_messages is not None
@@ -1840,10 +1954,8 @@ class AutonomousAgent(Agent):
             )
             goal.reasoning_trace.append(step)
 
-            # Log decision
             self._log_decision(goal, step, response, duration_ms, span=model_span)
 
-            # Check if done (no tool calls and finish_reason == "stop")
             if not response.tool_calls and response.finish_reason == "stop":
                 final_result = self._finalize_output(
                     response.content, goal=goal, span=model_span
@@ -1875,6 +1987,8 @@ class AutonomousAgent(Agent):
                     if completed_checkpoint.is_err():
                         return Result.err(completed_checkpoint.unwrap_err())
                     self._publish_run_completed(goal, step_num + 1)
+                    return final_result
+                if final_result.unwrap_err().get("errorType") == "AGENT_STAGE_BLOCKED":
                     return final_result
                 if self._queue_output_retry(
                     messages,
@@ -1963,6 +2077,9 @@ class AutonomousAgent(Agent):
                         parent_span=model_span,
                         cancellation=cancellation,
                     )
+                    if isinstance(tool_result, _BlockedTool):
+                        self._finish_model_span(model_span, "error", response)
+                        return Result.err(_stage_error())
                     step.tool_results.append(tool_result)
 
                     messages.append(
@@ -2074,10 +2191,9 @@ class AutonomousAgent(Agent):
                         return Result.err(paused_error)
 
                     # Update working memory
-                    self.memory.working.add(
-                        key=f"tool:{tool_call.name}:{step_num}",
-                        content=tool_result.content[:500],
-                    )
+                    if not self._remember(tool_call.name, step_num, tool_result):
+                        self._finish_model_span(model_span, "error", response)
+                        return Result.err(_stage_error())
                 self._finish_model_span(model_span, "ok", response)
             else:
                 messages.append(
@@ -2133,6 +2249,11 @@ class AutonomousAgent(Agent):
                         if completed_checkpoint.is_err():
                             return Result.err(completed_checkpoint.unwrap_err())
                         self._publish_run_completed(goal, step_num + 1)
+                        return final_result
+                    if (
+                        final_result.unwrap_err().get("errorType")
+                        == "AGENT_STAGE_BLOCKED"
+                    ):
                         return final_result
                     if self._queue_output_retry(
                         messages,
@@ -2736,6 +2857,11 @@ class AutonomousAgent(Agent):
 
             tool = tool_result.unwrap()
             if tool_call.name == "request_human_input":
+                blocked = self._tool_block(
+                    tool, tool_call.id, "before", tool_call.arguments
+                )
+                if blocked is not None:
+                    return complete(blocked)
                 return complete(self._request_human_input_tool_call(tool_call, run_id))
 
             authorized = self._authorize_tool_call(
@@ -2770,10 +2896,19 @@ class AutonomousAgent(Agent):
                     )
                 )
             replayed_result = replayed.unwrap()
+            blocked = self._tool_block(tool, tool_call.id, "before", arguments)
+            if blocked is not None:
+                return complete(blocked)
             if replayed_result is not None:
-                return complete(replayed_result)
+                return complete(
+                    self._tool_block(tool, tool_call.id, "after", replayed_result)
+                    or replayed_result
+                )
             exec_result = tool.execute(cancellation=cancellation, **arguments)
             result = self._tool_result_from_execution(tool_call, exec_result)
+            blocked = self._tool_block(tool, tool_call.id, "after", result)
+            if blocked is not None:
+                return complete(blocked)
             saved = self._save_replayed_tool_result(
                 tool,
                 tool_call,
@@ -2848,6 +2983,11 @@ class AutonomousAgent(Agent):
             tool = tool_result.unwrap()
             loop = asyncio.get_running_loop()
             if tool_call.name == "request_human_input":
+                blocked = self._tool_block(
+                    tool, tool_call.id, "before", tool_call.arguments
+                )
+                if blocked is not None:
+                    return complete(blocked)
                 return complete(
                     await loop.run_in_executor(
                         None,
@@ -2907,8 +3047,14 @@ class AutonomousAgent(Agent):
                     )
                 )
             replayed_result = replayed.unwrap()
+            blocked = self._tool_block(tool, tool_call.id, "before", arguments)
+            if blocked is not None:
+                return complete(blocked)
             if replayed_result is not None:
-                return complete(replayed_result)
+                return complete(
+                    self._tool_block(tool, tool_call.id, "after", replayed_result)
+                    or replayed_result
+                )
             try:
                 exec_result = await tool.execute_async(
                     cancellation=cancellation, **arguments
@@ -2931,6 +3077,9 @@ class AutonomousAgent(Agent):
                     )
                 )
             result = self._tool_result_from_execution(tool_call, exec_result)
+            blocked = self._tool_block(tool, tool_call.id, "after", result)
+            if blocked is not None:
+                return complete(blocked)
             saved: Result[None, Dict[str, Any]]
             if replay_context is None or result.is_error:
                 saved = Result.ok(None)
@@ -3119,6 +3268,8 @@ Instructions:
         )
         if guardrails.is_err():
             return Result.err(guardrails.unwrap_err())
+        if self._blocked("run.end", self.agent_id, parsed.unwrap()):
+            return Result.err(_stage_error())
         return Result.ok(parsed.unwrap())
 
     def _queue_output_retry(
@@ -3168,7 +3319,15 @@ Instructions:
             )
         ]
 
+        if self._blocked(
+            "model.before", self.autonomy_config.llm.model, reflection_messages
+        ):
+            return {"_maple_error": _stage_error()}
         result = self.llm.complete(reflection_messages)
+        if result.is_ok() and self._blocked(
+            "model.after", self.autonomy_config.llm.model, result.unwrap()
+        ):
+            return {"_maple_error": _stage_error()}
         if result.is_ok():
             response = result.unwrap()
             usage_result = self._account_response_usage(goal, response)
@@ -3250,7 +3409,13 @@ Instructions:
             ),
             ChatMessage(role=ChatRole.USER, content=goal.description),
         ]
+        if self._blocked("model.before", self.autonomy_config.llm.model, messages):
+            return Result.err(_stage_error())
         result = self.llm.complete(messages)
+        if result.is_ok() and self._blocked(
+            "model.after", self.autonomy_config.llm.model, result.unwrap()
+        ):
+            return Result.err(_stage_error())
         if result.is_err():
             return Result.err(result.unwrap_err())
         try:
@@ -3279,7 +3444,8 @@ Instructions:
         span: Optional[TraceSpan] = None,
     ) -> None:
         """Log a decision for observability."""
-        if self._decision_logger:
+        # Guarded payloads may still be rejected by later stages.
+        if self._decision_logger and self.autonomy_config.guardrails is None:
             trace = DecisionTrace(
                 agent_id=self.agent_id,
                 goal_id=goal.goal_id,
@@ -3478,6 +3644,8 @@ Instructions:
         policy = self.autonomy_config.model_retry_policy
         retry_count = 0
         while True:
+            if self._blocked("model.before", self.autonomy_config.llm.model, messages):
+                return Result.err(_stage_error())
             result = self._complete_model_once(
                 messages,
                 tools=tools,
@@ -3485,6 +3653,10 @@ Instructions:
                 step_num=step_num,
                 span=span,
             )
+            if result.is_ok() and self._blocked(
+                "model.after", self.autonomy_config.llm.model, result.unwrap()
+            ):
+                return Result.err(_stage_error())
             if (
                 result.is_ok()
                 or policy is None
@@ -3542,8 +3714,12 @@ Instructions:
         coroutine = self.llm.complete_from_stream(
             messages,
             tools=tools,
-            on_chunk=lambda chunk: self._publish_model_chunk(
-                goal, step_num, chunk, span
+            on_chunk=(
+                None
+                if self.autonomy_config.guardrails is not None
+                else lambda chunk: self._publish_model_chunk(
+                    goal, step_num, chunk, span
+                )
             ),
         )
         try:
@@ -3610,6 +3786,8 @@ Instructions:
         policy = self.autonomy_config.model_retry_policy
         retry_count = 0
         while True:
+            if self._blocked("model.before", self.autonomy_config.llm.model, messages):
+                return Result.err(_stage_error())
             result = await self._complete_model_once_async(
                 messages,
                 tools=tools,
@@ -3617,6 +3795,10 @@ Instructions:
                 step_num=step_num,
                 span=span,
             )
+            if result.is_ok() and self._blocked(
+                "model.after", self.autonomy_config.llm.model, result.unwrap()
+            ):
+                return Result.err(_stage_error())
             if (
                 result.is_ok()
                 or policy is None
@@ -3656,8 +3838,12 @@ Instructions:
         return await self.llm.complete_from_stream(
             messages,
             tools=tools,
-            on_chunk=lambda chunk: self._publish_model_chunk(
-                goal, step_num, chunk, span
+            on_chunk=(
+                None
+                if self.autonomy_config.guardrails is not None
+                else lambda chunk: self._publish_model_chunk(
+                    goal, step_num, chunk, span
+                )
             ),
         )
 
@@ -3726,6 +3912,8 @@ Instructions:
         if cancellation_result.is_err():
             return Result.err(cancellation_result.unwrap_err())
         cancellation = cancellation_result.unwrap()
+        if self._blocked("run.start", self.agent_id, description):
+            return Result.err(_stage_error())
         input_guardrail_events: List[GuardrailEvent] = []
         input_guardrails = run_guardrails(
             description,
@@ -3800,6 +3988,10 @@ Instructions:
             else:
                 goal.status = self._goal_status_for_error(result.unwrap_err())
                 goal.result = result.unwrap_err()
+                if goal.result.get("errorType") == "AGENT_STAGE_BLOCKED":
+                    return await asyncio.get_running_loop().run_in_executor(
+                        None, self._stop_blocked_run, run_state, goal
+                    )
             if goal.status != "paused":
                 session_record = await self._record_session_turn_async(
                     session_turn, goal
@@ -3872,6 +4064,8 @@ Instructions:
         ):
             return Result.err(self._cancellation_error(checkpoint.run_id))
 
+        if self._blocked("run.start", self.agent_id, checkpoint.description):
+            return Result.err(_stage_error())
         messages = list(checkpoint.messages)
         if checkpoint.pending_approval_id is not None:
             approval_store = self._approval_store
@@ -3943,6 +4137,8 @@ Instructions:
                         "message": "The pending approval request has an invalid state.",
                     }
                 )
+            if isinstance(tool_result, _BlockedTool):
+                return Result.err(_stage_error())
             replaced = self._replace_pending_tool_result(messages, tool_result)
             if replaced.is_err():
                 return Result.err(replaced.unwrap_err())
@@ -4044,6 +4240,8 @@ Instructions:
                     }
                 )
             tool_result = self._human_input_result(input_request)
+            if self._blocked("tool.after", "request_human_input", tool_result):
+                return Result.err(_stage_error())
             replaced = self._replace_pending_tool_result(messages, tool_result)
             if replaced.is_err():
                 return Result.err(replaced.unwrap_err())
@@ -4116,6 +4314,10 @@ Instructions:
         else:
             goal.status = self._goal_status_for_error(resumed.unwrap_err())
             goal.result = resumed.unwrap_err()
+            if goal.result.get("errorType") == "AGENT_STAGE_BLOCKED":
+                return await asyncio.get_running_loop().run_in_executor(
+                    None, self._stop_blocked_run, state, goal
+                )
         if goal.status != "paused" and goal.session_id is not None:
             session_turn = _SessionTurn(
                 session_id=goal.session_id,
@@ -4141,6 +4343,10 @@ Instructions:
         cancellation: Optional[CancellationToken] = None,
     ) -> Result[Any, Dict[str, Any]]:
         """Async ReAct loop with optional bounded durable checkpoints."""
+        if initial_messages is None and self._blocked(
+            "memory.read", self.agent_id, goal.description
+        ):
+            return Result.err(_stage_error())
         messages = (
             list(initial_messages)
             if initial_messages is not None
@@ -4285,6 +4491,8 @@ Instructions:
                         return Result.err(completed_checkpoint.unwrap_err())
                     self._publish_run_completed(goal, step_num + 1)
                     return final_result
+                if final_result.unwrap_err().get("errorType") == "AGENT_STAGE_BLOCKED":
+                    return final_result
                 if self._queue_output_retry(
                     messages,
                     response.content,
@@ -4355,7 +4563,10 @@ Instructions:
 
                 def append_tool_result(
                     tool_call: ToolCall, tool_result: ToolResult
-                ) -> Optional[str]:
+                ) -> Result[Optional[str], Dict[str, Any]]:
+                    if isinstance(tool_result, _BlockedTool):
+                        self._finish_model_span(model_span, "error", response)
+                        return Result.err(_stage_error())
                     step.tool_results.append(tool_result)
                     messages.append(
                         ChatMessage(
@@ -4381,11 +4592,10 @@ Instructions:
                     if pending_approval_event_id is not None:
                         tool_event["approval_id"] = pending_approval_event_id
                     self._publish_run_event(goal, "tool.completed", tool_event)
-                    self.memory.working.add(
-                        key=f"tool:{tool_call.name}:{step_num}",
-                        content=tool_result.content[:500],
-                    )
-                    return self._approval_id_from_tool_result(tool_result)
+                    if not self._remember(tool_call.name, step_num, tool_result):
+                        self._finish_model_span(model_span, "error", response)
+                        return Result.err(_stage_error())
+                    return Result.ok(pending_approval_event_id)
 
                 async def execute_tool(
                     tool_call: ToolCall, tool_call_index: int
@@ -4418,7 +4628,8 @@ Instructions:
                             is_error=True,
                         )
 
-                if run_state is not None:
+                # Serialize guarded dispatch so denial stops subsequent siblings.
+                if run_state is not None or self.autonomy_config.guardrails is not None:
                     tool_results = []
                     for tool_call_index, tool_call in enumerate(tool_calls):
                         if cancellation is not None and cancellation.is_cancelled():
@@ -4444,8 +4655,11 @@ Instructions:
                         pending_input_id = self._human_input_id_from_tool_result(
                             tool_result
                         )
-                        pending_approval_id = append_tool_result(tool_call, tool_result)
-                        if pending_input_id is not None:
+                        appended = append_tool_result(tool_call, tool_result)
+                        if appended.is_err():
+                            return Result.err(appended.unwrap_err())
+                        pending_approval_id = appended.unwrap()
+                        if pending_input_id is not None and run_state is not None:
                             paused_error = {
                                 "errorType": "AGENT_RUN_PAUSED",
                                 "message": "Agent run is waiting for human input.",
@@ -4478,7 +4692,7 @@ Instructions:
                             )
                             self._finish_model_span(model_span, "ok", response)
                             return Result.err(paused_error)
-                        if pending_approval_id is not None:
+                        if pending_approval_id is not None and run_state is not None:
                             paused_error = {
                                 "errorType": "AGENT_RUN_PAUSED",
                                 "message": (
@@ -4528,7 +4742,9 @@ Instructions:
                         )
                     )
                     for tool_call, tool_result in tool_results:
-                        append_tool_result(tool_call, tool_result)
+                        appended = append_tool_result(tool_call, tool_result)
+                        if appended.is_err():
+                            return Result.err(appended.unwrap_err())
                         if cancellation is not None and cancellation.is_cancelled():
                             self._finish_model_span(model_span, "cancelled", response)
                             return await self._cancel_run_async(
@@ -4592,6 +4808,11 @@ Instructions:
                         if completed_checkpoint.is_err():
                             return Result.err(completed_checkpoint.unwrap_err())
                         self._publish_run_completed(goal, step_num + 1)
+                        return final_result
+                    if (
+                        final_result.unwrap_err().get("errorType")
+                        == "AGENT_STAGE_BLOCKED"
+                    ):
                         return final_result
                     if self._queue_output_retry(
                         messages,
