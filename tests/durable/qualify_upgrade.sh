@@ -19,5 +19,11 @@ for stage in seed upgrade rollback inspect; do
         seed|rollback) tree="$lab/base" ;;
         *) tree="$root" ;;
     esac
-    PYTHONPATH="$tree" python "$root/tests/durable/upgrade_probe.py" "$stage"
+    PYTHONPATH="$tree" python - "$root/tests/durable/upgrade_probe.py" "$stage" <<'PYTHON'
+import subprocess
+import sys
+
+subprocess.run([sys.executable, *sys.argv[1:]], check=True, timeout=90)
+PYTHON
+    printf 'maple.upgrade.v1 %s\n' "$stage"
 done

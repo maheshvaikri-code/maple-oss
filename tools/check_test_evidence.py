@@ -40,6 +40,11 @@ MODULES = {
         "tests.connect.test_credentials",
     },
     "durable": {
+        "tests.durable.test_assurance_failover",
+        "tests.durable.test_assurance_restore",
+        "tests.durable.test_assurance_gate",
+        "tests.durable.test_assurance_partition",
+        "tests.durable.test_assurance_rolling",
         "tests.durable.test_connection_capacity",
         "tests.durable.test_capacity_burst",
         "tests.broker.test_fleet_rotation",
@@ -162,6 +167,23 @@ REQUIRED_CASES = {
         ),
     },
     "durable": {
+        (
+            "tests.durable.test_assurance_failover",
+            "test_candidate_receipt_mismatch_prevents_promotion",
+        ),
+        (
+            "tests.durable.test_assurance_restore",
+            "test_restore_copy_verified_again_before_start",
+        ),
+        ("tests.durable.test_assurance_gate", "test_complete_lab_evidence"),
+        (
+            "tests.durable.test_assurance_partition",
+            "test_stale_writes_invalidate_partition_result[renew_task]",
+        ),
+        (
+            "tests.durable.test_assurance_rolling",
+            "test_rolling_refuses_lost_incumbent_during_startup",
+        ),
         ("tests.durable.test_connection_capacity", "test_bound_and_drain"),
         ("tests.durable.test_connection_capacity", "test_worker_session_reuse"),
         (
