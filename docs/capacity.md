@@ -13,17 +13,19 @@ workflow = Boundary("blue", tenant_capacity=capacity)
 other = Boundary("green", tenant_capacity=capacity)
 
 with agent.request("agent") as request:
-    assert request.admit("worker", cost=2)
+    if not request.admit("worker", cost=2):
+        raise Failure(request, request.status, rejected=True)
     try:
         workflow.call("workflow", "worker", lambda: "unexpected", cost=2)
     except Failure as exc:
-        assert exc.status == 429
+        if exc.status != 429:
+            raise
     else:
         raise AssertionError("over budget")
-    assert other.call("agent", "worker", lambda: "ok", cost=3) == "ok"
+    other.call("agent", "worker", lambda: "ok", cost=3)
     request.status = 200
 
-assert workflow.call("workflow", "worker", lambda: "ok", cost=3) == "ok"
+workflow.call("workflow", "worker", lambda: "ok", cost=3)
 ```
 
 Supply opaque tenant and actor labels and costs from trusted host policy. Use one thread-safe TenantCapacity object for all boundaries sharing a budget. Each tenant independently receives the same positive integer limit below 2³¹. A request costs one by default. Capacity is released when the request context exits, including failures. The object tracks only active tenants. Separate processes and separate limiter instances have separate budgets.

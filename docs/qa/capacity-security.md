@@ -53,3 +53,15 @@ No issues identified.
 24 passed, 7 deselected in 0.15s
 3 passed in 0.02s
 ```
+
+## Final factory removal at d9989a6
+
+**Local security sign-off stands.** Reviewed 18a1fd6..d9989a6. The sole runtime change removes the interim private factory. No code or tests still reference it. Boundary rejects a boolean, integer, string or dictionary as a limiter. None still opts out, while TenantCapacity(None) fails validation. The operator guide covers trusted host policy, process boundaries and reconciliation after uncertain writes. Keep admission calls outside assertions when adapting examples for optimized Python.
+
+Ran the incremental secret scan, tenant capacity test module and Bandit on maple/operations/runtime.py.
+
+```text
+Secret scan clean across 3 commit(s).
+15 passed in 0.06s
+No issues identified.
+```

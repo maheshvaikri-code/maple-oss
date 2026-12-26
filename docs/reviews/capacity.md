@@ -66,3 +66,19 @@ $ /tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/operatio
 ```
 
 **[NIT]** At maple/operations/runtime.py line 278, the interim private factory has only a test caller after public wiring. Consider retiring it and testing the same invalid inputs through the public constructor, with None explicitly exercising the default.
+
+## Final implementation delta · 18a1fd6..d9989a6
+
+**Pass G4.** The private factory nit is resolved. Tests directly cover invalid public inputs, omission and explicit None. Checked operator limits, recovery, rollback and the changelog against the implementation. Ran the first Python block from docs/capacity.md verbatim in the same environment. The linked docs/qa/capacity.md is a pending central G5 artifact at this revision.
+
+```console
+$ /tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/operations/test_tenant_capacity.py
+...............                                                          [100%]
+15 passed in 0.09s
+$ /tmp/maple-durable-1223/env/bin/python - <<'PY'
+from pathlib import Path
+exec(Path('docs/capacity.md').read_text().split('```python')[1].split('```')[0])
+print("tenant example passed")
+PY
+tenant example passed
+```

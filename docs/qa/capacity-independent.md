@@ -72,3 +72,15 @@ connection_limit KEYWORD_ONLY None
 {'connection_limit': 1} 1 3 1
 {'connection_limit': 32} 1 3 1
 ```
+
+## Final delta at d9989a6
+
+**QA verdict — pass for targeted local engineering.** No remaining references to the removed private factory in maple or tests. The public constructor rejects False, 1, a string and a mapping as capacity objects. TenantCapacity rejects None as a limit. Boundary accepts omission and explicit None. Executed the Python example from docs/capacity.md, including the 429 response, independent green tenant and subsequent full blue admission.
+
+Repeated the public API command above, then the original focused command. They overlap in tenant coverage. The same two PostgreSQL cases remain with the central lab.
+
+```text
+53 passed in 0.55s
+73 passed, 2 deselected in 3.63s
+tenant example passed
+```
