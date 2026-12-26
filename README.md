@@ -196,6 +196,12 @@ policies when constructing a NATS agent.
   guarantees delivery. See [ADR-171](docs/adr/171-distributed-agent-requests.md)
   and the [two-server verification guide](docs/distributed-agents.md).
 
+## Enterprise operations and reliability
+
+[Configure request controls](docs/enterprise-operations.md) for RunServer, Graph Designer and MAPLE Web. Wrap synchronous operations, enforce tenant budgets with SQLite or PostgreSQL, correlate failures with Observe and inspect a private incident report. Hosts opt in explicitly.
+
+[See the tested scope](docs/qa/enterprise-operations.md) and [synthetic incident report](docs/qa/enterprise-operations.png).
+
 ## Local guardrails and graph workflows
 
 [Rehearse an upgrade and rollback](docs/graph-qualification.md) on an isolated PostgreSQL cluster. The [Phase 8 report](docs/qa/graph-qualification.md) covers competing workers, legacy receipts, installed-package checks and keyboard access.

@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — Enterprise operations and reliability
+
+- [Private operations layer](docs/enterprise-operations.md) adds opt-in admission and correlation on three HTTP hosts, weighted SQLite and PostgreSQL budgets, bounded JSON logs, Prometheus counters, optional OpenTelemetry spans, Observe projection, readiness and draining, and offline SLO checks with searchable incident reports. Existing hosts retain their defaults.
+
 ### Added — Guarded workflow qualification
 
 - [Phase 8](docs/graph-qualification.md) adds a disposable PostgreSQL upgrade and client rollback rehearsal, a two-process approval race, narrow keyboard regressions and operator stop conditions. The existing runtime and public interfaces are unchanged.
