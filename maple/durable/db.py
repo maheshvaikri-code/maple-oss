@@ -11,7 +11,7 @@ import sys
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Optional, Tuple
+from typing import Any, ContextManager, Iterator, Optional, Tuple
 
 
 def invalid_text(value: str) -> bool:
@@ -320,13 +320,16 @@ class Database:
         except (dbapi.Error, OSError, ValueError):
             raise DurableError("DATABASE_UNAVAILABLE") from None
 
+    def _connection(self) -> ContextManager[Any]:
+        return closing(self.connect())
+
     @contextmanager
     def _transaction(self) -> Iterator[Any]:
-        conn = self.connect()
+        connection = self._connection()
         from pg8000 import dbapi
 
         try:
-            with closing(conn):
+            with connection as conn:
                 with closing(conn.cursor()) as cur:
                     yield cur
                 # PostgreSQL may finish COMMIT locally with a WARNING when
