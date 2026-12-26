@@ -198,6 +198,10 @@ policies when constructing a NATS agent.
 
 ## Local guardrails and graph workflows
 
+[Open MAPLE Graph Designer](docs/graph-designer.md) with `python -m maple.designer`. Edit typed routes, attach stage policies, compare immutable versions and inspect synthetic runs from a local browser. Separate editor and auditor links expire when the server stops.
+
+![Graph Designer showing an invoice workflow and payment guardrails](docs/qa/graph-designer.png)
+
 [Run a guarded invoice example](docs/local-guardrails.md) with typed JSON graphs, conditional routes, parallel checks and single-use local review. Agent policies can block model, tool, memory and handoff operations. These opt-in features run on one host. The static distributed compiler rejects local guards.
 
 [Simulate guarded workflows](docs/guardrail-integrations.md) with synthetic routes and injected faults. Correlate decisions, PostgreSQL transitions and model costs in Observe. Enforce policy on Connect calls and expose approved operations as agent tools or graph nodes.

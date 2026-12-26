@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — MAPLE Graph Designer
+
+- [Phase 7](docs/graph-designer.md) adds a loopback browser editor, stage policy controls, immutable SQLite versions, comparison, synthetic Harness replay and read-only inspection. Run `python -m maple.designer` to try the bundled invoice graph. No live tools are invoked.
+
 ### Added — Guardrail integrations
 
 - [Phase 6](docs/guardrail-integrations.md) adds offline Harness route coverage and fault injection, Observe decision and cost correlation, and guarded Connect operations for agent tools and workflow nodes. Existing callers opt in explicitly.
