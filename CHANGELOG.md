@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Engineering checks and documentation
+
+- Added application CI for installed Bot, Web and Designer. Durable CI now rehearses upgrades and rollback. Both jobs check required pytest evidence including human approval decisions.
+- Linked ten translated installation guides from the README and documented human-in-the-loop (HITL) review for local and distributed workflows.
+
 ### Added — Enterprise operations and reliability
 
 - [Private operations layer](docs/enterprise-operations.md) adds opt-in admission and correlation on three HTTP hosts, weighted SQLite and PostgreSQL budgets, bounded JSON logs, Prometheus counters, optional OpenTelemetry spans, Observe projection, readiness and draining, and offline SLO checks with searchable incident reports. Existing hosts retain their defaults.

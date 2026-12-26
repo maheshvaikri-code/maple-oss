@@ -908,6 +908,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+See [Phase 1 engineering checks](docs/engineering-gates.md) for the four merge checks, the installed Bot and browser tests, required HITL evidence and PostgreSQL rollback rehearsal.
+
 ```bash
 python -m pytest tests/ -q
 python -m pytest tests/security/ -q
