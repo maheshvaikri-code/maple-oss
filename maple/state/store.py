@@ -14,10 +14,13 @@ import sqlite3
 import tempfile
 import threading
 import time
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, cast
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterator, List, Optional, cast
 
+from .._sqlite_schema import schema
 from ..core.result import Result
 
 logger = logging.getLogger(__name__)
@@ -168,9 +171,12 @@ class StateStore:
     ) -> Result[StateEntry, Dict[str, Any]]:
         """Set a value in the state store."""
         try:
-            with self._version_lock:
-                self._version_counter += 1
-                new_version = self._version_counter
+            # SQLite allocates the committed version inside its write transaction.
+            new_version = 0
+            if self.backend != StorageBackend.DATABASE:
+                with self._version_lock:
+                    self._version_counter += 1
+                    new_version = self._version_counter
 
             entry = StateEntry(
                 key=key,
@@ -583,174 +589,158 @@ class StateStore:
     # SQLite database backend
     # ------------------------------------------------------------------
 
+    _ENTRIES = """CREATE TABLE state_entries (
+        key TEXT PRIMARY KEY, value TEXT NOT NULL, version INTEGER NOT NULL,
+        metadata TEXT NOT NULL DEFAULT '{}', updated_at REAL NOT NULL
+    )"""
+    _CLOCK = """CREATE TABLE maple_state_clock (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision>=0)
+    )"""
+
     def _init_database(self) -> None:
-        """Create the state_entries table if it doesn't exist."""
-        with self._db_lock:
-            conn = sqlite3.connect(cast(str, self._db_path))
-            create_table_sql = """
-                CREATE TABLE IF NOT EXISTS state_entries (
-                    key TEXT PRIMARY KEY,
-                    value TEXT NOT NULL,
-                    version INTEGER NOT NULL,
-                    metadata TEXT NOT NULL DEFAULT '{}',
-                    updated_at REAL NOT NULL
-                )
-            """
-            conn.execute(create_table_sql)
-            conn.commit()
-            conn.close()
+        with self._db_lock, closing(
+            sqlite3.connect(cast(str, self._db_path))
+        ) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            legacy = db.execute("PRAGMA user_version").fetchone()[0] == 0
+            if legacy:
+                schema(db, self._ENTRIES, create=True)
+            else:
+                schema(db, self._ENTRIES, self._CLOCK, version=1)
+            if db.execute(
+                "SELECT 1 FROM state_entries WHERE key IS NULL OR "
+                "typeof(version)!='integer' OR version<=0 LIMIT 1"
+            ).fetchone():
+                raise ValueError("invalid state version")
+            maximum = db.execute(
+                "SELECT coalesce(max(version),0) FROM state_entries"
+            ).fetchone()[0]
+            if legacy:
+                db.execute(self._CLOCK)
+                db.execute("INSERT INTO maple_state_clock VALUES(1,?)", (maximum,))
+                db.execute("PRAGMA user_version=1")
+            if not db.execute(
+                "SELECT 1 FROM maple_state_clock WHERE id=1 "
+                "AND typeof(revision)='integer' AND revision>=?",
+                (maximum,),
+            ).fetchone():
+                raise ValueError("invalid state clock")
+
+    @contextmanager
+    def _database(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        uri = Path(cast(str, self._db_path)).absolute().as_uri() + "?mode=rw"
+        with self._db_lock, closing(sqlite3.connect(uri, uri=True)) as db, db:
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            schema(db, self._ENTRIES, self._CLOCK, version=1)
+            yield db
 
     def _database_get(self, key: str) -> Result[Optional[Any], Dict[str, Any]]:
-        with self._db_lock:
-            try:
-                conn = sqlite3.connect(cast(str, self._db_path))
-                cursor = conn.execute(
-                    (
-                        "SELECT value, version, metadata, updated_at FROM "
-                        "state_entries WHERE key = ?"
-                    ),
-                    (key,),
-                )
-                row = cursor.fetchone()
-                conn.close()
-                if row is None:
-                    return Result.ok(None)
-                value = json.loads(row[0])
-                return Result.ok(value)
-            except Exception as e:
-                return Result.err(
-                    {
-                        "errorType": "DATABASE_READ_ERROR",
-                        "message": f"Failed to read key {key} from database: {str(e)}",
-                    }
-                )
+        try:
+            with self._database() as db:
+                row = db.execute(
+                    "SELECT value FROM state_entries WHERE key=?", (key,)
+                ).fetchone()
+                return Result.ok(None if row is None else json.loads(row[0]))
+        except Exception:
+            return Result.err(
+                {"errorType": "DATABASE_READ_ERROR", "message": "State read failed."}
+            )
+
+    @staticmethod
+    def _mismatch(key: str, expected: int, current: int) -> Dict[str, Any]:
+        return {
+            "errorType": "VERSION_MISMATCH",
+            "message": f"Expected version {expected}, found {current}",
+            "details": {
+                "key": key,
+                "expected_version": expected,
+                "current_version": current,
+            },
+        }
 
     def _database_set(
         self, entry: StateEntry, expected_version: Optional[int]
     ) -> Result[StateEntry, Dict[str, Any]]:
-        with self._db_lock:
-            try:
-                conn = sqlite3.connect(cast(str, self._db_path))
-
-                if expected_version is not None:
-                    cursor = conn.execute(
-                        "SELECT version FROM state_entries WHERE key = ?", (entry.key,)
+        try:
+            value = json.dumps(entry.value, default=str)
+            metadata = json.dumps(entry.metadata, default=str)
+            with self._database(write=True) as db:
+                row = db.execute(
+                    "SELECT version FROM state_entries WHERE key=?", (entry.key,)
+                ).fetchone()
+                current = row[0] if row else 0
+                if expected_version is not None and current != expected_version:
+                    return Result.err(
+                        self._mismatch(entry.key, expected_version, current)
                     )
-                    row = cursor.fetchone()
-                    if row and row[0] != expected_version:
-                        conn.close()
-                        return Result.err(
-                            {
-                                "errorType": "VERSION_MISMATCH",
-                                "message": (
-                                    f"Expected version {expected_version}, found "
-                                    f"{row[0]}"
-                                ),
-                                "details": {
-                                    "key": entry.key,
-                                    "expected_version": expected_version,
-                                    "current_version": row[0],
-                                },
-                            }
-                        )
-
-                value_json = json.dumps(entry.value, default=str)
-                metadata_json = json.dumps(entry.metadata, default=str)
-
-                conn.execute(
-                    (
-                        "INSERT OR REPLACE INTO state_entries "
-                        "(key, value, version, metadata, updated_at) "
-                        "VALUES (?, ?, ?, ?, ?)"
-                    ),
-                    (
-                        entry.key,
-                        value_json,
-                        entry.version,
-                        metadata_json,
-                        entry.timestamp,
-                    ),
+                if (
+                    db.execute(
+                        "UPDATE maple_state_clock SET revision=revision+1 "
+                        "WHERE id=1 AND revision>=?",
+                        (current,),
+                    ).rowcount
+                    != 1
+                ):
+                    raise ValueError
+                entry.version = db.execute(
+                    "SELECT revision FROM maple_state_clock WHERE id=1"
+                ).fetchone()[0]
+                changed = db.execute(
+                    "INSERT INTO state_entries(key,value,version,metadata,updated_at) "
+                    "VALUES(?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, "
+                    "version=excluded.version,metadata=excluded.metadata,updated_at=excluded.updated_at",
+                    (entry.key, value, entry.version, metadata, entry.timestamp),
                 )
-                conn.commit()
-                conn.close()
-                return Result.ok(entry)
-            except Exception as e:
-                return Result.err(
-                    {
-                        "errorType": "DATABASE_WRITE_ERROR",
-                        "message": (
-                            f"Failed to write key {entry.key} to database: " f"{str(e)}"
-                        ),
-                    }
-                )
+                if changed.rowcount != 1:
+                    raise ValueError
+            return Result.ok(entry)
+        except Exception:
+            return Result.err(
+                {"errorType": "DATABASE_WRITE_ERROR", "message": "State write failed."}
+            )
 
     def _database_delete(
         self, key: str, expected_version: Optional[int]
     ) -> Result[bool, Dict[str, Any]]:
-        with self._db_lock:
-            try:
-                conn = sqlite3.connect(cast(str, self._db_path))
-
-                if expected_version is not None:
-                    cursor = conn.execute(
-                        "SELECT version FROM state_entries WHERE key = ?", (key,)
-                    )
-                    row = cursor.fetchone()
-                    if row is None:
-                        conn.close()
-                        return Result.ok(False)
-                    if row[0] != expected_version:
-                        conn.close()
-                        return Result.err(
-                            {
-                                "errorType": "VERSION_MISMATCH",
-                                "message": (
-                                    f"Expected version {expected_version}, found "
-                                    f"{row[0]}"
-                                ),
-                                "details": {
-                                    "key": key,
-                                    "expected_version": expected_version,
-                                    "current_version": row[0],
-                                },
-                            }
-                        )
-
-                cursor = conn.execute("DELETE FROM state_entries WHERE key = ?", (key,))
-                deleted = cursor.rowcount > 0
-                conn.commit()
-                conn.close()
-                return Result.ok(deleted)
-            except Exception as e:
-                return Result.err(
-                    {
-                        "errorType": "DATABASE_DELETE_ERROR",
-                        "message": (
-                            f"Failed to delete key {key} from database: " f"{str(e)}"
-                        ),
-                    }
-                )
+        try:
+            with self._database(write=True) as db:
+                row = db.execute(
+                    "SELECT version FROM state_entries WHERE key=?", (key,)
+                ).fetchone()
+                if row is None:
+                    return Result.ok(False)
+                if expected_version is not None and row[0] != expected_version:
+                    return Result.err(self._mismatch(key, expected_version, row[0]))
+                if (
+                    db.execute("DELETE FROM state_entries WHERE key=?", (key,)).rowcount
+                    != 1
+                ):
+                    raise ValueError
+            return Result.ok(True)
+        except Exception:
+            return Result.err(
+                {
+                    "errorType": "DATABASE_DELETE_ERROR",
+                    "message": "State delete failed.",
+                }
+            )
 
     def _database_list_keys(
         self, prefix: Optional[str]
     ) -> Result[List[str], Dict[str, Any]]:
-        with self._db_lock:
-            try:
-                conn = sqlite3.connect(cast(str, self._db_path))
-                if prefix:
-                    cursor = conn.execute(
+        try:
+            with self._database() as db:
+                cursor = (
+                    db.execute(
                         "SELECT key FROM state_entries WHERE key LIKE ?",
                         (prefix + "%",),
                     )
-                else:
-                    cursor = conn.execute("SELECT key FROM state_entries")
-                keys = [row[0] for row in cursor.fetchall()]
-                conn.close()
-                return Result.ok(keys)
-            except Exception as e:
-                return Result.err(
-                    {
-                        "errorType": "DATABASE_LIST_ERROR",
-                        "message": f"Failed to list keys from database: {str(e)}",
-                    }
+                    if prefix
+                    else db.execute("SELECT key FROM state_entries")
                 )
+                return Result.ok([row[0] for row in cursor])
+        except Exception:
+            return Result.err(
+                {"errorType": "DATABASE_LIST_ERROR", "message": "State list failed."}
+            )
