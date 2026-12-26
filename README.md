@@ -403,6 +403,8 @@ flowchart TD
 
 ### Human-in-the-loop (HITL)
 
+For the opt-in [enterprise RunServer](docs/enterprise-identity.md), each access token must match the client certificate. The host checks tenant, subject, client, scope and route. An assigned reviewer must be independent of the submitter and executor. Review admission requires a host audit acknowledgement.
+
 An agent can use `request_human_input` to ask for missing information. With a human input store configured, the [agent API](maple/autonomy/agent.py) accepts a schema-validated answer through `respond_human_input` or a rejection through `reject_human_input`. See the [interaction tests](tests/autonomy/test_interactions.py) for follow-up rounds and restart behavior. [Tool approval records](maple/autonomy/approval.py) track permission to perform an action separately from answers to questions.
 
 A workflow with an approval rule can pause **before** a sensitive operation. The host shows the proposed action to an authenticated reviewer. Execution resumes only with a valid grant for that request.

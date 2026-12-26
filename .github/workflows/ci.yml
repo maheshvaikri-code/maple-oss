@@ -97,6 +97,16 @@ jobs:
             --extend-ignore=E203,W503,W291,W293,E302,E402 \
             --count --statistics
 
+      - name: Require certificate-bound identity and reviewer evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp "$RUNNER_TEMP/identity.XXXXXXXX")
+          python -m pytest -o addopts= -q --junitxml="$report" \
+            tests/security/test_access_token.py tests/security/test_access_policy.py \
+            tests/autonomy/test_enterprise_server.py
+          python tools/check_test_evidence.py identity "$report"
+
       - name: Run focused runtime regression
         run: python -m pytest tests/llm tests/autonomy tests/test_cli.py -q -o addopts=
 

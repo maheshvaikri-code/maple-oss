@@ -11,6 +11,11 @@ import pytest
 
 CHECK = Path(__file__).parents[1] / "tools/check_test_evidence.py"
 MODULES = {
+    "identity": (
+        "tests.security.test_access_token",
+        "tests.security.test_access_policy",
+        "tests.autonomy.test_enterprise_server",
+    ),
     "applications": (
         "tests.test_bot_cli",
         "tests.test_bot_engine",
@@ -40,6 +45,24 @@ MODULES = {
 
 
 HITL = {
+    "identity": (
+        (
+            "tests.autonomy.test_enterprise_server",
+            "test_bound_identity_and_live_revocation",
+        ),
+        (
+            "tests.autonomy.test_enterprise_server",
+            "test_decision_denials_leave_pending_and_review_is_attributed",
+        ),
+        (
+            "tests.autonomy.test_enterprise_server",
+            "test_actor_binding_and_changed_permission",
+        ),
+        (
+            "tests.autonomy.test_enterprise_server",
+            "test_revocation_at_body_boundary_blocks_mutation",
+        ),
+    ),
     "applications": (
         ("tests.autonomy.test_invoice_guardrails", "test_manual_then_payment"),
         (

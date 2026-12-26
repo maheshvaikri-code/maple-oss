@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Enterprise identity for RunServer
+
+- Added a loopback HTTPS listener with mandatory client certificates, pinned issuer keys, certificate-bound OAuth access tokens, live revocation checks and per-route permissions.
+- Bound HITL operations to independent reviewers and required audit acknowledgement. Added a CI evidence check for the identity tests. Existing development listeners retain their configuration.
+
 ### Added — Engineering checks and documentation
 
 - Added application CI for installed Bot, Web and Designer. Durable CI now rehearses upgrades and rollback. Both jobs check required pytest evidence including human approval decisions.
