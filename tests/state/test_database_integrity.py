@@ -156,3 +156,46 @@ def test_version_exhaustion_preserves_value(tmp_path: Path) -> None:
         db.execute("UPDATE maple_state_clock SET revision=? WHERE id=1", (2**63 - 1,))
     assert store.set("k", "after").is_err()
     assert _open(path).get("k").unwrap() == "before"
+
+
+def test_live_clock_regression_blocks_unrelated_set_and_delete(tmp_path: Path) -> None:
+    path = tmp_path / "state.db"
+    store = _open(path)
+    old = store.set("k", "before").unwrap().version
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE maple_state_clock SET revision=0 WHERE id=1")
+    assert store.set("other", "after").is_err()
+    assert store.delete("k", expected_version=old).is_err()
+    assert store.get("k").unwrap() == "before"
+
+
+def test_unexpected_trigger_mutation_rolled_back(tmp_path: Path) -> None:
+    path = tmp_path / "state.db"
+    store = _open(path)
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("""CREATE TRIGGER drift AFTER INSERT ON state_entries BEGIN
+        UPDATE state_entries SET value='0' WHERE key=NEW.key; END""")
+    assert store.set("k", 42).is_err()
+    assert store.get("k").unwrap() is None
+
+
+@pytest.mark.parametrize("clock", [1, 8])
+def test_index_upgrade_is_atomic(tmp_path: Path, clock: int) -> None:
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(StateStore._ENTRIES)
+        db.execute(StateStore._CLOCK)
+        db.execute("INSERT INTO state_entries VALUES('k','42',5,'{}',1)")
+        db.execute("INSERT INTO maple_state_clock VALUES(1,?)", (clock,))
+        db.execute("PRAGMA user_version=1")
+    if clock < 5:
+        with pytest.raises(ValueError, match="clock"):
+            _open(path)
+    else:
+        assert _open(path).set("k", 43, expected_version=5).unwrap().version == 9
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (1 if clock < 5 else 2,)
+        index = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='state_revision'"
+        ).fetchone()
+        assert bool(index) == (clock >= 5)

@@ -598,41 +598,54 @@ class StateStore:
         revision INTEGER NOT NULL CHECK(typeof(revision)='integer' AND revision>=0)
     )"""
 
+    _VERSION_INDEX = "CREATE INDEX state_revision ON state_entries(version)"
+
+    @staticmethod
+    def _check_clock(db: sqlite3.Connection) -> None:
+        if not db.execute(
+            "SELECT 1 FROM maple_state_clock WHERE id=1 "
+            "AND typeof(revision)='integer' AND revision>= "
+            "(SELECT coalesce(max(version),0) FROM state_entries)"
+        ).fetchone():
+            raise ValueError("invalid state clock")
+
     def _init_database(self) -> None:
         with self._db_lock, closing(
             sqlite3.connect(cast(str, self._db_path))
         ) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            legacy = db.execute("PRAGMA user_version").fetchone()[0] == 0
-            if legacy:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
                 schema(db, self._ENTRIES, create=True)
-            else:
+            elif version == 1:
                 schema(db, self._ENTRIES, self._CLOCK, version=1)
+            else:
+                schema(db, self._ENTRIES, self._CLOCK, self._VERSION_INDEX, version=2)
             if db.execute(
                 "SELECT 1 FROM state_entries WHERE key IS NULL OR "
                 "typeof(version)!='integer' OR version<=0 LIMIT 1"
             ).fetchone():
                 raise ValueError("invalid state version")
-            maximum = db.execute(
-                "SELECT coalesce(max(version),0) FROM state_entries"
-            ).fetchone()[0]
-            if legacy:
+            if version == 0:
                 db.execute(self._CLOCK)
-                db.execute("INSERT INTO maple_state_clock VALUES(1,?)", (maximum,))
+                db.execute(
+                    "INSERT INTO maple_state_clock "
+                    "SELECT 1,coalesce(max(version),0) FROM state_entries"
+                )
                 db.execute("PRAGMA user_version=1")
-            if not db.execute(
-                "SELECT 1 FROM maple_state_clock WHERE id=1 "
-                "AND typeof(revision)='integer' AND revision>=?",
-                (maximum,),
-            ).fetchone():
-                raise ValueError("invalid state clock")
+            if version < 2:
+                db.execute(self._VERSION_INDEX)
+                db.execute("PRAGMA user_version=2")
+            self._check_clock(db)
 
     @contextmanager
     def _database(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
         uri = Path(cast(str, self._db_path)).absolute().as_uri() + "?mode=rw"
         with self._db_lock, closing(sqlite3.connect(uri, uri=True)) as db, db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            schema(db, self._ENTRIES, self._CLOCK, version=1)
+            schema(db, self._ENTRIES, self._CLOCK, self._VERSION_INDEX, version=2)
+            if write:
+                self._check_clock(db)
             yield db
 
     def _database_get(self, key: str) -> Result[Optional[Any], Dict[str, Any]]:
@@ -693,7 +706,7 @@ class StateStore:
                     "metadata=excluded.metadata,updated_at=excluded.updated_at",
                     (entry.key, value, entry.version, metadata, entry.timestamp),
                 )
-                if changed.rowcount != 1:
+                if changed.rowcount != 1 or db.total_changes != 2:
                     raise ValueError
             return Result.ok(entry)
         except Exception:
@@ -716,6 +729,7 @@ class StateStore:
                 if (
                     db.execute("DELETE FROM state_entries WHERE key=?", (key,)).rowcount
                     != 1
+                    or db.total_changes != 1
                 ):
                     raise ValueError
             return Result.ok(True)
