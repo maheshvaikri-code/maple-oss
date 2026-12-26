@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_quickstart_badges_and_commands():
+def test_quickstart_badges_and_commands() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     targets = re.findall(r"\]\((docs/quickstart/[^)]+\.md)\)", readme)
     guides = list((ROOT / "docs/quickstart").glob("*.md"))

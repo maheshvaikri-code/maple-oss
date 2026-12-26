@@ -72,10 +72,26 @@ def _passing_cases(report: Path) -> set[tuple[str, str]]:
     if root.tag != "testsuites" or len(root) != 1 or root[0].tag != "testsuite":
         raise ValueError("expected a single pytest suite")
     suite = root[0]
+    # Only accept the default pytest xunit2 shape. A second source of
+    # outcomes or counts can contradict an otherwise successful report.
+    allowed = {
+        "name",
+        "tests",
+        "errors",
+        "failures",
+        "skipped",
+        "time",
+        "timestamp",
+        "hostname",
+    }
+    if root.attrib.keys() - {"name"} or suite.attrib.keys() - allowed:
+        raise ValueError("unexpected pytest summary attributes")
+    if any((text or "").strip() for text in (root.text, suite.text, suite.tail)):
+        raise ValueError("unexpected pytest summary text")
     if not len(suite) or suite.get("tests") != str(len(suite)):
         raise ValueError("empty suite or inconsistent test count")
     for counter in ("skipped", "failures", "errors"):
-        if suite.get(counter) != "0" or root.get(counter, "0") != "0":
+        if suite.get(counter) != "0":
             raise ValueError(f"expected {counter}=0")
 
     # Default pytest XML emits empty testcase elements for passes. Reject
@@ -89,6 +105,7 @@ def _passing_cases(report: Path) -> set[tuple[str, str]]:
             len(case)
             or case.attrib.keys() - {"classname", "name", "time"}
             or (case.text or "").strip()
+            or (case.tail or "").strip()
         ):
             raise ValueError("nonpassing or unexpected testcase content")
         passed.add((module, name))

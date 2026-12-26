@@ -1,0 +1,42 @@
+"""Check that application and durable jobs still require test evidence."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("profile", ["applications", "durable"])
+def test_evidence_required_on_main(profile: str) -> None:
+    path = ROOT / ".github/workflows" / f"{profile}.yml"
+    config = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    assert "main" in config["on"]["pull_request"]["branches"]
+    assert {"main", "development"} <= set(config["on"]["push"]["branches"])
+    assert config["permissions"] == {"contents": "read"}
+    job = config["jobs"]["applications" if profile == "applications" else "postgres"]
+    for item in [job, *job["steps"]]:
+        assert item.get("continue-on-error", "false") == "false"
+        assert "if" not in item
+    steps = job["steps"]
+    assert steps[0]["with"]["persist-credentials"] == "false"
+    commands = "\n".join(step.get("run", "") for step in steps)
+    if profile == "applications":
+        assert "bash tools/check_applications.sh" in commands
+        commands = (ROOT / "tools/check_applications.sh").read_text(encoding="utf-8")
+        for check in (
+            "maple-bot --demo",
+            "npm test",
+            "node tests/browser.mjs",
+            "node tests/designer/browser.mjs",
+            "node --test tests/designer/canvas.test.mjs",
+        ):
+            assert check in commands
+    else:
+        assert steps[0]["with"]["fetch-depth"] == "0"
+        assert "bash tests/durable/qualify_upgrade.sh" in commands
+    assert commands.index("set -euo pipefail") < commands.index("python -m pytest")
+    assert commands.index("--junitxml=") < commands.index(
+        f"python tools/check_test_evidence.py {profile} "
+    )

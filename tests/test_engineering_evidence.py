@@ -189,3 +189,24 @@ def test_real_pytest_report(tmp_path: Path) -> None:
         timeout=30,
     )
     assert _run("applications", report).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "level,key,value",
+    [
+        ("root", "tests", "0"),
+        ("root", "result", "skipped"),
+        ("suite", "status", "failed"),
+        ("case", "result", "error"),
+        ("case", "skipped", "true"),
+    ],
+)
+def test_reject_conflicting_outcomes(
+    tmp_path: Path, level: str, key: str, value: str
+) -> None:
+    root = _report()
+    node = {"root": root, "suite": root[0], "case": root[0][0]}[level]
+    node.set(key, value)
+    report = tmp_path / "results.xml"
+    ET.ElementTree(root).write(report)
+    assert _run("applications", report).returncode == 1
