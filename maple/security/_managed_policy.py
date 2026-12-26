@@ -137,60 +137,110 @@ class ManagedPolicy(AccessPolicy):
         record: bool,
     ) -> bool:
         """Check verified claims afresh. Require recorded admission before dispatch."""
+        return self._authorize_until(identity, method, path, scope, record=record) > 0
+
+    def _authorize_until(
+        self,
+        identity: Identity,
+        method: str,
+        path: tuple[str, ...],
+        scope: str,
+        *,
+        record: bool,
+    ) -> int:
+        """Return the admission deadline, or zero on denial."""
         if identity.tenant != self._tenant or type(record) is not bool:
-            return False
+            return 0
         with self._lock:
             version, grants, rules = self._snapshot
 
-        permission = Permission(
-            identity.tenant, identity.subject, identity.client_id, method, path, scope
+        decision = _evaluate(
+            identity,
+            method,
+            path,
+            scope,
+            grants,
+            rules,
+            self._review,
+            lambda expiry: self._current(version, expiry),
         )
-        classification = "unknown"
-        roles = set()
-        for rule in rules:
-            if rule.method == method and rule.path == path:
-                classification = rule.classification
-                if rule.scope == scope:
-                    roles.add((rule.role, rule.purpose))
-        expiry = max(
-            (
-                grant.expires_at
-                for grant in grants
-                if grant.subject == identity.subject
-                and grant.client_id == identity.client_id
-                and (grant.role, grant.purpose) in roles
-                and _LEVELS.index(grant.clearance) >= _LEVELS.index(classification)
-            ),
-            default=0,
-        )
-        expiry = min(expiry, identity.expires_at)
-        requested = False
-
-        def review(request: Permission) -> Review | None:
-            nonlocal requested
-            requested = True
-            return self._review(request)
-
-        # A per-call wrapper tracks whether the base policy required an assignment,
-        # without duplicating its review routes or sharing state across callers.
-        check = AccessPolicy(
-            allowed=lambda _: self._current(version, expiry),
-            review=review,
-            audit=lambda _: False,
-        )
-        passed = check.authorize(identity, method, path, scope, record=False)
-        allowed = passed and self._current(version, expiry)
+        allowed = decision.allowed
+        expiry = decision.expiry
         if allowed and not record:
-            return True
+            return expiry
         try:
             acknowledged = self._journal.record(
-                permission,
+                decision.permission,
                 version=version,
                 outcome="allowed" if allowed else "denied",
-                classification=classification,
-                reviewed=requested and passed,
+                classification=decision.classification,
+                reviewed=decision.reviewed,
             )
         except Exception:
             # Provider faults must never leak through the listener.
-            return False
-        return allowed and acknowledged is True and self._current(version, expiry)
+            return 0
+        return (
+            expiry
+            if allowed and acknowledged is True and self._current(version, expiry)
+            else 0
+        )
+
+
+@dataclass(frozen=True)
+class _Decision:
+    permission: Permission
+    classification: str
+    reviewed: bool
+    allowed: bool
+    expiry: int
+
+
+def _evaluate(
+    identity: Identity,
+    method: str,
+    path: tuple[str, ...],
+    scope: str,
+    grants: tuple[Grant, ...],
+    rules: tuple[Rule, ...],
+    reviewer: Callable[[Permission], Review | None],
+    current: Callable[[int], bool],
+) -> _Decision:
+    permission = Permission(
+        identity.tenant, identity.subject, identity.client_id, method, path, scope
+    )
+    classification = "unknown"
+    roles = set()
+    for rule in rules:
+        if rule.method == method and rule.path == path:
+            classification = rule.classification
+            if rule.scope == scope:
+                roles.add((rule.role, rule.purpose))
+    expiry = max(
+        (
+            grant.expires_at
+            for grant in grants
+            if grant.subject == identity.subject
+            and grant.client_id == identity.client_id
+            and (grant.role, grant.purpose) in roles
+            and _LEVELS.index(grant.clearance) >= _LEVELS.index(classification)
+        ),
+        default=0,
+    )
+    expiry = min(expiry, identity.expires_at)
+    requested = False
+
+    def review(request: Permission) -> Review | None:
+        nonlocal requested
+        requested = True
+        return reviewer(request)
+
+    # A per-call wrapper tracks whether the base policy required an assignment,
+    # without duplicating its review routes or sharing state across callers.
+    check = AccessPolicy(
+        allowed=lambda _: current(expiry),
+        review=review,
+        audit=lambda _: False,
+    )
+    passed = check.authorize(identity, method, path, scope, record=False)
+    allowed = passed and current(expiry)
+    return _Decision(permission, classification, requested and passed, allowed, expiry)
