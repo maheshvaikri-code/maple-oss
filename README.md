@@ -403,7 +403,9 @@ flowchart TD
 
 ### Human-in-the-loop (HITL)
 
-A workflow can pause **before** a sensitive operation. The host shows the proposed action to an authenticated reviewer. Execution resumes only with a valid grant for that request.
+An agent can use `request_human_input` to ask for missing information. With a human input store configured, the [agent API](maple/autonomy/agent.py) accepts a schema-validated answer through `respond_human_input` or a rejection through `reject_human_input`. See the [interaction tests](tests/autonomy/test_interactions.py) for follow-up rounds and restart behavior. [Tool approval records](maple/autonomy/approval.py) track permission to perform an action separately from answers to questions.
+
+A workflow with an approval rule can pause **before** a sensitive operation. The host shows the proposed action to an authenticated reviewer. Execution resumes only with a valid grant for that request.
 
 - [Local invoice example](docs/local-guardrails.md#a-payment-that-waits-for-review) pauses at `node.enter` before payment. The host calls `gate.approve` and then `flow.resume`. Local grants expire and must be renewed after restart.
 - [Distributed review](docs/distributed-guardrails.md) stores the checkpoint in PostgreSQL. The approver must differ from the submitter and the consuming worker. An expired grant or lost reviewer permission triggers another review.
