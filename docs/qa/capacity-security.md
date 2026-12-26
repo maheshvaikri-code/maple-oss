@@ -40,3 +40,16 @@ Bandit on the four runtime files and tools/check_test_evidence.py at 8361aa2 rep
 ```
 
 All four sites predate the diff. B405 and B314 cover the local pytest XML parser, which caps reads at 16 MiB and rejects DTDs and NULs before UTF-8 parsing. Keep this restricted to locally generated reports. B101 checks a timeout invariant. B110 isolates callback exceptions and remains a diagnostic limitation. Neither queue site makes an authorization decision.
+
+## Approved public options at 18a1fd6
+
+**Local security sign-off extends through 18a1fd6.** The updated plan authorizes two keyword-only options after the initial review. Omitting either or passing None preserves its previous behavior. Boundary validates a host-supplied TenantCapacity instance and keeps the ceiling read-only through its public property. Hosts must select trusted tenant identities and costs. run_pool validates the connection limit before registration, scopes reuse to that invocation and withdraws workers before disposing sessions. The burst test now uses the public option. No dependency changes or new security findings.
+
+Scanned commits since beed5f0 and ran Bandit on pool.py and runtime.py. Ran pytest with -m 'not durable' on the connection capacity, tenant capacity and burst modules, then explicitly selected test_public_pool_refuses_invalid_limit because its module-wide durable marker also covers three cases requiring no database. Four live cases remain with the central lab.
+
+```text
+Secret scan clean across 4 commit(s).
+No issues identified.
+24 passed, 7 deselected in 0.15s
+3 passed in 0.02s
+```

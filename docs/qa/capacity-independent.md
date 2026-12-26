@@ -49,3 +49,26 @@ None
 ```
 
 No remaining findings in this scope. Criteria 3 and 4 still require the central live database evidence. Criterion 5 requires the central comparison and rollback documentation. The local test environment also emitted a pytest-asyncio deprecation warning for the unset default fixture loop scope.
+
+## Approved keyword arguments at 18a1fd6
+
+**Incremental verdict — pass for local engineering.** Tested the public tenant limiter, existing boundary and pool behavior, and rejection of invalid public connection limits. The two-process test now passes connection_limit directly to run_pool. Its PostgreSQL execution remains with the central lab.
+
+```text
+/tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/operations/test_{boundary,tenant_capacity}.py tests/durable/test_pool.py tests/durable/test_capacity_burst.py::test_public_pool_refuses_invalid_limit
+50 passed in 0.54s
+```
+
+An independent probe inspected both signatures and dispatched at cost 2**31−1 with tenant_capacity omitted, explicitly None and set to the maximum valid limit. A single worker stub then registered, polled once and withdrew using the real run_pool with a simulated driver. Each final row gives options, sessions opened, commits and closes. Both opt-in endpoints reused a single session through withdrawal. Omission and None preserved fresh connections.
+
+```text
+tenant_capacity KEYWORD_ONLY None
+connection_limit KEYWORD_ONLY None
+42
+42
+42
+{} 3 3 3
+{'connection_limit': None} 3 3 3
+{'connection_limit': 1} 1 3 1
+{'connection_limit': 32} 1 3 1
+```

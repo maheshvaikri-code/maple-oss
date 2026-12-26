@@ -54,3 +54,15 @@ $ /tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/task_man
 ```
 
 **Pass G4 for local engineering at beed5f0.** No remaining blockers or major findings. G5 retains responsibility for live database evidence.
+
+## Approved public options · beed5f0..18a1fd6
+
+**Pass G4 for local engineering.** Both keyword-only options default to None. The public Boundary constructor accepts shared TenantCapacity instances, validates invalid objects and preserves normal admission without a limit. The public run_pool registers session cleanup before entering workers, so withdrawal completes before disposal. The burst now calls run_pool with connection_limit directly in both modes. PostgreSQL execution remains with the central lab.
+
+```console
+$ /tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/operations/test_tenant_capacity.py tests/durable/test_capacity_burst.py::test_public_pool_refuses_invalid_limit
+...............                                                          [100%]
+15 passed in 0.09s
+```
+
+**[NIT]** At maple/operations/runtime.py line 278, the interim private factory has only a test caller after public wiring. Consider retiring it and testing the same invalid inputs through the public constructor, with None explicitly exercising the default.
