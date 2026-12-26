@@ -199,3 +199,19 @@ def test_lost_terminal_write_preserves_incomplete(
         audit("org", "a", "api.read", "success", "r")
     assert journal.report("org")["incomplete"] == 1
     assert journal.report("org")["cost_micros"] == 0
+
+
+@pytest.mark.parametrize(
+    "enabled,region", [(True, "admin.resume"), (False, "admin.pause")]
+)
+def test_admin_regions_reserved(
+    journal: OperationsJournal, enabled: bool, region: str
+) -> None:
+    with pytest.raises(ConnectError, match="invalid"):
+        journal.sink(region, {"api.read": 10})
+    audit = journal._admin_sink(enabled)
+    for event in ("start", "success"):
+        audit("org", "operator", "api.read", event, "request")
+    row = journal.report("org")["rows"][0]
+    assert row["region"] == region and row["operation"] == "api.read"
+    assert row["successes"] == 1 and row["cost_micros"] == 0

@@ -8,6 +8,7 @@ from .gateway import _ID, _NAME, _matches, _principal
 
 __all__ = ["OperationsJournal"]
 
+_Audit = Callable[[str, str, str, str, str], None]
 _MAX_INT = 2**63 - 1
 _METRICS = ("calls", "successes", "failed", "denied", "incomplete", "cost_micros")
 _COLUMNS = ("id", "region", "operation", "actor", "event", "request_id", "timestamp")
@@ -46,15 +47,18 @@ class OperationsJournal:
                     OR (phase=1 AND event IN ('success','denied','failed','invalid')
                         AND price IS NULL)))""")
 
-    def sink(
-        self, region: str, prices: Mapping[str, int]
-    ) -> Callable[[str, str, str, str, str], None]:
+    def sink(self, region: str, prices: Mapping[str, int]) -> _Audit:
         """Return a synchronous audit callback with a private price snapshot.
 
         Prices are estimated USD micros per success, zero for unlisted operations.
         The first start fixes the price even across restarts and exact replays.
+        The console reserves the region IDs admin.pause and admin.resume.
         """
-        if not _matches(_ID, region) or not isinstance(prices, Mapping):
+        if (
+            not _matches(_ID, region)
+            or region in ("admin.pause", "admin.resume")
+            or not isinstance(prices, Mapping)
+        ):
             raise ConnectError("invalid")
         rates = dict(prices)
         if any(
@@ -65,6 +69,14 @@ class OperationsJournal:
         ):
             raise ConnectError("invalid")
 
+        return self._sink(region, rates)
+
+    def _admin_sink(self, enabled: bool) -> _Audit:
+        if type(enabled) is not bool:
+            raise ConnectError("invalid")
+        return self._sink("admin.resume" if enabled else "admin.pause", {})
+
+    def _sink(self, region: str, rates: Mapping[str, int]) -> _Audit:
         def record(
             tenant: str, actor: str, name: str, event: str, request_id: str
         ) -> None:
