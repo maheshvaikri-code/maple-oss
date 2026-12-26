@@ -40,3 +40,13 @@ unmatched [('python-discovery', '1.9.16')] findings []
 ```
 
 The unmatched package belongs to virtualenv tooling and is absent from the project requirements. Its status remains unknown. This offline check provides no live advisory assurance. Refresh the audit in release CI before promotion.
+
+## Public source merge follow-up for `b86260f..cbd6ab0`
+
+**PASS** for this test-only delta. The single patch contains no credentials, runtime changes or new dependencies. The console test retains the redaction and failure checks on all systems and all ledger publication and tenant assertions on POSIX. Elsewhere it checks the existing refusal in `maple/observe/ledger.py::_private_path` and confirms no file exists. I ran the test module locally and separately simulated a non-POSIX platform by replacing the ledger module's os reference with a namespace whose name was nt. Native Windows remains unverified here.
+
+```text
+python -B -m pytest -o addopts= -p no:cacheprovider -q tests/operations/test_operations_console.py
+5 passed in 0.07s
+ledger requires POSIX private storage exists False
+```

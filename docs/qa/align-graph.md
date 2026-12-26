@@ -53,3 +53,16 @@ Designer browser walk passed
 ```
 
 This targeted vote excludes independent repetition of the full legacy/NATS suite, wheel qualification, soak and live release checks. No deployment or publication was performed.
+
+## Public source merge reassessment · b86260f..cbd6ab0
+
+**QA verdict — PASS** at `cbd6ab0c52bc8ba016f033ad6782e17f40a95b4c`. Only the operations console test changed. The POSIX path retains publication, deduplication, tenant isolation and trace assertions. The other path now checks the existing Ledger refusal and absence of a created file. Both execute the CLI and redaction assertions.
+
+Python 3.12 on macOS, same environment as above. Output excerpts from `python -m pytest -p no:cacheprovider -o addopts= -q tests/operations` and a separate invocation of `test_report_check_and_ledger` with a pytest collection hook substituting `SimpleNamespace(name="nt")` for the test and ledger modules’ local `os` bindings, respectively.
+
+```text
+53 passed in 1.08s
+1 passed in 0.05s
+```
+
+The simulation exercises the refusal branch only. Native Windows verification remains a CI check.

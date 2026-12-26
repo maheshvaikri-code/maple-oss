@@ -20,3 +20,13 @@ $ PYTHONDONTWRITEBYTECODE=1 ../maple-oss/.venv/bin/python -m pytest -q -p no:cac
 ```
 
 Pytest also warned that asyncio_default_fixture_loop_scope is unset. This review did not rerun the full suite or live infrastructure.
+
+## Follow-up for b86260f..cbd6ab0
+
+**PASS for public source merge only.** The sole change in tests/operations/test_operations_console.py keeps synthetic fixtures and the POSIX assertions. On other platforms it checks the existing refusal in maple/observe/ledger.py lines 30–31 and verifies that no storage path was created. No new personal data, external flow, dependency or runtime change. I inspected the non-POSIX path statically and ran the test file locally on POSIX.
+
+```text
+$ PYTHONDONTWRITEBYTECODE=1 ../maple-oss/.venv/bin/python -m pytest -o addopts= -q -p no:cacheprovider tests/operations/test_operations_console.py
+.....                                                                    [100%]
+5 passed in 0.05s
+```

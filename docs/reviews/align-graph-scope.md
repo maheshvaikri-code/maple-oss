@@ -26,3 +26,14 @@ Recorded output from the operations QA report for 965a1e8 follows. I verified th
 ```text
 5027 passed, 7 skipped, 5 subtests passed in 328.11s (0:05:28)
 ```
+
+## Public source merge reassessment · b86260f..cbd6ab0
+
+**PASS** at `cbd6ab0`. Only tests/operations/test_operations_console.py changed. The operations brief still covers incident lookup and redaction on every platform. The test preserves all POSIX publishing assertions and verifies the existing refusal in maple/observe/ledger.py lines 29–31 and absence of a ledger file on other platforms. No product behavior or supported platform claim changed.
+
+Independent macOS run with the repository Python 3.12 environment produced the following result. Native Windows remains outside this local check.
+
+```text
+$ ../maple-oss/.venv/bin/python -m pytest -q -o addopts= -p no:cacheprovider tests/operations/test_operations_console.py
+5 passed in 0.05s
+```

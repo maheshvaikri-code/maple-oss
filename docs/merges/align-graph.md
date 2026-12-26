@@ -22,3 +22,7 @@ Success: no issues found in 219 source files
 ```
 
 Verify every tip against main after integration. Roll back through a reviewed revert of the integrated changes if needed. No release, deployment or production data approval.
+
+## Windows follow-up
+
+[Windows CI](https://github.com/maheshvaikri-code/maple-oss/actions/runs/51958875588/job/160647986909) exposed a POSIX-only ledger assumption. All five members above independently passed the test-only correction at cbd6ab0. It verifies refusal and absence of a file on unsupported platforms and retains the POSIX assertions. Require native Windows and all other hosted checks on the final head.
