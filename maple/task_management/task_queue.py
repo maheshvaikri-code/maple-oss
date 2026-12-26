@@ -3,6 +3,7 @@
 # Creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
 # MAPLE - Multi Agent Protocol Language Engine
 
+import heapq
 import threading
 import time
 import uuid
@@ -88,8 +89,26 @@ class QueueStats:
     throughput_per_minute: float = 0.0
 
 
+class _ReadyQueue(PriorityQueue):
+    """Derived state guarded by the owning TaskQueue lock.
+
+    Durable snapshots replace the heaps with plain PriorityQueues, so a
+    negative lookup never survives a reload from another process.
+    """
+
+    def __init__(self, maxsize: int) -> None:
+        super().__init__(maxsize)
+        self.sequence = 0
+        self.absent_types: Set[str] = set()
+
+
 class TaskQueue:
-    """High-performance task queue with priority support."""
+    """Thread-safe queue with strict priority and FIFO among eligible tasks.
+
+    Sustained higher-priority traffic can starve lower priorities. Returned
+    tasks are live objects. The queue owns task_id, task_type and status.
+    Changing those fields directly bypasses ordering and availability tracking.
+    """
 
     def __init__(self, max_queue_size: int = 10000) -> None:
         if (
@@ -104,7 +123,7 @@ class TaskQueue:
 
         # Multiple priority queues for different priority levels
         self.priority_queues: Dict[TaskPriority, PriorityQueue] = {
-            priority: PriorityQueue(maxsize=max_queue_size) for priority in TaskPriority
+            priority: _ReadyQueue(maxsize=max_queue_size) for priority in TaskPriority
         }
 
         # Task storage and tracking
@@ -165,7 +184,7 @@ class TaskQueue:
         """Submit a new task to the queue."""
 
         # Validate inputs
-        if not task_type:
+        if not isinstance(task_type, str) or not task_type:
             return Result.err("Task type cannot be empty")
 
         if payload is None:
@@ -198,14 +217,93 @@ class TaskQueue:
             self.tasks[task.task_id] = task
             task.status = TaskStatus.QUEUED
 
-            # Add to appropriate priority queue
-            queue.put((task.priority.value, task.created_at, task))
-            self._queued_count += 1
-
-            # Notify waiting consumers
-            self._condition.notify()
-
+            self._push_ready(task)
             return Result.ok(task.task_id)
+
+    def _push_ready(self, task: Task) -> None:
+        queue = self.priority_queues[task.priority]
+        if isinstance(queue, _ReadyQueue):
+            queue.sequence += 1
+            queue.absent_types.discard(task.task_type)
+            order: float = queue.sequence
+        else:
+            # Durable heaps use creation timestamps as their ordering keys.
+            order = time.time()
+        queue.put_nowait((task.priority.value, order, task))
+        self._queued_count += 1
+        # Each waiter can have a different type or capability filter.
+        self._condition.notify_all()
+
+    def _remove_ready(self, task: Task) -> None:
+        """Unlink an out-of-band claim or cancellation before releasing capacity."""
+        # The optimizer may have promoted the task since it was enqueued.
+        preferred = self.priority_queues[task.priority]
+        queues = [preferred] + [
+            queue for queue in self.priority_queues.values() if queue is not preferred
+        ]
+        for queue in queues:
+            with queue.mutex:
+                for index, entry in enumerate(queue.queue):
+                    if entry[2] is task:
+                        if index == 0:
+                            heapq.heappop(queue.queue)
+                        else:
+                            del queue.queue[index]
+                            heapq.heapify(queue.queue)
+                        self._queued_count -= 1
+                        queue.not_full.notify()
+                        break
+                else:
+                    continue
+            queue.task_done()
+            return
+
+    def _take_eligible(
+        self,
+        queue: PriorityQueue,
+        task_types: Optional[Set[str]],
+        capabilities: List[str],
+    ) -> Optional[Task]:
+        if (
+            isinstance(queue, _ReadyQueue)
+            and task_types is not None
+            and task_types <= queue.absent_types
+        ):
+            return None
+
+        deferred = []
+        missing = task_types.copy() if task_types is not None else set()
+        try:
+            while True:
+                try:
+                    entry = queue.get_nowait()
+                except Empty:
+                    break
+                queue.task_done()
+                task: Task = entry[2]
+                if task.status != TaskStatus.QUEUED:
+                    self._queued_count -= 1
+                    continue
+                # Preserve the original enqueue order, including retries.
+                deferred.append(entry)
+                if task_types is not None:
+                    if task.task_type not in task_types:
+                        continue
+                    # A capability mismatch says nothing about other workers.
+                    missing.discard(task.task_type)
+                if self._can_agent_handle_task(task, capabilities):
+                    deferred.pop()
+                    self._queued_count -= 1
+                    return task
+        finally:
+            for entry in deferred:
+                queue.put_nowait(entry)
+
+        if isinstance(queue, _ReadyQueue) and missing:
+            if len(queue.absent_types) + len(missing) > _MAX_TASK_TYPE_FILTER:
+                queue.absent_types.clear()
+            queue.absent_types.update(missing)
+        return None
 
     def get_next_task(
         self,
@@ -246,7 +344,8 @@ class TaskQueue:
                     return Result.err(
                         "task_types must contain non-empty names of at most 256 bytes"
                     )
-            task_type_filter = set(normalized_task_types)
+            # Cache only base strings, never arbitrary attributes on a str subclass.
+            task_type_filter = {str.__str__(name) for name in normalized_task_types}
 
         with self._condition:
             end_time = (
@@ -256,48 +355,22 @@ class TaskQueue:
             while self._running:
                 # Try to get a task from priority queues (highest priority first)
                 for priority in TaskPriority:
-                    queue = self.priority_queues[priority]
-                    deferred = []
+                    task = self._take_eligible(
+                        self.priority_queues[priority],
+                        task_type_filter,
+                        agent_capabilities,
+                    )
+                    if task is None:
+                        continue
 
-                    while True:
-                        try:
-                            # Non-blocking get
-                            _, _, task = queue.get_nowait()
-                            self._queued_count -= 1
-                        except Empty:
-                            break
+                    task.status = TaskStatus.ASSIGNED
+                    wait_time = time.time() - task.created_at
+                    with self._stats_lock:
+                        self._wait_times.append(wait_time)
+                        if len(self._wait_times) > 1000:
+                            self._wait_times = self._wait_times[-500:]
 
-                        # Status changes can leave a stale tuple in the
-                        # priority queue; never hand such a task to an agent.
-                        if task.status != TaskStatus.QUEUED:
-                            continue
-
-                        if (
-                            task_type_filter is not None
-                            and task.task_type not in task_type_filter
-                        ) or not self._can_agent_handle_task(task, agent_capabilities):
-                            deferred.append((priority.value, task.created_at, task))
-                            continue
-
-                        for item in deferred:
-                            queue.put(item)
-                            self._queued_count += 1
-
-                        task.status = TaskStatus.ASSIGNED
-
-                        # Track wait time
-                        wait_time = time.time() - task.created_at
-                        with self._stats_lock:
-                            self._wait_times.append(wait_time)
-                            # Keep only recent wait times
-                            if len(self._wait_times) > 1000:
-                                self._wait_times = self._wait_times[-500:]
-
-                        return Result.ok(task)
-
-                    for item in deferred:
-                        queue.put(item)
-                        self._queued_count += 1
+                    return Result.ok(task)
 
                 # No suitable task found, wait for new tasks
                 if timeout_seconds is None:
@@ -342,6 +415,14 @@ class TaskQueue:
 
             task = self.tasks[task_id]
             old_status = task.status
+            if old_status == TaskStatus.QUEUED and status != TaskStatus.QUEUED:
+                self._remove_ready(task)
+            elif old_status != TaskStatus.QUEUED and status == TaskStatus.QUEUED:
+                if self._queued_count >= self.max_queue_size:
+                    return Result.err(
+                        f"Queue is full (max size: {self.max_queue_size})"
+                    )
+                self._push_ready(task)
             task.status = status
 
             if assigned_agent:
@@ -382,7 +463,7 @@ class TaskQueue:
             return Result.ok(task)
 
     def get_task(self, task_id: str) -> Result[Task, str]:
-        """Get a task by ID."""
+        """Return a live task. Leave its ID, type and status to the queue."""
         with self._lock:
             if task_id not in self.tasks:
                 return Result.err(f"Task {task_id} not found")
@@ -406,6 +487,8 @@ class TaskQueue:
             if task.status == TaskStatus.ASSIGNED and task.assigned_agent:
                 return Result.err(f"Task {task_id} is already assigned")
 
+            if task.status == TaskStatus.QUEUED:
+                self._remove_ready(task)
             task.status = TaskStatus.ASSIGNED
             task.assigned_agent = assigned_agent
             task.heartbeat_at = None
@@ -605,6 +688,9 @@ class TaskQueue:
             if self._queued_count >= self.max_queue_size or queue.full():
                 return Result.err(f"Queue is full (max size: {self.max_queue_size})")
 
+            if task.status == TaskStatus.QUEUED:
+                self._remove_ready(task)
+
             # Reset task state for retry
             task.status = TaskStatus.QUEUED
             task.assigned_agent = None
@@ -614,12 +700,7 @@ class TaskQueue:
             task.retry_count += 1
             task.error = None
 
-            # Re-enqueue
-            queue.put((task.priority.value, time.time(), task))
-            self._queued_count += 1
-
-            self._condition.notify()
-
+            self._push_ready(task)
             return Result.ok(None)
 
     def get_queue_stats(self) -> QueueStats:
