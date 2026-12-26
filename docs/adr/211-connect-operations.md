@@ -1,0 +1,8 @@
+# 211 · Enterprise operations boundary
+Keep the Phase 8 single writer. Independent regional writers risk stale grants. Retrying inside a handler risks duplicate effects. Use a shared regional policy and probe before one attempt. A host-owned exclusive failover coordinator requires independent fencing, target identity, replay evidence and approval before promotion. Connectivity loss alone is insufficient. Unknown outcomes require reconciliation.
+
+Use the existing optional PyJWT security extra with pinned RSA public keys, fixed issuer and audience and host-owned role mappings. Never trust client roles or fetch keys from tokens. A same-origin private console relies on a host-supplied authenticated session boundary. Read-only static reports cannot authorize mutations. Never persist browser bearer tokens. Keep secrets out of reports and errors.
+
+Use a separate append-only journal table with priced starts and correlated terminal events instead of merging mutable counters or storing request payloads. v1 producer is the host audit callback. Consumers are tenant auditors and aggregate reports. Use opaque identifiers only. Database access, TLS, backups, independent fencing and identity lifecycle belong to trusted hosts. No performance SLO or compliance certification. Synthetic local operator owns deletion of test copies and sidecars at trial end or 24 hours, whichever comes first. CISO and Head of Data review before live use or by 2027-01-25. Roll back by withdrawing the new entry points and retiring isolated data after reconciliation. Existing Phase 8 contracts stay unchanged.
+
+Local reviewed factories plus declarative release metadata avoid executing downloaded plugins. No dynamic imports from manifests, registry uploads or network discovery.
