@@ -273,11 +273,3 @@ class Boundary:
                 return result
             # Raise outside the except block to avoid retaining sensitive causes.
             raise Failure(request, request.status)
-
-
-def _limited_boundary(
-    tenant: str, capacity: TenantCapacity, **options: Any
-) -> Boundary:
-    if not isinstance(capacity, TenantCapacity):
-        raise ValueError("invalid tenant capacity")
-    return Boundary(tenant, tenant_capacity=capacity, **options)

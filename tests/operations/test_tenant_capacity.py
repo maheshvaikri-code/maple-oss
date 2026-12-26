@@ -13,7 +13,6 @@ from maple.operations.runtime import (
     Boundary,
     Failure,
     TenantCapacity,
-    _limited_boundary,
 )
 
 
@@ -23,7 +22,7 @@ def rejected(boundary: Boundary, cost: int = 1) -> Failure:
     return caught.value
 
 
-@pytest.mark.parametrize("limit", [0, -1, True, 1.5, 2**31])
+@pytest.mark.parametrize("limit", [None, 0, -1, True, 1.5, 2**31])
 def test_invalid_limit(limit: int) -> None:
     with pytest.raises(ValueError):
         TenantCapacity(limit)
@@ -107,13 +106,12 @@ def test_expired_request_cannot_reserve_capacity() -> None:
     assert limited.call("agent", "worker", lambda: 1) == 1
 
 
-@pytest.mark.parametrize("capacity", [None, 1])
+@pytest.mark.parametrize("capacity", [False, 1, "limit", {}])
 def test_invalid_capacity_fails_closed(capacity: TenantCapacity) -> None:
     with pytest.raises(ValueError):
-        _limited_boundary("blue", capacity)
+        Boundary("blue", tenant_capacity=capacity)
 
 
 def test_boundary_validates_shared_capacity() -> None:
-    with pytest.raises(ValueError, match="invalid tenant capacity"):
-        Boundary("blue", tenant_capacity=1)  # type: ignore[arg-type]
+    assert Boundary("blue").call("agent", "a", lambda: 42) == 42
     assert Boundary("blue", tenant_capacity=None).call("agent", "a", lambda: 42) == 42
