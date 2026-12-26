@@ -37,6 +37,7 @@ class RegionalRouter:
         for region, worker in self._workers.items():
             if (
                 not _matches(_ID, region)
+                or region in ("admin.pause", "admin.resume")
                 or not isinstance(worker, DistributedConnectorManager)
                 or worker._tenant != tenant
                 or worker._store is not store

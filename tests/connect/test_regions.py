@@ -249,3 +249,9 @@ def test_ack_without_evidence_is_unknown(host: Dict[str, Mock]) -> None:
         coordinator.reconcile()
     assert coordinator.state == "unknown"
     host["promote"].assert_called_once()
+
+
+@pytest.mark.parametrize("region", ["admin.pause", "admin.resume"])
+def test_reject_admin_action_as_region(store: SQLiteControlStore, region: str) -> None:
+    with pytest.raises(ConnectError, match="invalid"):
+        RegionalRouter("org", store, {region: workers(store)["east"]}, Mock())
