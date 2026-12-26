@@ -8,6 +8,15 @@
 
 ## [Unreleased]
 
+### Added — Enterprise capacity
+
+- Boundary accepts an optional shared TenantCapacity for weighted concurrent work. Durable run_pool accepts connection_limit to reuse PostgreSQL sessions within one pool. Existing defaults are unchanged. See [capacity guidance](docs/capacity.md).
+- CI checks filtered queue polling, tenant isolation, database cleanup and two-process workflow bursts.
+
+### Fixed — Queue admission
+
+- Cancellation and direct assignment release pending capacity. Selective polling preserves retry order and caches bounded type misses. New eligible work invalidates cached misses and wakes consumers.
+
 ### Changed — Core runtime resilience
 
 - RunServer caps concurrent request workers at 32 and enforces a ten-second input deadline. Overload can close a connection without a response. See [shutdown and recovery guidance](docs/resilience.md).

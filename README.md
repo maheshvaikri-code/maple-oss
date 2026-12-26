@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[Performance and scalability](docs/capacity.md) covers tenant capacity, selective queue polling, worker connection limits and measured two-process throughput.
+
 [Runtime resilience](docs/resilience.md) covers HTTP and mTLS capacity, circuit breakers, safe retries, shutdown and restart.
 
 [Database integrity and upgrade guidance](docs/persistence.md) covers SQLite version conflicts, PostgreSQL migration history and rollback.

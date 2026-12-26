@@ -6,6 +6,8 @@ slot owns its registration, claim and renewal. Multiple processes can
 share one PostgreSQL authority and work queue. The database retains tasks
 and results across process replacement. Application memory is ephemeral.
 
+Pass the optional keyword `connection_limit` to run_pool to reuse 1–32 worker sessions per invocation. The default opens fresh connections. Read [session sizing and recovery](capacity.md#bound-worker-connections) before enabling reuse.
+
 ## Rehearse with the private kit
 
 Use an empty directory, an isolated Python 3.12 environment and PostgreSQL

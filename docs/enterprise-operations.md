@@ -2,6 +2,8 @@
 
 This private layer adds optional request telemetry and admission control. Each host must opt in. Existing credentials, authorizations, mandatory audit, connector limits and response formats stay in place. Treat operational observations as diagnostics. They cannot prove dispatch, authorize a retry or replace a durable receipt.
 
+For a shared in-process concurrent cost ceiling, pass the same [TenantCapacity](capacity.md#share-a-concurrent-tenant-budget) to each Boundary using the tenant_capacity keyword.
+
 ```mermaid
 flowchart LR
     Host[Trusted host] --> Config[Tenant and budgets]
@@ -9,7 +11,8 @@ flowchart LR
     Call[Wrapped agent or connector] --> Gate
     Config --> Gate
     Gate --> Health[Readiness and capacity]
-    Health --> Budget[Shared local SQLite quotas]
+    Health --> Tenant[Optional concurrent tenant budget]
+    Tenant --> Budget[Shared local SQLite quotas]
     Budget --> Work[Existing handler and policy]
     Work --> Record[Bounded event recorder]
     Gate -->|Rejection| Record
