@@ -129,6 +129,26 @@ try {
   );
   assert.ok(await early.getByLabel("Workflow ID").isDisabled());
   const stale = await open("editor");
+  await p.getByText("State & settings").click();
+  const schema = p.getByLabel(/State schema/);
+  const state = JSON.parse(await schema.inputValue());
+  delete state.amount;
+  await schema.fill(JSON.stringify(state));
+  await p.getByText("Apply changes").click();
+  await p.locator("#panel .rule").first().click();
+  assert.equal(
+    await p
+      .getByRole("combobox", { name: "Condition key", exact: true })
+      .inputValue(),
+    "amount",
+  );
+  await p.getByText("Apply changes").click();
+  await p
+    .locator("#message")
+    .filter({ hasText: "Missing state key" })
+    .waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator("#undo").click();
   const rect = await node.boundingBox();
   await p.mouse.move(rect.x + 30, rect.y + 20);
   await p.mouse.down();

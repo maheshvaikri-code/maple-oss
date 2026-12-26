@@ -49,3 +49,9 @@ test("wide draft keeps every card inside the editable coordinate range", () => {
     assert.ok(pair.every(value => value >= 0 && value <= 5000));
   }
 });
+
+test("shared route destinations retain every label on one connector", () => {
+  const nodes = { start: { select: "choice", routes: { yes: "__end__", no: "__end__" } } };
+  const { links } = layout({ entry: "start", nodes }, {});
+  assert.deepEqual(links, [{ from: "start", to: "__end__", label: "yes / no" }]);
+});

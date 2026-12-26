@@ -18,7 +18,13 @@ export function layout({ nodes, entry }, positions) {
       link(name, branch);
       link(branch, node.join);
     }
-    for (const [label, target] of Object.entries(node.routes ?? {})) link(name, target, label);
+    // A single connector can represent multiple outcomes with the same destination.
+    const outcomes = new Map();
+    for (const [label, target] of Object.entries(node.routes ?? {})) {
+      if (!outcomes.has(target)) outcomes.set(target, []);
+      outcomes.get(target).push(label);
+    }
+    for (const [target, labels] of outcomes) link(name, target, labels.join(" / "));
   }
   const incoming = new Map(names.map(name => [name, 0]));
   for (const { to } of links) if (to !== END) incoming.set(to, incoming.get(to) + 1);

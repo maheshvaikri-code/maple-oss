@@ -587,7 +587,7 @@ function ruleForm(index) {
   };
   const key = field(dialog, "Condition key", rule.when?.key ?? "", [
     "",
-    ...keys(schema),
+    ...new Set([...keys(schema), ...(rule.when ? [rule.when.key] : [])]),
   ]);
   const op = field(dialog, "Operator", rule.when?.op ?? "eq", [
     "eq",
@@ -612,6 +612,10 @@ function ruleForm(index) {
     if (!id.value) throw Error("Enter a rule ID.");
     if (target.value) replacement.target = target.value;
     if (key.value) {
+      if (!Object.hasOwn(schema, key.value))
+        throw Error(
+          "Missing state key. Restore it or explicitly choose another condition.",
+        );
       const v =
         schema[key.value] === "string" ? value.value : JSON.parse(value.value);
       if (!["string", "boolean", "number"].includes(typeof v))
