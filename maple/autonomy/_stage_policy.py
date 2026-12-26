@@ -47,6 +47,7 @@ class _Rule:
     key: Optional[str]
     op: str
     value: Any
+    value_type: type  # Keep bool and integer operands distinct in equality and hashes.
 
     @classmethod
     def parse(cls, raw: Any, stages: Tuple[str, ...]) -> _Rule:
@@ -73,14 +74,21 @@ class _Rule:
             ):
                 raise ValueError
         return cls(
-            raw["id"], raw["stage"], raw.get("target"), raw["effect"], key, op, value
+            raw["id"],
+            raw["stage"],
+            raw.get("target"),
+            raw["effect"],
+            key,
+            op,
+            value,
+            type(value),
         )
 
     def matches(self, facts: Dict[str, Any]) -> bool:
         if self.key is None:
             return True
         actual = facts.get(self.key)
-        if type(actual) is not type(self.value):
+        if type(actual) is not self.value_type:
             raise ValueError
         if self.op == "eq":
             return bool(actual == self.value)

@@ -170,3 +170,11 @@ def test_nested_document_rejected_before_decode() -> None:
         with pytest.raises(ValueError):
             StagePolicy('{"x":' + "[" * 10 + "]" * 10 + "}")
         decode.assert_not_called()
+
+
+def test_boolean_and_integer_policies_are_distinct() -> None:
+    boolean = policy(rules=[BLOCK])
+    integer = policy(rules=[dict(BLOCK, when=dict(key="blocked", op="eq", value=1))])
+    assert boolean != integer
+    assert len({boolean, integer}) == 2
+    assert StagePolicy(boolean.to_json()).to_json() == boolean.to_json()
