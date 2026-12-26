@@ -11,6 +11,11 @@ import pytest
 
 CHECK = Path(__file__).parents[1] / "tools/check_test_evidence.py"
 MODULES = {
+    "capacity": (
+        "tests.task_management.test_queue_capacity",
+        "tests.task_management.test_queue_budget",
+        "tests.operations.test_tenant_capacity",
+    ),
     "resilience": (
         "tests.autonomy.test_listener_resilience",
         "tests.error.test_breaker_resilience",
@@ -36,6 +41,8 @@ MODULES = {
         "tests.connect.test_credentials",
     ),
     "durable": (
+        "tests.durable.test_connection_capacity",
+        "tests.durable.test_capacity_burst",
         "tests.broker.test_fleet_rotation",
         "tests.monitoring.test_resume",
         "tests.durable.test_conditional",
@@ -59,6 +66,29 @@ MODULES = {
 
 
 REQUIRED_CASES = {
+    "capacity": (
+        (
+            "tests.task_management.test_queue_capacity",
+            "test_cancellation_and_direct_assignment_release_exactly_one_slot",
+        ),
+        (
+            "tests.task_management.test_queue_capacity",
+            "test_warm_miss_avoids_heap_scan_and_new_work_rechecks_capabilities",
+        ),
+        (
+            "tests.task_management.test_queue_capacity",
+            "test_type_cache_is_bounded_and_status_restoration_invalidates_it",
+        ),
+        ("tests.task_management.test_queue_budget", "test_selective_poll_budget"),
+        (
+            "tests.operations.test_tenant_capacity",
+            "test_weighted_concurrent_requests_share_only_host_tenant",
+        ),
+        (
+            "tests.operations.test_tenant_capacity",
+            "test_health_concurrency_and_rate_are_independent",
+        ),
+    ),
     "resilience": (
         ("tests.autonomy.test_listener_resilience", "test_overload_and_recovery"),
         (
@@ -134,6 +164,18 @@ REQUIRED_CASES = {
         ),
     ),
     "durable": (
+        ("tests.durable.test_connection_capacity", "test_bound_and_drain"),
+        ("tests.durable.test_connection_capacity", "test_worker_session_reuse"),
+        (
+            "tests.durable.test_connection_capacity",
+            "test_reset_restores_session_defaults",
+        ),
+        (
+            "tests.durable.test_connection_capacity",
+            "test_cleanup_preserves_uncertain_outcome",
+        ),
+        ("tests.durable.test_capacity_burst", "test_two_process_capacity[fresh]"),
+        ("tests.durable.test_capacity_burst", "test_two_process_capacity[pooled]"),
         ("tests.durable.test_installation", "test_upgrade_rolls_back_ddl_and_history"),
         ("tests.durable.test_installation", "test_schema_drift_rejected[future]"),
         (

@@ -129,6 +129,17 @@ jobs:
             tests/task_management/test_executor_resilience.py
           python tools/check_test_evidence.py resilience "$report"
 
+      - name: Verify queue and tenant capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp "$RUNNER_TEMP/capacity.XXXXXXXX")
+          python -m pytest -o addopts= -q --junitxml="$report" \
+            tests/task_management/test_queue_capacity.py \
+            tests/task_management/test_queue_budget.py \
+            tests/operations/test_tenant_capacity.py
+          python tools/check_test_evidence.py capacity "$report"
+
       - name: Run focused runtime regression
         run: python -m pytest tests/llm tests/autonomy tests/test_cli.py -q -o addopts=
 
