@@ -111,7 +111,7 @@ def main() -> int:
         finding = scan(commits)
     except (ValueError, OSError, subprocess.SubprocessError):
         print(
-            "Secret scan incomplete. Check Git history, object sizes and --base FULL_SHA.",
+            "Secret scan incomplete. Check history, sizes and --base FULL_SHA.",
             file=sys.stderr,
         )
         return 2

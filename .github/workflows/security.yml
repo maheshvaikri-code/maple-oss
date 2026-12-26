@@ -13,83 +13,74 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
+      - name: Scan candidate and outgoing Git objects
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) python tools/check_secrets.py --base "$PR_BASE" ;;
+            push) python tools/check_secrets.py --base "$BEFORE" ;;
+            schedule) python tools/check_secrets.py ;;
+            *) exit 1 ;;
+          esac
+
+      - name: Inventory locked dependencies
+        run: |
+          python tools/lock_inventory.py > inventory.json
+          test -s inventory.json
+
+      - name: Upload lock inventory
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lock-inventory
+          path: inventory.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require complete Web advisory evidence
+        run: python tools/check_web_audit.py
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,security,durable]"
-          pip install pip-audit
+          pip install -e ".[dev,security,durable,llm,adapters]"
+          pip install pip-audit==2.10.1
+          python -m pip check
 
-      - name: Run pip-audit for dependency vulnerabilities
+      - name: Verify credential lifecycle and scanner regressions
         run: |
-          set +e
-          pip-audit --format=json --output=audit-report.json
-          audit_report_exit=$?
-          pip-audit
-          audit_text_exit=$?
-          if [ "$audit_report_exit" -ne 0 ]; then
-            exit "$audit_report_exit"
-          fi
-          exit "$audit_text_exit"
+          python -m pytest -q -o addopts= tests/connect/test_credentials.py tests/connect/test_vault.py \
+            tests/test_check_secrets.py tests/test_lock_inventory.py tests/test_web_audit.py \
+            tests/test_distribution_secrets.py tests/test_supply_chain_workflow.py tests/test_python_reports.py
+
+      - name: Audit installed third-party dependencies
+        run: |
+          python -m pip list --format=freeze --exclude-editable > third-party.txt
+          pip-audit --format=json --output=audit-report.json --strict --no-deps --disable-pip -r third-party.txt
+          python tools/check_python_reports.py audit
 
       - name: Run bandit security scan
         run: |
-          set +e
-          bandit -r maple/ -f json -o bandit-report.json
-          bandit_report_exit=$?
-          if [ "$bandit_report_exit" -gt 1 ]; then
-            exit "$bandit_report_exit"
-          fi
-          if [ ! -s bandit-report.json ]; then
-            echo "Bandit did not produce a report" >&2
-            exit 1
-          fi
-          python - <<'PY'
-          import json
-          import sys
-
-          with open("bandit-report.json", encoding="utf-8") as report_file:
-              report = json.load(report_file)
-
-          findings = report.get("results", [])
-          blocking = [
-              finding
-              for finding in findings
-              if finding.get("issue_severity", "").upper() in {"MEDIUM", "HIGH"}
-          ]
-          print(
-              "Bandit findings: "
-              f"{len(findings)} total, {len(blocking)} medium/high"
-          )
-          for finding in blocking:
-              print(
-                  f"{finding.get('filename')}:{finding.get('line_number')} "
-                  f"{finding.get('test_id')}: {finding.get('issue_text')}"
-              )
-          sys.exit(1 if blocking else 0)
-          PY
-
-      - name: Upload security reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: security-reports
-          path: |
-            audit-report.json
-            bandit-report.json
+          status=0
+          bandit -r maple/ -f json -o bandit-report.json || status=$?
+          python tools/check_python_reports.py bandit "$status"
 
       - name: Security summary
         if: always()
-        run: |
-          echo "## Security Scan Results" >> $GITHUB_STEP_SUMMARY
-          echo "- Dependency audit completed" >> $GITHUB_STEP_SUMMARY
-          echo "- Static security analysis completed" >> $GITHUB_STEP_SUMMARY
+        env:
+          RESULT: ${{ job.status }}
+        run: echo "Security checks — $RESULT" >> "$GITHUB_STEP_SUMMARY"
