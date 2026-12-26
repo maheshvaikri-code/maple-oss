@@ -6,6 +6,8 @@ Use a host-controlled catalog to give an agent a narrow set of operations. The S
 
 ## Manage connectors
 
+[Phase 9](connect-phase9.md) covers regional workers, database promotion checks, the interactive console, signed identities, tenant usage estimates and reviewed connector releases.
+
 [Phase 8](connect-phase8.md) adds a shared registry, versioned access rules, admission leases, a Vault resolver and an offline administration dashboard. Use PostgreSQL across workers or SQLite on a single machine.
 
 [Phase 7](connect-phase7.md) covers access changes, credential lifetimes, circuit recovery and MAPLE Observe. Search every packaged contract with `python -m maple.connect inventory`. Install operations through ConnectorManager to apply the new controls. The local demo below uses the original Gateway.

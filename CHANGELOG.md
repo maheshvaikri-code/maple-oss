@@ -10,6 +10,8 @@
 
 ### Added — MAPLE Connect
 
+- [Phase 9](docs/connect-phase9.md) adds regional routing and drains, gated database promotion and reconciliation, pinned federated tokens, operator, viewer and auditor console roles, centralized audit history, estimated connector costs and a private catalog SDK. Existing connector contracts remain unchanged.
+
 - [Phase 8](docs/connect-phase8.md) adds an opt-in distributed manager, SQLite and PostgreSQL control stores, cross-worker revocation, shared rate and circuit limits, expiring admissions, an uncached Vault KV v2 resolver and a private HTML dashboard. Existing manager and Gateway APIs are unchanged.
 
 - [Phase 7](docs/connect-phase7.md) adds opt-in connector management, revision-checked access, credential rotation and OAuth refresh through host callbacks, per-binding rate and concurrency limits, circuit recovery, passive health, compatibility reporting, a searchable inventory and local Observe events.
