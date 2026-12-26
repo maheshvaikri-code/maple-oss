@@ -235,6 +235,7 @@ class WorkflowContext:
     retry_count: int = 0
     step_count: int = 0
     workflow_name: str = ""
+    visit_count: int = 1
 
 
 @dataclass(frozen=True)
@@ -1245,11 +1246,13 @@ class Workflow:
         resume_value: Any = None,
         pausable: bool = False,
     ) -> Optional[Error]:
-        if self.boundary is None:
+        if self.boundary is None and checkpoint._initial_digest is None:
             return None
         denied = _error(
             "BOUNDARY_DENIED", "Workflow boundary refused execution.", stage=stage
         )
+        if self.boundary is None:
+            return denied
         try:
             snapshot = _copy_json(
                 checkpoint.state if state is None else state,
@@ -1271,6 +1274,7 @@ class Workflow:
                 ),
                 step_count=checkpoint.step_count,
                 workflow_name=self.name,
+                visit_count=1 + checkpoint.completed_nodes.count(node),
             )
             if self.boundary(stage, target or node, context) is None:
                 return None
@@ -1516,6 +1520,7 @@ class Workflow:
                 retry_count=current.retry_counts.get(node_name, 0),
                 step_count=current.step_count,
                 workflow_name=self.name,
+                visit_count=1 + current.completed_nodes.count(node_name),
             )
             first_node = False
             if context.retry_count:
@@ -1778,6 +1783,7 @@ class Workflow:
                 retry_count=retry_count,
                 step_count=step_count,
                 workflow_name=self.name,
+                visit_count=1 + current_checkpoint.completed_nodes.count(branch),
             )
             replay_result = self._load_replay(
                 execution_key,

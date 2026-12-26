@@ -151,3 +151,37 @@ def test_real_agent_model_gate(monkeypatch):
     error = result.unwrap_err() if result.is_err() else result.unwrap().result
     assert error["errorType"] == "AGENT_STAGE_BLOCKED"
     assert agent.llm.responses == [response]
+
+
+def test_visit_policy_uses_committed_history_not_caller_state():
+    from maple.autonomy.workflow import Workflow
+
+    policy = StagePolicy(
+        json.dumps(
+            {
+                "schema": 1,
+                "tenant": "acme",
+                "revision": "v1",
+                "stages": ["node.enter"],
+                "rules": [
+                    {
+                        "id": "second",
+                        "stage": "node.enter",
+                        "target": "loop",
+                        "effect": "deny",
+                        "when": {"key": "visit_count", "op": "gte", "value": 2},
+                    }
+                ],
+            }
+        )
+    )
+    calls = []
+    workflow = Workflow(
+        "bounded", max_steps=4, boundary=WorkflowGuard(Guardrails("acme", policy))
+    )
+    workflow.add_node("loop", lambda ctx: calls.append(ctx.visit_count)).unwrap()
+    workflow.set_entry_point("loop").unwrap()
+    workflow.add_edge("loop", "loop").unwrap()
+    run = workflow.run({"visit_count": 0}).unwrap()
+    assert run.error["errorType"] == "BOUNDARY_DENIED"
+    assert calls == [1]

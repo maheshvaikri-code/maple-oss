@@ -285,7 +285,8 @@ class GraphDefinition:
                 return boundary(stage, target, context)
             return None
 
-        digest = hashlib.sha256(self.to_json().encode()).hexdigest()
+        identity = ("guarded:" if boundary is not None else "") + self.to_json()
+        digest = hashlib.sha256(identity.encode()).hexdigest()
         graph = Workflow(
             spec["name"] + "-" + digest,
             max_steps=spec.get("max_steps", 100),

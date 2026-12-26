@@ -226,3 +226,17 @@ def test_parallel_pause_after_retry_preserves_checkpoint_version():
     run = workflow.run({}).unwrap()
     assert run.status == "interrupted"
     assert workflow.resume(run.run_id, resume_value=True).unwrap().status == "completed"
+
+
+def test_guarded_checkpoint_cannot_be_resumed_with_boundary_removed():
+    def wait(ctx):
+        raise WorkflowPause("wait")
+
+    workflow = flow(lambda *args: None, wait)
+    run = workflow.run({}).unwrap()
+    calls = []
+    replacement = flow(
+        None, lambda ctx: calls.append(ctx), checkpoint_store=workflow.checkpoint_store
+    )
+    assert replacement.resume(run.run_id).unwrap_err()["errorType"] == "BOUNDARY_DENIED"
+    assert calls == []

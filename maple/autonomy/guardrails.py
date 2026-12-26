@@ -177,7 +177,11 @@ class WorkflowGuard:
             stage == "node.enter" and target != context.node_name
         ):
             raise PermissionError("invalid workflow boundary")
-        trusted = {"step_count": context.step_count, "retry_count": context.retry_count}
+        trusted = {
+            "step_count": context.step_count,
+            "retry_count": context.retry_count,
+            "visit_count": context.visit_count,
+        }
         binding = self._guardrails
         key = (context.workflow_name, context.run_id, context.node_name)
         scope = (
