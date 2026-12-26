@@ -67,6 +67,7 @@ def test_graph_snapshot_and_branch_limit() -> None:
         "limit",
         "store",
         "journal",
+        "guarded",
         "state",
     ],
 )
@@ -80,6 +81,8 @@ def test_unsupported_graph_rejected(case: str) -> None:
         graph.set_retry_policy("a", RetryPolicy()).unwrap()
     elif case == "store":
         graph.checkpoint_store = HistoryCheckpointStore(graph.checkpoint_store)
+    elif case == "guarded":
+        graph.boundary = lambda stage, target, context: None
     elif case == "journal":
         graph.execution_journal = InMemoryExecutionJournal()
     elif case == "state":

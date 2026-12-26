@@ -80,6 +80,7 @@ def compile_graph(graph: Workflow, version: str) -> _Plan:
     """Snapshot a static topology before admission. Do not mutate during compilation."""
     if (
         graph.validate().is_err()
+        or graph.boundary is not None
         or graph._conditional_edges
         or graph._retry_policies
         or graph.max_state_bytes != _DEFAULT_WORKFLOW_STATE_BYTES
