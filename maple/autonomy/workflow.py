@@ -1245,6 +1245,7 @@ class Workflow:
         target: Optional[str] = None,
         resume_value: Any = None,
         pausable: bool = False,
+        committed_visit: bool = False,
     ) -> Optional[Error]:
         if self.boundary is None and checkpoint._initial_digest is None:
             return None
@@ -1274,7 +1275,8 @@ class Workflow:
                 ),
                 step_count=checkpoint.step_count,
                 workflow_name=self.name,
-                visit_count=1 + checkpoint.completed_nodes.count(node),
+                visit_count=checkpoint.completed_nodes.count(node)
+                + (0 if committed_visit else 1),
             )
             if self.boundary(stage, target or node, context) is None:
                 return None
@@ -1292,8 +1294,13 @@ class Workflow:
         checkpoint: WorkflowCheckpoint,
         node: str,
         expected_version: Optional[int] = None,
+        *,
+        committed_visit: bool = False,
     ) -> Result[WorkflowCheckpoint, Error]:
-        error = self._check("checkpoint.save", checkpoint, node)
+        # Only transition saves already include this node in completed_nodes.
+        error = self._check(
+            "checkpoint.save", checkpoint, node, committed_visit=committed_visit
+        )
         if error:
             return Result.err(error)
         return store.save(checkpoint, expected_version=expected_version)
@@ -1719,7 +1726,9 @@ class Workflow:
                 branch_retry_after={},
                 updated_at=time.time(),
             )
-            saved_result = self._save(store, updated, node_name, current.version)
+            saved_result = self._save(
+                store, updated, node_name, current.version, committed_visit=True
+            )
             if saved_result.is_err():
                 return Result.err(saved_result.unwrap_err())
             current = saved_result.unwrap()

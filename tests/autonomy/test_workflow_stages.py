@@ -240,3 +240,20 @@ def test_guarded_checkpoint_cannot_be_resumed_with_boundary_removed():
     )
     assert replacement.resume(run.run_id).unwrap_err()["errorType"] == "BOUNDARY_DENIED"
     assert calls == []
+
+
+def test_checkpoint_guard_observes_the_visit_it_persists():
+    visits = []
+
+    def boundary(stage, target, ctx):
+        if stage == "checkpoint.save":
+            visits.append(ctx.visit_count)
+
+    workflow = Workflow("twice", boundary=boundary, max_steps=2)
+    workflow.add_node("pay", lambda ctx: {"count": ctx.visit_count}).unwrap()
+    workflow.set_entry_point("pay").unwrap()
+    workflow.add_conditional_edges(
+        "pay", lambda state: str(state["count"]), {"1": "pay", "2": None}
+    ).unwrap()
+    assert workflow.run({}).unwrap().status == "completed"
+    assert visits == [1, 1, 2]
