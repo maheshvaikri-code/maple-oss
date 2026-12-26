@@ -107,6 +107,16 @@ jobs:
             tests/autonomy/test_enterprise_server.py
           python tools/check_test_evidence.py identity "$report"
 
+      - name: Verify request contracts across five loopback surfaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp "$RUNNER_TEMP/contracts.XXXXXXXX")
+          python -m pytest -o addopts= -q --junitxml="$report" \
+            tests/test_http_contract.py tests/test_request_contracts.py \
+            tests/autonomy/test_request_fields.py
+          python tools/check_test_evidence.py contracts "$report"
+
       - name: Run focused runtime regression
         run: python -m pytest tests/llm tests/autonomy tests/test_cli.py -q -o addopts=
 

@@ -1,4 +1,4 @@
-"""Check pytest --junitxml for required passing modules and HITL cases."""
+"""Check pytest --junitxml for required passing modules and named cases."""
 
 from __future__ import annotations
 
@@ -10,6 +10,11 @@ from xml.etree import ElementTree as ET
 MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 MODULES = {
+    "contracts": {
+        "tests.test_http_contract",
+        "tests.test_request_contracts",
+        "tests.autonomy.test_request_fields",
+    },
     "identity": {
         "tests.security.test_access_token",
         "tests.security.test_access_policy",
@@ -42,7 +47,19 @@ MODULES = {
     },
 }
 
-HITL = {
+REQUIRED_CASES = {
+    "contracts": {
+        ("tests.test_request_contracts", "test_request_boundary[local]"),
+        ("tests.test_request_contracts", "test_request_boundary[enterprise]"),
+        ("tests.test_request_contracts", "test_request_boundary[designer]"),
+        ("tests.test_request_contracts", "test_request_boundary[web]"),
+        ("tests.test_request_contracts", "test_request_boundary[platform]"),
+        (
+            "tests.test_request_contracts",
+            "test_enterprise_field_denials_precede_admission",
+        ),
+        ("tests.test_request_contracts", "test_local_body_and_auth_before_dispatch"),
+    },
     "identity": {
         (
             "tests.autonomy.test_enterprise_server",
@@ -146,7 +163,9 @@ def main() -> int:
         print(f"Invalid {args.profile} evidence: {exc}", file=sys.stderr)
         return 1
     missing = MODULES[args.profile] - {module for module, _ in passed}
-    missing.update(f"{module}.{name}" for module, name in HITL[args.profile] - passed)
+    missing.update(
+        f"{module}.{name}" for module, name in REQUIRED_CASES[args.profile] - passed
+    )
     if missing:
         print("Missing passing evidence:", ", ".join(sorted(missing)), file=sys.stderr)
         return 1

@@ -11,6 +11,11 @@ import pytest
 
 CHECK = Path(__file__).parents[1] / "tools/check_test_evidence.py"
 MODULES = {
+    "contracts": (
+        "tests.test_http_contract",
+        "tests.test_request_contracts",
+        "tests.autonomy.test_request_fields",
+    ),
     "identity": (
         "tests.security.test_access_token",
         "tests.security.test_access_policy",
@@ -44,7 +49,19 @@ MODULES = {
 }
 
 
-HITL = {
+REQUIRED_CASES = {
+    "contracts": (
+        ("tests.test_request_contracts", "test_request_boundary[local]"),
+        ("tests.test_request_contracts", "test_request_boundary[enterprise]"),
+        ("tests.test_request_contracts", "test_request_boundary[designer]"),
+        ("tests.test_request_contracts", "test_request_boundary[web]"),
+        ("tests.test_request_contracts", "test_request_boundary[platform]"),
+        (
+            "tests.test_request_contracts",
+            "test_enterprise_field_denials_precede_admission",
+        ),
+        ("tests.test_request_contracts", "test_local_body_and_auth_before_dispatch"),
+    ),
     "identity": (
         (
             "tests.autonomy.test_enterprise_server",
@@ -102,7 +119,7 @@ def _report(profile: str = "applications") -> ET.Element:
     suite = ET.SubElement(root, "testsuite", failures="0", errors="0", skipped="0")
     for module in MODULES[profile]:
         ET.SubElement(suite, "testcase", classname=module, name="test_example")
-    for module, name in HITL[profile]:
+    for module, name in REQUIRED_CASES[profile]:
         ET.SubElement(suite, "testcase", classname=module, name=name)
     suite.set("tests", str(len(suite)))
     return root
@@ -122,7 +139,7 @@ def test_every_required_module_must_match_exactly(tmp_path: Path, profile: str) 
         ET.ElementTree(root).write(report)
         result = _run(profile, report)
         assert result.returncode == 1 and module in result.stderr
-    for module, name in HITL[profile]:
+    for module, name in REQUIRED_CASES[profile]:
         root = _report(profile)
         for case in root[0]:
             if case.get("name") == name:
@@ -198,7 +215,11 @@ def test_real_pytest_report(tmp_path: Path) -> None:
         source.parent.mkdir(parents=True, exist_ok=True)
         names = [
             "test_example",
-            *(name for owner, name in HITL["applications"] if owner == module),
+            *(
+                name
+                for owner, name in REQUIRED_CASES["applications"]
+                if owner == module
+            ),
         ]
         source.write_text(
             "".join(f"def {name}(): assert 1 + 1 == 2\n" for name in names),
