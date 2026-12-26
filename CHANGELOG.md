@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — Guarded distributed execution
+
+- [Phase 5](docs/distributed-guardrails.md) adds private PostgreSQL plan pins, leased graph steps, single-use review across processes, plan retirement and manual reconciliation for uncertain effects. Install the additive schema and issue scoped grants before use. Existing local and static execution paths remain available.
+
 ### Added — Local guardrails and graph workflows
 
 - [Local execution](docs/local-guardrails.md) adds opt-in agent enforcement, typed versioned graphs, workflow transition checks and single-use review before sequential nodes. The static distributed compiler rejects guarded plans.
