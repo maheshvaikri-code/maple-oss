@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[Enterprise governance](docs/governance.md) adds opt-in tenant access rules, classification clearance, independent human review and a bounded local audit journal. Inspect aggregate policy decisions with `control_report`.
+
 [Disaster recovery rehearsal](docs/recovery-assurance.md) measures restore, failover and worker isolation through verified results. Run `python -m tools.recovery_assurance` in a disposable PostgreSQL 17 lab to include commit loss, rolling worker replacement and guarded rollback.
 
 [Performance and scalability](docs/capacity.md) covers tenant capacity, selective queue polling, worker connection limits and measured two-process throughput.

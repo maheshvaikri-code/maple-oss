@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Enterprise governance
+
+- [ManagedPolicy](docs/governance.md) combines host-controlled roles, purpose, clearance and expiry with existing enterprise identity and human approval checks.
+- A tenant-bound SQLite journal gates admission on durable evidence. Operators can expire records and report aggregate decisions. Runtime quality CI checks named governance scenarios.
+
 ### Added — Disaster recovery qualification
 
 - A [six-scenario rehearsal](docs/recovery-assurance.md) now checks receipt loss and recovery time through verified application results. Durable CI requires the aggregate and named negative tests.
