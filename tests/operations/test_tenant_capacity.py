@@ -12,8 +12,8 @@ from maple.operations.quota import Quota
 from maple.operations.runtime import (
     Boundary,
     Failure,
+    TenantCapacity,
     _limited_boundary,
-    _TenantCapacity,
 )
 
 
@@ -26,14 +26,14 @@ def rejected(boundary: Boundary, cost: int = 1) -> Failure:
 @pytest.mark.parametrize("limit", [0, -1, True, 1.5, 2**31])
 def test_invalid_limit(limit: int) -> None:
     with pytest.raises(ValueError):
-        _TenantCapacity(limit)
+        TenantCapacity(limit)
 
 
 def test_weighted_concurrent_requests_share_only_host_tenant() -> None:
-    capacity = _TenantCapacity(3)
-    first = _limited_boundary("blue", capacity)
-    second = _limited_boundary("blue", capacity)
-    green = _limited_boundary("green", capacity)
+    capacity = TenantCapacity(3)
+    first = Boundary("blue", tenant_capacity=capacity)
+    second = Boundary("blue", tenant_capacity=capacity)
+    green = Boundary("green", tenant_capacity=capacity)
     entered, finish = Event(), Event()
 
     def hold() -> bool:
@@ -65,9 +65,9 @@ def test_health_concurrency_and_rate_are_independent(
     tmp_path.chmod(0o700)
     monkeypatch.setattr("maple.operations.quota.time", lambda: 100)
     quota = Quota(tmp_path / "quota.db", {"tenant": 2})
-    capacity = _TenantCapacity(2)
-    limited = _limited_boundary("blue", capacity, quota=quota, max_active=1)
-    peer = _limited_boundary("blue", capacity)
+    capacity = TenantCapacity(2)
+    limited = Boundary("blue", tenant_capacity=capacity, quota=quota, max_active=1)
+    peer = Boundary("blue", tenant_capacity=capacity)
     limited.health.dependency("db", False)
     assert rejected(limited).status == 503
     limited.health.dependency("db", True)
@@ -82,7 +82,7 @@ def test_health_concurrency_and_rate_are_independent(
 
 
 def test_impossible_cost_failure_and_interruption_leave_full_capacity() -> None:
-    limited = _limited_boundary("blue", _TenantCapacity(2), max_active=1)
+    limited = Boundary("blue", tenant_capacity=TenantCapacity(2), max_active=1)
     failure = rejected(limited, 3)
     assert failure.status == 400 and not failure.error["retryable"]
 
@@ -99,7 +99,7 @@ def test_impossible_cost_failure_and_interruption_leave_full_capacity() -> None:
 
 
 def test_expired_request_cannot_reserve_capacity() -> None:
-    limited = _limited_boundary("blue", _TenantCapacity(1))
+    limited = Boundary("blue", tenant_capacity=TenantCapacity(1))
     with limited.request("agent") as unused:
         unused.headers(401)
     with pytest.raises(RuntimeError):
@@ -108,6 +108,12 @@ def test_expired_request_cannot_reserve_capacity() -> None:
 
 
 @pytest.mark.parametrize("capacity", [None, 1])
-def test_invalid_capacity_fails_closed(capacity: _TenantCapacity) -> None:
+def test_invalid_capacity_fails_closed(capacity: TenantCapacity) -> None:
     with pytest.raises(ValueError):
         _limited_boundary("blue", capacity)
+
+
+def test_boundary_validates_shared_capacity() -> None:
+    with pytest.raises(ValueError, match="invalid tenant capacity"):
+        Boundary("blue", tenant_capacity=1)  # type: ignore[arg-type]
+    assert Boundary("blue", tenant_capacity=None).call("agent", "a", lambda: 42) == 42

@@ -52,17 +52,26 @@ class Failure(Exception):
         super().__init__(self.error["code"])
 
 
-class _TenantCapacity:
-    """One process-local lock guards weights for currently active tenants."""
+class TenantCapacity:
+    """Thread-safe concurrent cost ceiling per host-selected tenant.
+
+    Share one instance across process-local boundaries. The limit must be a
+    positive integer below 2**31. Only tenants with active work occupy space.
+    """
 
     def __init__(self, limit: int) -> None:
         if not _positive(limit):
             raise ValueError("invalid tenant capacity")
-        self.limit = limit
+        self._limit = limit
         self._active: dict[str, int] = {}
         self._lock = threading.Lock()
 
-    def enter(self, tenant: str, cost: int) -> bool:
+    @property
+    def limit(self) -> int:
+        """Maximum concurrent cost for each independent tenant."""
+        return self._limit
+
+    def _enter(self, tenant: str, cost: int) -> bool:
         with self._lock:
             total = self._active.get(tenant, 0) + cost
             if total > self.limit:
@@ -70,7 +79,7 @@ class _TenantCapacity:
             self._active[tenant] = total
             return True
 
-    def leave(self, tenant: str, cost: int) -> None:
+    def _leave(self, tenant: str, cost: int) -> None:
         with self._lock:
             self._active[tenant] -= cost
             if not self._active[tenant]:
@@ -114,7 +123,7 @@ class Request:
             if cost > capacity.limit:
                 self.status = 400
                 return False
-            if not capacity.enter(self.owner.tenant, cost):
+            if not capacity._enter(self.owner.tenant, cost):
                 self.status = 429
                 return False
             self._reserved = cost
@@ -161,6 +170,7 @@ class Boundary:
         quota: Budget | None = None,
         recorder: Recorder | None = None,
         max_active: int = 32,
+        tenant_capacity: TenantCapacity | None = None,
     ):
         if type(tenant) is not str or not _LABEL.fullmatch(tenant):
             raise ValueError("invalid tenant")
@@ -172,7 +182,11 @@ class Boundary:
         if recorder is not None and not isinstance(recorder, Recorder):
             raise ValueError("invalid recorder")
         self._tenant = tenant
-        self._capacity: _TenantCapacity | None = None
+        if tenant_capacity is not None and not isinstance(
+            tenant_capacity, TenantCapacity
+        ):
+            raise ValueError("invalid tenant capacity")
+        self._capacity = tenant_capacity
         self._domain = object()
         self.quota = quota
         self.health = Health(max_active)
@@ -222,7 +236,7 @@ class Boundary:
                 )
             finally:
                 if self._capacity is not None and request._reserved:
-                    self._capacity.leave(self.tenant, request._reserved)
+                    self._capacity._leave(self.tenant, request._reserved)
                 if request._active:
                     self.health.leave()
 
@@ -262,10 +276,8 @@ class Boundary:
 
 
 def _limited_boundary(
-    tenant: str, capacity: _TenantCapacity, **options: Any
+    tenant: str, capacity: TenantCapacity, **options: Any
 ) -> Boundary:
-    if not isinstance(capacity, _TenantCapacity):
+    if not isinstance(capacity, TenantCapacity):
         raise ValueError("invalid tenant capacity")
-    boundary = Boundary(tenant, **options)
-    boundary._capacity = capacity
-    return boundary
+    return Boundary(tenant, tenant_capacity=capacity, **options)
