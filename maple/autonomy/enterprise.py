@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import ssl
 from pathlib import Path
 from typing import Any, Dict, Tuple
@@ -49,8 +50,7 @@ class _EnterpriseHandler(_RequestHandler):
                 return True
             except ValueError:
                 pass
-        if not hasattr(self, "_body"):
-            self._discard_bounded_request_body()
+        self._discard_bounded_request_body()
         self._write_json(
             401,
             {"error": _error("UNAUTHORIZED", "Valid client credentials required.")},
@@ -59,8 +59,7 @@ class _EnterpriseHandler(_RequestHandler):
         return False
 
     def _deny(self) -> bool:
-        if not hasattr(self, "_body"):
-            self._discard_bounded_request_body()
+        self._discard_bounded_request_body()
         self._write_error(403, _error("FORBIDDEN", "Operation not permitted."))
         return False
 
@@ -71,12 +70,24 @@ class _EnterpriseHandler(_RequestHandler):
             self._identity, method, path, scope, record=False
         ):
             return self._deny()
-        if (
-            self.headers.get_all("Transfer-Encoding")
-            or len(self.headers.get_all("Content-Length", [])) > 1
-        ):
+        lengths = self.headers.get_all("Content-Length", [])
+        if "Transfer-Encoding" in self.headers or len(lengths) > 1:
             raise ValueError("ambiguous framing")
+        if method == "GET" and lengths and lengths != ["0"]:
+            raise ValueError("unexpected body")
         if method == "POST":
+            types = self.headers.get_all("Content-Type", [])
+            if (
+                len(lengths) != 1
+                or not re.fullmatch(r"[0-9]{1,12}", lengths[0])
+                or len(types) != 1
+                or not re.fullmatch(
+                    r'application/json(?:[ ]*;[ ]*charset=(?:utf-8|"utf-8"))?',
+                    types[0].lower(),
+                )
+            ):
+                self._discard_bounded_request_body()
+                raise ValueError("invalid JSON framing")
             self._body = _object(self._read_body_bytes())
             if not self._bind_actor(path):
                 return self._deny()
@@ -99,6 +110,12 @@ class _EnterpriseHandler(_RequestHandler):
                 return False
             self._body["actor_id"] = subject
         return True
+
+    def _discard_bounded_request_body(self, *, allow_oversized: bool = False) -> None:
+        # Some inherited routes drain ignored bodies before dispatch. Once
+        # admitted, the body was already consumed during the policy check.
+        if not hasattr(self, "_body"):
+            super()._discard_bounded_request_body(allow_oversized=allow_oversized)
 
     def _read_body(self) -> Dict[str, Any]:
         return self._body
