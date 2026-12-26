@@ -615,6 +615,11 @@ class StateStore:
         ) as db, db:
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            # Do not adopt legacy write hooks into the new version protocol.
+            if version in (0, 1) and db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='trigger' LIMIT 1"
+            ).fetchone():
+                raise ValueError("unexpected trigger during state migration")
             if version == 0:
                 schema(db, self._ENTRIES, create=True)
             elif version == 1:

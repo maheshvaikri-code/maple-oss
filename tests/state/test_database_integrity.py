@@ -199,3 +199,25 @@ def test_index_upgrade_is_atomic(tmp_path: Path, clock: int) -> None:
             "SELECT 1 FROM sqlite_master WHERE name='state_revision'"
         ).fetchone()
         assert bool(index) == (clock >= 5)
+
+
+@pytest.mark.parametrize("version", [0, 1])
+def test_legacy_trigger_blocks_migration_without_changes(
+    tmp_path: Path, version: int
+) -> None:
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(StateStore._ENTRIES)
+        db.execute("INSERT INTO state_entries VALUES('k','42',5,'{}',1)")
+        if version:
+            db.execute(StateStore._CLOCK)
+            db.execute("INSERT INTO maple_state_clock VALUES(1,5)")
+            db.execute("PRAGMA user_version=1")
+        db.execute("""CREATE TRIGGER rewrite AFTER INSERT ON state_entries BEGIN
+            UPDATE state_entries SET value='0' WHERE key=NEW.key; END""")
+        before = list(db.iterdump())
+    with pytest.raises(ValueError, match="trigger"):
+        _open(path)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (version,)
+        assert list(db.iterdump()) == before
