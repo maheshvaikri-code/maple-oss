@@ -1,6 +1,6 @@
 # Guardrails · Phase 1 private contract
 
-This internal module evaluates a proposed action. It has no automatic effect on agents, tools, workflows or approvals. Existing input/output guardrails keep their current behavior. The next integration step must check every dispatch path, including resumed, delegated and already approved actions.
+This internal module evaluates a proposed action. It has no automatic effect on agents, tools, workflows or approvals. Existing input/output guardrails keep their current behavior. See [local enforcement](local-guardrails.md) to opt in to checks for resumed, delegated and already approved actions.
 
 ## Invoice example
 
