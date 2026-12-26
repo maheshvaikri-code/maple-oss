@@ -11,6 +11,9 @@ MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 MODULES = {
     "governance": {
+        "tests.autonomy.test_federated_listener",
+        "tests.security.test_distributed_policy",
+        "tests.security.test_federated_tokens",
         "tests.autonomy.test_managed_governance",
         "tests.security.test_governance_journal",
         "tests.security.test_governance_report",
@@ -46,6 +49,8 @@ MODULES = {
         "tests.connect.test_credentials",
     },
     "durable": {
+        "tests.durable.test_policy_authority",
+        "tests.durable.test_policy_nodes",
         "tests.durable.test_assurance_failover",
         "tests.durable.test_assurance_restore",
         "tests.durable.test_assurance_gate",
@@ -76,6 +81,95 @@ MODULES = {
 
 REQUIRED_CASES = {
     "governance": {
+        (
+            "tests.autonomy.test_federated_listener",
+            "test_federated_reviewer_and_live_policy",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_each_check_pulls_and_only_decisions_record",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_expiry_during_acknowledgement[150]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_expiry_during_acknowledgement[200]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_foreign_simulation_cannot_use_local_grant",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_foreign_tenant_rejected_before_io",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_invalid_snapshot_denied_before_evidence",
+        ),
+        ("tests.security.test_distributed_policy", "test_missing_evidence_denies"),
+        ("tests.security.test_distributed_policy", "test_no_cache_on_failure"),
+        (
+            "tests.security.test_distributed_policy",
+            "test_review_failure_recorded_as_preflight_denial",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_simulation_matches_live_without_side_effects[grant0-assignment0-True]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_simulation_matches_live_without_side_effects[grant1-None-False]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_simulation_matches_live_without_side_effects[grant2-assignment2-False]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_simulation_matches_live_without_side_effects[grant3-assignment3-False]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_simulation_matches_live_without_side_effects[grant4-assignment4-False]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_simulation_matches_live_without_side_effects[grant5-assignment5-False]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_stale_or_failed_acknowledgement[1]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_stale_or_failed_acknowledgement[False]",
+        ),
+        (
+            "tests.security.test_distributed_policy",
+            "test_stale_or_failed_acknowledgement[result2]",
+        ),
+        (
+            "tests.security.test_federated_tokens",
+            "test_explicit_binding_and_live_revocation",
+        ),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change0]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change1]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change2]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change3]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change4]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change5]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change6]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change7]"),
+        ("tests.security.test_federated_tokens", "test_invalid_configuration[change8]"),
+        ("tests.security.test_federated_tokens", "test_mislabelled_issuer"),
+        ("tests.security.test_federated_tokens", "test_rotate_only_selected_issuer"),
+        (
+            "tests.security.test_federated_tokens",
+            "test_untrusted_input_never_reaches_status_provider",
+        ),
         (
             "tests.autonomy.test_managed_governance",
             "test_listener_full_journal_blocks_approval_and_preserves_evidence",
@@ -268,6 +362,17 @@ REQUIRED_CASES = {
         ),
     },
     "durable": {
+        ("tests.durable.test_policy_authority", "test_binding_and_snapshot_validation"),
+        ("tests.durable.test_policy_authority", "test_concurrent_publish_and_capacity"),
+        (
+            "tests.durable.test_policy_authority",
+            "test_reject_preexisting_authority_and_invalid_snapshot",
+        ),
+        (
+            "tests.durable.test_policy_authority",
+            "test_runtime_privileges_and_retention",
+        ),
+        ("tests.durable.test_policy_nodes", "test_revocation_across_running_nodes"),
         (
             "tests.durable.test_assurance_failover",
             "test_candidate_receipt_mismatch_prevents_promotion",
