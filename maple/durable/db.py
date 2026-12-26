@@ -2,6 +2,7 @@
 
 """The PostgreSQL authority. Only the deployment owner installs or grants."""
 
+import hashlib
 import os
 import re
 import ssl
@@ -10,7 +11,7 @@ import sys
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Optional, Tuple
 
 
 def invalid_text(value: str) -> bool:
@@ -45,6 +46,161 @@ $sql$;
 CREATE OR REPLACE FUNCTION maple_v1.check_runtime() RETURNS jsonb
 LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('version',1) $$;
 """
+
+
+# The ordered v1 bundle predates the ledger. Keep its inputs immutable.
+# Append future changes as new revisions, including corrective changes.
+_LEDGER = """CREATE TABLE maple_v1.schema_migrations (
+    revision integer PRIMARY KEY CHECK (revision > 0),
+    digest text NOT NULL CHECK (length(digest)=64),
+    installed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+)"""
+_TABLES = {
+    "schema_migrations": "revision digest installed_at",
+    "agents": "workspace agent_id incarnation principal capabilities expires_at",
+    "capacity": "workspace max_active",
+    "definitions": "workspace workflow version plan",
+    "events": (
+        "run_id revision kind principal occurred_at task_id reason stage "
+        "action generation agent_id"
+    ),
+    "grants": "principal workspace role_name capability",
+    "guard_events": "workspace rid seq generation event actor recorded evidence",
+    "guard_plans": "workspace cap fingerprint active",
+    "guard_runs": (
+        "workspace rid cap submitter inputs checkpoint state generation "
+        "holder incarnation expires request_id binding reviewer approved_until intent"
+    ),
+    "runs": (
+        "run_id workspace principal submission_key workflow version payload "
+        "created_at state revision stage approved_until cancellation"
+    ),
+    "tasks": (
+        "task_id run_id stage name policy state available_at started_at "
+        "generation agent_id incarnation lease_until output"
+    ),
+}
+
+
+def _verify_catalog(cur: Any) -> None:
+    # Optional extensions add separate objects in this namespace.
+    cur.execute("""
+        SELECT c.relname, array_agg(a.attname::text ORDER BY a.attnum)
+          FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid
+          JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
+         WHERE n.nspname='maple_v1' AND c.relkind='r'
+           AND c.relowner=current_user::regrole AND c.relpersistence='p'
+           AND a.attnum>0 AND NOT a.attisdropped
+           AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint con
+                       WHERE con.conrelid=c.oid AND con.contype='p')
+         GROUP BY c.relname
+    """)
+    columns = dict(cur.fetchall())
+    if any(columns.get(name) != expected.split() for name, expected in _TABLES.items()):
+        raise DurableError("SCHEMA_INCOMPLETE")
+    cur.execute("""
+        SELECT p.proname FROM pg_catalog.pg_proc p
+          JOIN pg_catalog.pg_namespace n ON p.pronamespace=n.oid
+         WHERE n.nspname='maple_v1' AND p.proowner=current_user::regrole
+           AND p.prokind='f'
+    """)
+    installed = {row[0] for row in cur.fetchall()}
+    required = {
+        "withdraw_agent",
+        "require_worker",
+        "lock_task",
+        "allowed",
+        "check_runtime",
+        "register_agent",
+        "route_live",
+        "matches_definition",
+        "record_event",
+        "renew_agent",
+        "discover_agents",
+        "advance_stage",
+        "checked_json",
+        "submit_run",
+        "runtime_stats",
+        "guard_action",
+        "read_run",
+        "claim_task",
+        "renew_task",
+        "finish_task",
+        "decide_run",
+    }
+    if not required.issubset(installed):
+        raise DurableError("SCHEMA_INCOMPLETE")
+
+
+def _digest(statements: Tuple[str, ...]) -> str:
+    data = hashlib.sha256()
+    for statement in statements:
+        encoded = statement.encode("utf-8")
+        data.update(len(encoded).to_bytes(8, "big"))
+        data.update(encoded)
+    return data.hexdigest()
+
+
+def _migrations() -> Tuple[Tuple[str, Tuple[str, ...]], ...]:
+    from .registry import REGISTRY_SQL
+
+    scripts = tuple(
+        Path(__file__).with_name(name).read_text(encoding="utf8")
+        for name in ("schema.sql", "stats.sql", "guarded.sql")
+    )
+    return (
+        (
+            "80dfc8d034af73cfce724e5a3e47a982c007d3e6145032d535956124f6781b28",
+            (_BASE_SQL, REGISTRY_SQL, *scripts),
+        ),
+    )
+
+
+def _install(cur: Any, migrations: Tuple[Tuple[str, Tuple[str, ...]], ...]) -> None:
+    cur.execute("SELECT pg_catalog.pg_advisory_xact_lock(182731109)")
+    cur.execute(
+        "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname='maple_v1' "
+        "AND nspowner<>current_user::regrole"
+    )
+    if cur.fetchone():
+        raise DurableError("UNTRUSTED_SCHEMA")
+    cur.execute(
+        "SELECT c.relkind, c.relowner=current_user::regrole "
+        "FROM pg_catalog.pg_class c WHERE c.oid="
+        "pg_catalog.to_regclass('maple_v1.schema_migrations')"
+    )
+    ledger = cur.fetchone()
+    applied = []
+    if ledger:
+        if ledger[0] != "r" or not ledger[1]:
+            raise DurableError("UNTRUSTED_SCHEMA")
+        cur.execute(
+            "SELECT revision,digest FROM maple_v1.schema_migrations ORDER BY revision"
+        )
+        applied = list(cur.fetchall())
+        if not applied or len(applied) > len(migrations):
+            raise DurableError("SCHEMA_VERSION_MISMATCH")
+    else:
+        cur.execute("CREATE SCHEMA IF NOT EXISTS maple_v1")
+        cur.execute(_LEDGER)
+    for revision, (digest, statements) in enumerate(migrations, 1):
+        if _digest(statements) != digest:
+            raise DurableError("MIGRATION_CHECKSUM_MISMATCH")
+        if revision <= len(applied):
+            if tuple(applied[revision - 1]) != (revision, digest):
+                raise DurableError("SCHEMA_VERSION_MISMATCH")
+            continue
+        for statement in statements:
+            cur.execute(statement)
+        cur.execute(
+            "INSERT INTO maple_v1.schema_migrations(revision,digest) VALUES (%s,%s)",
+            (revision, digest),
+        )
+    _verify_catalog(cur)
+    cur.execute("REVOKE ALL ON SCHEMA maple_v1 FROM PUBLIC")
+    cur.execute("REVOKE ALL ON maple_v1.schema_migrations FROM PUBLIC")
+    cur.execute("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA maple_v1 FROM PUBLIC")
 
 
 @dataclass(frozen=True)
@@ -187,21 +343,9 @@ class Database:
 
     def install(self) -> None:
         """Explicit transactional bootstrap for the dedicated schema owner."""
-        from .registry import REGISTRY_SQL
-
+        migrations = _migrations()
         with self._transaction() as cur:
-            cur.execute("SELECT pg_advisory_xact_lock(182731109)")
-            cur.execute(
-                "SELECT 1 FROM pg_namespace WHERE nspname='maple_v1' "
-                "AND nspowner<>current_user::regrole"
-            )
-            if cur.fetchone():
-                raise DurableError("UNTRUSTED_SCHEMA")
-            cur.execute(_BASE_SQL)
-            cur.execute(REGISTRY_SQL)
-            for script in ("schema.sql", "stats.sql", "guarded.sql"):
-                cur.execute(Path(__file__).with_name(script).read_text(encoding="utf8"))
-            cur.execute("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA maple_v1 FROM PUBLIC")
+            _install(cur, migrations)
 
     def grant(
         self, principal: str, workspace: str, role: str, capability: str = ""
