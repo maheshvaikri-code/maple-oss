@@ -245,3 +245,23 @@ def test_lost_terminal_ack_is_not_replayed(app: OperationsConsole, key: Any) -> 
     assert not request(app, raw)[1]["operations"][0]["enabled"]
     assert app._journal.report("org")["incomplete"] == 1
     assert request(app, raw, "/change", body, HTTP_X_MAPLE_CSRF=data["csrf"])[0] == 409
+
+
+def test_same_subject_different_issuers(key: Any) -> None:
+    second = "https://second.example.invalid"
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    federation = Federation(
+        "console",
+        {(ISSUER, "one"): key.public_key(), (second, "one"): other.public_key()},
+        {
+            (ISSUER, "shared", "org"): ("local-a", "viewer"),
+            (second, "shared", "org"): ("local-b", "auditor"),
+        },
+    )
+    assert federation.authenticate(token(key, "shared"), "org") == ("local-a", "viewer")
+    assert federation.authenticate(token(other, "shared", iss=second), "org") == (
+        "local-b",
+        "auditor",
+    )
+    with pytest.raises(ConnectError, match="denied"):
+        federation.authenticate(token(key, "shared", iss=second), "org")
