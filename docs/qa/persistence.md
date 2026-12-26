@@ -74,3 +74,24 @@ CHECKS_OK
 18 files would be left unchanged.
 Success: no issues found in 18 source files
 ```
+
+## Installed applications and package checks
+
+At 6a44052, built isolated archives offline, checked the wheel for maple/_sqlite_schema.py, installed Core and Bot using cached dependencies, ran tools/check_applications.sh, Web unittest discovery and the connected Chromium test. Output excerpts follow.
+
+```text
+Distribution secret scan clean for wheel and source archive.
+96 passed in 3.61s
+applications: 96 distinct passing tests
+ℹ pass 105
+ℹ fail 0
+Core accepted 3 task/result pairs and 4 Observe events. Replay added 0.
+Chrome passed: real workers, no match, save/reload/restore, clear, export, tie, abort, mobile layout and local requests.
+ℹ pass 5
+ℹ fail 0
+Designer browser walk passed
+Ran 94 tests in 1.330s
+
+OK (skipped=2)
+Chrome passed: local guide, rejected token, Python Bot, token privacy and disabled model without fallback.
+```
