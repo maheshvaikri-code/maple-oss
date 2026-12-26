@@ -198,6 +198,8 @@ policies when constructing a NATS agent.
 
 ## Local guardrails and graph workflows
 
+[Rehearse an upgrade and rollback](docs/graph-qualification.md) on an isolated PostgreSQL cluster. The [Phase 8 report](docs/qa/graph-qualification.md) covers competing workers, legacy receipts, installed-package checks and keyboard access.
+
 [Open MAPLE Graph Designer](docs/graph-designer.md) with `python -m maple.designer`. Edit typed routes, attach stage policies, compare immutable versions and inspect synthetic runs from a local browser. Separate editor and auditor links expire when the server stops.
 
 ![Graph Designer showing an invoice workflow and payment guardrails](docs/qa/graph-designer.png)

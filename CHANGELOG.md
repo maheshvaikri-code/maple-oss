@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — Guarded workflow qualification
+
+- [Phase 8](docs/graph-qualification.md) adds a disposable PostgreSQL upgrade and client rollback rehearsal, a two-process approval race, narrow keyboard regressions and operator stop conditions. The existing runtime and public interfaces are unchanged.
+
 ### Added — MAPLE Graph Designer
 
 - [Phase 7](docs/graph-designer.md) adds a loopback browser editor, stage policy controls, immutable SQLite versions, comparison, synthetic Harness replay and read-only inspection. Run `python -m maple.designer` to try the bundled invoice graph. No live tools are invoked.
