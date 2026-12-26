@@ -10,6 +10,8 @@ import ipaddress
 import json
 import math
 import re
+import socket
+import sys
 import threading
 import time
 import uuid
@@ -1848,9 +1850,93 @@ class _MAPLEHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    worker_limit = 32
+    ingress_seconds = 10.0
+    grace_seconds = 2.0
+
     def __init__(self, address: Any, handler: Any, application: Any) -> None:
         self.application = application
+        self._condition = threading.Condition()
+        self._closing = False
+        self._workers: Dict[threading.Thread, Tuple[socket.socket, Optional[float]]] = (
+            {}
+        )
         super().__init__(address, handler)
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        with self._condition:
+            if self._closing or len(self._workers) >= self.worker_limit:
+                self.shutdown_request(request)
+                return
+            request.settimeout(self.ingress_seconds)
+            worker = threading.Thread(
+                target=self.process_request_thread,
+                args=(request, client_address),
+                daemon=True,
+            )
+            # TLS wrapping detaches the original descriptor. Keep a handle
+            # for shutdown even while the worker is inside the handshake.
+            self._workers[worker] = (
+                request.dup(),
+                time.monotonic() + self.ingress_seconds,
+            )
+            try:
+                worker.start()
+            except RuntimeError:
+                self._workers.pop(worker)[0].close()
+                self.shutdown_request(request)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._condition:
+                self._workers.pop(threading.current_thread())[0].close()
+                self._condition.notify_all()
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        # Disconnects during shutdown are normal. Never print request details.
+        if not isinstance(sys.exc_info()[1], OSError):
+            super().handle_error(request, client_address)
+
+    def accept_input(self) -> None:
+        with self._condition:
+            worker = threading.current_thread()
+            control, deadline = self._workers[worker]
+            if deadline is not None:
+                if self._closing or time.monotonic() >= deadline:
+                    raise _ResponseWritten()
+                self._workers[worker] = (control, None)
+
+    def _interrupt(self, *, all_workers: bool = False) -> None:
+        now = time.monotonic()
+        for control, deadline in self._workers.values():
+            if all_workers or (
+                deadline is not None and (self._closing or now >= deadline)
+            ):
+                try:
+                    control.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    continue
+
+    def service_actions(self) -> None:
+        with self._condition:
+            self._interrupt()
+
+    def busy(self) -> bool:
+        with self._condition:
+            return bool(self._workers)
+
+    def drain(self) -> None:
+        with self._condition:
+            self._closing = True
+            self._interrupt()
+        self.shutdown()
+        self.server_close()
+        with self._condition:
+            if threading.current_thread() not in self._workers:
+                self._condition.wait_for(lambda: not self._workers, self.grace_seconds)
+            self._interrupt(all_workers=True)
 
 
 class _RequestHandler(BaseHTTPRequestHandler):
@@ -1879,6 +1965,8 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
     def _dispatch_request(self, method: str) -> None:
         try:
+            if method == "GET":
+                self.server.accept_input()
             if not self._authorize():
                 return
             if self._operation is not None:
@@ -3124,9 +3212,13 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 ),
             )
             raise _ResponseWritten()
-        payload = self.rfile.read(length)
+        try:
+            payload = self.rfile.read(length)
+        except TimeoutError as exc:
+            raise _ResponseWritten() from exc
         if len(payload) != length:
             raise ValueError("request body is truncated")
+        self.server.accept_input()
         return payload
 
     def _read_body(self) -> Dict[str, Any]:
@@ -3136,6 +3228,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
         # Local resume/cancel also accept requests without an entity.
         if self.headers.get_all("Content-Length", []) in ([], ["0"]):
             json_length(self.headers, allow_empty=True)
+            self.server.accept_input()
             return
         self._read_body()
 
@@ -4586,6 +4679,8 @@ class RunServer:
         self.event_deduplication_store = event_deduplication_store
         self.task_queue = task_queue
         self._maple_operations: Any = None
+        self._lifecycle = threading.Lock()
+        self._retired: Optional[_MAPLEHTTPServer] = None
         self._server: Optional[_MAPLEHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
 
@@ -4622,28 +4717,40 @@ class RunServer:
 
     def start(self) -> str:
         """Start a daemon request thread and return the bound base URL."""
-        if self._server is not None:
-            raise RuntimeError("RunServer is already started")
-        self._server = self._create_server()
-        self._thread = threading.Thread(
-            target=self._server.serve_forever,
-            name="maple-run-server",
-            daemon=True,
-        )
-        self._thread.start()
-        return self.url
+        with self._lifecycle:
+            if self._server is not None:
+                raise RuntimeError("RunServer is already started")
+            if self._retired and self._retired.busy():
+                raise RuntimeError("RunServer workers are still draining")
+            self._retired = None
+            server = self._create_server()
+            thread = threading.Thread(
+                target=server.serve_forever,
+                kwargs={"poll_interval": 0.05},
+                name="maple-run-server",
+                daemon=True,
+            )
+            try:
+                thread.start()
+            except RuntimeError:
+                server.server_close()
+                raise
+            self._server = server
+            self._thread = thread
+            return self.url
 
     def close(self) -> None:
-        """Stop request handling and release the bound socket."""
-        server = self._server
-        if server is None:
-            return
-        server.shutdown()
-        server.server_close()
-        if self._thread is not None and self._thread is not threading.current_thread():
-            self._thread.join(timeout=5)
-        self._server = None
-        self._thread = None
+        """Stop admission, interrupt incomplete input and drain active work."""
+        with self._lifecycle:
+            server = self._server
+            if server is None:
+                return
+            server.drain()
+            if self._thread is not None:
+                self._thread.join(timeout=5)
+            self._retired = server if server.busy() else None
+            self._server = None
+            self._thread = None
 
     def __enter__(self) -> "RunServer":
         self.start()
@@ -4697,7 +4804,7 @@ class RunClient:
         if (
             not isinstance(timeout_seconds, (int, float))
             or isinstance(timeout_seconds, bool)
-            or timeout_seconds <= 0
+            or not 0 < timeout_seconds <= threading.TIMEOUT_MAX
         ):
             raise ValueError("timeout_seconds must be a positive number")
         if (
