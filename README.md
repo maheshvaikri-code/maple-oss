@@ -196,6 +196,10 @@ policies when constructing a NATS agent.
   guarantees delivery. See [ADR-171](docs/adr/171-distributed-agent-requests.md)
   and the [two-server verification guide](docs/distributed-agents.md).
 
+## Local guardrails and graph workflows
+
+[Run a guarded invoice example](docs/local-guardrails.md) with typed JSON graphs, conditional routes, parallel checks and single-use local review. Agent policies can block model, tool, memory and handoff operations. These opt-in features run on one host. The distributed compiler rejects local guards.
+
 ## Durable workflows
 
 Choose a [durable exchange](docs/durable-exchange.md) for one request and reply that must survive a disconnect. Choose a [durable workflow](docs/durable-runtime.md) for multiple steps, independent approval or a recoverable external action. Both use PostgreSQL. NATS is optional.

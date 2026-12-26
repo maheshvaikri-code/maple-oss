@@ -8,9 +8,11 @@
 
 ## [Unreleased]
 
-### Added — Private guardrails foundation
+### Added — Local guardrails and graph workflows
 
-- [Stage policies](docs/guardrails-foundation.md) evaluate versioned, bounded rules against proposed state. Agent and workflow dispatch remain unchanged.
+- [Local execution](docs/local-guardrails.md) adds opt-in agent enforcement, typed versioned graphs, workflow transition checks and single-use review before sequential nodes. The static distributed compiler rejects guarded plans.
+
+- [Stage policies](docs/guardrails-foundation.md) evaluate versioned, bounded rules against proposed state. Existing configurations keep their previous behavior.
 
 ### Added — MAPLE Connect
 
