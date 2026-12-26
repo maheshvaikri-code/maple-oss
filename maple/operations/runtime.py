@@ -16,7 +16,9 @@ from .quota import Budget, QuotaError
 from .telemetry import _COMPONENTS, Recorder
 
 _T = TypeVar("_T")
-_trace: ContextVar[str] = ContextVar("maple_operations_trace", default="")
+_trace: ContextVar[tuple[object, str] | None] = ContextVar(
+    "maple_operations_trace", default=None
+)
 _LABEL = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
 _ERRORS = {
     400: ("INVALID_REQUEST", "Request rejected."),
@@ -56,7 +58,12 @@ class Request:
         self.owner = owner
         self.component = component
         self.request_id = uuid.uuid4().hex
-        self.trace_id = _trace.get() or uuid.uuid4().hex
+        parent = _trace.get()
+        self.trace_id = (
+            parent[1]
+            if parent is not None and parent[0] is owner._domain
+            else uuid.uuid4().hex
+        )
         self.status = 500
         self.delay = 0
         self._active = False
@@ -127,10 +134,20 @@ class Boundary:
             raise ValueError("unsupported quota")
         if recorder is not None and not isinstance(recorder, Recorder):
             raise ValueError("invalid recorder")
-        self.tenant = tenant
+        self._tenant = tenant
+        self._domain = object()
         self.quota = quota
         self.health = Health(max_active)
-        self.recorder = recorder if recorder is not None else Recorder()
+        self._recorder = recorder if recorder is not None else Recorder()
+        self._recorder._bind(tenant)
+
+    @property
+    def tenant(self) -> str:
+        return self._tenant
+
+    @property
+    def recorder(self) -> Recorder:
+        return self._recorder
 
     def attach(self, server: Any) -> None:
         if (
@@ -144,7 +161,7 @@ class Boundary:
     @contextmanager
     def request(self, component: str) -> Iterator[Request]:
         request = Request(self, component)
-        token = _trace.set(request.trace_id)
+        token = _trace.set((self._domain, request.trace_id))
         timestamp = time.time_ns() // 1_000_000
         start = time.monotonic_ns()
         try:

@@ -109,6 +109,15 @@ class Recorder:
         self._errors = {"sink": 0, "trace": 0}
         self._sink = sink
         self._tracer = tracer
+        self._tenant: str | None = None
+
+    def _bind(self, tenant: str) -> None:
+        """Do not relabel another tenant's or pre-existing anonymous records."""
+        with self._lock:
+            if self._tenant is None and not self._history:
+                self._tenant = tenant
+            if self._tenant != tenant:
+                raise ValueError("recorder tenant mismatch")
 
     def record(self, event: dict) -> None:
         """Record an ADR 218 event. Invalid inputs raise ValueError."""

@@ -244,3 +244,22 @@ def test_http_telemetry_correlates_nested_work(tmp_path):
         assert status == 200
     child, parent = boundary.recorder.snapshot()
     assert headers["X-Trace-ID"] == parent["trace_id"] == child["trace_id"]
+
+
+def test_nested_tenants_have_separate_traces_and_recorders():
+    outer, inner = Boundary("tenant1"), Boundary("tenant2")
+
+    def cross_domain():
+        inner.call("agent", "worker", lambda: 1)
+        outer.call("workflow", "worker", lambda: 2)
+
+    outer.call("bot", "worker", cross_domain)
+    child, parent = outer.recorder.snapshot()
+    assert child["trace_id"] == parent["trace_id"]
+    assert inner.recorder.snapshot()[0]["trace_id"] != parent["trace_id"]
+    with pytest.raises(ValueError, match="tenant mismatch"):
+        Boundary("tenant2", recorder=outer.recorder)
+    unbound = Recorder()
+    unbound.record(parent)
+    with pytest.raises(ValueError, match="tenant mismatch"):
+        Boundary("tenant1", recorder=unbound)
