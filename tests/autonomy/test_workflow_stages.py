@@ -169,3 +169,60 @@ def test_denied_child_cannot_be_retried_by_parent():
     parent.add_edge("child").unwrap()
     assert parent.run({}).unwrap().status == "failed"
     assert calls == ["checkpoint.save"]
+
+
+def test_guarded_resume_uses_reviewed_snapshot_in_every_handler():
+    original = {"payee": "approved"}
+    seen = []
+
+    def guard(stage, target, context):
+        if stage == "run.resume":
+            original["payee"] = "caller-change"
+
+    def start(ctx):
+        if ctx.resume_value is None:
+            raise WorkflowPause("wait")
+        seen.append(ctx.resume_value["payee"])
+        ctx.resume_value["payee"] = "fork-change"
+
+    def branch(ctx):
+        seen.append(ctx.resume_value["payee"])
+        ctx.resume_value["payee"] = "sibling-change"
+
+    workflow = Workflow("invoice", boundary=guard)
+    for name, handler in [
+        ("start", start),
+        ("left", branch),
+        ("right", branch),
+        ("join", lambda ctx: None),
+    ]:
+        workflow.add_node(name, handler).unwrap()
+    workflow.set_entry_point("start").unwrap()
+    workflow.add_fan_out("start", ["left", "right"], "join").unwrap()
+    workflow.add_edge("join").unwrap()
+    run = workflow.run({}).unwrap()
+    assert (
+        workflow.resume(run.run_id, resume_value=original).unwrap().status
+        == "completed"
+    )
+    assert seen == ["approved"] * 3
+
+
+def test_parallel_pause_after_retry_preserves_checkpoint_version():
+    def left(ctx):
+        if not ctx.retry_count:
+            raise ValueError("temporary")
+        if not ctx.resume_value:
+            raise WorkflowPause("review")
+
+    workflow = Workflow(
+        "invoice", boundary=lambda *args: None, retry_policies={"left": RetryPolicy(1)}
+    )
+    for name in ("start", "left", "right", "join"):
+        workflow.add_node(name, left if name == "left" else lambda ctx: None).unwrap()
+    workflow.set_entry_point("start").unwrap()
+    workflow.add_fan_out("start", ["left", "right"], "join").unwrap()
+    workflow.add_edge("join").unwrap()
+    run = workflow.run({}).unwrap()
+    assert run.status == "interrupted"
+    assert workflow.resume(run.run_id, resume_value=True).unwrap().status == "completed"

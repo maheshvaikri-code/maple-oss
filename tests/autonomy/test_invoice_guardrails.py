@@ -176,3 +176,41 @@ def test_recovery_and_revocation(invoice):
     revision[0] = "v2"
     assert workflow.resume(run.run_id).is_err()
     assert receipts == []
+
+
+def test_parent_amendment_cannot_resume_stale_approved_subgraph():
+    guard = WorkflowGuard(Guardrails("acme", policy()))
+    calls = []
+    common = {
+        "version": 1,
+        "state": {"amount": "integer", "payee": "string"},
+        "inputs": ["amount", "payee"],
+    }
+    child = {
+        **common,
+        "name": "child",
+        "entry": "pay",
+        "nodes": {"pay": {"next": "__end__"}},
+    }
+    parent = {
+        **common,
+        "name": "parent",
+        "entry": "review",
+        "nodes": {"review": {"subgraph": child, "next": "__end__"}},
+    }
+    flow = GraphDefinition(json.dumps(parent)).compile(
+        {"pay": lambda ctx: calls.append(ctx.state["amount"])}, boundary=guard
+    )
+    run = flow.run({"amount": 10000, "payee": "vendor"}).unwrap()
+    assert guard.approve(
+        run.interrupt_payload["payload"]["request_id"], reviewer="finance"
+    )
+    store = flow.checkpoint_store
+    cp = store.load(run.run_id).unwrap()
+    store.save(
+        replace(cp, state=dict(cp.state, amount=12000)), expected_version=cp.version
+    ).unwrap()
+    result = flow.resume(run.run_id).unwrap()
+    assert calls == []
+    assert result.status == "failed"
+    assert result.error["errorType"] == "BOUNDARY_DENIED"

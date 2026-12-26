@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import (
@@ -280,6 +281,14 @@ class RetryPolicy:
         return min(float(self.max_delay_seconds), float(delay))
 
 
+def _initial_digest(state: Mapping[str, Any]) -> str:
+    """Bind a guarded child to its starting input even after state updates."""
+    snapshot = json.dumps(
+        dict(state), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    return hashlib.sha256(snapshot.encode()).hexdigest()
+
+
 class WorkflowPause(Exception):
     """Request a durable pause before the current node commits its output."""
 
@@ -309,6 +318,8 @@ class WorkflowCheckpoint:
     branch_retry_counts: Dict[str, int] = field(default_factory=dict)
     branch_retry_after: Dict[str, float] = field(default_factory=dict)
 
+    _initial_digest: Optional[str] = field(default=None, repr=False)
+
     def to_dict(self) -> Dict[str, Any]:
         """Return the persistence representation."""
         return {
@@ -328,6 +339,9 @@ class WorkflowCheckpoint:
             "retry_after": self.retry_after,
             "branch_retry_counts": dict(self.branch_retry_counts),
             "branch_retry_after": dict(self.branch_retry_after),
+            **(
+                {"initial_digest": self._initial_digest} if self._initial_digest else {}
+            ),
         }
 
     @classmethod
@@ -423,7 +437,14 @@ class WorkflowCheckpoint:
             if not math.isfinite(retry_at):
                 raise ValueError("invalid checkpoint branch retry_after")
             branch_retry_after[branch_name] = retry_at
+        initial_digest = data.get("initial_digest")
+        if initial_digest is not None and (
+            type(initial_digest) is not str
+            or not re.fullmatch("[0-9a-f]{64}", initial_digest)
+        ):
+            raise ValueError("invalid checkpoint input digest")
         return cls(
+            _initial_digest=initial_digest,
             run_id=data["run_id"],
             workflow_name=data["workflow_name"],
             state=dict(data["state"]),
@@ -441,6 +462,14 @@ class WorkflowCheckpoint:
             branch_retry_counts=branch_retry_counts,
             branch_retry_after=branch_retry_after,
         )
+
+
+class _BranchPause(WorkflowPause):
+    """Carry the last version written by this batch, never a concurrent writer."""
+
+    def __init__(self, payload: Any, checkpoint: WorkflowCheckpoint):
+        super().__init__(payload)
+        self.checkpoint = checkpoint
 
 
 @dataclass
@@ -1312,6 +1341,11 @@ class Workflow:
         checkpoint = WorkflowCheckpoint(
             run_id=resolved_run_id,
             workflow_name=self.name,
+            _initial_digest=(
+                _initial_digest(state_result.unwrap())
+                if self.boundary is not None
+                else None
+            ),
             state=state_result.unwrap(),
             completed_nodes=[],
             next_node=self._entry_point,
@@ -1359,6 +1393,11 @@ class Workflow:
         state_error = _validate_json_value(checkpoint.state)
         if state_error:
             return Result.err(state_error)
+        if self.boundary is not None:
+            snapshot = _copy_json(resume_value, max_state_bytes=self.max_state_bytes)
+            if snapshot.is_err():
+                return Result.err(snapshot.unwrap_err())
+            resume_value = snapshot.unwrap()
         error = self._check(
             "run.resume", checkpoint, checkpoint.next_node, resume_value=resume_value
         )
@@ -1468,7 +1507,11 @@ class Workflow:
                 state=state_result.unwrap(),
                 run_id=current.run_id,
                 node_name=node_name,
-                resume_value=node_resume_value,
+                resume_value=(
+                    deepcopy(node_resume_value)
+                    if self.boundary is not None
+                    else node_resume_value
+                ),
                 execution_key=execution_key,
                 retry_count=current.retry_counts.get(node_name, 0),
                 step_count=current.step_count,
@@ -1577,7 +1620,8 @@ class Workflow:
                         store,
                         resume_value=node_resume_value,
                     )
-                except WorkflowPause as pause:
+                except _BranchPause as pause:
+                    current = pause.checkpoint
                     payload_error = _validate_json_value(pause.payload)
                     if payload_error:
                         return self._fail(current, store, payload_error)
@@ -1725,7 +1769,11 @@ class Workflow:
                 state=branch_state.unwrap(),
                 run_id=run_id,
                 node_name=branch,
-                resume_value=resume_value,
+                resume_value=(
+                    deepcopy(resume_value)
+                    if self.boundary is not None
+                    else resume_value
+                ),
                 execution_key=execution_key,
                 retry_count=retry_count,
                 step_count=step_count,
@@ -1833,8 +1881,9 @@ class Workflow:
             next_pending: List[str] = []
             for branch, (status, value) in zip(pending, results):
                 if status == "pause":
-                    raise WorkflowPause(
-                        {"branch": branch, "payload": value, "fan_out": list(branches)}
+                    raise _BranchPause(
+                        {"branch": branch, "payload": value, "fan_out": list(branches)},
+                        current_checkpoint,
                     )
                 if status == "ok":
                     branch_outputs[branch] = value
@@ -2036,6 +2085,17 @@ class Workflow:
                         "SUBWORKFLOW_CHECKPOINT_MISMATCH",
                         "Sub-workflow checkpoint identity does not match.",
                         workflow=workflow.name,
+                    )
+                )
+            if (
+                workflow.boundary is not None
+                and checkpoint._initial_digest != _initial_digest(child_state)
+            ):
+                return Result.err(
+                    _error(
+                        "BOUNDARY_DENIED",
+                        "Guarded subworkflow input changed.",
+                        stage="node.enter",
                     )
                 )
             if checkpoint.status == "interrupted":
