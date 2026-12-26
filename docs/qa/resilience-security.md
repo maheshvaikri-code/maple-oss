@@ -49,3 +49,14 @@ Secret scan clean across 8 commit(s).
 $ python -m pytest -o addopts= -q tests/autonomy/test_listener_resilience.py tests/error/test_{breaker,retry}_resilience.py tests/task_management/test_executor_resilience.py tests/autonomy/test_enterprise_server.py tests/test_request_contracts.py
 72 passed in 3.57s
 ```
+
+## Clock recheck at f2e511d
+
+**G5 security sign-off confirmed.** Listener deadline creation, admission and interruption use the same perf_counter clock. Retry scheduling, polling and the cap assertion use it consistently too. No authorization, dependency or retry-budget changes. Same asyncio warning as above.
+
+```text
+$ python tools/check_secrets.py --base "$(git rev-parse d3db7d2)"
+Secret scan clean across 11 commit(s).
+$ python -m pytest -o addopts= -q tests/test_clock_discipline.py tests/autonomy/test_listener_resilience.py tests/error/test_{breaker,retry}_resilience.py tests/task_management/test_executor_resilience.py
+70 passed in 1.42s
+```

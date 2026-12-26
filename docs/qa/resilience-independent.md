@@ -30,3 +30,15 @@ PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop
 ```
 
 No functional failures observed in this scope. The second run repeated the two changed test modules. These results do not constitute release approval.
+
+## Final incremental verification at f2e511d
+
+**Targeted verdict — PASS.** Listener deadline creation and checks, executor scheduling and wake checks, and the executor cap assertion now use `time.perf_counter()`. Runtime and test files matched f2e511d before and after execution. Reviewed [operator guidance](../resilience.md) for limits, recovery and rollback. The same pytest-asyncio warning appeared.
+
+```text
+/tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/autonomy/test_listener_resilience.py tests/autonomy/test_enterprise_server.py tests/error/test_breaker_resilience.py tests/error/test_retry_resilience.py tests/task_management/test_executor_resilience.py tests/test_engineering_evidence.py tests/error/test_circuit_breaker_clock.py tests/error/test_circuit_breaker.py tests/error/test_circuit_breaker_extended.py tests/test_clock_discipline.py
+........................................................................ [ 45%]
+........................................................................ [ 91%]
+..............                                                           [100%]
+158 passed in 7.75s
+```

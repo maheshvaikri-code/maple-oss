@@ -57,3 +57,13 @@ The new regression exercises exponential and adaptive delays at one trillion att
 ## Scope
 
 Reviewed worker admission before TLS, socket interruption and restart handling, stale probe accounting, executor queue ownership and cancellation, explicit no-retry errors, and CI evidence checks. The patch adds no dependencies. Operator guidance and changelog are absent from the reviewed range.
+
+## Final incremental review at f2e511d
+
+**Pass.** Ingress deadline creation, acceptance and interruption now share `time.perf_counter()`. The retry scheduler and its cap assertion use the same clock. No wall-clock records or timeout values changed. Operator guidance and changelog are now present. Focused output follows, omitting the same fixture warning.
+
+```text
+$ /tmp/maple-durable-1223/env/bin/python -m pytest -o addopts= -q tests/test_clock_discipline.py tests/autonomy/test_listener_resilience.py tests/task_management/test_executor_resilience.py
+.....................................                                    [100%]
+37 passed in 1.37s
+```
