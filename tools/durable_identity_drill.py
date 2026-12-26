@@ -16,14 +16,29 @@ from .durable_replication_drill import _require_sync, _scalar, _seed
 from .durable_restore_drill import _PLAN, _command, _reconcile, _server
 
 
+def _login_state(error: BaseException | None) -> str | None:
+    try:
+        from pg8000 import dbapi
+    except ImportError:
+        return None
+
+    # pg8000 closes on startup failure. Writing TERMINATE can mask the refusal.
+    if isinstance(error, dbapi.InterfaceError) and isinstance(
+        error.__cause__, BrokenPipeError
+    ):
+        error = error.__cause__.__context__
+    if not isinstance(error, dbapi.DatabaseError) or not error.args:
+        return None
+    detail = error.args[0]
+    return detail.get("C") if isinstance(detail, dict) else None
+
+
 def _reject_login(db: Database, state: str) -> None:
     try:
         with closing(db.connect()):
             raise RuntimeError("unexpected login")
     except DurableError as exc:
-        cause = exc.__context__
-        detail = cause.args[0] if cause and cause.args else None
-        if not isinstance(detail, dict) or detail.get("C") != state:
+        if _login_state(exc.__context__) != state:
             raise RuntimeError("expected specific authentication refusal") from None
 
 

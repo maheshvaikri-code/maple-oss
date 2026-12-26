@@ -18,6 +18,48 @@ def test_unavailable_is_not_credential_rejection() -> None:
         drill._reject_login(db, "28P01")
 
 
+def _failed_login(error: Exception) -> Mock:
+    db = Mock()
+    failure = DurableError("DATABASE_UNAVAILABLE")
+    failure.__context__ = error
+    db.connect.side_effect = failure
+    return db
+
+
+@pytest.mark.parametrize("state", ["28000", "28P01"])
+@pytest.mark.parametrize("masked", [False, True])
+def test_login_requires_exact_refusal_even_after_broken_pipe(
+    state: str, masked: bool
+) -> None:
+    dbapi = pytest.importorskip("pg8000.dbapi")
+    error = dbapi.DatabaseError({"C": state})
+    if masked:
+        pipe = BrokenPipeError()
+        pipe.__context__ = error
+        error = dbapi.InterfaceError("network error")
+        error.__cause__ = pipe
+
+    db = _failed_login(error)
+    drill._reject_login(db, state)
+    db.connect.assert_called_once_with()
+    wrong_state = "28000" if state == "28P01" else "28P01"
+    with pytest.raises(RuntimeError, match="authentication"):
+        drill._reject_login(_failed_login(error), wrong_state)
+
+
+def test_login_rejects_unrelated_network_and_non_driver_errors() -> None:
+    dbapi = pytest.importorskip("pg8000.dbapi")
+    reset = ConnectionResetError()
+    reset.__context__ = dbapi.DatabaseError({"C": "28000"})
+    for cause in (BrokenPipeError(), reset):
+        error = dbapi.InterfaceError("network error")
+        error.__cause__ = cause
+        with pytest.raises(RuntimeError, match="authentication"):
+            drill._reject_login(_failed_login(error), "28000")
+    with pytest.raises(RuntimeError, match="authentication"):
+        drill._reject_login(_failed_login(ValueError({"C": "28000"})), "28000")
+
+
 def test_pid_file_blocks_promotion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
