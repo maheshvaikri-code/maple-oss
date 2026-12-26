@@ -10,6 +10,12 @@ from xml.etree import ElementTree as ET
 MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 MODULES = {
+    "resilience": {
+        "tests.task_management.test_executor_resilience",
+        "tests.error.test_retry_resilience",
+        "tests.error.test_breaker_resilience",
+        "tests.autonomy.test_listener_resilience",
+    },
     "contracts": {
         "tests.test_http_contract",
         "tests.test_request_contracts",
@@ -51,6 +57,43 @@ MODULES = {
 }
 
 REQUIRED_CASES = {
+    "resilience": {
+        (
+            "tests.autonomy.test_listener_resilience",
+            "test_shutdown_blocks_restart_until_callback_returns",
+        ),
+        (
+            "tests.task_management.test_executor_resilience",
+            "test_restart_during_discovery_does_not_reassign_old_task",
+        ),
+        (
+            "tests.error.test_breaker_resilience",
+            "test_probe_exception_reopens_and_releases_capacity",
+        ),
+        (
+            "tests.autonomy.test_listener_resilience",
+            "test_deadline_interrupts_partial_body",
+        ),
+        (
+            "tests.error.test_breaker_resilience",
+            "test_late_success_cannot_close_a_new_probe_window",
+        ),
+        ("tests.autonomy.test_listener_resilience", "test_stalled_tls_recovers"),
+        ("tests.error.test_retry_resilience", "test_backoff_boundaries"),
+        (
+            "tests.task_management.test_executor_resilience",
+            "test_bounded_lazy_worker_and_concurrent_duplicates",
+        ),
+        (
+            "tests.error.test_retry_resilience",
+            "test_unrepresentable_sleep_does_not_replay",
+        ),
+        (
+            "tests.task_management.test_executor_resilience",
+            "test_stop_interrupts_default_dependency_wait",
+        ),
+        ("tests.autonomy.test_listener_resilience", "test_overload_and_recovery"),
+    },
     "contracts": {
         ("tests.test_request_contracts", "test_request_boundary[local]"),
         ("tests.test_request_contracts", "test_request_boundary[enterprise]"),

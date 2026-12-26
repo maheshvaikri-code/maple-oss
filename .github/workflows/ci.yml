@@ -117,6 +117,18 @@ jobs:
             tests/autonomy/test_request_fields.py
           python tools/check_test_evidence.py contracts "$report"
 
+      - name: Verify Core runtime resilience
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp "$RUNNER_TEMP/resilience.XXXXXXXX")
+          python -m pytest -o addopts= -q --junitxml="$report" \
+            tests/autonomy/test_listener_resilience.py \
+            tests/error/test_breaker_resilience.py \
+            tests/error/test_retry_resilience.py \
+            tests/task_management/test_executor_resilience.py
+          python tools/check_test_evidence.py resilience "$report"
+
       - name: Run focused runtime regression
         run: python -m pytest tests/llm tests/autonomy tests/test_cli.py -q -o addopts=
 
