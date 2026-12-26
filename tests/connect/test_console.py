@@ -216,9 +216,32 @@ def test_fail_before_change(app: OperationsConsole, key: Any) -> None:
     body = json.dumps(
         dict(operation=NAME, enabled=False, expected=data["operations"][0]["version"])
     ).encode()
-    with patch.object(app._journal, "sink", side_effect=RuntimeError("private")):
+    with patch.object(app._journal, "_admin_sink", side_effect=RuntimeError("private")):
         assert request(app, raw, "/change", body, HTTP_X_MAPLE_CSRF=data["csrf"]) == (
             503,
             {},
         )
     assert request(app, raw)[1]["operations"][0]["enabled"]
+
+
+def test_lost_terminal_ack_is_not_replayed(app: OperationsConsole, key: Any) -> None:
+    raw = token(key)
+    data = request(app, raw)[1]
+    body = json.dumps(
+        dict(operation=NAME, enabled=False, expected=data["operations"][0]["version"])
+    ).encode()
+    record = app._journal._admin_sink(False)
+
+    def fail_terminal(*args: Any) -> None:
+        if args[3] == "success":
+            raise RuntimeError("private")
+        record(*args)
+
+    with patch.object(app._journal, "_admin_sink", return_value=fail_terminal):
+        assert request(app, raw, "/change", body, HTTP_X_MAPLE_CSRF=data["csrf"]) == (
+            503,
+            {},
+        )
+    assert not request(app, raw)[1]["operations"][0]["enabled"]
+    assert app._journal.report("org")["incomplete"] == 1
+    assert request(app, raw, "/change", body, HTTP_X_MAPLE_CSRF=data["csrf"])[0] == 409

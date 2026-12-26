@@ -101,7 +101,7 @@ class OperationsConsole:
             return "400 Bad Request", {}
         enabled = data["enabled"]
         name = data["operation"]
-        audit = self._journal.sink("admin.resume" if enabled else "admin.pause", {})
+        audit = self._journal._admin_sink(enabled)
         tenant = self._manager._tenant
         request_id = str(uuid4())
         audit(tenant, actor, name, "start", request_id)
