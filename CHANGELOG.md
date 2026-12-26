@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Supply chain checks
+
+- Scan committed Git objects and built Core archives for known credential formats. Generate a CycloneDX inventory for the Python qualification and Web locks.
+- Require complete Web and Python advisory evidence and credential lifecycle tests in the security workflow. Only the lock inventory is uploaded. See [operator guidance](docs/supply-chain.md).
+
 ### Changed — HTTP request validation
 
 - RunServer, Designer and both MAPLE Web gateways share strict JSON and header validation. EnterpriseRunServer checks required fields and wire types on 29 POST routes before admission.
