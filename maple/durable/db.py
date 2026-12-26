@@ -199,7 +199,7 @@ class Database:
                 raise DurableError("UNTRUSTED_SCHEMA")
             cur.execute(_BASE_SQL)
             cur.execute(REGISTRY_SQL)
-            for script in ("schema.sql", "stats.sql"):
+            for script in ("schema.sql", "stats.sql", "guarded.sql"):
                 cur.execute(Path(__file__).with_name(script).read_text(encoding="utf8"))
             cur.execute("REVOKE ALL ON ALL FUNCTIONS IN SCHEMA maple_v1 FROM PUBLIC")
 
