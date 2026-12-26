@@ -143,7 +143,7 @@ def test_missing_evidence_denies(
         (replace(_GRANT, expires_at=100), _ASSIGNMENT, False),
     ],
 )
-def test_simulation_matches_live_without_side_effects(
+def test_simulation_parity_without_io(
     policy: DistributedPolicy,
     authority: Mock,
     review: Mock,

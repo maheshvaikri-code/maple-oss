@@ -119,27 +119,27 @@ REQUIRED_CASES = {
         ),
         (
             "tests.security.test_distributed_policy",
-            "test_simulation_matches_live_without_side_effects[grant0-assignment0-True]",
+            "test_simulation_parity_without_io[grant0-assignment0-True]",
         ),
         (
             "tests.security.test_distributed_policy",
-            "test_simulation_matches_live_without_side_effects[grant1-None-False]",
+            "test_simulation_parity_without_io[grant1-None-False]",
         ),
         (
             "tests.security.test_distributed_policy",
-            "test_simulation_matches_live_without_side_effects[grant2-assignment2-False]",
+            "test_simulation_parity_without_io[grant2-assignment2-False]",
         ),
         (
             "tests.security.test_distributed_policy",
-            "test_simulation_matches_live_without_side_effects[grant3-assignment3-False]",
+            "test_simulation_parity_without_io[grant3-assignment3-False]",
         ),
         (
             "tests.security.test_distributed_policy",
-            "test_simulation_matches_live_without_side_effects[grant4-assignment4-False]",
+            "test_simulation_parity_without_io[grant4-assignment4-False]",
         ),
         (
             "tests.security.test_distributed_policy",
-            "test_simulation_matches_live_without_side_effects[grant5-assignment5-False]",
+            "test_simulation_parity_without_io[grant5-assignment5-False]",
         ),
         (
             "tests.security.test_distributed_policy",
