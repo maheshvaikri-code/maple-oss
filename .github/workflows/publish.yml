@@ -142,7 +142,9 @@ jobs:
           python -m pytest tests/ -v --tb=short -q
 
       - name: Build package
-        run: python -m build
+        run: |
+          python -m build
+          python -m tools.check_distributions
 
       - name: Check distributions
         run: twine check dist/*

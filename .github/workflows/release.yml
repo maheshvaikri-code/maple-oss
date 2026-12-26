@@ -79,6 +79,7 @@ jobs:
       - name: Build package
         run: |
           python -m build
+          python -m tools.check_distributions
           twine check dist/*
 
       - name: Extract version from tag

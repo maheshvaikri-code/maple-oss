@@ -197,7 +197,9 @@ jobs:
           pip install build twine
 
       - name: Build sdist and wheel
-        run: python -m build
+        run: |
+          python -m build
+          python -m tools.check_distributions
 
       - name: Check distributions
         run: twine check dist/*
