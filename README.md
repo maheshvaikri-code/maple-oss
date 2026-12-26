@@ -200,6 +200,8 @@ policies when constructing a NATS agent.
 
 [Run a guarded invoice example](docs/local-guardrails.md) with typed JSON graphs, conditional routes, parallel checks and single-use local review. Agent policies can block model, tool, memory and handoff operations. These opt-in features run on one host. The static distributed compiler rejects local guards.
 
+[Simulate guarded workflows](docs/guardrail-integrations.md) with synthetic routes and injected faults. Correlate decisions, PostgreSQL transitions and model costs in Observe. Enforce policy on Connect calls and expose approved operations as agent tools or graph nodes.
+
 ## Durable workflows
 
 [Guarded graph workflows](docs/distributed-guardrails.md) now have a separate private PostgreSQL backend. Registered workers can hand off committed steps, consume a time-limited approval in another process and stop uncertain external effects for reconciliation. Parallel branches share one worker. See the [independent qualification](docs/qa/distributed-guardrails-independent.md).

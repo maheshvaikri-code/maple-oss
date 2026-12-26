@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — Guardrail integrations
+
+- [Phase 6](docs/guardrail-integrations.md) adds offline Harness route coverage and fault injection, Observe decision and cost correlation, and guarded Connect operations for agent tools and workflow nodes. Existing callers opt in explicitly.
+
 ### Added — Guarded distributed execution
 
 - [Phase 5](docs/distributed-guardrails.md) adds private PostgreSQL plan pins, leased graph steps, single-use review across processes, plan retirement and manual reconciliation for uncertain effects. Install the additive schema and issue scoped grants before use. Existing local and static execution paths remain available.
