@@ -38,6 +38,9 @@ MODULES = {
         "tests.durable.test_registry",
         "tests.durable.test_graph",
         "tests.durable.test_operations",
+        "tests.durable.test_installation",
+        "tests.state.test_database_integrity",
+        "tests.test_sqlite_integrity",
         "tests.durable.test_guard_authority",
         "tests.durable.test_guard_processes",
         "tests.durable.test_guard_step",
@@ -86,6 +89,20 @@ REQUIRED_CASES = {
         ),
     },
     "durable": {
+        ("tests.durable.test_installation", "test_upgrade_rolls_back_ddl_and_history"),
+        ("tests.durable.test_installation", "test_schema_drift_rejected[future]"),
+        (
+            "tests.state.test_database_integrity",
+            "test_independent_writers_have_one_winner[set]",
+        ),
+        (
+            "tests.state.test_database_integrity",
+            "test_failed_write_rolls_back_row_and_version",
+        ),
+        (
+            "tests.test_sqlite_integrity",
+            "test_invalid_store_unchanged[partial-versions]",
+        ),
         (
             "tests.durable.test_guarded",
             "test_concurrent_review_and_resume_dispatch_once",

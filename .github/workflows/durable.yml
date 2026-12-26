@@ -97,6 +97,7 @@ jobs:
           python -m pytest tests/durable tests/harness tests/broker/test_secure_nats.py \
             tests/broker/test_secure_agent.py tests/broker/test_secure_agent_live.py \
             tests/broker/test_secure_rotation.py tests/broker/test_fleet_rotation.py \
+            tests/state/test_database_integrity.py tests/test_sqlite_integrity.py \
             tests/monitoring tests/test_durable_workflow.py -o addopts= -v --junitxml=durable.xml
           python tools/check_test_evidence.py durable durable.xml
 
