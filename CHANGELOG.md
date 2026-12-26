@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Changed — HTTP request validation
+
+- RunServer, Designer and both MAPLE Web gateways share strict JSON and header validation. EnterpriseRunServer checks required fields and wire types on 29 POST routes before admission.
+- Added a five-surface CI check. Clients should send one JSON object, omit unsupported encodings and remove unknown enterprise command fields. See [request contracts](docs/request-contracts.md).
+
 ### Added — Enterprise identity for RunServer
 
 - Added a loopback HTTPS listener with mandatory client certificates, pinned issuer keys, certificate-bound OAuth access tokens, live revocation checks and per-route permissions.

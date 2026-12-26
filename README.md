@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[HTTP request contracts](docs/request-contracts.md) list body limits, error formats, enterprise POST fields and the five-service validation suite.
+
 See [Phase 1 engineering checks](docs/engineering-gates.md) for the four merge checks, the installed Bot and browser tests, required HITL evidence and PostgreSQL rollback rehearsal.
 
 ```bash
