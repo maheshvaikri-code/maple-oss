@@ -40,6 +40,18 @@ try {
   const origin = "http://127.0.0.1:" + port;
   browser = await chromium.launch({ channel: "chrome", headless: true });
   const errors = [];
+  async function checkWidth(page) {
+    assert.ok(
+      await page.evaluate(() => {
+        const box =
+          document.querySelector("dialog[open]") ?? document.documentElement;
+        return (
+          box.scrollWidth <= box.clientWidth && box.clientWidth <= innerWidth
+        );
+      }),
+      "Page or dialog needs horizontal scrolling",
+    );
+  }
   async function open(role, width = 1440, empty = false) {
     const p = await browser.newPage({
       viewport: { width, height: 900 },
@@ -61,11 +73,7 @@ try {
         .waitFor();
     else await p.locator(".flow-node").first().waitFor();
     assert.ok(!p.url().includes("#"));
-    assert.ok(
-      await p.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    );
+    await checkWidth(p);
     return p;
   }
   const early = await open("auditor", 1440, true);
@@ -218,6 +226,53 @@ try {
     return result.status;
   }, keys.auditor);
   assert.equal(rejected, 403);
+  // Navigate from page entry with real Tab presses, including inside dialogs.
+  async function tabTo(page, target) {
+    await target.waitFor();
+    for (let i = 0; i < 60; i++) {
+      if (await target.evaluate((el) => el.matches(":focus-visible"))) return;
+      await page.keyboard.press("Tab");
+    }
+    assert.fail("Unreachable by keyboard: " + target);
+  }
+  async function activate(page, name) {
+    await tabTo(page, page.getByRole("button", { name, exact: true }));
+    await page.keyboard.press("Enter");
+  }
+
+  const narrow = await open("editor", 320);
+  await tabTo(narrow, narrow.locator("#panel .rule").first());
+  await narrow.keyboard.press("Enter");
+  await tabTo(narrow, narrow.getByLabel("Value", { exact: true }));
+  await checkWidth(narrow);
+  await narrow.keyboard.press("ControlOrMeta+a");
+  await narrow.keyboard.type("13000");
+  await activate(narrow, "Apply changes");
+  await narrow.locator("#panel .rule").filter({ hasText: "13000" }).waitFor();
+  await activate(narrow, /Validate/);
+  await narrow
+    .locator("#status")
+    .filter({ hasText: "Graph and policy valid" })
+    .waitFor();
+
+  const readerPhone = await open("auditor", 320);
+  await activate(readerPhone, "Versions");
+  await activate(readerPhone, "Compare");
+  await readerPhone
+    .locator("dialog pre")
+    .filter({ hasText: /10000.*12000/s })
+    .waitFor();
+  await checkWidth(readerPhone);
+  await readerPhone.keyboard.press("Escape");
+  await readerPhone.locator("#versions:focus-visible").waitFor();
+  await activate(readerPhone, "Runs");
+  await activate(readerPhone, /Run 2 · v1/);
+  await activate(readerPhone, "Inspect pinned version 1");
+  assert.match(await readerPhone.locator("dialog pre").innerText(), /10000/);
+  await checkWidth(readerPhone);
+  await readerPhone.keyboard.press("Escape");
+  await readerPhone.locator("#runs:focus-visible").waitFor();
+
   const phone = await open("editor", 390);
   assert.ok(await phone.locator("#save").isVisible());
   await phone.locator('[data-name="manual_review"].flow-node').tap();
