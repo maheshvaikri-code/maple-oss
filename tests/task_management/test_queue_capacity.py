@@ -151,3 +151,20 @@ def test_concurrent_consumers_claim_each_task_once(queue: TaskQueue) -> None:
             pool.map(lambda _: queue.get_next_task([], 0, ["work"]).unwrap(), range(32))
         )
     assert sorted(task.task_id for task in claimed if task) == sorted(ids)
+
+
+def test_cache_keys_use_builtin_string_semantics(queue: TaskQueue) -> None:
+    class Name(str):
+        def __eq__(self, other: object) -> bool:
+            return super().__eq__(other)
+
+        def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+            return b"x"
+
+    assert queue.get_next_task([], 0, ["mail"]).unwrap() is None
+    task_id = queue.submit_task(Name("mail"), {}).unwrap()
+    task = queue.get_next_task([], 0, [Name("mail")]).unwrap()
+    assert task is not None and task.task_id == task_id
+    assert type(task.task_type) is str
+    assert queue.get_next_task([], 0, [Name("é" * 129)]).is_err()
+    assert queue.get_next_task([], 0, [Name("é" * 128)]).unwrap() is None

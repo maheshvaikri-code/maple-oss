@@ -184,7 +184,10 @@ class TaskQueue:
         """Submit a new task to the queue."""
 
         # Validate inputs
-        if not isinstance(task_type, str) or not task_type:
+        if not isinstance(task_type, str):
+            return Result.err("Task type cannot be empty")
+        task_type = str.__str__(task_type)
+        if not task_type:
             return Result.err("Task type cannot be empty")
 
         if payload is None:
@@ -318,34 +321,26 @@ class TaskQueue:
         if task_types is not None:
             if isinstance(task_types, str):
                 return Result.err("task_types must be an iterable of task names")
+            task_type_filter = set()
+            invalid = "task_types must contain non-empty names of at most 256 bytes"
             try:
-                normalized_task_types = []
                 for index, task_type in enumerate(task_types):
                     if index >= _MAX_TASK_TYPE_FILTER:
                         return Result.err(
                             "task_types must contain at most "
                             f"{_MAX_TASK_TYPE_FILTER} names"
                         )
-                    normalized_task_types.append(task_type)
+                    if not isinstance(task_type, str):
+                        return Result.err(invalid)
+                    # Normalize before validation, hashing or retaining a cache key.
+                    name = str.__str__(task_type)
+                    if not name or len(name) > 256 or len(name.encode("utf-8")) > 256:
+                        return Result.err(invalid)
+                    task_type_filter.add(name)
+            except UnicodeEncodeError:
+                return Result.err(invalid)
             except TypeError:
                 return Result.err("task_types must be an iterable of task names")
-            for task_type in normalized_task_types:
-                if not isinstance(task_type, str) or not task_type:
-                    return Result.err(
-                        "task_types must contain non-empty names of at most 256 bytes"
-                    )
-                try:
-                    task_type_bytes = len(task_type.encode("utf-8"))
-                except UnicodeEncodeError:
-                    return Result.err(
-                        "task_types must contain non-empty names of at most 256 bytes"
-                    )
-                if task_type_bytes > 256:
-                    return Result.err(
-                        "task_types must contain non-empty names of at most 256 bytes"
-                    )
-            # Cache only base strings, never arbitrary attributes on a str subclass.
-            task_type_filter = {str.__str__(name) for name in normalized_task_types}
 
         with self._condition:
             end_time = (
