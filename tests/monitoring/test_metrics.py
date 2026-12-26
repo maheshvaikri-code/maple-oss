@@ -783,7 +783,7 @@ class TestAgainstARealBroker:
         # the consumer can drain all forty sends without ever filling the queue.
         entered, release = Event(), Event()
 
-        def hold_delivery(receiver, message):
+        def hold_delivery(receiver: str, message: Message) -> None:
             entered.set()
             release.wait(timeout=10)
 
