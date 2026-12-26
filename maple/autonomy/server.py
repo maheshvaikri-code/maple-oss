@@ -32,6 +32,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request
 
+from .._http_contract import decode_object, json_length
 from ..core.result import Result
 from ..task_management.task_queue import (
     QueueStats,
@@ -2916,6 +2917,16 @@ class _RequestHandler(BaseHTTPRequestHandler):
         application = self.server.application
         resolver = application.auth_principal_resolver
         expected_token = application.auth_token
+        if (resolver is not None or expected_token is not None) and len(
+            self.headers.get_all("Authorization", [])
+        ) != 1:
+            self._discard_bounded_request_body()
+            self._write_json(
+                401,
+                {"error": _error("UNAUTHORIZED", "A valid bearer token is required.")},
+                extra_headers={"WWW-Authenticate": "Bearer"},
+            )
+            return False
         if resolver is not None:
             presented_token = _extract_bearer_token(
                 self.headers.get("Authorization", "")
@@ -2964,7 +2975,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
             return True
         presented = self.headers.get("Authorization", "")
         expected = f"Bearer {expected_token}"
-        if not hmac.compare_digest(presented, expected):
+        if not hmac.compare_digest(presented.encode("utf-8"), expected.encode("utf-8")):
             self._discard_bounded_request_body()
             self._write_json(
                 401,
@@ -3082,14 +3093,12 @@ class _RequestHandler(BaseHTTPRequestHandler):
         return parts
 
     def _read_body_bytes(self) -> bytes:
-        content_type = self.headers.get("Content-Type", "")
-        if not content_type.lower().split(";", 1)[0].strip() == "application/json":
-            raise ValueError("request must use application/json")
-        raw_length = self.headers.get("Content-Length")
-        if raw_length is None:
-            raise ValueError("content length is required")
-        length = int(raw_length)
-        if length < 0 or length > self.server.application.max_body_bytes:
+        try:
+            length = json_length(self.headers)
+        except ValueError:
+            self._discard_bounded_request_body()
+            raise
+        if length > self.server.application.max_body_bytes:
             self._discard_bounded_request_body(allow_oversized=True)
             self._write_error(
                 413,
@@ -3106,10 +3115,16 @@ class _RequestHandler(BaseHTTPRequestHandler):
         return payload
 
     def _read_body(self) -> Dict[str, Any]:
-        decoded = json.loads(self._read_body_bytes().decode("utf-8"))
-        if not isinstance(decoded, dict):
-            raise ValueError("request body must be an object")
-        return decoded
+        return decode_object(self._read_body_bytes())
+
+    def _validate_optional_body(self) -> None:
+        # Local resume/cancel also accept requests without an entity.
+        if self.headers.get_all("Content-Length", []) in ([], ["0"]) and not any(
+            field in self.headers
+            for field in ("Transfer-Encoding", "Content-Encoding", "Expect")
+        ):
+            return
+        self._read_body()
 
     def _run(self, workflow_name: str) -> None:
         body = self._read_body()
@@ -4050,7 +4065,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
         )
 
     def _resume_agent(self, agent_id: str, run_id: str) -> None:
-        self._discard_bounded_request_body()
+        self._validate_optional_body()
         registry = self.server.application.agent_registry
         if registry is None:
             self._write_error(
@@ -4070,7 +4085,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
         self._write_json(200, {"run": _agent_run_to_dict(result.unwrap())})
 
     def _cancel_agent(self, agent_id: str, run_id: str) -> None:
-        self._discard_bounded_request_body()
+        self._validate_optional_body()
         registry = self.server.application.agent_registry
         if registry is None:
             self._write_error(

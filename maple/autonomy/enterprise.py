@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-import re
 import ssl
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
 from ..security.access_policy import AccessPolicy
-from ..security.access_token import AccessTokens, Identity, _object
+from ..security.access_token import AccessTokens, Identity
+from ._request_fields import validate_envelope
 from .server import (
     Principal,
     RunServer,
@@ -70,27 +70,16 @@ class _EnterpriseHandler(_RequestHandler):
             self._identity, method, path, scope, record=False
         ):
             return self._deny()
-        lengths = self.headers.get_all("Content-Length", [])
-        if "Transfer-Encoding" in self.headers or len(lengths) > 1:
-            raise ValueError("ambiguous framing")
-        if method == "GET" and lengths and lengths != ["0"]:
+        if method == "GET" and (
+            "Transfer-Encoding" in self.headers
+            or self.headers.get_all("Content-Length", []) not in ([], ["0"])
+        ):
             raise ValueError("unexpected body")
         if method == "POST":
-            types = self.headers.get_all("Content-Type", [])
-            if (
-                len(lengths) != 1
-                or not re.fullmatch(r"[0-9]{1,12}", lengths[0])
-                or len(types) != 1
-                or not re.fullmatch(
-                    r'application/json(?:[ ]*;[ ]*charset=(?:utf-8|"utf-8"))?',
-                    types[0].lower(),
-                )
-            ):
-                self._discard_bounded_request_body()
-                raise ValueError("invalid JSON framing")
-            self._body = _object(self._read_body_bytes())
+            self._body = super()._read_body()
             if not self._bind_actor(path):
                 return self._deny()
+            validate_envelope(path, self._body)
             # Credentials can expire or be revoked during a body read.
             if not self._authorize():
                 return False
