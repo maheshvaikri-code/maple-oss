@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added — Private guardrails foundation
+
+- [Stage policies](docs/guardrails-foundation.md) evaluate versioned, bounded rules against proposed state. Agent and workflow dispatch remain unchanged.
+
 ### Added — MAPLE Connect
 
 - [Phase 9](docs/connect-phase9.md) adds regional routing and drains, gated database promotion and reconciliation, pinned federated tokens, operator, viewer and auditor console roles, centralized audit history, estimated connector costs and a private catalog SDK. Existing connector contracts remain unchanged.
