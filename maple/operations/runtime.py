@@ -12,7 +12,7 @@ from contextvars import ContextVar
 from typing import Any, Callable, Iterator, TypeVar
 
 from .health import Health
-from .quota import Quota, QuotaError
+from .quota import Budget, QuotaError
 from .telemetry import _COMPONENTS, Recorder
 
 _T = TypeVar("_T")
@@ -114,14 +114,14 @@ class Boundary:
         self,
         tenant: str,
         *,
-        quota: Quota | None = None,
+        quota: Budget | None = None,
         recorder: Recorder | None = None,
         max_active: int = 32,
     ):
         if type(tenant) is not str or not _LABEL.fullmatch(tenant):
             raise ValueError("invalid tenant")
         if quota is not None and (
-            not isinstance(quota, Quota)
+            not isinstance(quota, Budget)
             or not quota.limits.keys() <= {"service", "tenant", "actor"}
         ):
             raise ValueError("unsupported quota")

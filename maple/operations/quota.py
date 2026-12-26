@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 import stat
+from abc import ABC, abstractmethod
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -71,21 +72,12 @@ def _initialize(path: Path, policy: str) -> None:
         source.unlink()
 
 
-class Quota:
-    """Thread/process-safe fixed windows aligned to Unix epoch seconds.
+class Budget(ABC):
+    """Validate the same weighted request for either authority."""
 
-    Use a dedicated file in an existing private directory on a trusted local
-    filesystem. Hosts must enforce equivalent ACLs on non-POSIX platforms.
-    Keep this file across restarts. A missing path at startup means a new
-    deployment. Configure 1–16 scopes with positive signed 32-bit budgets.
-    """
-
-    def __init__(
-        self, path: Path, limits: dict[str, int], window_seconds: int = 60
-    ) -> None:
+    def __init__(self, limits: dict[str, int], window_seconds: int) -> None:
         if (
-            not isinstance(path, Path)
-            or type(limits) is not dict
+            type(limits) is not dict
             or not 1 <= len(limits) <= _MAX_SCOPES
             or not _positive(window_seconds)
             or not all(_label(k) and _positive(v) for k, v in limits.items())
@@ -95,19 +87,6 @@ class Quota:
         self._window = window_seconds
         policy = [1, window_seconds, self._limits]
         self._policy = json.dumps(policy, sort_keys=True)
-        try:
-            self._path = path.absolute()
-            _private(self._path.parent, directory=True)
-            if not self._path.exists():
-                _initialize(self._path, self._policy)
-            # A simultaneous creator may still be unlinking its staging file.
-            deadline = monotonic() + _BUSY_SECONDS
-            while self._path.lstat().st_nlink == 2 and monotonic() < deadline:
-                sleep(0.001)
-            self._identity = _private(self._path)
-            self._transaction({}, 0)
-        except (OSError, sqlite3.Error, ValueError) as exc:
-            raise QuotaError("quota initialization failed") from exc
 
     @property
     def limits(self) -> dict[str, int]:
@@ -131,6 +110,40 @@ class Quota:
         ):
             raise ValueError("invalid quota cost or scopes")
         return self._transaction(labels, cost)
+
+    @abstractmethod
+    def _transaction(self, scopes: dict[str, str], cost: int) -> int:
+        """Charge atomically against the authority clock."""
+
+
+class Quota(Budget):
+    """Thread/process-safe fixed windows aligned to Unix epoch seconds.
+
+    Use a dedicated file in an existing private directory on a trusted local
+    filesystem. Hosts must enforce equivalent ACLs on non-POSIX platforms.
+    Keep this file across restarts. A missing path at startup means a new
+    deployment. Configure 1–16 scopes with positive signed 32-bit budgets.
+    """
+
+    def __init__(
+        self, path: Path, limits: dict[str, int], window_seconds: int = 60
+    ) -> None:
+        super().__init__(limits, window_seconds)
+        if not isinstance(path, Path):
+            raise ValueError("invalid quota path")
+        try:
+            self._path = path.absolute()
+            _private(self._path.parent, directory=True)
+            if not self._path.exists():
+                _initialize(self._path, self._policy)
+            # A simultaneous creator may still be unlinking its staging file.
+            deadline = monotonic() + _BUSY_SECONDS
+            while self._path.lstat().st_nlink == 2 and monotonic() < deadline:
+                sleep(0.001)
+            self._identity = _private(self._path)
+            self._transaction({}, 0)
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            raise QuotaError("quota initialization failed") from exc
 
     def _transaction(self, scopes: dict[str, str], cost: int) -> int:
         try:
