@@ -10,13 +10,13 @@ from contextlib import ExitStack, closing, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
-from time import monotonic, sleep
+from time import monotonic, perf_counter_ns, sleep
 from typing import Iterator
 
 from examples.durable_ticket import post_update
 from maple.durable import Database, DurableError, DurableWorker
 
-from .durable_restore_drill import _client, _command, _server
+from .durable_restore_drill import _client, _command, _reconcile, _server
 
 _LEASE = 3
 
@@ -54,7 +54,7 @@ def _reject_stale(old: Database, fence: tuple[str, ...]) -> None:
             raise RuntimeError(f"stale {name} accepted")
 
 
-def _exercise(owner: Database, endpoint: Path, ledger: Path) -> None:
+def _exercise(owner: Database, endpoint: Path, ledger: Path) -> dict[str, int]:
     old = replace(owner, user="first", unix_sock=str(endpoint))
     new = replace(owner, user="second")
     client = _client(owner)
@@ -96,6 +96,7 @@ def _exercise(owner: Database, endpoint: Path, ledger: Path) -> None:
             old.call("renew_task", *fence, _LEASE)
             start = monotonic()
             with ExitStack() as partition:
+                started = perf_counter_ns()
                 partition.enter_context(_isolate(endpoint))
                 if second.run_once():
                     raise RuntimeError("premature takeover")
@@ -127,6 +128,20 @@ def _exercise(owner: Database, endpoint: Path, ledger: Path) -> None:
     print(f"lease history: {claims}")
     if client.result(rid) != {"post": 1}:
         raise RuntimeError("unexpected recorded result")
+    calls, updates = _verify_provider(ledger, tid)
+    _reconcile(owner, {"once": receipt})
+    recovery_ns = perf_counter_ns() - started
+    print("2 keyed calls, 1 provider update, 1 recovered result")
+    return {
+        "recovery_ns": recovery_ns,
+        "acknowledged": 1,
+        "recovered": 1,
+        "provider_calls": calls,
+        "updates": updates,
+    }
+
+
+def _verify_provider(ledger: Path, tid: str) -> tuple[int, int]:
     with closing(sqlite3.connect(ledger)) as service:
         calls = service.execute("SELECT effect_key FROM calls").fetchall()
         updates = service.execute(
@@ -134,10 +149,10 @@ def _exercise(owner: Database, endpoint: Path, ledger: Path) -> None:
         ).fetchall()
     if calls != [(tid,), (tid,)] or updates != [(1, tid, "access")]:
         raise RuntimeError("provider ledger mismatch")
-    print("2 keyed calls, 1 provider update, 1 recovered result")
+    return len(calls), len(updates)
 
 
-def main() -> None:
+def _qualify() -> dict[str, int]:
     """Use a dedicated cluster with two Unix sockets and no TCP listener."""
     root = Path(tempfile.mkdtemp(prefix="maple-partition-", dir="/tmp"))
     print(f"private drill retained at {root}", flush=True)
@@ -170,8 +185,14 @@ def main() -> None:
         owner.grant("sender", "lab", "submitter")
         for role in ("first", "second"):
             owner.grant(role, "lab", "worker", "ticket@1")
-        _exercise(owner, root / ".s.PGSQL.5432", root / "service.sqlite")
+        evidence = _exercise(owner, root / ".s.PGSQL.5432", root / "service.sqlite")
     print("server stopped")
+    return evidence
+
+
+def main() -> None:
+    """Exercise worker isolation and verify the keyed provider ledger."""
+    _qualify()
 
 
 if __name__ == "__main__":

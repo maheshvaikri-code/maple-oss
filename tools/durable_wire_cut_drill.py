@@ -121,7 +121,7 @@ def _cut(owner: Database, endpoint: Path, *, after_commit: bool) -> dict[str, st
         return relay.result(timeout=10)
 
 
-def _exercise(owner: Database, root: Path) -> None:
+def _exercise(owner: Database, root: Path) -> dict[str, int]:
     aborted = _cut(owner, root / "before", after_commit=False)
     # Wait for backend exit so an invisible open transaction cannot pass.
     deadline = monotonic() + 5
@@ -131,15 +131,13 @@ def _exercise(owner: Database, root: Path) -> None:
         if monotonic() >= deadline:
             raise TimeoutError("disconnected sender still present")
         sleep(0.05)
-    if (
-        _scalar(
-            owner,
-            "SELECT (SELECT count(*) FROM maple_v1.runs) + "
-            "(SELECT count(*) FROM maple_v1.tasks) + "
-            "(SELECT count(*) FROM maple_v1.events)",
-        )
-        != 0
-    ):
+    precommit_rows = _scalar(
+        owner,
+        "SELECT (SELECT count(*) FROM maple_v1.runs) + "
+        "(SELECT count(*) FROM maple_v1.tasks) + "
+        "(SELECT count(*) FROM maple_v1.events)",
+    )
+    if precommit_rows != 0:
         raise RuntimeError("uncommitted work survived")
     print("pre-commit cut: DATABASE_ERROR, no runs, tasks or events")
 
@@ -163,16 +161,15 @@ def _exercise(owner: Database, root: Path) -> None:
     else:
         raise RuntimeError("conflicting payload accepted")
     _reconcile(owner, {"once": receipt})
-    if (
-        client.history(rid) != history
-        or _scalar(owner, "SELECT count(*) FROM maple_v1.tasks") != 1
-    ):
+    tasks = _scalar(owner, "SELECT count(*) FROM maple_v1.tasks")
+    if client.history(rid) != history or tasks != 1:
         raise RuntimeError("duplicate work or history changed")
     _dispatch(owner, "ticket", rid)
     print("same key: unchanged history, conflict refused, one verified result")
+    return {"precommit_rows": precommit_rows, "recovered": tasks, "conflicts": 1}
 
 
-def main() -> None:
+def _qualify() -> dict[str, int]:
     """Use a new Unix-only PostgreSQL 17 cluster and retain the lab for inspection."""
     root = Path(tempfile.mkdtemp(prefix="maple-wire-", dir="/tmp"))
     print(f"private wire lab retained at {root}", flush=True)
@@ -204,8 +201,14 @@ def main() -> None:
         owner.grant("sender", "lab", "submitter")
         owner.grant("runner", "lab", "worker", "echo@1")
         owner.define("lab", "echo", "1", _PLAN)
-        _exercise(owner, root)
+        evidence = _exercise(owner, root)
     print("server stopped")
+    return evidence
+
+
+def main() -> None:
+    """Exercise submission cuts on both sides of commit."""
+    _qualify()
 
 
 if __name__ == "__main__":
