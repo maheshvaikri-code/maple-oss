@@ -10,7 +10,7 @@ from dataclasses import replace
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
-from ..autonomy.guardrails import Guardrails
+from ..autonomy.guardrails import Guardrails, _Observer
 from ..autonomy.workflow import (
     Error,
     NodeHandler,
@@ -55,13 +55,19 @@ class _Store:
 
 class _Lease:
     def __init__(
-        self, plan: GuardedPlan, db: Database, run_id: str, agent: str, token: str
+        self,
+        plan: GuardedPlan,
+        db: Database,
+        run_id: str,
+        agent: str,
+        token: str,
+        observe: Optional[_Observer],
     ) -> None:
         self.plan = plan
         self.db = db
         self.run_id = run_id
         self.identity: dict[str, Any] = dict(agent=agent, token=token)
-        self.guard = Guardrails(plan.workspace, plan.policy)
+        self.guard = Guardrails(plan.workspace, plan.policy, observe=observe)
         self.stages = plan.policy.stages
         # Only sequential nodes can require approval, by admission.
         self.binding: Optional[str] = None
@@ -150,9 +156,10 @@ def execute(
     token: str,
     handlers: Mapping[str, NodeHandler],
     ttl: int,
+    observe: Optional[_Observer] = None,
 ) -> str:
     """Claim, evaluate and publish one transition with the same fenced identity."""
-    lease = _Lease(plan, db, run_id, agent_id, token)
+    lease = _Lease(plan, db, run_id, agent_id, token, observe)
     store = _Store(None)
     try:
         workflow = plan.graph.compile(

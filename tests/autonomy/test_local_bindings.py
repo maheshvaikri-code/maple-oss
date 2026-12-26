@@ -185,3 +185,37 @@ def test_visit_policy_uses_committed_history_not_caller_state():
     run = workflow.run({"visit_count": 0}).unwrap()
     assert run.error["errorType"] == "BOUNDARY_DENIED"
     assert calls == [1]
+
+
+def test_observer_is_advisory_and_receives_no_data():
+    seen = []
+
+    def broken(*codes):
+        seen.append(codes)
+        raise RuntimeError("private")
+
+    guard = binding(observe=broken)
+    assert guard.check("node.enter", "pay", {"amount": 1}).effect == "allow"
+    assert guard.check("node.enter", "pay", {"amount": 10}).effect == "require_approval"
+    assert guard.check("node.enter", "pay", {"amount": "secret"}).effect == "deny"
+    assert guard.check("secret", "pay", {}).effect == "deny"
+    assert guard.check("node.exit", "secret", {}).effect == "allow"
+    assert seen == [
+        ("node.enter", "allow", "clear"),
+        ("node.enter", "require_approval", "review"),
+        ("node.enter", "deny", "invalid_context"),
+    ]
+
+
+def test_observer_cannot_override_or_outlive_policy():
+    rev = ["v1"]
+
+    def revoke(*codes):
+        rev[0] = "v2"
+        return "allow"
+
+    guard = binding(observe=revoke, current_revision=lambda: rev[0])
+    assert guard.check("node.enter", "pay", {"amount": 1}).effect == "deny"
+    assert guard.check("node.enter", "pay", {}).effect == "deny"
+    with pytest.raises(ValueError):
+        binding(observe=False)

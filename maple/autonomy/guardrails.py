@@ -23,6 +23,7 @@ _WORKFLOW = frozenset(
     "join.commit checkpoint.save run.resume run.retry run.recover".split()
 )
 _MAX_REQUESTS = 1024
+_Observer = Callable[[str, str, str], object]
 _Project = Callable[[str, str, Any], Mapping[str, Any]]
 
 
@@ -46,6 +47,7 @@ class Guardrails:
     current_revision: Optional[Callable[[], str]]
     facts: Optional[_Project]
     timeout: float
+    observe: Optional[_Observer]
 
     def __init__(
         self,
@@ -55,6 +57,7 @@ class Guardrails:
         current_revision: Optional[Callable[[], str]] = None,
         facts: Optional[_Project] = None,
         timeout: float = 1.0,
+        observe: Optional[_Observer] = None,
     ) -> None:
         if (
             type(policy) is not StagePolicy
@@ -62,12 +65,14 @@ class Guardrails:
             or tenant != policy.tenant
             or (current_revision is not None and not callable(current_revision))
             or (facts is not None and not callable(facts))
+            or (observe is not None and not callable(observe))
         ):
             raise ValueError("invalid guardrail binding")
         object.__setattr__(self, "tenant", tenant)
         object.__setattr__(self, "policy", policy)
         object.__setattr__(self, "current_revision", current_revision)
         object.__setattr__(self, "facts", facts)
+        object.__setattr__(self, "observe", observe)
         object.__setattr__(self, "timeout", _duration(timeout))
 
     def _current(self) -> bool:
@@ -81,6 +86,29 @@ class Guardrails:
         return self._check(stage, target, value, {})
 
     def _check(
+        self, stage: str, target: str, value: Any, trusted: Dict[str, int]
+    ) -> Decision:
+        if self.observe is None:
+            return self._evaluate(stage, target, value, trusted)
+        start = monotonic()
+        result = self._evaluate(stage, target, value, trusted)
+        if type(stage) is not str or stage not in _STAGES or result.reason == "unbound":
+            return result
+        try:
+            self.observe(stage, result.effect, result.reason)
+        except Exception:
+            # A best-effort sink has no authority and may raise sensitive errors.
+            pass
+        if result.effect == "deny":
+            return result
+        try:
+            if self._current() and start <= monotonic() < start + self.timeout:
+                return result
+        except Exception:
+            pass
+        return Decision(self.policy.revision, "deny", "invalid_context")
+
+    def _evaluate(
         self, stage: str, target: str, value: Any, trusted: Dict[str, int]
     ) -> Decision:
         policy = self.policy

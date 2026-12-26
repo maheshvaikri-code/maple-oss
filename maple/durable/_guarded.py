@@ -9,10 +9,10 @@ import json
 import math
 import re
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Optional
 
 from ..autonomy.graph import GraphDefinition, _typed
-from ..autonomy.guardrails import Guardrails, StagePolicy, WorkflowGuard
+from ..autonomy.guardrails import Guardrails, StagePolicy, WorkflowGuard, _Observer
 from ..autonomy.workflow import NodeHandler
 from .db import Database, DurableError, invalid_text
 
@@ -208,8 +208,9 @@ class GuardedPlan:
         handlers: Mapping[str, NodeHandler],
         *,
         ttl: int = 30,
+        observe: Optional[_Observer] = None,
     ) -> str:
         """Lease and execute one step, returning the published status."""
         from ._guard_step import execute
 
-        return execute(self, db, run_id, agent_id, token, handlers, ttl)
+        return execute(self, db, run_id, agent_id, token, handlers, ttl, observe)
