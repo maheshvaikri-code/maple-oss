@@ -1,0 +1,8 @@
+# Phase 8 work packages
+
+[Criteria](../briefs/assurance.md) and [ADR](../adr/226-assurance.md). Each worker exposes a private _qualify() returning dict[str, int] only after successful checks and shutdown. Elapsed metrics are positive integer nanoseconds from perf_counter_ns. Each module remains independently executable. No test may rely on a live shared service or change a public API.
+
+- Restore owns tools/durable_restore_drill.py and tests/durable/test_assurance_restore.py. Criterion 1. Return recovery_ns, acknowledged, recovered, verified_files. Measure from beginning restore through verified queued result. Keep existing helper signatures used by other labs.
+- Failover owns tools/durable_failover_drill.py and tests/durable/test_assurance_failover.py. Criterion 2. Return recovery_ns, acknowledged, recovered, replicas (one replacement), refusals (two). Measure from controller start through replacement result. Preserve existing refusal paths.
+- Rolling owns tools/durable_rolling_drill.py and tests/durable/test_assurance_rolling.py. Criterion 4. Use baseline 7783d26de0cd3257d7e6c7c3f82d961260773118 from existing guarded drill via git archive. Return probes, completed, overlaps (two), worst_probe_ns. Verify multiple successful end-to-end probes with both transitions, no retries hiding failed probes. Test on private disposable clusters only.
+- Integration owns criteria 3 and 5. Reuse partition and wire-cut labs. Gate exact evidence shapes, timing and cardinality, negative tests, durable CI, operator guide and qualification record. Run real upgrade script from a Git checkout. Keep all lab controls scoped to generated paths. No publication.
