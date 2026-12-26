@@ -16,6 +16,7 @@ from typing import (
     List,
     Mapping,
     Optional,
+    Protocol,
     Tuple,
 )
 
@@ -58,6 +59,12 @@ def _policy(tenant: str, op: Operation, access: _Access) -> _Policy:
     return result
 
 
+class _Admission(Protocol):
+    def acquire(self) -> object: ...
+    def finish(self, ticket: object, outcome: str) -> None: ...
+    def snapshot(self) -> Dict[str, object]: ...
+
+
 @dataclass(frozen=True, repr=False)
 class _Binding:
     op: Operation
@@ -65,7 +72,7 @@ class _Binding:
     enabled: bool
     revision: int
     limits: Limits
-    guard: Guard
+    guard: _Admission
     contract: str
 
 
@@ -175,7 +182,7 @@ class ConnectorManager:
             del self._installed[name]
             self._change(name, "remove")
 
-    def _current(self, binding: _Binding) -> bool:
+    def _current(self, binding: _Binding, ticket: object = None) -> bool:
         with self._lock:
             return self._installed.get(binding.op.name) is binding
 
@@ -277,7 +284,7 @@ class _View(Gateway):
                 secret = self._resolve(tenant, op.credential)
                 if type(secret) is not str or not secret:
                     return "failed", None
-            if not self._owner._current(binding):
+            if not self._owner._current(binding, ticket):
                 outcome = "cancelled"
                 return "denied", None
             result = _snapshot(op.handler(args, secret), secret)
