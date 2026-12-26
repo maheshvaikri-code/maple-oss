@@ -29,7 +29,11 @@ class CircuitState(Enum):
 
 class CircuitBreaker(Generic[T, E]):
     """
-    Circuit breaker pattern implementation.
+    Thread-safe breaker. Callbacks run outside the state lock.
+
+    Each execute call belongs to its admission generation. Failures (including
+    raised exceptions) reopen a probing circuit. Recovery waits for concurrent
+    probes. Manual record methods apply to the current state.
 
     The circuit breaker prevents cascading failures by stopping operations
     when a service is failing, and periodically testing if it has recovered.
@@ -72,7 +76,19 @@ class CircuitBreaker(Generic[T, E]):
         self._last_failure_elapsed: Optional[float] = None
         self.half_open_calls: int = 0
 
+        # The lock guards admission, completion, and manual state changes.
         self._lock = threading.RLock()
+        self._generation = 0
+        self._active_probes = 0
+        self._stale_probes = 0
+
+    def _transition(self, state: CircuitState) -> None:
+        # Old callbacks still consume capacity until they actually return.
+        self._generation += 1
+        self._stale_probes += self._active_probes
+        self._active_probes = 0
+        self.half_open_calls = 0
+        self.state = state
 
     def _since_last_failure(self) -> float:
         """Seconds elapsed since the last failure, on a clock that cannot step.
@@ -95,19 +111,8 @@ class CircuitBreaker(Generic[T, E]):
             The result of the function, or an error if the circuit is open.
         """
         with self._lock:
-            # Check if the circuit is open
-            if self.state == CircuitState.OPEN:
-                # Check if it's time to try half-open
-                if self._since_last_failure() >= self.reset_timeout:
-                    logger.info("Circuit half-open, testing service")
-                    self.state = CircuitState.HALF_OPEN
-                    self.half_open_calls = 0
-                else:
-                    logger.debug(
-                        "Circuit open, blocking request (reset in {:.1f}s)".format(
-                            self.reset_timeout - self._since_last_failure()
-                        )
-                    )
+            if not self.should_allow():
+                if self.state == CircuitState.OPEN:
                     return Result.err(
                         cast(
                             E,
@@ -123,11 +128,6 @@ class CircuitBreaker(Generic[T, E]):
                         )
                     )
 
-            # Check if we've reached the limit of half-open calls
-            if (
-                self.state == CircuitState.HALF_OPEN
-                and self.half_open_calls >= self.half_open_max_calls
-            ):
                 logger.debug("Half-open call limit reached, blocking request")
                 return Result.err(
                     cast(
@@ -142,46 +142,32 @@ class CircuitBreaker(Generic[T, E]):
                     )
                 )
 
-            # Increment half-open calls if applicable
-            if self.state == CircuitState.HALF_OPEN:
-                self.half_open_calls += 1
+            generation = self._generation
+            probe = self.state == CircuitState.HALF_OPEN
+            if probe:
+                self._active_probes += 1
 
-        # Execute the function
-        result = func()
+        succeeded = False
+        try:
+            result = func()
+            succeeded = result.is_ok()
+            return result
+        finally:
+            self._complete(generation, probe, succeeded)
 
+    def _complete(self, generation: int, probe: bool, succeeded: bool) -> None:
         with self._lock:
-            if result.is_ok():
-                # Success, close the circuit if it was half-open
-                if self.state == CircuitState.HALF_OPEN:
-                    logger.info("Service recovered, closing circuit")
-                    self.state = CircuitState.CLOSED
-                    self.failure_count = 0
-                elif self.state == CircuitState.CLOSED:
-                    # Reset failure count on success
-                    self.failure_count = 0
-            else:
-                # Failure, increment failure count
-                self.failure_count += 1
-                self.last_failure_time = time.time()
-                self._last_failure_elapsed = time.perf_counter()
-
-                # If we've reached the threshold, open the circuit
-                if (
-                    self.state == CircuitState.CLOSED
-                    and self.failure_count >= self.failure_threshold
-                ):
-                    logger.warning(
-                        f"Failure threshold reached ({self.failure_count}), "
-                        "opening circuit"
-                    )
-                    self.state = CircuitState.OPEN
-
-                # If we're in half-open state, go back to open
-                if self.state == CircuitState.HALF_OPEN:
-                    logger.info("Service still failing, reopening circuit")
-                    self.state = CircuitState.OPEN
-
-        return result
+            if generation != self._generation:
+                if probe:
+                    self._stale_probes -= 1
+                return
+            if probe:
+                self._active_probes -= 1
+                self.half_open_calls -= 1
+            if not succeeded:
+                self.record_failure()
+            elif not self.half_open_calls:
+                self.record_success()
 
     def reset_window_elapsed(self) -> bool:
         """Whether the reset window has passed, measured monotonically.
@@ -196,15 +182,18 @@ class CircuitBreaker(Generic[T, E]):
 
     def is_open(self) -> bool:
         """Check if the circuit is open."""
-        return self.state == CircuitState.OPEN
+        with self._lock:
+            return self.state == CircuitState.OPEN
 
     def is_closed(self) -> bool:
         """Check if the circuit is closed."""
-        return self.state == CircuitState.CLOSED
+        with self._lock:
+            return self.state == CircuitState.CLOSED
 
     def is_half_open(self) -> bool:
         """Check if the circuit is half-open."""
-        return self.state == CircuitState.HALF_OPEN
+        with self._lock:
+            return self.state == CircuitState.HALF_OPEN
 
     def record_failure(self) -> None:
         """Record a failure without executing a function."""
@@ -219,17 +208,17 @@ class CircuitBreaker(Generic[T, E]):
                 logger.warning(
                     f"Failure threshold reached ({self.failure_count}), opening circuit"
                 )
-                self.state = CircuitState.OPEN
+                self._transition(CircuitState.OPEN)
             elif self.state == CircuitState.HALF_OPEN:
                 logger.info("Failure in half-open state, reopening circuit")
-                self.state = CircuitState.OPEN
+                self._transition(CircuitState.OPEN)
 
     def record_success(self) -> None:
         """Record a success without executing a function."""
         with self._lock:
             if self.state == CircuitState.HALF_OPEN:
                 logger.info("Service recovered, closing circuit")
-                self.state = CircuitState.CLOSED
+                self._transition(CircuitState.CLOSED)
                 self.failure_count = 0
             elif self.state == CircuitState.CLOSED:
                 self.failure_count = 0
@@ -239,27 +228,21 @@ class CircuitBreaker(Generic[T, E]):
         with self._lock:
             if self.state == CircuitState.CLOSED:
                 return True
-            elif self.state == CircuitState.OPEN:
-                if self._since_last_failure() >= self.reset_timeout:
-                    self.state = CircuitState.HALF_OPEN
-                    self.half_open_calls = (
-                        1  # This transition counts as the first allowed call
-                    )
-                    return True
+            if self.state == CircuitState.OPEN:
+                if not self.reset_window_elapsed():
+                    return False
+                self._transition(CircuitState.HALF_OPEN)
+                logger.info("Circuit half-open, testing service")
+            if self.half_open_calls + self._stale_probes >= self.half_open_max_calls:
                 return False
-            elif self.state == CircuitState.HALF_OPEN:
-                if self.half_open_calls < self.half_open_max_calls:
-                    self.half_open_calls += 1
-                    return True
-                return False
-            return False
+            self.half_open_calls += 1
+            return True
 
     def reset(self) -> None:
         """Reset the circuit breaker to closed state."""
         with self._lock:
             logger.info("Circuit breaker manually reset to closed state")
-            self.state = CircuitState.CLOSED
+            self._transition(CircuitState.CLOSED)
             self.failure_count = 0
             self.last_failure_time = 0
             self._last_failure_elapsed = None
-            self.half_open_calls = 0
