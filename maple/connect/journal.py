@@ -35,19 +35,7 @@ class OperationsJournal:
 
     def initialize(self) -> None:
         """Create the v1 journal before starting workers. Safe to repeat."""
-        text = 'TEXT COLLATE "C"' if self._store._postgres else "TEXT"
-        with self._store._transaction() as cur:
-            cur.execute(f"""CREATE TABLE IF NOT EXISTS maple_connect_journal (
-                tenant {text} NOT NULL, id BIGINT NOT NULL CHECK (id > 0),
-                region {text} NOT NULL, operation {text} NOT NULL,
-                actor {text} NOT NULL, request_id {text} NOT NULL,
-                event {text} NOT NULL, recorded DOUBLE PRECISION NOT NULL,
-                phase INTEGER NOT NULL, price BIGINT,
-                PRIMARY KEY (tenant, id),
-                UNIQUE (tenant, request_id, phase),
-                CHECK ((phase=0 AND event='start' AND price IS NOT NULL AND price>=0)
-                    OR (phase=1 AND event IN ('success','denied','failed','invalid')
-                        AND price IS NULL)))""")
+        self._store._initialize_table(journal=True)
 
     def sink(self, region: str, prices: Mapping[str, int]) -> _Audit:
         """Return a synchronous audit callback with a private price snapshot.

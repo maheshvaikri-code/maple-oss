@@ -45,7 +45,9 @@ def schema(
         raise ValueError("unsupported database version or application")
     actual = _catalog(db)
     if companion:
-        actual.pop(companion, None)
+        for name, tokens in _reference((companion,)).items():
+            if actual.pop(name, tokens) != tokens:
+                raise ValueError("incompatible companion schema")
     if not actual and create:
         for sql in statements:
             db.execute(sql)

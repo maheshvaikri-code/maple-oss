@@ -15,6 +15,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep, time
 
+from maple._sqlite_schema import schema
+
 __all__ = ["Quota", "QuotaError"]
 
 _LABEL = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
@@ -49,21 +51,27 @@ def _private(path: Path, directory: bool = False) -> os.stat_result:
     return info
 
 
+_DDL = (
+    """CREATE TABLE state (
+                    id INTEGER PRIMARY KEY CHECK(id = 1),
+                    policy TEXT NOT NULL,
+                    last_seen INTEGER NOT NULL CHECK(last_seen >= 0),
+                    entries INTEGER NOT NULL CHECK(entries >= 0))""",
+    """CREATE TABLE usage (
+                    scope TEXT NOT NULL, label TEXT NOT NULL,
+                    spent INTEGER NOT NULL CHECK(spent > 0),
+                    PRIMARY KEY(scope, label)) WITHOUT ROWID""",
+)
+
+
 def _initialize(path: Path, policy: str) -> None:
     # Publish only a complete database, without replacing a concurrent winner.
     with TemporaryDirectory(dir=path.parent) as temp:
         source = Path(temp) / "budget"
         source.touch(mode=0o600)
         with closing(sqlite3.connect(source)) as db, db:
-            db.execute("""CREATE TABLE state (
-                    id INTEGER PRIMARY KEY CHECK(id = 1),
-                    policy TEXT NOT NULL,
-                    last_seen INTEGER NOT NULL CHECK(last_seen >= 0),
-                    entries INTEGER NOT NULL CHECK(entries >= 0))""")
-            db.execute("""CREATE TABLE usage (
-                    scope TEXT NOT NULL, label TEXT NOT NULL,
-                    spent INTEGER NOT NULL CHECK(spent > 0),
-                    PRIMARY KEY(scope, label)) WITHOUT ROWID""")
+            db.execute(_DDL[0])
+            db.execute(_DDL[1])
             db.execute("INSERT INTO state VALUES (1, ?, 0, 0)", (policy,))
         try:
             os.link(source, path)
@@ -155,6 +163,7 @@ class Quota(Budget):
                 sqlite3.connect(uri, timeout=_BUSY_SECONDS, uri=True)
             ) as db, db:
                 db.execute("BEGIN IMMEDIATE")
+                schema(db, *_DDL)
                 return self._charge(db, scopes, cost)
         except (OSError, sqlite3.Error, OverflowError, ValueError) as exc:
             raise QuotaError("quota storage unavailable") from exc

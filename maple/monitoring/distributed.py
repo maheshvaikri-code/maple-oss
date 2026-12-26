@@ -10,6 +10,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterator, Mapping, Optional
 
+from maple._sqlite_schema import schema
 from maple.autonomy.evaluation import EvalResult
 from maple.autonomy.observability import Error, SpanRecorder, TraceSpan
 from maple.core.result import Result
@@ -103,22 +104,26 @@ class EvaluationLedger:
             raise ValueError("expected a persistent campaign file")
         self._path = Path(path).resolve()
         with self._writer() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS producers (
+            fresh = schema(
+                db,
+                """CREATE TABLE IF NOT EXISTS producers (
                     id TEXT PRIMARY KEY NOT NULL,
                     replay_window INTEGER NOT NULL CHECK (replay_window > 0),
                     cursor INTEGER NOT NULL DEFAULT 0 CHECK (cursor >= 0),
                     passed INTEGER NOT NULL DEFAULT 0
                         CHECK (passed BETWEEN 0 AND cursor)
-                )""")
-            db.execute("""CREATE TABLE IF NOT EXISTS outcomes (
+                )""",
+                """CREATE TABLE IF NOT EXISTS outcomes (
                     producer TEXT NOT NULL REFERENCES producers(id),
                     slot INTEGER NOT NULL CHECK (slot >= 0),
                     sequence INTEGER NOT NULL CHECK (sequence > 0),
                     passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
                     PRIMARY KEY (producer, slot)
-                ) WITHOUT ROWID""")
+                ) WITHOUT ROWID""",
+                create=True,
+            )
             roster = dict(db.execute("SELECT id, replay_window FROM producers"))
-            if not roster:
+            if fresh:
                 db.executemany(
                     "INSERT INTO producers (id, replay_window) VALUES (?, ?)",
                     ((p, window) for p in producers),

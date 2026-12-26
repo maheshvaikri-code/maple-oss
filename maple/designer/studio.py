@@ -13,6 +13,8 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Iterator
 
+from maple._sqlite_schema import schema
+
 from ..autonomy.graph import GraphDefinition
 from ..autonomy.guardrails import StagePolicy
 from ..durable._guarded import GuardedPlan
@@ -184,17 +186,19 @@ class Studio:
     def __init__(self, path: Path) -> None:
         self._path = path
         with closing(sqlite3.connect(path)) as db, db:
-            db.executescript("""
-                BEGIN IMMEDIATE;
-                CREATE TABLE IF NOT EXISTS versions(
+            db.execute("BEGIN IMMEDIATE")
+            schema(
+                db,
+                """CREATE TABLE IF NOT EXISTS versions(
                     id INTEGER PRIMARY KEY, name TEXT NOT NULL, document TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS runs(
+                )""",
+                """CREATE TABLE IF NOT EXISTS runs(
                     id INTEGER PRIMARY KEY,
                     version INTEGER NOT NULL REFERENCES versions(id),
                     status TEXT NOT NULL, report TEXT NOT NULL
-                );
-            """)
+                )""",
+                create=True,
+            )
 
     def request(self, role: str, body: dict[str, Any]) -> dict[str, Any]:
         """Dispatch one decoded JSON request under a host-authenticated role."""

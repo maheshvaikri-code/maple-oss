@@ -18,6 +18,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Iterable, Iterator, List, Tuple
 
+from maple._sqlite_schema import schema
+
 from .contract import _END_MS, Event, _identifier, _integer
 
 __all__ = ["Ledger"]
@@ -64,21 +66,23 @@ def _open_lock(directory: Path) -> Iterator[None]:
         os.close(descriptor)
 
 
+_DDL = (
+    """CREATE TABLE metadata (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+        tenant TEXT NOT NULL, floor_ms INTEGER NOT NULL CHECK(floor_ms BETWEEN
+        0 AND 253402300800000), capacity INTEGER NOT NULL
+        CHECK(capacity BETWEEN 1 AND 100000))""",
+    """CREATE TABLE events (producer TEXT NOT NULL, event_id TEXT NOT NULL,
+        timestamp_ms INTEGER NOT NULL CHECK(timestamp_ms BETWEEN 0 AND 253402300799999),
+        payload TEXT NOT NULL, PRIMARY KEY(producer, event_id))""",
+    "CREATE INDEX window_idx ON events(timestamp_ms, producer, event_id)",
+)
+
+
 def _initialize(db: sqlite3.Connection, tenant: str, capacity: int) -> None:
-    db.execute(
-        "CREATE TABLE metadata (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
-        " tenant TEXT NOT NULL, floor_ms INTEGER NOT NULL CHECK(floor_ms BETWEEN "
-        "0 AND 253402300800000), capacity INTEGER NOT NULL "
-        "CHECK(capacity BETWEEN 1 AND 100000))"
-    )
+    db.execute(_DDL[0])
     db.execute("INSERT INTO metadata VALUES(1, ?, 0, ?)", (tenant, capacity))
-    db.execute(
-        "CREATE TABLE events (producer TEXT NOT NULL, event_id TEXT NOT NULL,"
-        " timestamp_ms INTEGER NOT NULL "
-        "CHECK(timestamp_ms BETWEEN 0 AND 253402300799999),"
-        " payload TEXT NOT NULL, PRIMARY KEY(producer, event_id))"
-    )
-    db.execute("CREATE INDEX window_idx ON events(timestamp_ms, producer, event_id)")
+    db.execute(_DDL[1])
+    db.execute(_DDL[2])
     db.execute("PRAGMA user_version=1")
 
 
@@ -146,6 +150,7 @@ class Ledger:
                     _initialize(db, self.tenant, self._capacity)
                 elif version != 1:
                     raise ValueError("unsupported ledger version")
+                schema(db, *_DDL, version=1)
                 row = db.execute(
                     "SELECT tenant, floor_ms, capacity FROM metadata WHERE singleton=1"
                 ).fetchone()

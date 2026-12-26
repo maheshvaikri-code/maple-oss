@@ -688,8 +688,9 @@ class StateStore:
                 ).fetchone()[0]
                 changed = db.execute(
                     "INSERT INTO state_entries(key,value,version,metadata,updated_at) "
-                    "VALUES(?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, "
-                    "version=excluded.version,metadata=excluded.metadata,updated_at=excluded.updated_at",
+                    "VALUES(?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET "
+                    "value=excluded.value,version=excluded.version, "
+                    "metadata=excluded.metadata,updated_at=excluded.updated_at",
                     (entry.key, value, entry.version, metadata, entry.timestamp),
                 )
                 if changed.rowcount != 1:

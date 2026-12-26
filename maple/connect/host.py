@@ -9,6 +9,8 @@ from contextlib import closing
 from pathlib import Path
 from typing import Dict, List, Mapping, Tuple, Union
 
+from maple._sqlite_schema import schema
+
 from .contract import ConnectError
 
 
@@ -48,6 +50,9 @@ CREATE TABLE connect_events (
 """
 
 
+_INDEX = "CREATE INDEX tenant_events ON connect_events(tenant,seq)"
+
+
 class SQLiteAudit:
     """Host-only journal. Use a dedicated file in a trusted private directory."""
 
@@ -67,10 +72,14 @@ class SQLiteAudit:
                 and not db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
             ):
                 db.execute(_SCHEMA)
-                db.execute("CREATE INDEX tenant_events ON connect_events(tenant,seq)")
+                db.execute(_INDEX)
                 db.execute("PRAGMA application_id=0x4d504c43")
                 db.execute("PRAGMA user_version=1")
             self._check_version(db)
+            try:
+                schema(db, _SCHEMA, _INDEX, version=1, application=0x4D504C43)
+            except ValueError:
+                raise ConnectError("audit_unavailable") from None
 
     @staticmethod
     def _check_version(db: sqlite3.Connection) -> None:

@@ -11,6 +11,7 @@ from dataclasses import astuple, dataclass
 from pathlib import Path
 from typing import Iterator, Optional
 
+from maple._sqlite_schema import schema
 from maple.autonomy.observability import SpanRecorder, TraceSpan
 from maple.core.message import Message
 from maple.monitoring.distributed import _identifier, start_remote_span, trace_metadata
@@ -72,26 +73,31 @@ class Inbox:
         self._route = route
         self._window = window
         with self._transaction(initialize=True) as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS progress (
+            fresh = schema(
+                db,
+                """CREATE TABLE IF NOT EXISTS progress (
                 id INTEGER PRIMARY KEY CHECK(id=1),
                 sender TEXT NOT NULL, receiver TEXT NOT NULL,
                 workspace TEXT NOT NULL, stream TEXT NOT NULL,
                 capacity INTEGER NOT NULL CHECK(capacity BETWEEN 1 AND 4096),
                 cursor INTEGER NOT NULL CHECK(cursor >= 0),
                 tail INTEGER NOT NULL CHECK(tail BETWEEN cursor AND cursor+capacity)
-            )""")
-            db.execute("""CREATE TABLE IF NOT EXISTS chunks (
+            )""",
+                """CREATE TABLE IF NOT EXISTS chunks (
                 slot INTEGER PRIMARY KEY CHECK(slot BETWEEN 0 AND 4095),
                 sequence INTEGER NOT NULL UNIQUE CHECK(sequence > 0),
                 body TEXT NOT NULL CHECK(length(CAST(body AS BLOB)) <= 16384),
                 trace TEXT NOT NULL CHECK(length(trace)=32),
                 span TEXT NOT NULL CHECK(length(span)=32)
-            )""")
-            db.execute(
-                "INSERT INTO progress VALUES (1,?,?,?,?,?,0,0) "
-                "ON CONFLICT(id) DO NOTHING",
-                (*astuple(route), window),
+            )""",
+                create=True,
             )
+            if fresh:
+                db.execute(
+                    "INSERT INTO progress VALUES (1,?,?,?,?,?,0,0) "
+                    "ON CONFLICT(id) DO NOTHING",
+                    (*astuple(route), window),
+                )
             self._state(db)
 
     @contextmanager
