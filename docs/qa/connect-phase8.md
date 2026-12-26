@@ -76,3 +76,17 @@ A fresh PostgreSQL instance with private sockets, the recovery drill and a loopb
 SKIPPED [1] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
 186 passed, 1 skipped, 4409 deselected in 55.06s
 ```
+
+## Combined candidate run
+
+Ran the entire staged suite with the disposable PostgreSQL database, recovery drill and NATS enabled together. Both servers shut down after testing. An installed-wheel inventory check used all shipped factories with synthetic opaque selectors, without invoking providers. Visibility verifies contract metadata and authorization only. Real provider destinations must accept the approved selectors or use a reviewed host mapping.
+
+```text
+195 contracts installed and reattached, 195 visible to actor, 0 visible to ungranted
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+4589 passed, 7 skipped, 5 subtests passed in 330.73s (0:05:30)
+```
