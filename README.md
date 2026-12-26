@@ -1,5 +1,5 @@
 <div align="center">
-  <img width="354" height="174" alt="MAPLE logo" src="https://github.com/user-attachments/assets/e9eaf167-712f-448c-adf3-d55a0562cff7" />
+  <img alt="MAPLE logo" src="https://github.com/user-attachments/assets/e9eaf167-712f-448c-adf3-d55a0562cff7" />
 </div>
 
 # MAPLE - Multi Agent Protocol Language Engine
@@ -7,7 +7,7 @@
 **Creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)**
 
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
-[![Python](https://img.shields.io/badge/Python-CI%203.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
+[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![CI](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/Docs-mapleagent.org-blue)](https://mapleagent.org)
