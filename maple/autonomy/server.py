@@ -1878,7 +1878,7 @@ class _MAPLEHTTPServer(ThreadingHTTPServer):
             # for shutdown even while the worker is inside the handshake.
             self._workers[worker] = (
                 request.dup(),
-                time.monotonic() + self.ingress_seconds,
+                time.perf_counter() + self.ingress_seconds,
             )
             try:
                 worker.start()
@@ -1904,12 +1904,12 @@ class _MAPLEHTTPServer(ThreadingHTTPServer):
             worker = threading.current_thread()
             control, deadline = self._workers[worker]
             if deadline is not None:
-                if self._closing or time.monotonic() >= deadline:
+                if self._closing or time.perf_counter() >= deadline:
                     raise _ResponseWritten()
                 self._workers[worker] = (control, None)
 
     def _interrupt(self, *, all_workers: bool = False) -> None:
-        now = time.monotonic()
+        now = time.perf_counter()
         for control, deadline in self._workers.values():
             if all_workers or (
                 deadline is not None and (self._closing or now >= deadline)

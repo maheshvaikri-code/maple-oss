@@ -467,7 +467,7 @@ class FaultTolerantExecutor:
             except RuntimeError:
                 return Result.err("Retry worker unavailable")
             self._pending.add(task.task_id)
-            due = time.monotonic() + min(delay, self.policy.max_delay)
+            due = time.perf_counter() + min(delay, self.policy.max_delay)
             heapq.heappush(self._delays, (due, self._total_failures, task.task_id))
             self._changed.notify()
         return Result.ok("retry")
@@ -699,7 +699,7 @@ class FaultTolerantExecutor:
                     self._executor_thread = None
                     return
 
-                now = time.monotonic()
+                now = time.perf_counter()
                 if self._running and now >= next_poll:
                     for cb_state in self.agent_circuit_breakers.values():
                         if cb_state.state == "open" and cb_state.reset_window_elapsed:

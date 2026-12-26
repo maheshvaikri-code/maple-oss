@@ -219,7 +219,7 @@ def test_delay_cap_after_scaling_and_jitter(
         assert executor.handle_task_failure(
             "busy", "a", ft.FailureType.RESOURCE_EXHAUSTION, "busy"
         ).is_ok()
-        assert executor._delays[0][0] <= ft.time.monotonic() + 300
+        assert executor._delays[0][0] <= ft.time.perf_counter() + 300
 
 
 def test_bad_policy_rejected_before_failure_accounting(
