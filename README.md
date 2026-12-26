@@ -8,6 +8,12 @@
 
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
+[![TypeScript for MAPLE Web](https://img.shields.io/badge/TypeScript-Web-3178C6?logo=typescript)](apps/maple-web/src/)
+[![JavaScript for Graph Designer](https://img.shields.io/badge/JavaScript-Designer-F7DF1E?logo=javascript)](maple/designer/static/canvas.js)
+[![SQL for PostgreSQL](https://img.shields.io/badge/SQL-PostgreSQL-4169E1?logo=postgresql)](maple/durable/schema.sql)
+[![HTML for Graph Designer](https://img.shields.io/badge/HTML-Designer-E34F26?logo=html5)](maple/designer/static/index.html)
+[![CSS for Graph Designer](https://img.shields.io/badge/CSS-Designer-663399?logo=css)](maple/designer/static/style.css)
+
 [![CI](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/Docs-mapleagent.org-blue)](https://mapleagent.org)
