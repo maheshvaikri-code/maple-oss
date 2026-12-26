@@ -1,0 +1,3 @@
+# Phase 6 · Guardrail integrations
+
+[Roadmap](../plans/guardrails-graph-workflows.md) stage 6. A workflow author can replay synthetic routes without real effects, inject faults and identify untraversed edges. An operator can correlate policy decisions, PostgreSQL transitions and priced model usage across workers. Connect and host extensions must enforce configured policies without bypassing prior controls. No raw prompts, state, secrets, rejected payloads or reviewer identities in the new telemetry. Keep verification offline on this machine. No new infrastructure, browser permissions, external calls or publishing.
