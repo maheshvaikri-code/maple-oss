@@ -1,0 +1,153 @@
+.canvas {
+  --flow-accent: #08756b;
+  --flow-line: #64778e;
+  position: relative;
+  overflow: clip;
+  min-width: 0;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  background: #f7f9fb radial-gradient(#cfd8e1 1px, transparent 1.15px) 0 0 / 20px 20px;
+}
+.canvas:active, .canvas button.flow-node:active { cursor: grabbing; }
+.canvas .flow-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+}
+.canvas svg.flow-wires {
+  position: absolute;
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.canvas .flow-wires > path {
+  fill: none;
+  stroke: var(--flow-line);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.canvas button.flow-node {
+  box-sizing: border-box;
+  display: flex;
+  position: absolute;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 214px;
+  height: 68px;
+  margin: 0;
+  padding: 12px 13px;
+  border: 1px solid #bdcad6;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 2px 4px #192f4610, 0 4px 10px #192f4606;
+  color: #1b2e43;
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  overflow: visible;
+}
+.canvas button.flow-node:hover { border-color: var(--flow-accent); }
+.canvas button.flow-node[aria-pressed="true"] {
+  border-color: var(--flow-accent);
+  box-shadow: 0 0 0 1px var(--flow-accent), 0 0 0 5px #08756b1a, 0 4px 10px #08756b19;
+}
+.canvas button.flow-node:focus-visible {
+  outline: 3px solid #3356b4;
+  outline-offset: 5px;
+}
+.canvas .flow-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #56677b;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.canvas .flow-copy strong {
+  font-size: 14px;
+  font-weight: 620;
+  color: #17283c;
+  letter-spacing: -.15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas .flow-icon, .canvas .flow-shield {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: #3766bc;
+  background: #eaf2ff;
+}
+.canvas .flow-icon.fork { color: #6646b8; background: #f1ebff; }
+.canvas .flow-icon.condition { color: #a85a10; background: #fff1d8; }
+.canvas .flow-icon.payment { color: var(--flow-accent); background: #def5ef; }
+.canvas .flow-icon.review { color: #9a4477; background: #fbeaf4; }
+.canvas .flow-node svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+.canvas .flow-shield {
+  color: #9b5603;
+  background: #fff1d2;
+  border-radius: 50%;
+  flex-basis: 23px;
+  height: 23px;
+  margin-left: auto;
+}
+.canvas .flow-shield svg { width: 15px; height: 15px; stroke-width: 2.2; }
+.canvas .flow-in::before, .canvas .flow-out::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1.7px solid var(--flow-line);
+  border-radius: 50%;
+  background: white;
+}
+.canvas .flow-in::before { top: -5px; }
+.canvas .flow-out::after { bottom: -5px; }
+.canvas .flow-node[aria-pressed="true"]::before,
+.canvas .flow-node[aria-pressed="true"]::after { border-color: var(--flow-accent); }
+.canvas .flow-route, .canvas .flow-end {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: 1px solid #c8d2df;
+  border-radius: 20px;
+  background: #fff;
+  color: #43546b;
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  font-weight: 550;
+  text-align: center;
+}
+.canvas .flow-route {
+  transform: translate(-50%, -50%);
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas .flow-end {
+  width: 74px;
+  margin-left: 70px;
+  line-height: 28px;
+  background: #edf1f5;
+}
+.canvas .flow-empty { margin: 24px; text-align: center; color: #43546b; }
