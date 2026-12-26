@@ -90,6 +90,9 @@ def test_strict_body(session: tuple[int, dict[str, str]]) -> None:
         for header in (
             {"Transfer-Encoding": "chunked"},
             {"Content-Type": "text/plain"},
+            {"Content-Type": "application/json; charset=utf-16"},
+            {"Content-Length": "0000013"},
+            {"Expect": "100-continue"},
         ):
             assert fetch(port, token, b'{"op":"list"}', **header)[0] == 400
         exact = b'{"op":"list"}'.ljust(512 * 1024)
@@ -97,6 +100,16 @@ def test_strict_body(session: tuple[int, dict[str, str]]) -> None:
         dispatch.assert_not_called()
         assert fetch(port, token, exact)[0] == 200
         dispatch.assert_called_once_with("editor", {"op": "list"})
+
+
+def test_designer_request_limits(session: tuple[int, dict[str, str]]) -> None:
+    port, tokens = session
+    headers = {"Content-Type": "application/json; charset=utf-8"}
+    with patch.object(server.Studio, "request", return_value={}) as dispatch:
+        body = b'{"op":"list","x":' + b"[" * 64 + b"]" * 64 + b"}"
+        headers["Content-Length"] = f"{len(body):06d}"
+        assert fetch(port, tokens["editor"], body, **headers)[0] == 200
+        dispatch.assert_called_once_with("editor", json.loads(body))
 
 
 def test_no_secrets_in_errors_or_logs(

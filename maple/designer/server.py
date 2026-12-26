@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-import math
 import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +14,7 @@ from socket import socket
 from threading import BoundedSemaphore
 from typing import Any
 
+from .._http_contract import decode_object, json_length
 from .studio import DesignerError, Studio
 
 __all__ = ["serve"]
@@ -32,29 +32,6 @@ _CSP = (
     "connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
     "base-uri 'none'; form-action 'none'"
 )
-
-
-def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("duplicate key")
-    return result
-
-
-def _check(value: Any, depth: int = 0) -> None:
-    if depth > 64:
-        raise ValueError("excessive nesting")
-    if isinstance(value, dict):
-        for key, item in value.items():
-            key.encode("utf-8")
-            _check(item, depth + 1)
-    elif isinstance(value, list):
-        for item in value:
-            _check(item, depth + 1)
-    elif isinstance(value, str):
-        value.encode("utf-8")
-    elif isinstance(value, float) and not math.isfinite(value):
-        raise ValueError("non-finite number")
 
 
 class _LocalServer(ThreadingHTTPServer):
@@ -136,19 +113,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, kind, content)
 
     def _body(self) -> dict[str, Any]:
-        lengths = self.headers.get_all("Content-Length", [])
-        if (
-            len(lengths) != 1
-            or len(lengths[0]) > 6
-            or not lengths[0].isascii()
-            or not lengths[0].isdigit()
-            or "Transfer-Encoding" in self.headers
-            or "Content-Encoding" in self.headers
-            or len(self.headers.get_all("Content-Type", [])) != 1
-            or self.headers.get_content_type() != "application/json"
-        ):
-            raise ValueError("invalid headers")
-        length = int(lengths[0])
+        length = json_length(self.headers, digits=6)
         # Read at most one byte past the limit. Closing mid-write can
         # reset the socket before the client receives the rejection.
         data = self.rfile.read(min(length, _MAX_BYTES + 1))
@@ -156,10 +121,9 @@ class _Handler(BaseHTTPRequestHandler):
             raise ValueError("body too large")
         if len(data) != length:
             raise ValueError("truncated request")
-        body = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
-        if not isinstance(body, dict) or not isinstance(body.get("op"), str):
+        body = decode_object(data)
+        if not isinstance(body.get("op"), str):
             raise ValueError("missing operation")
-        _check(body)
         return body
 
     def do_POST(self) -> None:

@@ -13,6 +13,8 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
+from maple._http_contract import InvalidMedia, decode_object, json_length
+
 if TYPE_CHECKING:
     from web_sessions import Sessions
 
@@ -44,29 +46,8 @@ _MAX_BYTES = 16384
 _PER_MINUTE = 60
 
 
-def _unique(pairs: list[tuple[str, object]]) -> dict[str, Any]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("duplicate keys")
-    return result
-
-
-def _check_depth(value: object, depth: int = 0) -> None:
-    if depth > 32:
-        raise ValueError("too deeply nested")
-    if isinstance(value, (dict, list)):
-        for child in value.values() if isinstance(value, dict) else value:
-            _check_depth(child, depth + 1)
-
-
 def _parse(data: bytes) -> dict[str, Any]:
-    body = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
-    if not isinstance(body, dict):
-        raise ValueError("object required")
-    _check_depth(body)
-    # Includes numeric overflow (1e999) and escaped unpaired surrogates.
-    json.dumps(body, allow_nan=False, ensure_ascii=False).encode("utf-8")
-    return body
+    return decode_object(data, max_depth=32)
 
 
 class _Server(ThreadingHTTPServer):
@@ -252,17 +233,12 @@ def _serve(
                 return self.send_error(self._operation.status)
             if not admit():
                 return self.send_error(429)
-            if self.headers.get_all("Content-Type") != [_JSON]:
+            try:
+                size = json_length(self.headers, digits=10, exact_media=True)
+            except InvalidMedia:
                 return self.send_error(415)
-            if any(
-                name in self.headers
-                for name in ("Content-Encoding", "Transfer-Encoding", "Expect")
-            ):
+            except ValueError:
                 return self.send_error(400)
-            lengths = self.headers.get_all("Content-Length", [])
-            if len(lengths) != 1 or not re.fullmatch("[0-9]{1,10}", lengths[0]):
-                return self.send_error(400)
-            size = int(lengths[0])
             if size > _MAX_BYTES:
                 return self.send_error(413)
             data = self.rfile.read(size)

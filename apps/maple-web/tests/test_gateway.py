@@ -75,6 +75,21 @@ class GatewayTest(unittest.TestCase):
             self.headers[key] = value
         self.dispatch.assert_not_called()
 
+    def test_gateway_request_limits(self) -> None:
+        for media in ("application/json; charset=utf-8", "Application/JSON"):
+            status, data = self.request(extra={"Content-Type": media})
+            self.assertEqual(status, 415)
+            self.assertEqual(
+                json.loads(data)["error"]["code"], "UNSUPPORTED_MEDIA_TYPE"
+            )
+        self.assertEqual(self.request(extra={"Content-Length": "00000000002"})[0], 400)
+        body = b'{"custom":' + b"[" * 32 + b"]" * 32 + b"}"
+        self.assertEqual(self.request(body=body.replace(b"[]", b"[0]"))[0], 400)
+        self.dispatch.assert_not_called()
+        headers = {"Content-Length": f"{len(body):010d}"}
+        self.assertEqual(self.request(body=body, extra=headers)[0], 200)
+        self.dispatch.assert_called_once_with("ask", json.loads(body))
+
     def test_invalid_objects(self) -> None:
         for body in [
             b'{"n":{"a":1,"a":2}}',
