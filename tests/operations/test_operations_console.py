@@ -1,6 +1,7 @@
 """Exercise actual ledger and CLI paths."""
 
 import json
+import os
 import sys
 
 import pytest
@@ -36,7 +37,13 @@ def test_report_check_and_ledger(tmp_path, monkeypatch, capsys):
     assert main() == 0
     page = capsys.readouterr().out
     assert request_id in page and "private" not in page
-    ledger = Ledger(tmp_path / "ledger", "synthetic")
+    ledger_path = tmp_path / "ledger"
+    if os.name != "posix":
+        with pytest.raises(ValueError, match="ledger requires POSIX private storage"):
+            Ledger(ledger_path, "synthetic")
+        assert not ledger_path.exists()
+        return
+    ledger = Ledger(ledger_path, "synthetic")
     assert publish(ops, ledger, "ops") == 2
     assert publish(ops, ledger, "ops") == 0
     with pytest.raises(ValueError, match="tenant mismatch"):
