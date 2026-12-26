@@ -201,3 +201,31 @@ def test_restart_during_discovery_does_not_reassign_old_task(
     )
     assert result.is_err()
     scheduler._assign_task_to_agent.assert_not_called()
+
+
+def test_delay_cap_after_scaling_and_jitter(
+    executor: ft.FaultTolerantExecutor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ft.random, "uniform", lambda low, high: high)
+    executor.policy.jitter = True
+    executor.policy.base_delay = 1.0
+    for strategy in (ft.RetryStrategy.EXPONENTIAL_BACKOFF, ft.RetryStrategy.ADAPTIVE):
+        executor.policy.retry_strategy = strategy
+        assert executor._calculate_retry_delay(10**12) == 300
+    executor.policy.retry_strategy = ft.RetryStrategy.FIXED_INTERVAL
+    executor.policy.base_delay = 300
+    assert executor._calculate_retry_delay(0) == 300
+    with executor._lock:
+        assert executor.handle_task_failure(
+            "busy", "a", ft.FailureType.RESOURCE_EXHAUSTION, "busy"
+        ).is_ok()
+        assert executor._delays[0][0] <= ft.time.monotonic() + 300
+
+
+def test_bad_policy_rejected_before_failure_accounting(
+    executor: ft.FaultTolerantExecutor,
+) -> None:
+    for invalid in (float("nan"), -1, float("inf"), True):
+        executor.policy.max_delay = invalid
+        assert fail(executor, "invalid").is_err()
+    assert not executor.task_retry_counts

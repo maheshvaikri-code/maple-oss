@@ -203,6 +203,16 @@ class FaultTolerantExecutor:
     ) -> Result[str, str]:
         """Handle a task failure with appropriate recovery strategy."""
 
+        if (
+            type(self.policy.max_retries) is not int
+            or self.policy.max_retries < 0
+            or any(
+                type(value) not in (int, float)
+                or not 0 <= value <= threading.TIMEOUT_MAX
+                for value in (self.policy.base_delay, self.policy.max_delay)
+            )
+        ):
+            return Result.err("Invalid retry policy")
         with self._lock:
             if self._stopped.is_set():
                 return Result.err("Executor stopped")
@@ -457,7 +467,7 @@ class FaultTolerantExecutor:
             except RuntimeError:
                 return Result.err("Retry worker unavailable")
             self._pending.add(task.task_id)
-            due = time.monotonic() + delay
+            due = time.monotonic() + min(delay, self.policy.max_delay)
             heapq.heappush(self._delays, (due, self._total_failures, task.task_id))
             self._changed.notify()
         return Result.ok("retry")
@@ -472,7 +482,7 @@ class FaultTolerantExecutor:
         elif self.policy.retry_strategy == RetryStrategy.LINEAR_BACKOFF:
             base_delay = self.policy.base_delay * (attempt + 1)
         elif self.policy.retry_strategy == RetryStrategy.EXPONENTIAL_BACKOFF:
-            base_delay = self.policy.base_delay * (2**attempt)
+            base_delay = self._exponential_delay(attempt)
         elif self.policy.retry_strategy == RetryStrategy.ADAPTIVE:
             # Adaptive strategy considers recent failure rates
             base_delay = self._calculate_adaptive_delay(attempt)
@@ -488,13 +498,20 @@ class FaultTolerantExecutor:
             jitter = random.uniform(-jitter_amount, jitter_amount)
             delay = max(0, delay + jitter)
 
-        return delay
+        return min(delay, self.policy.max_delay)
+
+    def _exponential_delay(self, attempt: int) -> float:
+        # Avoid constructing an unbounded integer power before applying the cap.
+        try:
+            return math.ldexp(self.policy.base_delay, attempt)
+        except OverflowError:
+            return math.inf
 
     def _calculate_adaptive_delay(self, attempt: int) -> float:
         """Calculate adaptive delay based on system load and failure patterns."""
 
         # Base exponential backoff
-        base_delay = self.policy.base_delay * (2**attempt)
+        base_delay = self._exponential_delay(attempt)
 
         # Adjust based on current system load
         with self._lock:
