@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Changed — Core runtime resilience
+
+- RunServer caps concurrent request workers at 32 and enforces a ten-second input deadline. Overload can close a connection without a response. See [shutdown and recovery guidance](docs/resilience.md).
+- FaultTolerantExecutor now uses one bounded timer worker per executor and cancels pending timers on stop. Retry delays respect the configured maximum after jitter and scaling.
+- CircuitBreaker isolates concurrent recovery probes. The retry helper rejects invalid budgets and delays and stops on explicit retry prohibitions and uncertain outcomes.
+
 ### Changed — Database integrity
 
 - SQLite StateStore upgrades dedicated files to format 2. Stop older writers first. Conditional creation accepts zero. Positive expected versions now reject missing keys. Writes and deletes check versions under the database lock.

@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[Runtime resilience](docs/resilience.md) covers HTTP and mTLS capacity, circuit breakers, safe retries, shutdown and restart.
+
 [Database integrity and upgrade guidance](docs/persistence.md) covers SQLite version conflicts, PostgreSQL migration history and rollback.
 
 [Secrets and dependency checks](docs/supply-chain.md) cover Git history, built packages, lock inventories and advisory checks.
