@@ -1,12 +1,12 @@
 # Independent local guardrails QA
 
-2026-12-25 · QA Engineer · Python 3.12.16 · c061f92..9ffad648e0636f163891569a4a47caa177c039ae
+2026-12-25 · QA Engineer · Python 3.12.16 · c061f92..1c30d4a8b833a9af2f890ab73867706f3f77cd93
 
-**G5 fail at 9ffad64.** Return to G3 for nested approval invalidation. This review covers stages 2–4 of [the plan](../plans/guardrails-graph-workflows.md) under [ADR 213](../adr/213-local-guarded-execution.md). Full regression and security sign-off are separate. Only scripted model responses, mock handlers and local in-memory stores were used.
+**G5 local QA pass at 1c30d4a.** The initial failure at 9ffad64 is resolved. This review covers stages 2–4 of [the plan](../plans/guardrails-graph-workflows.md) under [ADR 213](../adr/213-local-guarded-execution.md). Full regression and security sign-off are separate. Only scripted model responses, mock handlers and local in-memory stores were used.
 
-## Blocking finding QA-1
+## QA-1 · Resolved in 4b774b1 and verified at 1c30d4a
 
-An amended invoice can dispatch an obsolete approved child payment. The parent reports completion with the new amount. Child lookup reuses the interrupted child checkpoint despite the change in mapped input. Require a fresh review or refuse the mismatch before dispatch. Add a regression proving no receipt is recorded after this amendment.
+At 9ffad64 the parent reported completion with the new amount while the child dispatched the old amount. The amended input now fails before payment. Regression coverage is in test_parent_amendment_cannot_resume_stale_approved_subgraph.
 
 Reproduction from the checkout with the environment below
 
@@ -30,11 +30,38 @@ r=flow.resume(r.run_id).unwrap()
 print(r.status,r.state,paid)
 ```
 
-Observed
+Observed at 9ffad64
 
 ```text
 interrupted
 completed {'amount': 12000} [10000]
+```
+
+The original probe at 1c30d4a with an additional print(r.error) returned
+
+```text
+interrupted
+failed {'amount': 12000} []
+{'errorType': 'BOUNDARY_DENIED', 'message': 'Guarded subworkflow input changed.', 'details': {'stage': 'node.enter'}}
+```
+
+As a positive control, replacing 12000 with 10000 returned
+
+```text
+interrupted
+completed {'amount': 10000} [10000]
+```
+
+A separate attempt to resume the guarded parent with the same definition compiled without a guard returned an error and zero receipts. The child checkpoint survived a to_dict/from_dict round trip. Empty, non-hexadecimal, short, long and boolean input digests each raised ValueError.
+
+```text
+unguarded True []
+serialized True
+bad digest rejected
+bad digest rejected
+bad digest rejected
+bad digest rejected
+bad digest rejected
 ```
 
 ## Acceptance and regression evidence
@@ -43,18 +70,20 @@ completed {'amount': 12000} [10000]
 |---|---|---|
 | 2 | Sync and async counting tests, edited approvals, replay, renamed handoff, models, working memory, real policy threshold probe | Pass |
 | 3 | Round trip, invalid routes and unreachable nodes, collisions, missing guards, type checks, cycles, nested projection, size sweep | Pass |
-| 4 | Invoice refusal, manual review, recovery, revocation, amended direct approval, contention, retries and checkpoints | Direct checks pass. Nested amendment fails QA-1 |
+| 4 | Invoice refusal, manual review, recovery, revocation, amended direct approval, contention, retries and checkpoints | Pass including nested amendment, isolated resume snapshots, retry pause and trusted visit counters |
 
 ```sh
 export PATH=/tmp/maple-durable-1223/env/bin:$PATH PYTHONPATH=$PWD
 python -m pytest -o addopts= -q tests/autonomy/test_{agent_stages,graph_definition,invoice_guardrails,local_bindings,workflow_stages}.py
 ```
 
-Both runs returned the same summary. pytest-asyncio also warned about unset asyncio_default_fixture_loop_scope.
+The first two lines are the original runs at 9ffad64. The last two are independent runs at 1c30d4a. pytest-asyncio also warned about unset asyncio_default_fixture_loop_scope.
 
 ```text
 106 passed in 0.15s
 106 passed in 0.15s
+111 passed in 0.16s
+111 passed in 0.16s
 ```
 
 ## Independent probes
@@ -93,4 +122,23 @@ guide completed [10000]
 1023 paused
 1024 paused
 1025 review capacity exhausted
+```
+
+## Incremental G5 local QA · Pass at 8412478ec47d1f52e2225215d3a7a45753fe15b7
+
+Rechecked the changes since 1c30d4a against the [local brief](../briefs/local-guardrails.md). The same focused command above ran twice, including test_checkpoint_guard_observes_the_visit_it_persists. Both runs emitted the same pytest-asyncio configuration warning. The QA-1 reproduction still blocked payment.
+
+```text
+112 passed in 0.18s
+112 passed in 0.18s
+interrupted
+failed {'amount': 12000} []
+```
+
+Both Python examples in the updated local guide executed. The tool policy was checked at 9999, 10000 and 10001. A separate two-visit workflow paused on its second visit and resumed with True. Each tuple records the checkpoint.save target, step_count and visit_count. The pause, resume and final transition all retained visit 2.
+
+```text
+guide [10000] ['allow', 'deny', 'deny']
+interrupted [('act', 0, 1), ('act', 1, 1), ('act', 1, 2)]
+completed [('act', 0, 1), ('act', 1, 1), ('act', 1, 2), ('act', 1, 2), ('act', 2, 2)]
 ```
