@@ -1,0 +1,118 @@
+"""Check pytest --junitxml for required passing modules and HITL cases."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+MAX_REPORT_BYTES = 16 * 1024 * 1024
+
+MODULES = {
+    "applications": {
+        "tests.test_bot_cli",
+        "tests.test_bot_engine",
+        "tests.autonomy.test_invoice_guardrails",
+        "tests.operations.test_operations_console",
+        "tests.designer.test_server",
+        "tests.connect.test_credentials",
+    },
+    "durable": {
+        "tests.broker.test_fleet_rotation",
+        "tests.monitoring.test_resume",
+        "tests.durable.test_conditional",
+        "tests.durable.test_custody",
+        "tests.durable.test_failover",
+        "tests.durable.test_rollback",
+        "tests.durable.test_registry",
+        "tests.durable.test_graph",
+        "tests.durable.test_operations",
+        "tests.durable.test_guard_authority",
+        "tests.durable.test_guard_processes",
+        "tests.durable.test_guard_step",
+        "tests.durable.test_guard_trace",
+        "tests.durable.test_guarded",
+        "tests.durable.test_guarded_plan",
+    },
+}
+
+HITL = {
+    "applications": {
+        ("tests.autonomy.test_invoice_guardrails", "test_manual_then_payment"),
+        (
+            "tests.autonomy.test_invoice_guardrails",
+            "test_amendment_requires_fresh_review",
+        ),
+    },
+    "durable": {
+        (
+            "tests.durable.test_guarded",
+            "test_concurrent_review_and_resume_dispatch_once",
+        ),
+        ("tests.durable.test_guarded", "test_expired_approval_requires_a_new_request"),
+        (
+            "tests.durable.test_guard_processes",
+            "test_new_process_can_consume_persistent_review[resume]",
+        ),
+        (
+            "tests.durable.test_guard_processes",
+            "test_new_process_can_consume_persistent_review[race]",
+        ),
+    },
+}
+
+
+def _passing_cases(report: Path) -> set[tuple[str, str]]:
+    with report.open("rb") as stream:
+        data = stream.read(MAX_REPORT_BYTES + 1)
+    if len(data) > MAX_REPORT_BYTES or b"<!DOCTYPE" in data or b"\0" in data:
+        raise ValueError("expected pytest UTF-8 XML up to 16 MiB without a DTD")
+    root = ET.fromstring(data.decode("utf-8"))
+    if root.tag != "testsuites" or len(root) != 1 or root[0].tag != "testsuite":
+        raise ValueError("expected a single pytest suite")
+    suite = root[0]
+    if not len(suite) or suite.get("tests") != str(len(suite)):
+        raise ValueError("empty suite or inconsistent test count")
+    for counter in ("skipped", "failures", "errors"):
+        if suite.get(counter) != "0" or root.get(counter, "0") != "0":
+            raise ValueError(f"expected {counter}=0")
+
+    # Default pytest XML emits empty testcase elements for passes. Reject
+    # unexpected outcome tags even if the summary claims a clean run.
+    passed = set()
+    for case in suite:
+        module, name = case.get("classname", ""), case.get("name", "")
+        if case.tag != "testcase" or not module.strip() or not name.strip():
+            raise ValueError("expected a named pytest case")
+        if (
+            len(case)
+            or case.attrib.keys() - {"classname", "name", "time"}
+            or (case.text or "").strip()
+        ):
+            raise ValueError("nonpassing or unexpected testcase content")
+        passed.add((module, name))
+    return passed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("profile", choices=MODULES)
+    parser.add_argument("report", type=Path)
+    args = parser.parse_args()
+    try:
+        passed = _passing_cases(args.report)
+    except (OSError, ET.ParseError, ValueError) as exc:
+        print(f"Invalid {args.profile} evidence: {exc}", file=sys.stderr)
+        return 1
+    missing = MODULES[args.profile] - {module for module, _ in passed}
+    missing.update(f"{module}.{name}" for module, name in HITL[args.profile] - passed)
+    if missing:
+        print("Missing passing evidence:", ", ".join(sorted(missing)), file=sys.stderr)
+        return 1
+    print(f"{args.profile}: {len(passed)} distinct passing tests")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,191 @@
+"""Exercise the evidence gate using pytest XML and deliberately broken reports."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import pytest
+
+CHECK = Path(__file__).parents[1] / "tools/check_test_evidence.py"
+MODULES = {
+    "applications": (
+        "tests.test_bot_cli",
+        "tests.test_bot_engine",
+        "tests.autonomy.test_invoice_guardrails",
+        "tests.operations.test_operations_console",
+        "tests.designer.test_server",
+        "tests.connect.test_credentials",
+    ),
+    "durable": (
+        "tests.broker.test_fleet_rotation",
+        "tests.monitoring.test_resume",
+        "tests.durable.test_conditional",
+        "tests.durable.test_custody",
+        "tests.durable.test_failover",
+        "tests.durable.test_rollback",
+        "tests.durable.test_graph",
+        "tests.durable.test_registry",
+        "tests.durable.test_operations",
+        *(
+            f"tests.durable.{path.stem}"
+            for path in sorted(
+                Path(__file__).with_name("durable").glob("test_guard*.py")
+            )
+        ),
+    ),
+}
+
+
+HITL = {
+    "applications": (
+        ("tests.autonomy.test_invoice_guardrails", "test_manual_then_payment"),
+        (
+            "tests.autonomy.test_invoice_guardrails",
+            "test_amendment_requires_fresh_review",
+        ),
+    ),
+    "durable": (
+        (
+            "tests.durable.test_guarded",
+            "test_concurrent_review_and_resume_dispatch_once",
+        ),
+        ("tests.durable.test_guarded", "test_expired_approval_requires_a_new_request"),
+        (
+            "tests.durable.test_guard_processes",
+            "test_new_process_can_consume_persistent_review[resume]",
+        ),
+        (
+            "tests.durable.test_guard_processes",
+            "test_new_process_can_consume_persistent_review[race]",
+        ),
+    ),
+}
+
+
+def _run(profile: str, report: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CHECK), profile, str(report)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+
+def _report(profile: str = "applications") -> ET.Element:
+    root = ET.Element("testsuites")
+    suite = ET.SubElement(root, "testsuite", failures="0", errors="0", skipped="0")
+    for module in MODULES[profile]:
+        ET.SubElement(suite, "testcase", classname=module, name="test_example")
+    for module, name in HITL[profile]:
+        ET.SubElement(suite, "testcase", classname=module, name=name)
+    suite.set("tests", str(len(suite)))
+    return root
+
+
+@pytest.mark.parametrize("profile", MODULES)
+def test_every_required_module_must_match_exactly(tmp_path: Path, profile: str) -> None:
+    report = tmp_path / "results.xml"
+    root = _report(profile)
+    ET.ElementTree(root).write(report)
+    assert _run(profile, report).returncode == 0
+    for module in MODULES[profile]:
+        root = _report(profile)
+        for case in root[0]:
+            if case.get("classname") == module:
+                case.set("classname", "other." + module)
+        ET.ElementTree(root).write(report)
+        result = _run(profile, report)
+        assert result.returncode == 1 and module in result.stderr
+    for module, name in HITL[profile]:
+        root = _report(profile)
+        for case in root[0]:
+            if case.get("name") == name:
+                case.set("classname", "other." + module)
+        ET.ElementTree(root).write(report)
+        result = _run(profile, report)
+        assert result.returncode == 1 and name in result.stderr
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        None,
+        "",
+        "<",
+        "<testsuites/>",
+        "<testsuite/>",
+        "<other/>",
+        "<!DOCTYPE testsuites><testsuites/>",
+        '<testsuites><testsuite tests="0" errors="0" '
+        'skipped="0" failures="0"/></testsuites>',
+    ],
+)
+def test_reject_missing_or_invalid_report(tmp_path: Path, content: str | None) -> None:
+    report = tmp_path / "results.xml"
+    if content is not None:
+        report.write_text(content, encoding="utf-8")
+    result = _run("applications", report)
+    assert result.returncode == 1 and "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("outcome", ["failure", "error", "skipped"])
+@pytest.mark.parametrize("summary_only", [True, False])
+def test_reject_nonpassing_even_with_all_modules(
+    tmp_path: Path, outcome: str, summary_only: bool
+) -> None:
+    root = _report()
+    if summary_only:
+        root[0].set("skipped" if outcome == "skipped" else outcome + "s", "1")
+    else:
+        ET.SubElement(root[0][0], outcome)
+    report = tmp_path / "results.xml"
+    ET.ElementTree(root).write(report)
+    assert _run("applications", report).returncode == 1
+
+
+@pytest.mark.parametrize(
+    "attribute,value",
+    [
+        ("tests", "0"),
+        ("tests", "NaN"),
+        ("tests", "99"),
+        ("errors", ""),
+        ("name", " "),
+        ("classname", "tests.test_bot_cli_shadow"),
+        ("classname", "tests.test_bot_cli.TestFake"),
+        ("status", "skipped"),
+        ("result", "failed"),
+    ],
+)
+def test_reject_malformed_evidence(tmp_path: Path, attribute: str, value: str) -> None:
+    root = _report()
+    node = root[0] if attribute in ("tests", "errors") else root[0][0]
+    node.set(attribute, value)
+    report = tmp_path / "results.xml"
+    ET.ElementTree(root).write(report)
+    assert _run("applications", report).returncode == 1
+
+
+def test_real_pytest_report(tmp_path: Path) -> None:
+    for module in MODULES["applications"]:
+        source = tmp_path.joinpath(*module.split(".")).with_suffix(".py")
+        source.parent.mkdir(parents=True, exist_ok=True)
+        names = [
+            "test_example",
+            *(name for owner, name in HITL["applications"] if owner == module),
+        ]
+        source.write_text(
+            "".join(f"def {name}(): assert 1 + 1 == 2\n" for name in names),
+            encoding="utf-8",
+        )
+    report = tmp_path / "results.xml"
+    subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", f"--junitxml={report}"],
+        cwd=tmp_path,
+        check=True,
+        timeout=30,
+    )
+    assert _run("applications", report).returncode == 0
