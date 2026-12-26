@@ -77,3 +77,18 @@ def test_upgrade_rolls_back_ddl_and_history(durable_db: Database) -> None:
         assert cur.fetchone()[0] is None
         cur.execute("SELECT count(*) FROM maple_v1.schema_migrations")
         assert cur.fetchone()[0] == len(_migrations())
+
+
+@pytest.mark.durable
+def test_missing_task_uniqueness_rejected(durable_db: Database) -> None:
+    with pytest.raises(DurableError, match="^SCHEMA_INCOMPLETE$"):
+        with durable_db._transaction() as cur:
+            cur.execute("ALTER TABLE maple_v1.tasks RENAME TO original_tasks")
+            cur.execute(
+                "CREATE TABLE maple_v1.tasks (LIKE maple_v1.original_tasks, "
+                "PRIMARY KEY(task_id), FOREIGN KEY(run_id) "
+                "REFERENCES maple_v1.runs(run_id))"
+            )
+            _install(cur, _migrations())
+            pytest.fail("missing task identity was accepted")
+    durable_db.install()

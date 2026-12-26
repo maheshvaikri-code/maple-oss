@@ -82,7 +82,49 @@ _TABLES = {
 }
 
 
+_KEYS = {
+    ("schema_migrations", "PRIMARY KEY (revision)"),
+    ("agents", "PRIMARY KEY (workspace, agent_id)"),
+    ("capacity", "PRIMARY KEY (workspace)"),
+    ("definitions", "PRIMARY KEY (workspace, workflow, version)"),
+    ("events", "PRIMARY KEY (run_id, revision)"),
+    ("grants", "PRIMARY KEY (principal, workspace, role_name, capability)"),
+    ("guard_events", "PRIMARY KEY (workspace, rid, seq)"),
+    ("guard_plans", "PRIMARY KEY (workspace, cap)"),
+    ("guard_runs", "PRIMARY KEY (workspace, rid)"),
+    ("runs", "PRIMARY KEY (run_id)"),
+    ("runs", "UNIQUE (workspace, principal, submission_key)"),
+    ("tasks", "PRIMARY KEY (task_id)"),
+    ("tasks", "UNIQUE (run_id, stage, name)"),
+    ("events", "FOREIGN KEY (run_id) REFERENCES maple_v1.runs(run_id)"),
+    ("tasks", "FOREIGN KEY (run_id) REFERENCES maple_v1.runs(run_id)"),
+    (
+        "guard_events",
+        "FOREIGN KEY (workspace, rid) REFERENCES maple_v1.guard_runs(workspace, rid)",
+    ),
+    (
+        "guard_runs",
+        "FOREIGN KEY (workspace, cap) REFERENCES maple_v1.guard_plans(workspace, cap)",
+    ),
+    (
+        "runs",
+        "FOREIGN KEY (workspace, workflow, version) REFERENCES "
+        "maple_v1.definitions(workspace, workflow, version)",
+    ),
+}
+
+
 def _verify_catalog(cur: Any) -> None:
+    # Pin qualification of referenced tables in the deparsed constraints.
+    cur.execute("SET LOCAL search_path=pg_catalog")
+    cur.execute("""
+        SELECT r.relname, pg_get_constraintdef(c.oid)
+          FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid
+         WHERE r.relnamespace='maple_v1'::regnamespace
+           AND c.contype IN ('p','u','f') AND c.convalidated
+    """)
+    if not _KEYS.issubset(tuple(row) for row in cur.fetchall()):
+        raise DurableError("SCHEMA_INCOMPLETE")
     # Optional extensions add separate objects in this namespace.
     cur.execute("""
         SELECT c.relname, array_agg(a.attname::text ORDER BY a.attnum)
@@ -92,8 +134,6 @@ def _verify_catalog(cur: Any) -> None:
          WHERE n.nspname='maple_v1' AND c.relkind='r'
            AND c.relowner=current_user::regrole AND c.relpersistence='p'
            AND a.attnum>0 AND NOT a.attisdropped
-           AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint con
-                       WHERE con.conrelid=c.oid AND con.contype='p')
          GROUP BY c.relname
     """)
     columns = dict(cur.fetchall())
