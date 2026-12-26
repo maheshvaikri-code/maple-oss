@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Distributed governance qualification
+
+- [Internal control plane](docs/control-plane.md) checks policy versions against a dedicated tenant writer, aggregates node decisions and supports offline simulation. Federation maps explicitly trusted certificate-bound identities into local reviewer accounts.
+- The governance and durable CI jobs now require named distributed control scenarios.
+
 ### Added — Enterprise governance
 
 - [ManagedPolicy](docs/governance.md) combines host-controlled roles, purpose, clearance and expiry with existing enterprise identity and human approval checks.
