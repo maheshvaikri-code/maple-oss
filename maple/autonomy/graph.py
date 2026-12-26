@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Strict version-one JSON authoring for local Workflow execution."""
 
 from __future__ import annotations
