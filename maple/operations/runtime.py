@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -12,7 +13,7 @@ from contextvars import ContextVar
 from typing import Any, Callable, Iterator, TypeVar
 
 from .health import Health
-from .quota import Budget, QuotaError
+from .quota import Budget, QuotaError, _positive
 from .telemetry import _COMPONENTS, Recorder
 
 _T = TypeVar("_T")
@@ -51,6 +52,31 @@ class Failure(Exception):
         super().__init__(self.error["code"])
 
 
+class _TenantCapacity:
+    """One process-local lock guards weights for currently active tenants."""
+
+    def __init__(self, limit: int) -> None:
+        if not _positive(limit):
+            raise ValueError("invalid tenant capacity")
+        self.limit = limit
+        self._active: dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    def enter(self, tenant: str, cost: int) -> bool:
+        with self._lock:
+            total = self._active.get(tenant, 0) + cost
+            if total > self.limit:
+                return False
+            self._active[tenant] = total
+            return True
+
+    def leave(self, tenant: str, cost: int) -> None:
+        with self._lock:
+            self._active[tenant] -= cost
+            if not self._active[tenant]:
+                del self._active[tenant]
+
+
 class Request:
     def __init__(self, owner: Boundary, component: str):
         if type(component) is not str or component not in _COMPONENTS:
@@ -68,6 +94,7 @@ class Request:
         self.delay = 0
         self._active = False
         self._checked = False
+        self._reserved = 0
 
     def admit(self, actor: str, cost: int = 1) -> bool:
         if self._checked:
@@ -75,12 +102,22 @@ class Request:
         self._checked = True
         if type(actor) is not str or not _LABEL.fullmatch(actor):
             raise ValueError("invalid opaque actor")
-        if type(cost) is not int or not 0 < cost < 2**31:
+        if not _positive(cost):
             raise ValueError("invalid cost")
         self.status = 503
         self._active = self.owner.health.enter()
         if not self._active:
             return False
+        # A busy tenant must not spend its fixed-window budget.
+        capacity = self.owner._capacity
+        if capacity is not None:
+            if cost > capacity.limit:
+                self.status = 400
+                return False
+            if not capacity.enter(self.owner.tenant, cost):
+                self.status = 429
+                return False
+            self._reserved = cost
         quota = self.owner.quota
         if quota is not None:
             labels = {
@@ -135,6 +172,7 @@ class Boundary:
         if recorder is not None and not isinstance(recorder, Recorder):
             raise ValueError("invalid recorder")
         self._tenant = tenant
+        self._capacity: _TenantCapacity | None = None
         self._domain = object()
         self.quota = quota
         self.health = Health(max_active)
@@ -167,8 +205,11 @@ class Boundary:
         try:
             yield request
         finally:
-            _trace.reset(token)
+            # Unused admissions expire with their cleanup scope.
+            if self._capacity is not None:
+                request._checked = True
             try:
+                _trace.reset(token)
                 self.recorder.record(
                     dict(
                         component=component,
@@ -180,6 +221,8 @@ class Boundary:
                     )
                 )
             finally:
+                if self._capacity is not None and request._reserved:
+                    self._capacity.leave(self.tenant, request._reserved)
                 if request._active:
                     self.health.leave()
 
@@ -216,3 +259,13 @@ class Boundary:
                 return result
             # Raise outside the except block to avoid retaining sensitive causes.
             raise Failure(request, request.status)
+
+
+def _limited_boundary(
+    tenant: str, capacity: _TenantCapacity, **options: Any
+) -> Boundary:
+    if not isinstance(capacity, _TenantCapacity):
+        raise ValueError("invalid tenant capacity")
+    boundary = Boundary(tenant, **options)
+    boundary._capacity = capacity
+    return boundary
