@@ -5,10 +5,11 @@ import inspect
 import json
 import re
 from dataclasses import replace
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Pattern, Tuple
 from uuid import uuid4
 
 from ..autonomy.execution import CancellationToken
+from ..autonomy.guardrails import Decision, Guardrails
 from ..autonomy.tools import Tool, ToolRegistry
 from ..core.result import Result
 from .contract import ConnectError, Operation
@@ -23,7 +24,7 @@ _MAX_RESULT = 64 * 1024
 _Grant = Tuple[str, str, str]
 
 
-def _matches(pattern: re.Pattern, value: object) -> bool:
+def _matches(pattern: Pattern[str], value: object) -> bool:
     return type(value) is str and pattern.fullmatch(value) is not None
 
 
@@ -122,6 +123,8 @@ class Gateway:
 
     Supply synchronous, thread-safe callbacks. Audit must persist each event
     and return None or raise. The host authenticates both principal identifiers.
+    Optional tenant guardrails apply to arguments before dispatch and to
+    detached JSON after dispatch. A denied result does not undo the effect.
     """
 
     def __init__(
@@ -132,7 +135,11 @@ class Gateway:
         audit: Callable[[str, str, str, str, str], object],
         approve: Optional[Callable[[str, str, str, Dict[str, str]], bool]] = None,
         resolve: Optional[Callable[[str, str], str]] = None,
+        guardrails: Optional[Guardrails] = None,
     ) -> None:
+        if guardrails is not None and type(guardrails) is not Guardrails:
+            raise ConnectError("invalid")
+        self._guardrails = guardrails
         self._audit = audit
         self._approve = approve
         self._resolve = resolve
@@ -158,6 +165,8 @@ class Gateway:
         _principal(tenant, actor)
         if type(query) is not str or len(query) > _MAX_VALUE:
             raise ConnectError("invalid")
+        if self._guardrails is not None and tenant != self._guardrails.tenant:
+            return []
         needle = query.casefold()
         return [
             replace(op, handler=_metadata_only, credential=None)
@@ -218,11 +227,27 @@ class Gateway:
             return "invalid", None
         return self._execute(grant, op, args)
 
+    def _allows(self, grant: _Grant, stage: str, value: Any) -> bool:
+        guard = self._guardrails
+        if guard is None:
+            return True
+        if grant[0] != guard.tenant:
+            return False
+        decision = guard.check(stage, grant[2], value)
+        reason = "clear" if stage in guard.policy.stages else "unbound"
+        return type(decision) is Decision and decision == Decision(
+            guard.policy.revision, "allow", reason
+        )
+
     def _execute(
         self, grant: _Grant, op: Operation, args: Dict[str, str]
     ) -> Tuple[str, Any]:
+        if not self._allows(grant, "tool.before", args.copy()):
+            return "denied", None
         if op.approval and (
-            self._approve is None or self._approve(*grant, args.copy()) is not True
+            self._approve is None
+            or self._approve(*grant, args.copy()) is not True
+            or not self._allows(grant, "tool.before", args.copy())
         ):
             return "denied", None
         secret = None
@@ -232,7 +257,15 @@ class Gateway:
             secret = self._resolve(grant[0], op.credential)
             if type(secret) is not str or not secret:
                 return "failed", None
-        return "success", _snapshot(op.handler(args, secret), secret)
+            if not self._allows(grant, "tool.before", args.copy()):
+                return "denied", None
+        output = _snapshot(op.handler(args, secret), secret)
+        # Keep even a mutating host projector away from the checked output.
+        if self._guardrails is not None and not self._allows(
+            grant, "tool.after", _snapshot(output, None)
+        ):
+            return "denied", None
+        return "success", output
 
     def _handler(self, grant: _Grant) -> Callable[..., Result[Any, Dict[str, Any]]]:
         def invoke(**arguments: str) -> Result[Any, Dict[str, Any]]:
