@@ -763,6 +763,7 @@ class TestAgainstARealBroker:
     def test_refused_is_reachable_as_a_counter_after_backpressure(self):
         """The number 2.1.0 added and an operator needs to alert on."""
         import logging
+        from threading import Event
 
         from maple import Agent, Config
         from maple.agent.config import PerformanceConfig
@@ -778,12 +779,28 @@ class TestAgainstARealBroker:
                 performance=PerformanceConfig(max_queue_size=3),
             )
         )
+        # Hold the delivery thread on a separate warm-up message. Otherwise
+        # the consumer can drain all forty sends without ever filling the queue.
+        entered, release = Event(), Event()
+
+        def hold_delivery(receiver, message):
+            entered.set()
+            release.wait(timeout=10)
+
         agent.start()
         try:
+            agent.broker.set_undeliverable_handler(hold_delivery)
+            warmup = Message(message_type="X", receiver="nobody", payload={})
+            assert agent.send(warmup).is_ok()
+            assert entered.wait(timeout=5)
             for i in range(40):
-                agent.send(
+                result = agent.send(
                     Message(message_type="X", receiver="nobody", payload={"i": i})
                 )
+                if i < 3:
+                    assert result.is_ok()
+                else:
+                    assert result.unwrap_err()["errorType"] == "QUEUE_FULL"
 
             registry = MetricsRegistry()
             registry.register(
@@ -795,6 +812,7 @@ class TestAgainstARealBroker:
 
             refused = samples["maple_broker_refused"]
             assert refused.value > 0, "backpressure did not register"
+            assert refused.value == 37
             assert refused.metric_type == MetricType.COUNTER
             assert refused.labels == {"scope": "memory://pressed"}
 
@@ -804,6 +822,8 @@ class TestAgainstARealBroker:
             # the configured limit exports exactly, not in scientific notation
             assert 'maple_broker_max_queue_size{scope="memory://pressed"} 3' in text
         finally:
+            release.set()
+            agent.broker.set_undeliverable_handler(None)
             agent.stop()
             MessageBroker.reset_scopes()
             logging.disable(logging.NOTSET)
