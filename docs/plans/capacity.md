@@ -15,3 +15,7 @@ Integration contracts for internal development
 ### Load test contract
 
 Use pytest durable_db only. Execute an identical fresh and pooled burst with a unique workspace per case. Assign maple_test_client and maple_test_worker to different spawn processes running two run_pool slots each. Barrier the first four calls so both processes must participate. Include 40 accepted submissions, reject number 41 with OVERLOADED before workers start, check idempotent receipt replay, verify every unique result, role, single claim, terminal success and registry withdrawal. Bound joins and terminate only test children on failure. Record nearest-rank p50, p95 and p99 from enqueue to durable success, elapsed throughput from first submit to observed completion, and connection opens per worker principal. Gate pooled opens at four total for two processes with limit two each. No relative time threshold between modes. Give the run 60 seconds, independent of any single stalled worker.
+
+### Approved public wiring
+
+The user approved both optional keyword arguments during integration. Boundary accepts tenant_capacity, a shared TenantCapacity(limit) instance, and run_pool accepts connection_limit from 1 to 32. Omission or None preserves each previous default. The two-process qualification must exercise the public pool argument directly. Callers select tenant identities and costs. No environment switches or global state.
