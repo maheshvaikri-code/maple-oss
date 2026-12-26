@@ -40,8 +40,11 @@ try {
   const origin = "http://127.0.0.1:" + port;
   browser = await chromium.launch({ channel: "chrome", headless: true });
   const errors = [];
-  async function open(role, width = 1440) {
-    const p = await browser.newPage({ viewport: { width, height: 900 } });
+  async function open(role, width = 1440, empty = false) {
+    const p = await browser.newPage({
+      viewport: { width, height: 900 },
+      hasTouch: width < 600,
+    });
     p.setDefaultTimeout(5000);
     p.on("pageerror", (error) => errors.push(error.message));
     await p.route("**/*", (route) => {
@@ -51,7 +54,12 @@ try {
       return route.abort();
     });
     await p.goto(origin + "/#token=" + keys[role]);
-    await p.locator(".flow-node").first().waitFor();
+    if (empty)
+      await p
+        .locator("#status")
+        .filter({ hasText: "No saved versions yet" })
+        .waitFor();
+    else await p.locator(".flow-node").first().waitFor();
     assert.ok(!p.url().includes("#"));
     assert.ok(
       await p.evaluate(
@@ -60,6 +68,8 @@ try {
     );
     return p;
   }
+  const early = await open("auditor", 1440, true);
+  assert.equal(await early.locator("main button:enabled").count(), 0);
   const p = await open("editor");
   if (process.env.MAPLE_DESIGNER_SHOTS)
     await p.screenshot({
@@ -109,6 +119,61 @@ try {
     .first()
     .waitFor();
   await p.keyboard.press("Escape");
+
+  await early.locator("#versions").click();
+  await early.getByText(/Load v1/).click();
+  await early.getByText("State & settings").click();
+  assert.equal(
+    await early.getByLabel("Workflow ID").inputValue(),
+    "invoice_review",
+  );
+  assert.ok(await early.getByLabel("Workflow ID").isDisabled());
+  const stale = await open("editor");
+  const rect = await node.boundingBox();
+  await p.mouse.move(rect.x + 30, rect.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(rect.x + 65, rect.y + 22, { steps: 8 });
+  await p.mouse.up();
+  assert.ok((await node.boundingBox()).x > rect.x + 20);
+  await p.locator("#undo").click();
+  await p.locator("#simulate:enabled").waitFor();
+  const palette = p.locator(".tile");
+  await palette
+    .first()
+    .dragTo(p.locator("#canvas"), { targetPosition: { x: 135, y: 310 } });
+  await p.locator('.flow-node[data-name="task_1"]').waitFor();
+  await p.locator("#undo").click();
+  for (const index of [1, 2]) {
+    await palette.nth(index).click();
+    await p.locator("#validate").click();
+    await p
+      .locator("#status")
+      .filter({ hasText: "Graph and policy valid" })
+      .waitFor();
+    await p.locator("#undo").click();
+  }
+  await p.locator("#panel .rule").first().click();
+  await p.getByLabel("Value", { exact: true }).fill("12000");
+  await p.getByText("Apply changes").click();
+  await p.locator("#save").click();
+  await p.locator("#status").filter({ hasText: "Saved v2" }).waitFor();
+  await stale.locator(".tile").first().click();
+  await stale.locator("#save").click();
+  await stale.locator("#status").filter({ hasText: "newer version" }).waitFor();
+  await stale.locator("#versions").click();
+  await stale.getByText("Compare", { exact: true }).click();
+  await stale
+    .locator("pre")
+    .filter({ hasText: "/policy/rules/0/when/value" })
+    .waitFor();
+  await stale.keyboard.press("Escape");
+  assert.equal(await stale.locator(".flow-node").count(), 7);
+  await stale.getByText("Graph JSON").click();
+  await stale.locator("textarea").fill("{}");
+  await stale.getByText("Validate and import").click();
+  await stale.locator("#message.error").waitFor();
+  await stale.keyboard.press("Escape");
+  assert.equal(await stale.locator(".flow-node").count(), 7);
   const audit = await open("auditor");
   assert.equal(await audit.locator("#save:visible:enabled").count(), 0);
   await audit.locator("#runs").click();
@@ -117,8 +182,35 @@ try {
     .getByText(/completed/i)
     .first()
     .waitFor();
+
+  await audit.getByText(/Run 2 · v1/).click();
+  await audit.getByText("Inspect pinned version 1").click();
+  assert.match(await audit.locator("pre").innerText(), /10000/);
+  const rejected = await audit.evaluate(async (token) => {
+    const result = await fetch("/api", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({ op: "save", document: {}, base: 2 }),
+    });
+    return result.status;
+  }, keys.auditor);
+  assert.equal(rejected, 403);
   const phone = await open("editor", 390);
   assert.ok(await phone.locator("#save").isVisible());
+  await phone.locator('[data-name="manual_review"].flow-node').tap();
+  await phone
+    .locator("#panel h2")
+    .filter({ hasText: "Manual Review" })
+    .waitFor();
+  await phone.locator(".tile").first().tap();
+  assert.equal(await phone.locator(".flow-node").count(), 7);
+  assert.match(
+    await phone.locator("main").ariaSnapshot(),
+    /button "Manual Review/,
+  );
   assert.deepEqual(errors, []);
   console.log("Designer browser walk passed");
 } finally {

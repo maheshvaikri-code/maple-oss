@@ -205,6 +205,8 @@ function edit(fn, name = selected, fit = false) {
 }
 function load(document, id, latest) {
   doc = document;
+  library();
+  $("in").disabled = $("out").disabled = $("fit").disabled = false;
   version = id;
   base = latest;
   selected = Object.hasOwn(doc.graph.nodes, "issue_payment")
@@ -809,7 +811,7 @@ action(async () => {
   const data = await api("list");
   read = data.role === "auditor";
   $("role").textContent = data.role;
-  library();
+  $("versions").disabled = $("runs").disabled = false;
   if (data.versions.length) {
     const id = data.versions[0].id;
     load((await api("get", { version: id })).document, id, id);

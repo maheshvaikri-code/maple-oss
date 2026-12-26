@@ -14,15 +14,16 @@
     <strong>MAPLE</strong>
     <h1>Graph Designer</h1>
     <nav>
-      <button id="versions">Versions</button><button id="runs">Runs</button>
+      <button id="versions" disabled>Versions</button
+      ><button id="runs" disabled>Runs</button>
     </nav>
     <span id="role"></span
     ><button class="primary" id="save" disabled>Save version</button>
   </header>
   <section class="bar" aria-label="Workflow actions">
     <b id="name">Workspace</b><span id="version"></span>
-    <button id="undo" aria-label="Undo" title="Undo">↶</button
-    ><button id="redo" aria-label="Redo" title="Redo">↷</button>
+    <button id="undo" disabled aria-label="Undo" title="Undo">↶</button
+    ><button id="redo" disabled aria-label="Redo" title="Redo">↷</button>
     <output id="status">Connecting…</output>
     <button id="validate" disabled>✓ Validate</button
     ><button id="simulate" disabled>▷ Simulate</button>
@@ -32,10 +33,10 @@
     <section class="board" aria-label="Workflow canvas">
       <div id="canvas" class="canvas"></div>
       <div class="tools">
-        <button id="out" aria-label="Zoom out">−</button
-        ><button id="fit">Fit</button
-        ><button id="in" aria-label="Zoom in">+</button
-        ><button id="layout">Auto layout</button>
+        <button id="out" disabled aria-label="Zoom out">−</button
+        ><button id="fit" disabled>Fit</button
+        ><button id="in" disabled aria-label="Zoom in">+</button
+        ><button id="layout" disabled>Auto layout</button>
       </div>
     </section>
     <aside id="panel" aria-label="Inspector"></aside>
