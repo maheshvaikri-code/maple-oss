@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Graph Designer · MAPLE</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/canvas.css" />
+  <script type="module" src="/app.js"></script>
+  <header>
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#08756b" d="M1 27V5h5l10 12L26 5h5v22h-6V15l-9 11-9-11v12z" />
+      <path fill="#20ae99" d="M10 4h12l-6 8z" />
+    </svg>
+    <strong>MAPLE</strong>
+    <h1>Graph Designer</h1>
+    <nav>
+      <button id="versions">Versions</button><button id="runs">Runs</button>
+    </nav>
+    <span id="role"></span
+    ><button class="primary" id="save" disabled>Save version</button>
+  </header>
+  <section class="bar" aria-label="Workflow actions">
+    <b id="name">Workspace</b><span id="version"></span>
+    <button id="undo" aria-label="Undo" title="Undo">↶</button
+    ><button id="redo" aria-label="Redo" title="Redo">↷</button>
+    <output id="status">Connecting…</output>
+    <button id="validate" disabled>✓ Validate</button
+    ><button id="simulate" disabled>▷ Simulate</button>
+  </section>
+  <main>
+    <aside id="library" aria-label="Workflow tools"></aside>
+    <section class="board" aria-label="Workflow canvas">
+      <div id="canvas" class="canvas"></div>
+      <div class="tools">
+        <button id="out" aria-label="Zoom out">−</button
+        ><button id="fit">Fit</button
+        ><button id="in" aria-label="Zoom in">+</button
+        ><button id="layout">Auto layout</button>
+      </div>
+    </section>
+    <aside id="panel" aria-label="Inspector"></aside>
+  </main>
+  <dialog aria-labelledby="heading"></dialog>
+</html>

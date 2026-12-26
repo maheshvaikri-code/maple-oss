@@ -18,3 +18,5 @@ recursive-include examples *.py
 
 # Include tests for development installs
 recursive-include tests *.py
+
+recursive-include maple/designer/static *.html *.js *.css

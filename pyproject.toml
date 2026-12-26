@@ -121,7 +121,7 @@ exclude = ["tests*", "demo_package*", "LAUNCH*"]
 version = {attr = "maple.__version__"}
 
 [tool.setuptools.package-data]
-maple = ["py.typed", "durable/*.sql", "core/mailbox/spec/*.json"]
+maple = ["py.typed", "durable/*.sql", "core/mailbox/spec/*.json", "designer/static/*.html", "designer/static/*.js", "designer/static/*.css"]
 
 [tool.black]
 line-length = 88
