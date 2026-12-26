@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import secrets
+import socket
 from contextlib import ExitStack
 from http.client import HTTPConnection
 from pathlib import Path
@@ -141,6 +142,26 @@ def test_request_boundary(service: str, tmp_path: Path) -> None:
                 else 400
             )
             assert post(valid, header) == expected, (service, header)
+        if service != "enterprise":
+            # A TCP half-close preserves the response channel on plain HTTP.
+            partial = HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                partial.request(
+                    "POST",
+                    path,
+                    valid,
+                    {
+                        "Origin": f"http://127.0.0.1:{port}",
+                        "Authorization": "Bearer " + token,
+                        "Content-Type": "application/json",
+                        "Content-Length": str(len(valid) + 1),
+                    },
+                )
+                assert partial.sock is not None
+                partial.sock.shutdown(socket.SHUT_WR)
+                assert partial.getresponse().status == 400
+            finally:
+                partial.close()
         assert post(valid.ljust(limit + 1)) == (400 if service == "designer" else 413)
         if service == "enterprise":
             assert lab.approval().status == "pending"
@@ -201,3 +222,54 @@ def test_local_body_and_auth_before_dispatch() -> None:
                 finally:
                     conn.close()
             resume.assert_not_called()
+
+
+@pytest.mark.parametrize("size", [None, "0"])
+def test_bodyless_commands_still_validate_headers(size: str | None) -> None:
+    from maple.autonomy.server import AgentRegistry
+
+    agents = AgentRegistry()
+    token = secrets.token_hex(24)
+    with RunServer(WorkflowRegistry(), auth_token=token, agent_registry=agents) as host:
+        port = urlsplit(host.url).port
+        for action in ("resume", "cancel"):
+            with patch.object(agents, action, wraps=getattr(agents, action)) as invoke:
+                for media in [
+                    ("application/json", "text/plain"),
+                    (),
+                    ("application/json",),
+                ]:
+                    conn = HTTPConnection("127.0.0.1", port, timeout=5)
+                    try:
+                        conn.putrequest("POST", f"/v1/agents/demo/runs/one/{action}")
+                        conn.putheader("Authorization", "Bearer " + token)
+                        if size is not None:
+                            conn.putheader("Content-Length", size)
+                        for value in media:
+                            conn.putheader("Content-Type", value)
+                        conn.endheaders()
+                        response = conn.getresponse()
+                        response.read()
+                        if len(media) == 2:
+                            assert response.status == 400
+                            invoke.assert_not_called()
+                    finally:
+                        conn.close()
+                assert invoke.call_count == 2
+
+
+def test_invalid_framing_does_not_wait_for_an_unsent_body() -> None:
+    token = secrets.token_hex(24)
+    with RunServer(
+        WorkflowRegistry(), auth_token=token, approval_store=InMemoryApprovalStore()
+    ) as host:
+        conn = HTTPConnection("127.0.0.1", urlsplit(host.url).port, timeout=3)
+        try:
+            conn.putrequest("POST", _DECIDE)
+            conn.putheader("Authorization", "Bearer " + token)
+            conn.putheader("Content-Type", "text/plain")
+            conn.putheader("Content-Length", "17")
+            conn.endheaders()
+            assert conn.getresponse().status == 400
+        finally:
+            conn.close()

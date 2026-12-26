@@ -11,6 +11,7 @@ import json
 import math
 import re
 import threading
+import time
 import uuid
 from dataclasses import dataclass
 from functools import partial
@@ -3070,10 +3071,24 @@ class _RequestHandler(BaseHTTPRequestHandler):
             max_length = max(max_length, _MAX_EARLY_BODY_DISCARD_BYTES)
         if length < 0 or length > max_length:
             return
+        # Give queued TLS data a chance to drain without waiting indefinitely
+        # for a rejected client. A trickle cannot extend the total deadline.
+        previous = self.connection.gettimeout()
+        deadline = time.monotonic() + 0.5
         try:
-            self.rfile.read(length)
-        except (OSError, TimeoutError):
+            while length:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(min(length, _MAX_EARLY_BODY_DISCARD_BYTES))
+                if not chunk:
+                    break
+                length -= len(chunk)
+        except OSError:
             return
+        finally:
+            self.connection.settimeout(previous)
 
     def _path_segments(self) -> Optional[Tuple[str, ...]]:
         raw_path = self.path.encode("utf-8", errors="replace")
@@ -3119,10 +3134,8 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
     def _validate_optional_body(self) -> None:
         # Local resume/cancel also accept requests without an entity.
-        if self.headers.get_all("Content-Length", []) in ([], ["0"]) and not any(
-            field in self.headers
-            for field in ("Transfer-Encoding", "Content-Encoding", "Expect")
-        ):
+        if self.headers.get_all("Content-Length", []) in ([], ["0"]):
+            json_length(self.headers, allow_empty=True)
             return
         self._read_body()
 

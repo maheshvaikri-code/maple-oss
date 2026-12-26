@@ -25,16 +25,23 @@ class InvalidMedia(ValueError):
 
 
 def json_length(
-    headers: Message, *, digits: int = 12, exact_media: bool = False
+    headers: Message,
+    *,
+    digits: int = 12,
+    exact_media: bool = False,
+    allow_empty: bool = False,
 ) -> int:
     """Validate request headers. The host must bound the read and verify its size."""
     # Read raw values so email policies cannot normalize invalid HTTP syntax.
     fields = list(headers.raw_items())
     media = [value for name, value in fields if name.lower() == "content-type"]
-    if len(media) != 1 or not _JSON_MEDIA.fullmatch(media[0]):
-        raise InvalidMedia("application/json required")
-    if exact_media and media[0] != "application/json":
-        raise InvalidMedia("literal application/json required")
+    lengths = [value for name, value in fields if name.lower() == "content-length"]
+    empty = allow_empty and lengths in ([], ["0"])
+    if media or not empty:
+        if len(media) != 1 or not _JSON_MEDIA.fullmatch(media[0]):
+            raise InvalidMedia("application/json required")
+        if exact_media and media[0] != "application/json":
+            raise InvalidMedia("literal application/json required")
     if headers.defects or any(
         not _FIELD_NAME.fullmatch(name) or _CONTROL.search(value)
         for name, value in fields
@@ -44,7 +51,8 @@ def json_length(
         name in headers for name in ("Content-Encoding", "Transfer-Encoding", "Expect")
     ):
         raise ValueError("unsupported request framing")
-    lengths = [value for name, value in fields if name.lower() == "content-length"]
+    if empty:
+        return 0
     if len(lengths) != 1:
         raise ValueError("single content length required")
     length = lengths[0]

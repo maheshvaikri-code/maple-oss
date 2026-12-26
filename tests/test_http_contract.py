@@ -144,3 +144,19 @@ def test_web_media_error_precedes_framing_errors() -> None:
     headers["Bad(Name)"] = "x"
     with pytest.raises(InvalidMedia):
         json_length(headers, exact_media=True)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "bad line",
+        "X: a\n folded",
+        "Content-Type: text/plain",
+        "Content-Type: application/json\nContent-Type: application/json",
+        "Expect: 100-continue",
+        "Content-Length: 0\nContent-Length: 0",
+    ],
+)
+def test_optional_entity_requires_valid_headers(extra: str) -> None:
+    with pytest.raises(ValueError):
+        json_length(message_from_string(extra + "\n\n"), allow_empty=True)
