@@ -1,5 +1,7 @@
 """Private child process for qualify_upgrade.sh. Run the shell driver only."""
 
+from __future__ import annotations
+
 import json
 import os
 import sys
@@ -7,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import maple
-from maple.autonomy.workflow import Workflow
+from maple.autonomy.workflow import Workflow, WorkflowContext
 from maple.durable._graph import compile_graph, pure_node
 from maple.durable.client import DurableClient
 from maple.durable.db import Database, DurableError
@@ -17,7 +19,7 @@ RECEIPT = Path("receipt.json")
 HISTORY = Path("guarded.json")
 
 
-def legacy(owner, seed):
+def legacy(owner: Database, seed: bool) -> None:
     graph = Workflow("legacy")
     graph.add_node("read", pure_node).unwrap()
     graph.set_entry_point("read").unwrap()
@@ -49,12 +51,13 @@ def legacy(owner, seed):
     print("Previous client recovered identical receipt and completed pending work")
 
 
-def guarded(owner, upgrade):
+def guarded(owner: Database, upgrade: bool) -> None:
     from test_guard_processes import _plan
 
+    from maple.durable._guarded import GuardedPlan
     from maple.durable.registry import Registry
 
-    plan = _plan(WS)
+    plan: GuardedPlan = _plan(WS)
     client = replace(owner, user="old_client")
     if upgrade:
         owner.install()
@@ -70,11 +73,11 @@ def guarded(owner, upgrade):
         token = registry.register("new", [plan.cap])
         calls = []
 
-        def pay(ctx):
+        def pay(ctx: WorkflowContext) -> dict[str, str]:
             calls.append(ctx.state["amount"])
             return {"receipt": "synthetic"}
 
-        def advance():
+        def advance() -> str:
             return plan.step(worker, "invoice", "new", token, {"pay": pay})
 
         plan.submit(client, "invoice", {"amount": 10000})
@@ -91,7 +94,7 @@ def guarded(owner, upgrade):
         try:
             plan.submit(client, "other", {"amount": 10000})
         except DurableError as exc:
-            assert str(exc) == "POLICY_REVOKED"
+            assert exc.code == "POLICY_REVOKED"
         else:
             raise AssertionError("Retired plan accepted work")
         print("Guarded status unchanged after rollback and new admission refused")
