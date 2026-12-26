@@ -10,6 +10,7 @@ from urllib.request import urlopen
 
 import pytest
 
+from maple.autonomy import EventStream
 from maple.autonomy.server import (
     RunClient,
     RunServer,
@@ -68,12 +69,29 @@ def test_worker_start_failure_releases_slot(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_deadline_interrupts_partial_body(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(_MAPLEHTTPServer, "ingress_seconds", 0.2)
-    with RunServer(WorkflowRegistry()) as host, connect(host) as peer:
+    stream = EventStream()
+    reading = threading.Event()
+    read = _RequestHandler._read_body_bytes
+
+    def read_slowly(handler: _RequestHandler) -> bytes:
+        # A longer idle timeout isolates the absolute deadline sweep.
+        handler.connection.settimeout(5)
+        reading.set()
+        return read(handler)
+
+    monkeypatch.setattr(_RequestHandler, "_read_body_bytes", read_slowly)
+    with RunServer(
+        WorkflowRegistry(), event_stream=stream, auth_token="event-token"
+    ) as host, connect(host) as peer:
         peer.sendall(
-            b"POST /v1/events HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 120\r\n\r\n{"
+            b"POST /v1/events HTTP/1.1\r\nContent-Type: application/json\r\n"
+            b"Authorization: Bearer event-token\r\n"
+            b"Content-Length: 120\r\n\r\n{"
         )
+        assert reading.wait(1)
         disconnected(peer)
         idle(host)
+        assert not stream.snapshot().unwrap()
 
 
 def test_stalled_tls_recovers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
