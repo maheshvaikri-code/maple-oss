@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Changed — Database integrity
+
+- SQLite StateStore upgrades dedicated files to format 2. Stop older writers first. Conditional creation accepts zero. Positive expected versions now reject missing keys. Writes and deletes check versions under the database lock.
+- Core SQLite initializers reject incompatible schemas. Durable PostgreSQL records ordered installation history and verifies critical keys and ownership. See the [upgrade guide](docs/persistence.md).
+- The disposable identity drill recognizes an exact PostgreSQL refusal masked by pg8000 cleanup while continuing to reject connectivity failures.
+
 ### Added — Supply chain checks
 
 - Scan committed Git objects and built Core archives for known credential formats. Generate a CycloneDX inventory for the Python qualification and Web locks.

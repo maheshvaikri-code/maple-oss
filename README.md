@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[Database integrity and upgrade guidance](docs/persistence.md) covers SQLite version conflicts, PostgreSQL migration history and rollback.
+
 [Secrets and dependency checks](docs/supply-chain.md) cover Git history, built packages, lock inventories and advisory checks.
 
 [HTTP request contracts](docs/request-contracts.md) list body limits, error formats, enterprise POST fields and the five-service validation suite.
