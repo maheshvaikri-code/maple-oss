@@ -126,8 +126,10 @@ BEGIN
                     END IF;
                     -- Loss of the issuing grant invalidates an unused approval.
                     PERFORM 1 FROM grants g WHERE g.principal=r.reviewer AND g.workspace=ws
-                        AND g.role_name='approver' AND g.capability='' FOR SHARE;
-                    IF NOT FOUND OR r.approved_until<=clock_timestamp() THEN RETURN 'false'::jsonb; END IF;
+                        AND g.role_name='approver' AND g.capability='' FOR SHARE SKIP LOCKED;
+                    IF NOT FOUND THEN RETURN 'false'::jsonb; END IF;
+                    PERFORM require_worker(ws,b->>'agent',b->>'token',capability);
+                    IF r.approved_until<=clock_timestamp() THEN RETURN 'false'::jsonb; END IF;
                     IF r.expires<=clock_timestamp() THEN RAISE EXCEPTION 'STALE_LEASE'; END IF;
                     action := 'consume';
                 ELSIF r.binding IS NOT NULL THEN RAISE EXCEPTION 'APPROVAL_MISMATCH';

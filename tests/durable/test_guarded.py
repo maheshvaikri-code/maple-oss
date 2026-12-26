@@ -387,3 +387,21 @@ def test_removed_reviewer_cannot_authorize_dispatch(owner: Database) -> None:
     lab.plan.approve(lab.reviewers[1], "run", fresh)
     assert lab.step(0, handlers) == "completed"
     assert len(calls) == 1
+
+
+def test_review_under_modification_fails_closed_without_waiting(owner: Database) -> None:
+    lab = _lab(owner, 100)
+    calls: list[str] = []
+    handlers: dict[str, NodeHandler] = {"pay": lambda ctx: calls.append(ctx.run_id)}
+    assert lab.step(0, handlers) == "awaiting_approval"
+    reviewer = lab.reviewers[0]
+    lab.plan.approve(reviewer, "run", lab.status()["request_id"])
+    with owner._transaction() as cur:
+        cur.execute(
+            "SELECT 1 FROM maple_v1.grants WHERE workspace=%s AND principal=%s "
+            "AND role_name='approver' FOR UPDATE",
+            (lab.plan.workspace, reviewer.user),
+        )
+        assert cur.fetchone()
+        assert lab.step(1, handlers) == "awaiting_approval"
+    assert not calls
