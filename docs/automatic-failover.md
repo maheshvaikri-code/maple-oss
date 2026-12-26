@@ -23,7 +23,8 @@ cannot establish continuous exclusion.
 
 The drill stops the old process and quarantines its control file in a
 private lab. It verifies the new timeline and exact receipts, rebuilds a
-synchronous peer and checks one result on the replacement. All processes
+synchronous peer and checks both the previously completed result and the
+recovered queued result on both nodes. See the [recovery suite](recovery-assurance.md). All processes
 share an OS owner. This models an operator-approved handoff. It cannot
 fence a hostile administrator, elect across partitions or recover an
 unreachable writer without a trusted final watermark.

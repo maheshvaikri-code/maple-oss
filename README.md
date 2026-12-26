@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[Disaster recovery rehearsal](docs/recovery-assurance.md) measures restore, failover and worker isolation through verified results. Run `python -m tools.recovery_assurance` in a disposable PostgreSQL 17 lab to include commit loss, rolling worker replacement and guarded rollback.
+
 [Performance and scalability](docs/capacity.md) covers tenant capacity, selective queue polling, worker connection limits and measured two-process throughput.
 
 [Runtime resilience](docs/resilience.md) covers HTTP and mTLS capacity, circuit breakers, safe retries, shutdown and restart.

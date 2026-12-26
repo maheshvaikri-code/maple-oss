@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Added — Disaster recovery qualification
+
+- A [six-scenario rehearsal](docs/recovery-assurance.md) now checks receipt loss and recovery time through verified application results. Durable CI requires the aggregate and named negative tests.
+- Offline restore checks both file trees, an independent workspace pin and external receipts. Failover verifies completed and queued work on both replacement nodes.
+- A rolling worker rehearsal probes service across two real revision handoffs. The guarded database upgrade and previous-client rollback remain separate checks.
+
 ### Added — Enterprise capacity
 
 - Boundary accepts an optional shared TenantCapacity for weighted concurrent work. Durable run_pool accepts connection_limit to reuse PostgreSQL sessions within one pool. Existing defaults are unchanged. See [capacity guidance](docs/capacity.md).
