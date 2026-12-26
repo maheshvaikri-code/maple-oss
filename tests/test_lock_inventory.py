@@ -87,3 +87,30 @@ def test_repository_inventory_is_complete_and_repeatable() -> None:
         if key
     )
     assert sorted(c["purl"] for c in bom["components"]) == sorted(expected)
+
+
+@pytest.mark.parametrize(
+    "dangling", [False, True] if sys.platform != "win32" else [False]
+)
+def test_alternate_lock_blocks_inventory_and_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dangling: bool
+) -> None:
+    from unittest.mock import patch
+
+    from tools import check_web_audit
+
+    for source in (PYTHON, WEB, MANIFEST):
+        path = tmp_path / source
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(source.read_bytes())
+    shadow = (tmp_path / WEB).with_name("npm-shrinkwrap.json")
+    if dangling:
+        shadow.symlink_to("absent")
+    else:
+        shadow.write_bytes(WEB.read_bytes())
+    result = run_inventory(tmp_path)
+    assert result.returncode == 1 and not result.stdout
+    monkeypatch.setattr(check_web_audit, "ROOT", tmp_path)
+    with patch("subprocess.run") as npm:
+        assert check_web_audit.main() == 1
+        npm.assert_not_called()

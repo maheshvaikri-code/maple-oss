@@ -79,6 +79,13 @@ def python_components(data: bytes) -> list[dict[str, object]]:
 
 
 def web_components(data: bytes) -> list[dict[str, object]]:
+    # npm gives a shrinkwrap precedence over the inventoried lock.
+    try:
+        WEB.with_name("npm-shrinkwrap.json").lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise ValueError("alternate lock")
     manifest = parse(read(WEB.with_name("package.json")))
     lock = parse(data)
     require(lock["lockfileVersion"] == 3)

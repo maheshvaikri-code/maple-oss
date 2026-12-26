@@ -65,12 +65,12 @@ def main() -> int:
     """Run from the repository root. Never echo scanner diagnostics."""
     try:
         web = ROOT / "apps" / "maple-web"
-        for directory in (ROOT, web):
+        for path in (ROOT / ".npmrc", web / ".npmrc", web / "npm-shrinkwrap.json"):
             try:
-                (directory / ".npmrc").lstat()
+                path.lstat()
             except FileNotFoundError:
                 continue
-            print("Project npm configuration is disallowed.", file=sys.stderr)
+            print("Unexpected npm configuration or alternate lock.", file=sys.stderr)
             return 1
         lock = json.loads(
             (web / "package-lock.json").read_text(encoding="utf-8"),

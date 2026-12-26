@@ -16,7 +16,7 @@ Use a trusted base commit. The second command covers HEAD and every commit reach
 |---|---|
 | [Git objects](../tools/check_secrets.py) | No matching credential pattern in commit metadata, tracked names or blob bytes. Identical blobs are scanned once. |
 | [Inventory](../tools/lock_inventory.py) | Nonempty Python qualification pins and flat Web v3 pins. The Web root matches package.json. Registry tarball URLs and SHA-512 metadata use the supported format. |
-| [Web audit](../tools/check_web_audit.py) | npm finishes within 120 seconds. Its v2 report includes development packages, matches the locked dependency count and contains zero findings at every level. Project .npmrc files are refused. |
+| [Web audit](../tools/check_web_audit.py) | npm finishes within 120 seconds. Its v2 report includes development packages, matches the locked dependency count and contains zero findings at every level. Project .npmrc files and an alternate Web npm-shrinkwrap.json are refused, including dangling links. |
 | [Python evidence](../tools/check_python_reports.py) | Strict pip-audit covers the noneditable installed package list. Bandit covers the maple Python tree without scanner errors or findings above low severity. |
 | [Distribution scan](../tools/check_distributions.py) | Exactly one wheel and one tar.gz source archive in dist. No links or matching credential patterns. Each archive permits 16 MiB compressed, 64 MiB expanded and 10,000 entries. |
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -42,12 +43,19 @@ def bandit(report: dict[str, Any], status: str) -> None:
     results = report["results"]
     require(isinstance(results, list) and report["errors"] == [])
     require(status == ("1" if results else "0"))
-    totals = metrics["_totals"]
-    require(totals["SEVERITY.LOW"] == len(results))
-    for level in ("MEDIUM", "HIGH", "UNDEFINED"):
-        require(totals[f"SEVERITY.{level}"] == 0)
+    counts: Counter[str] = Counter()
     for finding in results:
         require(finding["issue_severity"] == "LOW" and finding["filename"] in files)
+        counts[finding["filename"]] += 1
+    counts["_totals"] = len(results)
+    for filename, row in metrics.items():
+        require(isinstance(row, dict))
+        for level in ("LOW", "MEDIUM", "HIGH", "UNDEFINED"):
+            count = row[f"SEVERITY.{level}"]
+            require(
+                type(count) is int
+                and count == (counts[filename] if level == "LOW" else 0)
+            )
     print(f"Bandit covered {len(files)} files with {len(results)} low findings.")
 
 

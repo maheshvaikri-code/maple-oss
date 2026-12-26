@@ -50,7 +50,7 @@ def test_bandit_coverage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         f"SEVERITY.{s}": int(s == "LOW") for s in ("LOW", "MEDIUM", "HIGH", "UNDEFINED")
     }
     valid = {
-        "metrics": {"_totals": totals, file: {}},
+        "metrics": {"_totals": totals, file: totals.copy()},
         "results": [{"filename": file, "issue_severity": "LOW"}],
         "errors": [],
     }
@@ -66,3 +66,20 @@ def test_bandit_coverage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     ):
         report.write_text(json.dumps({**valid, **change}))
         assert main(["bandit", "1"]) == 1
+
+
+@pytest.mark.parametrize("key", ["_totals", "maple/x.py"])
+@pytest.mark.parametrize("invalid", [False, 0.0, -1, 1, None])
+def test_reject_inconsistent_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str, invalid: object
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("maple").mkdir()
+    Path("maple/x.py").touch()
+    totals = {f"SEVERITY.{s}": 0 for s in ("LOW", "MEDIUM", "HIGH", "UNDEFINED")}
+    metrics: dict[str, object] = {"_totals": totals, "maple/x.py": totals}
+    metrics[key] = None if invalid is None else {**totals, "SEVERITY.HIGH": invalid}
+    Path("bandit-report.json").write_text(
+        json.dumps({"metrics": metrics, "results": [], "errors": []})
+    )
+    assert main(["bandit", "0"]) == 1
