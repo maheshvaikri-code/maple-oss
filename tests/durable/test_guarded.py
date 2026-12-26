@@ -364,3 +364,26 @@ def test_revocation_in_handler_preserves_intent_without_publication(
     lab.expire()
     lab.plan.sweep(owner, "run")
     assert lab.status()["state"] == "needs_reconciliation"
+
+
+def test_removed_reviewer_cannot_authorize_dispatch(owner: Database) -> None:
+    lab = _lab(owner, 100)
+    calls = []
+    handlers = {"pay": lambda ctx: calls.append(ctx.execution_key)}
+    assert lab.step(0, handlers) == "awaiting_approval"
+    old = lab.status()["request_id"]
+    lab.plan.approve(lab.reviewers[0], "run", old)
+    with owner._transaction() as cur:
+        cur.execute(
+            "UPDATE maple_v1.grants SET role_name='retired' "
+            "WHERE workspace=%s AND principal=%s AND role_name='approver'",
+            (lab.plan.workspace, lab.reviewers[0].user),
+        )
+        assert cur.rowcount == 1
+    assert lab.step(1, handlers) == "awaiting_approval"
+    assert not calls
+    fresh = lab.status()["request_id"]
+    assert fresh != old
+    lab.plan.approve(lab.reviewers[1], "run", fresh)
+    assert lab.step(0, handlers) == "completed"
+    assert len(calls) == 1

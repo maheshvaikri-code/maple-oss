@@ -104,3 +104,15 @@ def test_retired_plan_still_allows_reconciliation(authority, durable_db):
     assert status["state"] == "resolved"
     assert status["events"][-1]["evidence"] == "case-1"
     assert "amount" not in json.dumps(status["events"])
+
+
+def test_unresolved_intent_never_qualifies_for_claim(authority, durable_db):
+    ws, call, credentials, worker, _, _ = authority
+    # Even an inconsistent restored row cannot qualify as ready with a live intent.
+    with durable_db._transaction() as cur:
+        cur.execute(
+            "UPDATE maple_v1.guard_runs SET intent='run:0:pay' WHERE workspace=%s",
+            (ws,),
+        )
+    with pytest.raises(DurableError, match="NOT_READY"):
+        call(worker, "claim", **credentials, ttl=10)

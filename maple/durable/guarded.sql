@@ -25,7 +25,7 @@ CREATE OR REPLACE FUNCTION maple_v1.guard_action(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,maple_v1,pg_temp AS $$
 DECLARE p guard_plans; r guard_runs; b jsonb; cp jsonb; result jsonb;
-    action text := op; ttl int; desired text; evidence_ref text;
+    action text := op; ttl int; desired text; evidence_ref text; claim_time timestamptz;
 BEGIN
     IF ws IS NULL OR capability IS NULL OR op IS NULL OR body IS NULL
        OR coalesce(id,'') !~ '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$'
@@ -98,11 +98,13 @@ BEGIN
         IF op='claim' THEN
             ttl := (b->>'ttl')::int;
             IF ttl IS NULL OR ttl NOT BETWEEN 1 AND 300 THEN RAISE EXCEPTION 'INVALID_LEASE'; END IF;
-            IF r.state='leased' AND r.expires<=clock_timestamp() AND r.intent IS NOT NULL THEN
+            -- One expiry decision for the locked row, including the intent barrier.
+            claim_time := clock_timestamp();
+            IF r.state='leased' AND r.expires<=claim_time AND r.intent IS NOT NULL THEN
                 UPDATE guard_runs SET state='needs_reconciliation' WHERE workspace=ws AND rid=id;
                 action := 'uncertain';
                 result := '{"state":"needs_reconciliation"}'::jsonb;
-            ELSIF r.state='ready' OR (r.state='leased' AND r.expires<=clock_timestamp()) THEN
+            ELSIF r.intent IS NULL AND (r.state='ready' OR (r.state='leased' AND r.expires<=claim_time)) THEN
                 UPDATE guard_runs SET generation=generation+1,holder=b->>'agent',incarnation=b->>'token',
                     state='leased',expires=clock_timestamp()+make_interval(secs=>ttl)
                     WHERE workspace=ws AND rid=id RETURNING generation INTO r.generation;
@@ -122,6 +124,11 @@ BEGIN
                         OR r.approved_until<=clock_timestamp() THEN
                         RETURN 'false'::jsonb;
                     END IF;
+                    -- Loss of the issuing grant invalidates an unused approval.
+                    PERFORM 1 FROM grants g WHERE g.principal=r.reviewer AND g.workspace=ws
+                        AND g.role_name='approver' AND g.capability='' FOR SHARE;
+                    IF NOT FOUND OR r.approved_until<=clock_timestamp() THEN RETURN 'false'::jsonb; END IF;
+                    IF r.expires<=clock_timestamp() THEN RAISE EXCEPTION 'STALE_LEASE'; END IF;
                     action := 'consume';
                 ELSIF r.binding IS NOT NULL THEN RAISE EXCEPTION 'APPROVAL_MISMATCH';
                 END IF;
