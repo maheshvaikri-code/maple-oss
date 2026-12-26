@@ -62,6 +62,7 @@ class _LocalServer(ThreadingHTTPServer):
     daemon_threads = False
 
     def __init__(self, store: Path, port: int) -> None:
+        self._maple_operations: Any = None
         self.studio = Studio(store)
         self.tokens = {
             role: secrets.token_urlsafe(32) for role in ("editor", "auditor")
@@ -86,6 +87,7 @@ class _LocalServer(ThreadingHTTPServer):
 class _Handler(BaseHTTPRequestHandler):
     server: _LocalServer
     timeout = 5
+    _operation: Any = None
 
     def log_message(self, format: str, *args: object) -> None:
         # Even malformed request lines may carry credentials.
@@ -93,6 +95,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, kind: str, content: bytes) -> None:
         self.send_response(status)
+        if self._operation is not None:
+            for name, value in self._operation.headers(status).items():
+                self.send_header(name, value)
         self.send_header("Content-Type", kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Content-Security-Policy", _CSP)
@@ -158,6 +163,14 @@ class _Handler(BaseHTTPRequestHandler):
         return body
 
     def do_POST(self) -> None:
+        ops = self.server._maple_operations
+        if ops is None:
+            return self._post()
+        with ops.request("designer") as request:
+            self._operation = request
+            self._post()
+
+    def _post(self) -> None:
         if not self._local():
             return
         if self.path != "/api":
@@ -173,6 +186,9 @@ class _Handler(BaseHTTPRequestHandler):
                 break
         else:
             self._error(401, "Open a current designer link.")
+            return
+        if self._operation is not None and not self._operation.admit(role):
+            self._error(self._operation.status, "Request not admitted.")
             return
         try:
             body = self._body()

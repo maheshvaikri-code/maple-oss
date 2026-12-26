@@ -70,6 +70,8 @@ def _parse(data: bytes) -> dict[str, Any]:
 
 
 class _Server(ThreadingHTTPServer):
+    _maple_operations: Any = None
+
     """Bound active sockets before creating threads, including idle clients."""
 
     daemon_threads = False
@@ -161,6 +163,8 @@ def _serve(
             return True
 
     class Handler(BaseHTTPRequestHandler):
+        _operation: Any = None
+
         timeout = 5
 
         def handle(self) -> None:
@@ -175,6 +179,9 @@ def _serve(
 
         def _respond(self, status: int, data: bytes, mime: str = _JSON) -> None:
             self.send_response_only(status)
+            if self._operation is not None:
+                for name, value in self._operation.headers(status).items():
+                    self.send_header(name, value)
             self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Content-Security-Policy", _POLICY)
@@ -182,7 +189,7 @@ def _serve(
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.send_header("Referrer-Policy", "no-referrer")
-            if status == 429:
+            if status == 429 and not (self._operation and self._operation.delay):
                 self.send_header("Retry-After", "60")
             if status == 401:
                 self.send_header("WWW-Authenticate", "Bearer")
@@ -223,6 +230,14 @@ def _serve(
             self._respond(200, data, mime)
 
         def do_POST(self) -> None:
+            ops = server._maple_operations
+            if ops is None:
+                return self._post()
+            with ops.request("web") as request:
+                self._operation = request
+                self._post()
+
+        def _post(self) -> None:
             if self.path not in routes:
                 return self.send_error(404)
             if self.headers.get_all("Origin") != [f"http://{host}"]:
@@ -233,6 +248,8 @@ def _serve(
             token = auth[0][7:]
             if authenticate(token) is None:
                 return self.send_error(401)
+            if self._operation is not None and not self._operation.admit("gateway"):
+                return self.send_error(self._operation.status)
             if not admit():
                 return self.send_error(429)
             if self.headers.get_all("Content-Type") != [_JSON]:

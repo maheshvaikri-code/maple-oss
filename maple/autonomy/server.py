@@ -1865,10 +1865,30 @@ class _RequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         self._dispatch("POST")
 
+    _operation: Any = None
+
     def _dispatch(self, method: str) -> None:
+        ops = self.server.application._maple_operations
+        if ops is None:
+            return self._dispatch_request(method)
+        with ops.request("run") as request:
+            self._operation = request
+            self._dispatch_request(method)
+
+    def _dispatch_request(self, method: str) -> None:
         try:
             if not self._authorize():
                 return
+            if self._operation is not None:
+                principal = self._request_principal
+                actor = principal.principal_id if principal else "local"
+                if not self._operation.admit(actor):
+                    self._discard_bounded_request_body()
+                    self._write_error(
+                        self._operation.status,
+                        _error("ADMISSION_DENIED", "Request not admitted."),
+                    )
+                    return
             path = self._path_segments()
             if path is None:
                 return
@@ -4290,6 +4310,9 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 b'"message":"Response exceeds the configured byte limit."}}'
             )
         self.send_response(status)
+        if self._operation is not None:
+            for name, value in self._operation.headers(status).items():
+                self.send_header(name, value)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("Connection", "close")
@@ -4531,6 +4554,7 @@ class RunServer:
         self.event_stream = event_stream
         self.event_deduplication_store = event_deduplication_store
         self.task_queue = task_queue
+        self._maple_operations: Any = None
         self._server: Optional[_MAPLEHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
 
