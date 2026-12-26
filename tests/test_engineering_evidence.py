@@ -11,6 +11,12 @@ import pytest
 
 CHECK = Path(__file__).parents[1] / "tools/check_test_evidence.py"
 MODULES = {
+    "governance": (
+        "tests.autonomy.test_managed_governance",
+        "tests.security.test_governance_journal",
+        "tests.security.test_governance_report",
+        "tests.security.test_managed_policy",
+    ),
     "capacity": (
         "tests.task_management.test_queue_capacity",
         "tests.task_management.test_queue_budget",
@@ -71,6 +77,101 @@ MODULES = {
 
 
 REQUIRED_CASES = {
+    "governance": (
+        (
+            "tests.autonomy.test_managed_governance",
+            "test_listener_full_journal_blocks_approval_and_preserves_evidence",
+        ),
+        (
+            "tests.autonomy.test_managed_governance",
+            "test_listener_rejects_foreign_policy_without_cross_tenant_evidence",
+        ),
+        (
+            "tests.autonomy.test_managed_governance",
+            "test_listener_requires_independent_review",
+        ),
+        (
+            "tests.security.test_governance_journal",
+            "test_journal_pseudonyms_survive_restart",
+        ),
+        (
+            "tests.security.test_governance_journal",
+            "test_journal_rejects_configuration_drift",
+        ),
+        (
+            "tests.security.test_governance_journal",
+            "test_journal_rejects_invalid_inputs",
+        ),
+        ("tests.security.test_governance_journal", "test_journal_rejects_schema_drift"),
+        ("tests.security.test_governance_journal", "test_journal_rejects_store_loss"),
+        (
+            "tests.security.test_governance_journal",
+            "test_journal_retention_and_capacity",
+        ),
+        ("tests.security.test_governance_journal", "test_journal_serializes_capacity"),
+        (
+            "tests.security.test_governance_report",
+            "test_report_only_aggregates_retained_decisions",
+        ),
+        (
+            "tests.security.test_governance_report",
+            "test_unavailable_journal_never_reports_empty",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_change_during_review_denies[False]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_change_during_review_denies[True]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_competing_replacements_install_one_version",
+        ),
+        ("tests.security.test_managed_policy", "test_exact_identity_route_and_scope"),
+        (
+            "tests.security.test_managed_policy",
+            "test_expiry_during_record_blocks_dispatch",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_independent_assignment_rechecked[None]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_independent_assignment_rechecked[assignment1]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_independent_assignment_rechecked[assignment2]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_independent_assignment_rechecked[assignment3]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_independent_assignment_rechecked[assignment4]",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_journal_exception_denies_without_disclosing_details",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_one_grant_must_satisfy_every_condition",
+        ),
+        ("tests.security.test_managed_policy", "test_rejects_invalid_configuration"),
+        (
+            "tests.security.test_managed_policy",
+            "test_replacement_is_monotonic_and_atomic",
+        ),
+        (
+            "tests.security.test_managed_policy",
+            "test_review_flag_only_for_verified_assignment",
+        ),
+    ),
     "capacity": (
         (
             "tests.task_management.test_queue_capacity",
