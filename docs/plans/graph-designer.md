@@ -1,0 +1,3 @@
+# Phase 7 delivery
+
+[Brief](../briefs/graph-designer.md) and [contracts](../adr/216-graph-designer.md). Work packages are snapshot and inspection service, authenticated transport and interactive canvas. Integrate editor forms and run history after the contracts pass tests. Start with an editable synthetic invoice for an empty editor, an explicit empty state for audit. Load and save with visible status and actionable errors. Preserve drafts across inspection. Keyboard selection, arrow movement and add controls complement pointer editing. Verify no audit writes even through direct HTTP, stale-save rejection, simulation pinning, secret exclusion, narrow layouts, keyboard and pointer interactions. Independent review and full offline regression precede local handoff.
