@@ -3081,7 +3081,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
             return None
         return parts
 
-    def _read_body(self) -> Dict[str, Any]:
+    def _read_body_bytes(self) -> bytes:
         content_type = self.headers.get("Content-Type", "")
         if not content_type.lower().split(";", 1)[0].strip() == "application/json":
             raise ValueError("request must use application/json")
@@ -3103,7 +3103,10 @@ class _RequestHandler(BaseHTTPRequestHandler):
         payload = self.rfile.read(length)
         if len(payload) != length:
             raise ValueError("request body is truncated")
-        decoded = json.loads(payload.decode("utf-8"))
+        return payload
+
+    def _read_body(self) -> Dict[str, Any]:
+        decoded = json.loads(self._read_body_bytes().decode("utf-8"))
         if not isinstance(decoded, dict):
             raise ValueError("request body must be an object")
         return decoded
@@ -4586,11 +4589,14 @@ class RunServer:
         address = self._server.server_address
         return f"http://{self.host}:{address[1]}"
 
+    def _create_server(self) -> _MAPLEHTTPServer:
+        return _MAPLEHTTPServer((self.host, self.port), _RequestHandler, self)
+
     def start(self) -> str:
         """Start a daemon request thread and return the bound base URL."""
         if self._server is not None:
             raise RuntimeError("RunServer is already started")
-        self._server = _MAPLEHTTPServer((self.host, self.port), _RequestHandler, self)
+        self._server = self._create_server()
         self._thread = threading.Thread(
             target=self._server.serve_forever,
             name="maple-run-server",
