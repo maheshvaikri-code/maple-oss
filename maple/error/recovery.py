@@ -4,10 +4,12 @@
 # Creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
 
 import logging
+import math
 import random
 import time
 from dataclasses import dataclass
-from typing import Callable, Optional, TypeVar, cast
+from threading import TIMEOUT_MAX
+from typing import Callable, Mapping, Optional, TypeVar
 
 from ..core.result import Result
 
@@ -19,72 +21,15 @@ T = TypeVar("T")
 E = TypeVar("E")
 
 
-@dataclass
-class RetryOptions:
-    """Options for retry operations."""
-
-    max_attempts: int = 3
-    backoff: Callable[[int], float] = lambda attempt: 0.1 * (
-        2**attempt
-    )  # Exponential backoff
-    retryable_errors: Optional[list] = None  # None means retry all errors
-
-
-def retry(func: Callable[[], Result[T, E]], options: RetryOptions) -> Result[T, E]:
-    """
-    Retry a function with the specified options.
-
-    Args:
-        func: The function to retry.
-        options: Options for retrying.
-
-    Returns:
-        The result of the function, or the last error if all attempts fail.
-    """
-    attempt = 0
-    last_error = None
-
-    while attempt < options.max_attempts:
-        # Execute the function
-        result = func()
-
-        # If successful, return the result
-        if result.is_ok():
-            return result
-
-        # If not successful, check if we should retry
-        error = result.unwrap_err()
-        last_error = error
-
-        # Check if this error is retryable
-        if options.retryable_errors is not None:
-            error_type = (
-                error.get("errorType", "UNKNOWN_ERROR")
-                if isinstance(error, dict)
-                else str(type(error))
-            )
-            if error_type not in options.retryable_errors:
-                logger.debug(f"Error {error_type} is not retryable, giving up")
-                return result
-
-        # If we've reached the maximum attempts, give up
-        attempt += 1
-        if attempt >= options.max_attempts:
-            logger.debug(
-                f"Maximum retry attempts ({options.max_attempts}) reached, giving up"
-            )
-            return result
-
-        # Calculate backoff time
-        delay = options.backoff(attempt)
-
-        logger.debug(
-            f"Retrying after {delay}s (attempt {attempt}/{options.max_attempts})"
-        )
-        time.sleep(delay)
-
-    # This should never be reached, but just in case
-    return Result.err(cast(E, last_error))
+def _number(name: str, value: float) -> float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            number = float(value)
+        except OverflowError as exc:
+            raise ValueError(f"{name} is too large") from exc
+        if math.isfinite(number) and number >= 0:
+            return number
+    raise ValueError(f"{name} must be a finite nonnegative number")
 
 
 def exponential_backoff(
@@ -93,30 +38,128 @@ def exponential_backoff(
     jitter: float = 0.1,
     max_delay: Optional[float] = None,
 ) -> Callable[[int], float]:
-    """
-    Create an exponential backoff function.
+    """Return initial * factor ** attempt with additive jitter in [0, 1].
 
-    Args:
-        initial: Initial delay in seconds.
-        factor: Multiplication factor for each attempt.
-        jitter: Random jitter factor (0-1) to add to the delay.
-        max_delay: Optional ceiling (seconds) on the per-attempt delay. Without it the
-            delay grows unbounded (``initial * factor ** attempt``), so a large
-    ``RetryOptions.max_attempts`` can stall a caller that holds a resource
-    across
-            the backoff (e.g. a reserved worker slot). When set, the returned delay --
-            INCLUDING jitter -- never exceeds ``max_delay``.
-
-    Returns:
-        A function that calculates the delay for each attempt.
+    The optional ceiling includes jitter. Without a ceiling, unrepresentable
+    delays raise ValueError. Attempt numbering starts at zero.
     """
+    initial = _number("initial", initial)
+    factor = _number("factor", factor)
+    jitter = _number("jitter", jitter)
+    if jitter > 1:
+        raise ValueError("jitter must be at most 1")
+    if max_delay is not None:
+        max_delay = _number("max_delay", max_delay)
 
     def backoff(attempt: int) -> float:
-        delay = initial * (factor**attempt)
-        if jitter > 0:
+        if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 0:
+            raise ValueError("attempt must be a nonnegative integer")
+        if initial == 0 or max_delay == 0:
+            return 0.0
+        try:
+            delay = initial * factor**attempt
+        except OverflowError:
+            # The power alone can overflow even when a tiny initial keeps
+            # the product representable. Recover that product in log space.
+            if factor == 1:
+                delay = initial
+            elif factor < 1:
+                delay = 0.0
+            else:
+                try:
+                    delay = 2.0 ** (math.log2(initial) + attempt * math.log2(factor))
+                except OverflowError:
+                    delay = math.inf
+        if max_delay is not None and delay >= max_delay:
+            return max_delay
+        if jitter:
             delay += delay * random.uniform(0, jitter)
         if max_delay is not None:
             delay = min(delay, max_delay)
-        return delay
+        return _number("delay", delay)
 
     return backoff
+
+
+@dataclass
+class RetryOptions:
+    """Attempt budget, delay function and optional list of allowed error types."""
+
+    max_attempts: int = 3
+    backoff: Callable[[int], float] = exponential_backoff(jitter=0)
+    retryable_errors: Optional[list] = None
+
+    def __post_init__(self) -> None:
+        self._validate()
+
+    def _validate(self) -> None:
+        if (
+            isinstance(self.max_attempts, bool)
+            or not isinstance(self.max_attempts, int)
+            or self.max_attempts < 1
+        ):
+            raise ValueError("max_attempts must be a positive integer")
+        if not callable(self.backoff):
+            raise ValueError("backoff must be callable")
+        if self.retryable_errors is not None and (
+            not isinstance(self.retryable_errors, list)
+            or not all(isinstance(code, str) and code for code in self.retryable_errors)
+        ):
+            raise ValueError("retryable_errors must be a list of nonempty strings")
+
+
+def _field(error: object, name: str) -> object:
+    if isinstance(error, Mapping):
+        return error.get(name)
+    return getattr(error, name, None)
+
+
+def _unsafe_to_retry(error: object) -> bool:
+    # Operations failures can wrap a public error mapping under 'error'.
+    for item in (error, _field(error, "error")):
+        if _field(item, "retryable") is False:
+            return True
+        outcome = _field(item, "outcome")
+        if isinstance(outcome, str) and outcome.lower() == "unknown":
+            return True
+        for code in (item, _field(item, "errorType"), _field(item, "code")):
+            if isinstance(code, str) and code.upper() in (
+                "COMMIT_UNCONFIRMED",
+                "OUTCOME_UNKNOWN",
+                "UNKNOWN_OUTCOME",
+            ):
+                return True
+    return False
+
+
+def retry(func: Callable[[], Result[T, E]], options: RetryOptions) -> Result[T, E]:
+    """Retry an idempotent operation within the configured attempt budget.
+
+    None authorizes ordinary errors. Explicit retry prohibitions and unknown
+    outcomes override the allowlist. Invalid delays raise ValueError before sleep.
+    """
+    options._validate()
+    attempts = options.max_attempts
+    result = func()
+    for attempt in range(1, attempts):
+        if result.is_ok():
+            return result
+        error = result.unwrap_err()
+        if _unsafe_to_retry(error):
+            return result
+        if options.retryable_errors is not None:
+            error_type = (
+                error.get("errorType", "UNKNOWN_ERROR")
+                if isinstance(error, dict)
+                else str(type(error))
+            )
+            if error_type not in options.retryable_errors:
+                return result
+
+        delay = _number("delay", options.backoff(attempt))
+        if delay > TIMEOUT_MAX:
+            raise ValueError("delay exceeds platform timeout limit")
+        logger.debug("Retrying after %ss (attempt %s/%s)", delay, attempt, attempts)
+        time.sleep(delay)
+        result = func()
+    return result
