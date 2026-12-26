@@ -232,6 +232,8 @@ class WorkflowContext:
     resume_value: Any = None
     execution_key: Optional[str] = None
     retry_count: int = 0
+    step_count: int = 0
+    workflow_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -740,6 +742,11 @@ class Workflow:
     Ordinary edges execute sequentially. ``add_fan_out`` adds one bounded
     thread-based fan-out/fan-in group whose branch outputs are merged in the
     declaration order and committed as one checkpoint before the join node.
+
+    Optional synchronous boundary callbacks receive (stage, target, detached
+    context) and must return None to allow. Only sequential node.enter checks
+    may request WorkflowPause. Branch checks can run concurrently. A child
+    workflow owns its own checks, just as it owns its checkpoint store.
     """
 
     def __init__(
@@ -752,6 +759,7 @@ class Workflow:
         checkpoint_store: Optional[CheckpointStore] = None,
         execution_journal: Optional[ExecutionJournal] = None,
         retry_policies: Optional[Mapping[str, RetryPolicy]] = None,
+        boundary: Optional[Callable[[str, str, WorkflowContext], object]] = None,
     ) -> None:
         identifier_error = _valid_identifier(name, "workflow_name")
         if identifier_error:
@@ -771,6 +779,9 @@ class Workflow:
         self.checkpoint_store: CheckpointStore = (
             checkpoint_store or InMemoryCheckpointStore()
         )
+        if boundary is not None and not callable(boundary):
+            raise ValueError("boundary must be callable")
+        self.boundary = boundary
         self.execution_journal = execution_journal
         self._nodes: Dict[str, NodeHandler] = {}
         self._direct_edges: Dict[str, Optional[str]] = {}
@@ -1194,6 +1205,73 @@ class Workflow:
             )
         return Result.ok(None)
 
+    def _check(
+        self,
+        stage: str,
+        checkpoint: WorkflowCheckpoint,
+        node: str,
+        state: Optional[Mapping[str, Any]] = None,
+        *,
+        target: Optional[str] = None,
+        resume_value: Any = None,
+        pausable: bool = False,
+    ) -> Optional[Error]:
+        if self.boundary is None:
+            return None
+        denied = _error(
+            "BOUNDARY_DENIED", "Workflow boundary refused execution.", stage=stage
+        )
+        try:
+            snapshot = _copy_json(
+                checkpoint.state if state is None else state,
+                max_state_bytes=self.max_state_bytes,
+            )
+            resumed = _copy_json(resume_value, max_state_bytes=self.max_state_bytes)
+            if snapshot.is_err() or resumed.is_err():
+                return denied
+            context = WorkflowContext(
+                state=snapshot.unwrap(),
+                run_id=checkpoint.run_id,
+                node_name=node,
+                resume_value=resumed.unwrap(),
+                execution_key=self._execution_key(
+                    checkpoint.run_id, checkpoint.step_count, node
+                ),
+                retry_count=checkpoint.branch_retry_counts.get(
+                    node, checkpoint.retry_counts.get(node, 0)
+                ),
+                step_count=checkpoint.step_count,
+                workflow_name=self.name,
+            )
+            if self.boundary(stage, target or node, context) is None:
+                return None
+        except WorkflowPause:
+            if pausable:
+                raise
+        except Exception:
+            # Policy exceptions may contain rejected data. Never journal them.
+            return denied
+        return denied
+
+    def _save(
+        self,
+        store: CheckpointStore,
+        checkpoint: WorkflowCheckpoint,
+        node: str,
+        expected_version: Optional[int] = None,
+    ) -> Result[WorkflowCheckpoint, Error]:
+        error = self._check("checkpoint.save", checkpoint, node)
+        if error:
+            return Result.err(error)
+        return store.save(checkpoint, expected_version=expected_version)
+
+    def _check_output(
+        self, checkpoint: WorkflowCheckpoint, node: str, state: Mapping[str, Any]
+    ) -> Optional[Error]:
+        return self._check("node.exit", checkpoint, node, state) or self._check(
+            "state.commit", checkpoint, node, state
+        )
+
     def run(
         self,
         initial_state: Mapping[str, Any],
@@ -1239,7 +1317,7 @@ class Workflow:
             next_node=self._entry_point,
             status="running",
         )
-        saved_result = store.save(checkpoint)
+        saved_result = self._save(store, checkpoint, self._entry_point or END)
         if saved_result.is_err():
             return Result.err(saved_result.unwrap_err())
         return self._execute(saved_result.unwrap(), store)
@@ -1281,6 +1359,11 @@ class Workflow:
         state_error = _validate_json_value(checkpoint.state)
         if state_error:
             return Result.err(state_error)
+        error = self._check(
+            "run.resume", checkpoint, checkpoint.next_node, resume_value=resume_value
+        )
+        if error:
+            return Result.err(error)
         resumed = replace(
             checkpoint,
             status="running",
@@ -1288,7 +1371,9 @@ class Workflow:
             error=None,
             updated_at=time.time(),
         )
-        saved_result = store.save(resumed, expected_version=checkpoint.version)
+        saved_result = self._save(
+            store, resumed, checkpoint.next_node, checkpoint.version
+        )
         if saved_result.is_err():
             return Result.err(saved_result.unwrap_err())
         return self._execute(saved_result.unwrap(), store, resume_value=resume_value)
@@ -1335,6 +1420,9 @@ class Workflow:
         state_error = _validate_json_value(checkpoint.state)
         if state_error:
             return Result.err(state_error)
+        error = self._check("run.recover", checkpoint, checkpoint.next_node)
+        if error:
+            return Result.err(error)
         return self._execute(checkpoint, store)
 
     def _execute(
@@ -1383,8 +1471,28 @@ class Workflow:
                 resume_value=node_resume_value,
                 execution_key=execution_key,
                 retry_count=current.retry_counts.get(node_name, 0),
+                step_count=current.step_count,
+                workflow_name=self.name,
             )
             first_node = False
+            if context.retry_count:
+                error = self._check(
+                    "run.retry", current, node_name, resume_value=node_resume_value
+                )
+                if error:
+                    return self._fail(current, store, error)
+            try:
+                error = self._check(
+                    "node.enter",
+                    current,
+                    node_name,
+                    resume_value=node_resume_value,
+                    pausable=True,
+                )
+            except WorkflowPause as pause:
+                return self._pause(current, store, pause.payload)
+            if error:
+                return self._fail(current, store, error)
             replay_result = self._load_replay(
                 execution_key,
                 current.run_id,
@@ -1402,26 +1510,7 @@ class Workflow:
                 try:
                     output = handler(context)
                 except WorkflowPause as pause:
-                    payload_error = _validate_json_value(pause.payload)
-                    if payload_error:
-                        return self._fail(current, store, payload_error)
-                    latest_result = store.load(current.run_id)
-                    if latest_result.is_err():
-                        return Result.err(latest_result.unwrap_err())
-                    latest_checkpoint = latest_result.unwrap()
-                    if latest_checkpoint is not None:
-                        current = latest_checkpoint
-                    paused = replace(
-                        current,
-                        status="interrupted",
-                        interrupt_payload=pause.payload,
-                        error=None,
-                        updated_at=time.time(),
-                    )
-                    saved_result = store.save(paused, expected_version=current.version)
-                    if saved_result.is_err():
-                        return Result.err(saved_result.unwrap_err())
-                    return Result.ok(WorkflowRun.from_checkpoint(saved_result.unwrap()))
+                    return self._pause(current, store, pause.payload)
                 except Exception as exc:
                     node_error = _error(
                         "NODE_EXECUTION_ERROR",
@@ -1454,6 +1543,12 @@ class Workflow:
                         continue
                     return self._fail(current, store, node_error)
                 updates = output_result.unwrap()
+            prospective_state = dict(current.state)
+            prospective_state.update(updates)
+            error = self._check_output(current, node_name, prospective_state)
+            if error:
+                return self._fail(current, store, error)
+            if cached_updates is None:
                 journal_result = self._save_replay(
                     execution_key,
                     current.run_id,
@@ -1465,12 +1560,13 @@ class Workflow:
                 )
                 if journal_result.is_err():
                     return self._fail(current, store, journal_result.unwrap_err())
-            prospective_state = dict(current.state)
-            prospective_state.update(updates)
             parallel_route = self._parallel_edges.get(node_name)
             next_node: Optional[str] = None
             if parallel_route is not None:
                 branches, join = parallel_route
+                error = self._check("fork.start", current, node_name, prospective_state)
+                if error:
+                    return self._fail(current, store, error)
                 try:
                     parallel_result = self._run_parallel_branches(
                         branches,
@@ -1493,7 +1589,7 @@ class Workflow:
                         retry_after=None,
                         updated_at=time.time(),
                     )
-                    saved_result = store.save(paused, expected_version=current.version)
+                    saved_result = self._save(store, paused, node_name, current.version)
                     if saved_result.is_err():
                         return Result.err(saved_result.unwrap_err())
                     return Result.ok(WorkflowRun.from_checkpoint(saved_result.unwrap()))
@@ -1521,6 +1617,21 @@ class Workflow:
                     )
                 updates.update(branch_updates)
                 prospective_state.update(branch_updates)
+                for branch in branches:
+                    error = self._check(
+                        "edge.traverse",
+                        current,
+                        branch,
+                        prospective_state,
+                        target=f"{branch}:{join}",
+                    )
+                    if error:
+                        return self._fail(current, store, error)
+                error = self._check(
+                    "join.commit", current, join, prospective_state
+                ) or self._check("state.commit", current, join, prospective_state)
+                if error:
+                    return self._fail(current, store, error)
                 next_node = join
                 completed_nodes = [node_name, *branches]
             else:
@@ -1528,6 +1639,15 @@ class Workflow:
                 if next_result.is_err():
                     return self._fail(current, store, next_result.unwrap_err())
                 next_node = next_result.unwrap()
+                error = self._check(
+                    "edge.traverse",
+                    current,
+                    node_name,
+                    prospective_state,
+                    target=f"{node_name}:{next_node or END}",
+                )
+                if error:
+                    return self._fail(current, store, error)
                 completed_nodes = [node_name]
             state_result = _copy_json(
                 prospective_state, max_state_bytes=self.max_state_bytes
@@ -1550,7 +1670,7 @@ class Workflow:
                 branch_retry_after={},
                 updated_at=time.time(),
             )
-            saved_result = store.save(updated, expected_version=current.version)
+            saved_result = self._save(store, updated, node_name, current.version)
             if saved_result.is_err():
                 return Result.err(saved_result.unwrap_err())
             current = saved_result.unwrap()
@@ -1608,6 +1728,8 @@ class Workflow:
                 resume_value=resume_value,
                 execution_key=execution_key,
                 retry_count=retry_count,
+                step_count=step_count,
+                workflow_name=self.name,
             )
             replay_result = self._load_replay(
                 execution_key,
@@ -1621,7 +1743,10 @@ class Workflow:
                 return ("error", replay_result.unwrap_err())
             cached_updates = replay_result.unwrap()
             if cached_updates is not None:
-                return ("ok", cached_updates)
+                error = self._check_output(
+                    current_checkpoint, branch, {**state, **cached_updates}
+                )
+                return ("denied", error) if error else ("ok", cached_updates)
             try:
                 output = handler(context)
             except WorkflowPause as pause:
@@ -1638,8 +1763,13 @@ class Workflow:
                 )
             output_result = self._normalize_output(output)
             if output_result.is_err():
+                if output_result.unwrap_err().get("errorType") == "BOUNDARY_DENIED":
+                    return ("denied", output_result.unwrap_err())
                 return ("error", output_result.unwrap_err())
             updates = output_result.unwrap()
+            error = self._check_output(current_checkpoint, branch, {**state, **updates})
+            if error:
+                return ("denied", error)
             journal_result = self._save_replay(
                 execution_key,
                 run_id,
@@ -1655,6 +1785,34 @@ class Workflow:
 
         while pending:
             wait_for_pending_retries()
+            # Preflight the entire batch before any sibling starts.
+            source = checkpoint.next_node or END
+            for branch in pending:
+                error = self._check(
+                    "edge.traverse",
+                    current_checkpoint,
+                    source,
+                    state,
+                    target=f"{source}:{branch}",
+                )
+                if not error and branch_retry_counts.get(branch):
+                    error = self._check("run.retry", current_checkpoint, branch, state)
+                if not error:
+                    error = self._check(
+                        "branch.start",
+                        current_checkpoint,
+                        branch,
+                        state,
+                        resume_value=resume_value,
+                    ) or self._check(
+                        "node.enter",
+                        current_checkpoint,
+                        branch,
+                        state,
+                        resume_value=resume_value,
+                    )
+                if error:
+                    return Result.err(error)
             with concurrent.futures.ThreadPoolExecutor(
                 max_workers=min(len(pending), self.max_parallel_branches),
                 thread_name_prefix="maple-workflow",
@@ -1669,6 +1827,9 @@ class Workflow:
                 ]
                 results = [future.result() for future in futures]
 
+            for status, value in results:
+                if status == "denied":
+                    return Result.err(value)
             next_pending: List[str] = []
             for branch, (status, value) in zip(pending, results):
                 if status == "pause":
@@ -1737,8 +1898,8 @@ class Workflow:
                     branch_retry_after=dict(branch_retry_after),
                     updated_at=time.time(),
                 )
-                saved_result = store.save(
-                    scheduled, expected_version=current_checkpoint.version
+                saved_result = self._save(
+                    store, scheduled, branch, current_checkpoint.version
                 )
                 if saved_result.is_err():
                     return Result.err(saved_result.unwrap_err())
@@ -1762,6 +1923,26 @@ class Workflow:
                 merged[key] = item
         return Result.ok((merged, current_checkpoint))
 
+    def _pause(
+        self, current: WorkflowCheckpoint, store: CheckpointStore, payload: Any
+    ) -> Result[WorkflowRun, Error]:
+        payload_error = _validate_json_value(payload)
+        if payload_error:
+            return self._fail(current, store, payload_error)
+        paused = replace(
+            current,
+            status="interrupted",
+            interrupt_payload=payload,
+            error=None,
+            updated_at=time.time(),
+        )
+        saved_result = self._save(
+            store, paused, current.next_node or END, current.version
+        )
+        if saved_result.is_err():
+            return Result.err(saved_result.unwrap_err())
+        return Result.ok(WorkflowRun.from_checkpoint(saved_result.unwrap()))
+
     def _fail(
         self,
         checkpoint: WorkflowCheckpoint,
@@ -1782,7 +1963,9 @@ class Workflow:
             retry_after=None,
             updated_at=time.time(),
         )
-        saved_result = store.save(failed, expected_version=checkpoint.version)
+        saved_result = self._save(
+            store, failed, checkpoint.next_node or END, checkpoint.version
+        )
         if saved_result.is_err():
             return Result.err(saved_result.unwrap_err())
         return Result.ok(WorkflowRun.from_checkpoint(saved_result.unwrap()))
@@ -1873,6 +2056,8 @@ class Workflow:
                 )
 
         if child_result.is_err():
+            if child_result.unwrap_err().get("errorType") == "BOUNDARY_DENIED":
+                return Result.err(child_result.unwrap_err())
             return Result.err(
                 _error(
                     "SUBWORKFLOW_ERROR",
@@ -1891,6 +2076,11 @@ class Workflow:
                 }
             )
         if child_run.status == "failed":
+            if (
+                child_run.error
+                and child_run.error.get("errorType") == "BOUNDARY_DENIED"
+            ):
+                return Result.err(child_run.error)
             return Result.err(
                 _error(
                     "SUBWORKFLOW_FAILED",
@@ -1962,7 +2152,7 @@ class Workflow:
     ) -> Result[Optional[WorkflowCheckpoint], Error]:
         """Persist one bounded retry or return an exhaustion error."""
         policy = self._retry_policies.get(node_name)
-        if policy is None:
+        if policy is None or error.get("errorType") == "BOUNDARY_DENIED":
             return Result.ok(None)
         retry_count = checkpoint.retry_counts.get(node_name, 0)
         if retry_count >= policy.max_retries:
@@ -1998,7 +2188,7 @@ class Workflow:
             retry_after=retry_after,
             updated_at=time.time(),
         )
-        saved_result = store.save(scheduled, expected_version=checkpoint.version)
+        saved_result = self._save(store, scheduled, node_name, checkpoint.version)
         if saved_result.is_err():
             return Result.err(saved_result.unwrap_err())
         if delay > 0:
@@ -2137,6 +2327,10 @@ class Workflow:
     ) -> Result[Optional[str], Error]:
         if source in self._conditional_edges:
             try:
+                if self.boundary is not None:
+                    state = _copy_json(
+                        state, max_state_bytes=self.max_state_bytes
+                    ).unwrap()
                 route = self._routers[source](state)
             except Exception as exc:
                 return Result.err(
