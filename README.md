@@ -20,7 +20,21 @@
 
 MAPLE is a Python runtime for agents that exchange typed messages, call tools and carry work across process restarts. Run two agents in memory, connect separate hosts through NATS, or put recoverable jobs in PostgreSQL. The [Bot](apps/maple-bot/README.md) and [Web](apps/maple-web/README.md) applications are separate entry points.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Distributed agents](#running-distributed-agents-from-this-checkout) · [Durable workflows](#durable-workflows) · [Mailbox](#mailbox-protocol) · [Observe](#observe-and-evaluation) · [Changelog](CHANGELOG.md)
+**Quick-start languages**
+
+[![English](https://img.shields.io/badge/English-175C51)](#installation)
+[![Español](https://img.shields.io/badge/Espa%C3%B1ol-175C51)](docs/quickstart/es.md)
+[![Français](https://img.shields.io/badge/Fran%C3%A7ais-175C51)](docs/quickstart/fr.md)
+[![Deutsch](https://img.shields.io/badge/Deutsch-175C51)](docs/quickstart/de.md)
+[![Português](https://img.shields.io/badge/Portugu%C3%AAs-175C51)](docs/quickstart/pt-BR.md)
+[![हिन्दी](https://img.shields.io/badge/%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-175C51)](docs/quickstart/hi.md)
+[![தமிழ்](https://img.shields.io/badge/%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D-175C51)](docs/quickstart/ta.md)
+[![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-175C51)](docs/quickstart/zh-Hans.md)
+[![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-175C51)](docs/quickstart/ja.md)
+[![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-175C51)](docs/quickstart/ko.md)
+[![العربية](https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-175C51)](docs/quickstart/ar.md)
+
+[Human-in-the-loop (HITL)](#human-in-the-loop-hitl) · [Quick start](#quick-start) · [Architecture](#architecture) · [Distributed agents](#running-distributed-agents-from-this-checkout) · [Durable workflows](#durable-workflows) · [Mailbox](#mailbox-protocol) · [Observe](#observe-and-evaluation) · [Changelog](CHANGELOG.md)
 
 **Choose a build.** [VERSION](VERSION) records the 2.2.0 release baseline. The distributed runtime, mailbox, Harness, Bot, Web and Observe guides here describe the **development checkout**. Use the source tree containing these guides to try those features. Record `git rev-parse HEAD` alongside the package version for reproducible results.
 
@@ -386,6 +400,15 @@ flowchart TD
   execution policy, not an untrusted-code sandbox.
 - Markdown code-block extraction and content-addressed artifacts. Extracted
   code is data and is never executed by MAPLE.
+
+### Human-in-the-loop (HITL)
+
+A workflow can pause **before** a sensitive operation. The host shows the proposed action to an authenticated reviewer. Execution resumes only with a valid grant for that request.
+
+- [Local invoice example](docs/local-guardrails.md#a-payment-that-waits-for-review) pauses at `node.enter` before payment. The host calls `gate.approve` and then `flow.resume`. Local grants expire and must be renewed after restart.
+- [Distributed review](docs/distributed-guardrails.md) stores the checkpoint in PostgreSQL. The approver must differ from the submitter and the consuming worker. An expired grant or lost reviewer permission triggers another review.
+
+The examples simulate decisions. Applications supply the reviewer interface and identity checks. A request ID alone cannot authorize an action.
 
 ### Workflows, sessions, memory, and human control
 
