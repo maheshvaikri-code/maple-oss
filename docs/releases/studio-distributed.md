@@ -13,3 +13,7 @@ Stop new collection. Close pipes and stop dispatch before retiring operator proc
 ## Open qualification
 
 The [site exercise](../qa/studio-distributed-site.md) used transient synthetic clients and offline replay. It did not install collectors on the remote hosts, qualify multi-writer failover, test remote storage recovery or deliver to a production partner. Human accessibility testing, real service integration, release approval and the deferred full-rate soak remain separate.
+
+## Local decision
+
+[Scope review](../reviews/studio-distributed-scope.md) approved entry for private synthetic checkout use only. Accepted the [final regression](../qa/studio-distributed.md) at c7fb33f with the stated capability exclusions. No registry, external release or production approval.
