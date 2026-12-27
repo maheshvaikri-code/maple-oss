@@ -6,7 +6,8 @@ import argparse
 import json
 import secrets
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
+from pathlib import Path
 
 from maple import Agent, Config
 from maple._http_contract import decode_object
@@ -14,6 +15,7 @@ from maple.core.message import Message
 from maple.durable import Database, DurableError
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_placement import initial
+from tools._studio_workers import workers
 from tools.studio_orchestration import _LIMIT, _Executor, _local, supervise
 
 
@@ -92,7 +94,14 @@ def main() -> int:
     parser.add_argument("action", choices=("install", "status", "run", "standby"))
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--workspace", required=True)
+    parser.add_argument(
+        "--workers",
+        type=Path,
+        help="Absolute private directory of approved pinned workers",
+    )
     args = parser.parse_args()
+    if args.workers and args.action not in ("run", "standby"):
+        parser.error("Worker channels require run or standby")
     try:
         ledger = PgLedger(Database.from_env(), args.tenant, args.workspace)
         if args.action == "install":
@@ -110,9 +119,14 @@ def main() -> int:
         initial(policy, body["jobs"])
         if set(policy["quotas"]) != {args.tenant}:
             raise ValueError
-        report = run_agents(
-            ledger, policy, body["jobs"], standby=args.action == "standby"
-        )
+        with (
+            workers(args.workers, list(policy["hosts"]))
+            if args.workers
+            else nullcontext(_local)
+        ) as execute:
+            report = run_agents(
+                ledger, policy, body["jobs"], execute, standby=args.action == "standby"
+            )
         print(json.dumps(report, sort_keys=True))
         return int(bool(report["queued"] or report["failed"]))
     except (ValueError, OSError, RuntimeError, DurableError):
