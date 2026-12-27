@@ -13,3 +13,7 @@ Stop both controllers and any harness clients. Verify process withdrawal and no 
 ## Remaining qualification
 
 Physical takeover with the revised scheduler, durable remote host identity and isolation for real handlers, a replicated scheduling authority, production capacity and the deferred 24-hour soak remain outside this qualification. No physical promotion or irreversible workload is authorized.
+
+## Decision
+
+[Scope review](../reviews/studio-orchestration-scope.md) passed for the private synthetic preview. Accepted 4f84988 for local checkout use with the stated constraints and reviewed low subprocess findings. Subsequent commits contain evidence only. External release and production approval remain separate.
