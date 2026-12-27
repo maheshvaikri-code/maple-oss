@@ -73,3 +73,10 @@ state plane hydrate/checkpoint per `.Doctrine/state-plane/STATE.md`.
 ---
 Claude Code users: `CLAUDE.md` imports `.Doctrine.md` directly and
 `.claude/agents/` provides parallel subagents — see `.Doctrine.md` §11.
+
+## MAPLE browser interfaces
+
+For every UI task follow [DESIGN.md](DESIGN.md). Use its checksum-pinned
+Taste, Impeccable and Emil Kowalski design references in that order, then
+verify behavior and inspect screenshots with the repository's Playwright.
+Apply the same process to new and existing surfaces and to delegated work.

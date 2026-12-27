@@ -1,0 +1,184 @@
+[
+  {
+    "repo": "Leonxlnx/taste-skill",
+    "revision": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "source": "skills/taste-skill/SKILL.md",
+    "path": "taste-skill/SKILL.md",
+    "sha256": "eb02bf1f1b24813f44bcf548d7036327dd0860379e2fc8699a2b1bbfb8c71e78"
+  },
+  {
+    "repo": "Leonxlnx/taste-skill",
+    "revision": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "source": "skills/taste-skill/subskills/operations/SKILL.md",
+    "path": "taste-skill/subskills/operations/SKILL.md",
+    "sha256": "fe91f171d7b388cdf3c5e4e7480394d66cd946d9013c8b048e2b4bc597d7e6cb"
+  },
+  {
+    "repo": "Leonxlnx/taste-skill",
+    "revision": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "source": "skills/taste-skill/references/kit.md",
+    "path": "taste-skill/references/kit.md",
+    "sha256": "194a6b290493d9582097b76620f6af4c3b343a7b1d21fc3d643b0cf447031a7e"
+  },
+  {
+    "repo": "Leonxlnx/taste-skill",
+    "revision": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "source": "skills/taste-skill/references/writing.md",
+    "path": "taste-skill/references/writing.md",
+    "sha256": "a9515fed522dd10f750ca37c533b3e6d490365561cbd63fcdc1c0e5700f6b43d"
+  },
+  {
+    "repo": "Leonxlnx/taste-skill",
+    "revision": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "source": "skills/taste-skill/references/interactions.md",
+    "path": "taste-skill/references/interactions.md",
+    "sha256": "69782579e09d318c930b0d0f9d3dc96606ae2d963eaf585478c223e5d1a0725d"
+  },
+  {
+    "repo": "emilkowalski/skills",
+    "revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+    "source": "skills/emil-design-eng/SKILL.md",
+    "path": "emil-design-eng/SKILL.md",
+    "sha256": "4227d85116f3aedbfaf59bead116ce21dbb7071d5134551ae8cca5dc2a52c6a8"
+  },
+  {
+    "repo": "emilkowalski/skills",
+    "revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+    "source": "skills/choreograph/SKILL.md",
+    "path": "choreograph/SKILL.md",
+    "sha256": "3e59090b754b2782e4a12d1f592f972b631d2c7718934e9b5ae27bb3a0276072"
+  },
+  {
+    "repo": "emilkowalski/skills",
+    "revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+    "source": "skills/choreograph/RECIPES.md",
+    "path": "choreograph/RECIPES.md",
+    "sha256": "c256ff760f42d905b19f97becd2c0caaf40a95b41b49770c973281374c9600cf"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/SKILL.md",
+    "path": "impeccable/SKILL.md",
+    "sha256": "13a9adb502237d409e1341df034d020df6206bd44f6879d80b4ded48d751d20b"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/operate.md",
+    "path": "impeccable/reference/operate.md",
+    "sha256": "66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/craft-floor.md",
+    "path": "impeccable/reference/craft-floor.md",
+    "sha256": "af89bf8e7209a4b35dec426ccab416cab543bd84740b729c42c10e309a6999bc"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/audit.md",
+    "path": "impeccable/reference/audit.md",
+    "sha256": "1e62235cf69a81b2e759b0e9c225d593045b49d43a08d1c20e0099a47f0ddaf9"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/harden.md",
+    "path": "impeccable/reference/harden.md",
+    "sha256": "4167eb7fc456cdfe09ff0ac2dbcb5e59cee57e590137aab6cc8ec08aafb6d775"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/adapt.md",
+    "path": "impeccable/reference/adapt.md",
+    "sha256": "fa68e46b9d163923717da6b3826782ded4a4d32434553994b5dd10bdf08d7399"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/polish.md",
+    "path": "impeccable/reference/polish.md",
+    "sha256": "e5f14064b59379f7c1fe1939485806342108b055f79c1fd1eda49516f8f4389c"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/critique-rubric.md",
+    "path": "impeccable/reference/critique-rubric.md",
+    "sha256": "ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/typeset.md",
+    "path": "impeccable/reference/typeset.md",
+    "sha256": "e92e6b687dea48ee4b9e7456cd96d10828a79bae98ed0c31a2483cb3b7ce5ae1"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/layout.md",
+    "path": "impeccable/reference/layout.md",
+    "sha256": "9d5546711d51122cb47ec855a7e7f223bfb9ceed22f04fbd7add431c7dd26b02"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/clarify.md",
+    "path": "impeccable/reference/clarify.md",
+    "sha256": "173dd66abe65633910dcb04a51f40d6ff2a793f87088f022a02fc4cad24dd133"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/optimize.md",
+    "path": "impeccable/reference/optimize.md",
+    "sha256": "092c85e5a644e6e528aaff0f341ee1ed57e012c195162fef0a5fc97605f9bb73"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/new-work.md",
+    "path": "impeccable/reference/new-work.md",
+    "sha256": "85686ca416f24746ebbed160813575f2d9fadc95d7276668b9cae535ab2992b1"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/new-work-comp.md",
+    "path": "impeccable/reference/new-work-comp.md",
+    "sha256": "af8b2b5776a5f673f6fb3ce8a7a2fe790b8df12a5723cb65f02fffbed8c38c5d"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/new-work-world.md",
+    "path": "impeccable/reference/new-work-world.md",
+    "sha256": "6a8d359469e548fa2678dfe5998513279333f165f427756682106b147fc76fdb"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/mode-operate.md",
+    "path": "impeccable/reference/mode-operate.md",
+    "sha256": "7a52dd7a94ee75f6ae89542c86a1b6e1d306812b16e0d9dbf12d4acad44d148b"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/critique.md",
+    "path": "impeccable/reference/critique.md",
+    "sha256": "c2701c41d54fe44de34d0abf083a34695e587a14ac74111f4bd3ef48ab883aa1"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+    "source": ".agents/skills/impeccable/reference/component-review.md",
+    "path": "impeccable/reference/component-review.md",
+    "sha256": "10489e5265e49a4ef2737cd0e674c149ed41e1f703efe922e53ea3c91e833427"
+  }
+]
