@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,6 +61,16 @@ def test_private_files_and_pins(roster: Path) -> None:
 
 
 def test_launch_only_after_admission(roster: Path) -> None:
+    if os.name != "posix":
+        with patch("subprocess.Popen") as launch, patch(
+            "tools._studio_workers._private"
+        ) as inspect:
+            with pytest.raises(ValueError, match="absolute private worker directory"):
+                with workers(roster, ["east"]):
+                    pytest.fail("Windows roster accepted")
+            inspect.assert_not_called()
+            launch.assert_not_called()
+        return
     with patch("subprocess.Popen") as launch, patch(
         "tools._studio_workers.Channel"
     ) as channel:

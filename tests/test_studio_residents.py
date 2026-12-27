@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -16,7 +17,27 @@ from tools._studio_channel import Channel
 from tools._studio_residents import Residents
 
 
+def _assert_unsupported(hosts: list[str], directory: Path | None = None) -> None:
+    with patch("tools._studio_residents._commands") as commands, patch(
+        "subprocess.Popen"
+    ) as launch, patch.object(Agent, "start") as start:
+        with pytest.raises(ValueError, match="POSIX pipes"):
+            Residents(hosts, directory)
+        commands.assert_not_called()
+        launch.assert_not_called()
+        start.assert_not_called()
+
+
+def test_windows_refuses_before_roster_or_launch(tmp_path: Path) -> None:
+    with patch("tools._studio_residents.os") as platform:
+        platform.name = "nt"
+        _assert_unsupported(["east"])
+        _assert_unsupported(["east"], tmp_path)
+
+
 def test_reuse_loss_restart_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
+    if os.name != "posix":
+        return _assert_unsupported(["east"])
     processes: list[subprocess.Popen[bytes]] = []
     agents: list[Agent] = []
     popen, start = subprocess.Popen, Agent.start
@@ -65,6 +86,8 @@ def test_reuse_loss_restart_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_provision_failure_is_bounded() -> None:
+    if os.name != "posix":
+        return _assert_unsupported(["east"])
     with Residents(["east"]) as pool, patch(
         "subprocess.Popen", side_effect=OSError
     ) as launch:
@@ -75,6 +98,8 @@ def test_provision_failure_is_bounded() -> None:
 
 
 def test_single_flight_is_per_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    if os.name != "posix":
+        return _assert_unsupported(["east", "west"])
     entered, release = Event(), Event()
     exchange = Channel.__call__
 
@@ -108,6 +133,8 @@ def test_roster_change_prevents_launch(tmp_path: Path) -> None:
         path = tmp_path / name
         path.touch(mode=0o600)
         path.write_text(data)
+    if os.name != "posix":
+        return _assert_unsupported(["east"], tmp_path)
     with Residents(["east"], tmp_path) as pool, patch("subprocess.Popen") as launch:
         assert pool.binding.startswith("ssh-")
         (tmp_path / "known_hosts").write_text("east ssh-ed25519 two")
@@ -122,6 +149,8 @@ def test_invalid_hosts(hosts: list[str]) -> None:
 
 
 def test_agent_loss_fails_once_before_replacement() -> None:
+    if os.name != "posix":
+        return _assert_unsupported(["east"])
     with Residents(["east"]) as pool:
         assert pool("east", "square", 2)
         pool._sessions["east"].worker.stop()

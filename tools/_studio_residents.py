@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import secrets
 import subprocess
 import sys
@@ -103,6 +104,8 @@ class Residents:
             _name(host)
         if len(set(hosts)) != len(hosts):
             raise ValueError("Duplicate resident host")
+        if os.name != "posix":
+            raise ValueError("Studio residents require POSIX pipes")
         self._directory = directory
         self._binding = "local" if directory is None else _commands(directory, hosts)[1]
         self._starts = dict.fromkeys(hosts, 0)
