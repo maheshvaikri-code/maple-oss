@@ -7,6 +7,8 @@ from html import escape
 from math import isfinite
 from typing import Dict
 
+from maple._report_style import THEME as _THEME
+
 from .contract import ConnectError
 
 __all__ = ["render_dashboard"]
@@ -243,20 +245,17 @@ if (rows.length) {
 }
 """
 
-_CSS = """
+_CSS = _THEME + """
 :root {
-  --ink:#15263e; --quiet:#506177; --line:#dbe3ec; --mint:#057764;
-  --wash:#f4f7fb; --blue:#244fc9;
-  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  color:var(--ink); background:var(--wash); font-variant-numeric:tabular-nums;
+  font-size:95%;
 }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 body, h1, h2, dl, dd { margin:0 }
 .wrap { width:min(1160px,92%); margin:auto }
-header { background:#10253d; color:white }
+main { padding-bottom:32px }
 header .wrap, header span, button, .heading, #filters {
-  display:flex; align-items:center; gap:10px;
+  display:flex; align-items:center; gap:12px;
 }
 header .wrap { min-height:70px; font-size:19px; gap:6px }
 header strong { letter-spacing:.05em }
@@ -269,48 +268,49 @@ svg {
 .heading { justify-content:space-between; color:var(--quiet) }
 main>.heading { padding:36px 0 24px }
 h1,h2 { color:var(--ink); letter-spacing:-.035em }
-h1 { font-size:clamp(24px,4vw,34px); margin-bottom:3px }
+h1 { font-size:1.875rem; margin-bottom:3px }
 h2 { font-size:21px }
 section,dl { display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
-article, section div {
-  background:white; border:1px solid var(--line); border-radius:14px;
-  box-shadow:0 2px 4px #182f4d06;
+article, section {
+  background:var(--surface); border:1px solid var(--line); border-radius:8px;
 }
-section div { padding:21px; color:var(--quiet); font-weight:500 }
-section strong { display:block; font-size:31px; color:var(--ink);
+section { gap:1px; background:var(--line); overflow:hidden }
+section div { background:var(--surface); padding:20px; overflow-wrap:anywhere;
+ color:var(--quiet); font-weight:500 }
+section strong { display:block; font-size:1.625rem; color:var(--ink);
   margin-top:7px }
 section svg { float:right; width:40px; height:40px;
   border-radius:12px; padding:9px }
-.operations { color:var(--blue); background:#e9f0ff }
-.enabled, .healthy { color:var(--mint); background:#def7ed }
+.operations { color:#244fc9; background:#e9f0ff }
+.enabled, .healthy { color:#006b60; background:#def7ed }
 .flight, .recovering { color:#6542b6; background:#f0ebff }
 .circuit, .degraded { color:#894800; background:#fff1d9 }
 .unavailable { color:#ad243e; background:#ffeaed }
-.unknown { color:var(--quiet); background:#edf1f6 }
+.unknown { color:#536379; background:#edf1f6 }
 article { margin-top:26px }
 article .heading { padding:20px 24px }
 #filters { padding:0 24px 20px; flex-wrap:wrap }
 button,input,select {
-  background:white; border:1px solid #8391a4; border-radius:8px;
+  background:var(--surface); border:1px solid #8391a4; border-radius:8px;
   padding:0 12px; min-height:44px; font:inherit; color:var(--ink);
 }
 button, select, summary { cursor:pointer }
 button { font-weight:600; justify-content:center }
 button:hover,select:hover,summary:hover { background:var(--wash) }
-#print { color:white; background:#193e61; border:none; padding:0 18px }
-#print:hover { background:#28557d }
-:focus-visible { outline:3px solid var(--blue); outline-offset:2px }
+#print { color:white; background:#006b60; border:none; padding:0 18px }
+#print:hover { background:#00564e }
+summary:focus-visible { outline-offset:-3px }
 label { flex:1 1 235px; position:relative }
 label svg { position:absolute; top:13px; left:14px; color:var(--quiet) }
 input { width:100%; padding-left:42px }
 input::placeholder { color:var(--quiet) }
 summary,.columns {
-  display:grid; gap:15px; align-items:center; padding:17px 24px;
+  display:grid; gap:16px; align-items:center; padding:12px 24px;
   grid-template-columns:2fr 1fr .7fr 1fr 1fr 1.15fr 20px;
   border-top:1px solid var(--line); overflow-wrap:anywhere;
 }
 .columns {
-  font-size:12px; text-transform:uppercase; letter-spacing:.065em;
+  font-size:13px;
   font-weight:600; color:var(--quiet); padding-block:12px;
   background:var(--wash);
 }
@@ -347,7 +347,9 @@ p,footer { padding:22px; text-align:center }
 @media(max-width:540px) {
   header .wrap { flex-wrap:wrap; padding:12px 0 }
   header span { width:100%; font-size:13px }
-  section { gap:10px; font-size:14px }
+  section { font-size:14px }
+  h1 { font-size:1.5rem }
+  main>.heading { flex-wrap:wrap }
   section svg { float:none; display:block; width:34px; height:34px;
     margin-bottom:8px }
   section strong { font-size:24px; margin:0 }

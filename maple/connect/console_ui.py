@@ -85,10 +85,10 @@ def console_html() -> str:
 _CSS = _DASHBOARD + """
 main { padding-bottom:48px }
 header output { color:inherit; text-transform:capitalize; font-size:inherit }
-#refresh,#apply { background:#193e61; color:white; border:none; padding:0 20px }
-#refresh:hover,#apply:hover { background:#28557d }
+#refresh,#apply { background:#006b60; color:white; border:none; padding:0 20px }
+#refresh:hover,#apply:hover { background:#00564e }
 button:disabled { opacity:.65; cursor:default }
-#status.error { color:#ad243e; font-weight:600 }
+#status.error { color:var(--error); font-weight:600 }
 aside,ol,.pager { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
 aside { margin-top:22px; color:var(--quiet); font-size:14px }
 ol { list-style:none; padding:0; margin:0; counter-reset:region }
@@ -102,21 +102,21 @@ table {
   width:100%; border-spacing:0; font-size:14px; text-align:left;
   overflow-wrap:anywhere;
 }
-th,td { padding:15px 12px; border-top:1px solid var(--line) }
+th,td { padding:12px; border-top:1px solid var(--line) }
 th { color:var(--quiet); background:var(--wash); font-size:13px }
 th:first-child,td:first-child { padding-left:24px }
 th:last-child,td:last-child { padding-right:24px }
 #rows td:first-child,#events td:last-child { max-width:18rem }
 #rows td:first-child { font-weight:600; font-family:ui-monospace,monospace }
 #rows small { font:13px/1.4 system-ui,sans-serif }
-#rows td button { width:100%; color:#193e61 }
+#rows td button { width:100%; color:var(--mint) }
 tbody tr:hover { background:var(--wash) }
-#usage tr:first-child { font-weight:bold; background:#f0f7ff }
+#usage tr:first-child { font-weight:bold; background:var(--wash) }
 article .pager { padding-top:0 }
 #page { margin-right:auto }
 dialog {
   width:min(420px,92%); padding:24px; color:var(--ink); border:none;
-  border-radius:14px; overflow-wrap:anywhere;
+  border-radius:8px; background:var(--surface); overflow-wrap:anywhere;
 }
 dialog::backdrop { background:#10253d99 }
 dialog p { text-align:left; padding:0; margin:16px 0 24px }
@@ -134,6 +134,7 @@ dialog p { text-align:left; padding:0; margin:16px 0 24px }
     font:13px system-ui,sans-serif;
   }
   #rows td button { width:auto }
+  td span { min-width:0 }
 }
 @media(max-width:540px) {
   main>.heading { align-items:flex-start; flex-wrap:wrap }

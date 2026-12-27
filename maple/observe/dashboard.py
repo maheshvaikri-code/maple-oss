@@ -9,14 +9,13 @@ from hashlib import sha256
 from html import escape
 from typing import Any, Dict, List, Optional, Sequence
 
+from maple._report_style import THEME as _THEME
+
 __all__ = ["render"]
 
 _LIMIT = 20
-_CSS = """
-:root{--ink:#162c40;--muted:#506478;--line:#dbe3e9;--teal:#00786d}
-body{margin:auto;background:#f4f7fa;color:var(--ink);font:1rem/1.5 system-ui;
-font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-header{background:var(--ink);color:white;border-bottom:4px solid #29cbb1}
+_CSS = _THEME + """
+body{overflow-wrap:anywhere}
 main,header div{width:min(94%,1180px);margin:auto;padding:1.25rem 0}
 header div,.row{display:flex;align-items:center;justify-content:space-between;
 gap:1rem;flex-wrap:wrap}
@@ -24,29 +23,33 @@ h1,h2,p,dl,dd{margin:0}
 h1{font-size:1.4rem;letter-spacing:-.035em}
 h1 span{color:#65e7cd}
 h2,summary{font-weight:650;font-size:1.1rem}
-p,dt,th,small{color:var(--muted);font-size:.9rem}
-article,details,aside{background:white;border:1px solid var(--line);
-border-radius:12px;box-shadow:0 2px 4px #142d4306;padding:1.1rem}
+p,dt,th,small{color:var(--quiet);font-size:.9rem}
+article,details,aside{background:var(--surface);border:1px solid var(--line);
+border-radius:8px;padding:1.25rem}
 aside{background:#fff3ed;border-color:#f7b39c;color:#862d12;margin-bottom:1rem}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;
 margin:1rem 0}
 .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
-dd{font-size:clamp(1.25rem,2.65vw,2rem);font-weight:650;letter-spacing:-.04em}
-.line{display:grid;grid-template-columns:6rem 1fr 5rem;gap:.65rem;
+.grid:not(.pair){gap:1px;background:var(--line);border:1px solid var(--line);
+border-radius:8px;overflow:hidden}
+.grid:not(.pair) article{border:none;border-radius:0}
+dt{font-weight:600}
+dd{font-size:1.625rem;font-weight:650;letter-spacing:-.04em}
+.line{display:grid;grid-template-columns:6rem minmax(0,1fr) 5rem;gap:.65rem;
 align-items:center;margin-top:.75rem;font-size:.9rem}
-svg{width:100%;height:.6rem;border-radius:4px;background:#e8eef3;fill:var(--teal)}
-.error svg,.denied svg{fill:#bb4423}
-.pair article+article svg{fill:#4464ae}
+svg{width:100%;height:.6rem;border-radius:4px;background:var(--track);fill:var(--mint)}
+.error svg,.denied svg{fill:var(--error)}
+.pair article+article svg{fill:var(--blue)}
 .line b{text-align:right}
 details{margin:.7rem 0;padding:0}
 summary{cursor:pointer;padding:.95rem 1.1rem}
-summary:hover,tr:hover{background:#eff6fa}
-:focus-visible{outline:3px solid #195ccc;outline-offset:2px}
+summary:hover,tr:hover{background:var(--wash)}
+.scroll:focus-visible{outline-offset:-3px}
 .scroll{overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:.92rem}
 td,th{padding:.7rem 1rem;border-top:1px solid var(--line);text-align:right;
 white-space:nowrap}
-thead{background:#f7f9fc}
+thead{background:var(--wash)}
 th:first-child{text-align:left;white-space:normal;min-width:8rem}
 @media(max-width:760px){
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}

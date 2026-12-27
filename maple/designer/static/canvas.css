@@ -1,5 +1,5 @@
 .canvas {
-  --flow-accent: #08756b;
+  --flow-accent: var(--green);
   --flow-line: #64778e;
   position: relative;
   overflow: clip;
@@ -8,7 +8,7 @@
   touch-action: none;
   user-select: none;
   cursor: grab;
-  background: #f7f9fb radial-gradient(#cfd8e1 1px, transparent 1.15px) 0 0 / 20px 20px;
+  background: var(--wash) radial-gradient(var(--grid) 1px, transparent 1.15px) 0 0 / 20px 20px;
 }
 .canvas:active, .canvas button.flow-node:active { cursor: grabbing; }
 .canvas .flow-layer {
@@ -41,11 +41,11 @@
   height: 68px;
   margin: 0;
   padding: 12px 13px;
-  border: 1px solid #bdcad6;
+  border: 1px solid var(--border);
   border-radius: 11px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 4px #192f4610, 0 4px 10px #192f4606;
-  color: #1b2e43;
+  color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: grab;
@@ -57,21 +57,21 @@
   box-shadow: 0 0 0 1px var(--flow-accent), 0 0 0 5px #08756b1a, 0 4px 10px #08756b19;
 }
 .canvas button.flow-node:focus-visible {
-  outline: 3px solid #3356b4;
+  outline: 3px solid var(--focus);
   outline-offset: 5px;
 }
 .canvas .flow-copy {
   display: grid;
   min-width: 0;
   gap: 4px;
-  color: #56677b;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.2;
 }
 .canvas .flow-copy strong {
   font-size: 14px;
   font-weight: 620;
-  color: #17283c;
+  color: var(--ink);
   letter-spacing: -.15px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -88,7 +88,7 @@
 }
 .canvas .flow-icon.fork { color: #6646b8; background: #f1ebff; }
 .canvas .flow-icon.condition { color: #a85a10; background: #fff1d8; }
-.canvas .flow-icon.payment { color: var(--flow-accent); background: #def5ef; }
+.canvas .flow-icon.payment { color: #006b60; background: #def5ef; }
 .canvas .flow-icon.review { color: #9a4477; background: #fbeaf4; }
 .canvas .flow-node svg {
   width: 21px;
@@ -128,10 +128,10 @@
   position: absolute;
   box-sizing: border-box;
   padding: 0 9px;
-  border: 1px solid #c8d2df;
+  border: 1px solid var(--border);
   border-radius: 20px;
-  background: #fff;
-  color: #43546b;
+  background: var(--surface);
+  color: var(--muted);
   font-size: 12px;
   line-height: 22px;
   white-space: nowrap;
@@ -148,6 +148,6 @@
   width: 74px;
   margin-left: 70px;
   line-height: 28px;
-  background: #edf1f5;
+  background: var(--surface);
 }
-.canvas .flow-empty { margin: 24px; text-align: center; color: #43546b; }
+.canvas .flow-empty { margin: 24px; text-align: center; color: var(--muted); }

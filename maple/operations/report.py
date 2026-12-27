@@ -9,6 +9,8 @@ from collections import Counter
 from fractions import Fraction
 from html import escape
 
+from maple._report_style import THEME as _THEME
+
 from .telemetry import validate_event
 
 
@@ -77,28 +79,37 @@ def report(
     )
 
 
-_HEADER = """<!doctype html>
+_HEADER = (
+    """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
  content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
 <title>MAPLE incident report</title>
 <style>
-body{margin:0;background:#f3f6f8;color:#152e40;font:1rem/1.55 system-ui}
-main{max-width:76rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+"""
+    + _THEME
+    + """
+main,header p{width:min(92%,76rem);margin:auto;padding:1.25rem 0}
 h1,h2{line-height:1.2;margin:.5em 0}
-header{border-top:5px solid #006855;padding-top:1rem}
-header strong{color:#006855;letter-spacing:.09em}
+header strong{color:#61dfca}
+h1{font-size:1.875rem;margin-top:0}h2{font-size:1.25rem}
+p{color:var(--quiet)}header p{color:inherit}
 section{margin-top:2rem}p code{overflow-wrap:anywhere}
-div{overflow:auto;background:white;border:1px solid #b6c8d1}
-div:focus{outline:3px solid #065bbc;outline-offset:3px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:.75rem;border-bottom:1px solid #dbe4ea}
-thead{background:#15384b;color:white}
-tbody tr:nth-child(even){background:#edf4f7}
-.SEV1,.SEV2{color:#942222}.SEV3{color:#754400}.OK{color:#006048}
-</style></head><body><main><header>
-<strong>MAPLE / PRIVATE SNAPSHOT</strong><h1>Incident report</h1></header>"""
+div{overflow:auto;background:var(--surface);border:1px solid var(--line);
+border-radius:8px}
+table{width:100%;font-size:.9375rem;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line)}
+thead{background:var(--wash);color:var(--quiet);white-space:nowrap}
+tbody tr:hover{background:var(--wash)}
+td:last-child:not(:has(code)){min-width:14rem}
+th:first-child{position:sticky;left:0;background:var(--surface)}
+code{font-size:.875rem}
+.SEV1,.SEV2{color:var(--error)}.SEV3{color:var(--warning)}.OK{color:var(--mint)}
+</style></head><body>
+<header><p><strong>MAPLE</strong> Operations · Private snapshot</p></header>
+<main><h1>Incident report</h1>"""
+)
 
 
 def _table(title: str, headings: str, rows: list[str]) -> str:
