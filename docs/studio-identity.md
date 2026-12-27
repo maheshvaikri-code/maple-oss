@@ -10,6 +10,10 @@ Use one private Studio process per operator. Each process serves one tenant, wor
 
 [Local sign-in preview](qa/studio-local-login.png) · [SSO preview](qa/studio-sso-login.png) · [Verification](qa/studio-identity.md)
 
+## Manage accounts centrally
+
+Use the [private Studio directory](studio-directory.md) for a single-host, three-profile lab with an MFA administrator, scoped assignments, operator session revocation and a local SCIM provisioning adapter. The commands below continue to use standalone identities unless explicitly linked to a directory.
+
 ## Try the local demo without a session key
 
 From a configured source checkout on a private POSIX workstation, use Python 3.12 with the durable and security extras and PostgreSQL 17 binaries on PATH. Run as a non-root user.

@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Added — Studio identity administration
+
+- Manage organizations, teams, users and configurable access levels in a separate MFA administrator console. Suspend users, revoke operator sessions and review the latest 200 security events.
+- Opt in to a shared private SQLite directory on a trusted POSIX host. Link existing Studio profiles by immutable member ID. PostgreSQL still enforces policy approval.
+- Provision users and groups through a scoped local HTTPS SCIM subset. Retirement preserves history. Use [the three-profile lab](docs/studio-directory.md) with disposable synthetic identities only.
+
 ### Added — Management Studio identity
 
 - Choose local password and authenticator sign-in or single sign-on through a pinned OIDC provider that asserts MFA. Studio keeps the development key mode as the default.
