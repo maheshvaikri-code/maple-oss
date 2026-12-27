@@ -67,18 +67,24 @@ def test_worker_start_failure_releases_slot(monkeypatch: pytest.MonkeyPatch) -> 
             assert response.status == 200
 
 
-@pytest.mark.parametrize("interrupt_reader", [True, False])
-def test_deadline_interrupts_partial_body(
-    monkeypatch: pytest.MonkeyPatch, interrupt_reader: bool
+def test_deadline_interrupts_partial_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    _assert_partial_body_deadline(monkeypatch)
+
+
+def test_deadline_when_shutdown_only_interrupts_writer(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    if not interrupt_reader:
-        # A duplicate socket's shutdown may not wake the reader on Windows.
-        shutdown = socket.socket.shutdown
+    # A duplicate socket's shutdown may not wake the reader on Windows.
+    shutdown = socket.socket.shutdown
 
-        def shutdown_writer(sock: socket.socket, how: int) -> None:
-            shutdown(sock, socket.SHUT_WR if how == socket.SHUT_RDWR else how)
+    def shutdown_writer(sock: socket.socket, how: int) -> None:
+        shutdown(sock, socket.SHUT_WR if how == socket.SHUT_RDWR else how)
 
-        monkeypatch.setattr(socket.socket, "shutdown", shutdown_writer)
+    monkeypatch.setattr(socket.socket, "shutdown", shutdown_writer)
+    _assert_partial_body_deadline(monkeypatch)
+
+
+def _assert_partial_body_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(_MAPLEHTTPServer, "ingress_seconds", 0.2)
     stream = EventStream()
     reading = threading.Event()
