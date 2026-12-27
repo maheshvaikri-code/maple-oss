@@ -158,8 +158,9 @@ label {
 }
 #login {
   width: min(92%, 420px);
-  margin: 12vh auto;
-  padding: 2rem;
+  --inset: clamp(1rem, 5vw, 2rem);
+  margin: clamp(1rem, 8vh, 6rem) auto;
+  padding: var(--inset);
   background: var(--paper);
   border-radius: 16px;
   border: 1px solid var(--line);
@@ -167,15 +168,37 @@ label {
 #login .brand {
   background: var(--rail);
   color: white;
-  margin: -2rem -2rem 2rem;
-  padding: 1.2rem 2rem;
+  margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) var(--inset);
+  padding: 1rem var(--inset);
   border-radius: 16px 16px 0 0;
 }
 #login h1 {
   font-size: 1.6rem;
+  letter-spacing: -0.03em;
 }
-#login p {
-  margin: 0.65rem 0 1.25rem;
+#login p:not(:empty) {
+  margin-top: 0.75rem;
+}
+#loginScope {
+  color: var(--accent);
+  font-weight: 600;
+}
+#localFields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+#login label {
+  margin-top: 1rem;
+}
+#login input {
+  font-size: 1rem;
+  font-weight: 400;
+  caret-color: var(--accent);
+}
+#code {
+  letter-spacing: 0.2em;
 }
 #login button {
   width: 100%;

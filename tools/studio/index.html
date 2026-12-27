@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
     <title>Management Studio · MAPLE</title>
     <link rel="stylesheet" href="/studio.css" />
     <script type="module" src="/studio.js"></script>
@@ -17,25 +18,66 @@
         <path fill="#20ae99" d="M10 4h12l-6 8z" />
       </symbol>
     </svg>
-    <form id="login">
+    <form id="login" method="post" aria-labelledby="loginTitle">
       <div class="brand">
         <svg aria-hidden="true"><use href="#brand" /></svg>MAPLE
       </div>
-      <h1>Management Studio</h1>
-      <p>
-        Enter the session key from your local Studio terminal. It stays in this
-        tab.
-      </p>
-      <label
-        >Session key<input
+      <h1 id="loginTitle">Management Studio</h1>
+      <p id="loginScope" hidden></p>
+      <p id="loginHint" role="status">Checking sign-in options…</p>
+      <label id="keyField" hidden>
+        Session key
+        <input
           required
+          disabled
           id="key"
           aria-describedby="loginError"
           type="password"
           autocomplete="off"
-          autofocus
-      /></label>
-      <button class="primary">Open Studio</button>
+        />
+      </label>
+      <fieldset id="localFields" hidden disabled>
+        <label
+          >Username
+          <input
+            required
+            id="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="loginError"
+          />
+        </label>
+        <label
+          >Password
+          <input
+            required
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            aria-describedby="loginError"
+          />
+        </label>
+        <label
+          >Authenticator code
+          <input
+            required
+            id="code"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            autocomplete="one-time-code"
+            aria-describedby="loginHint loginError"
+          />
+        </label>
+      </fieldset>
+      <button
+        class="primary"
+        disabled
+        hidden
+        aria-describedby="loginError"
+      ></button>
       <p role="alert" id="loginError"></p>
     </form>
     <div id="shell" hidden>

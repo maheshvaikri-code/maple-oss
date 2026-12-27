@@ -16,6 +16,7 @@ from typing import Any
 from maple._http_contract import decode_object, json_length
 from maple.durable import Database, DurableError
 from tools._studio_data import StudioData
+from tools._studio_identity import Identity, enroll, load_identity
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
@@ -42,9 +43,12 @@ def _browser_safe(value: object) -> bool:
 class StudioServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, data: StudioData) -> None:
+    def __init__(self, data: StudioData, *, identity: Identity | None = None) -> None:
+        if identity is not None and identity.source is not data:
+            raise ValueError("Identity bound to a different operator")
+        self.identity = identity
         self.data = data
-        self.token = secrets.token_urlsafe(32)
+        self.token = secrets.token_urlsafe(32) if identity is None else ""
         self.slots = BoundedSemaphore(12)
         super().__init__(("127.0.0.1", 0), _Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
@@ -89,7 +93,25 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._local():
             self._send(403, b"{}")
             return
-        asset = _ASSETS.get(self.path)
+        identity = self.server.identity
+        if self.path == "/auth/mode":
+            source = self.server.data
+            mode = dict(
+                mode=identity.mode if identity else "key",
+                role=source.role,
+                tenant=source._tenant if identity else "",
+                workspace=source._workspace if identity else "",
+            )
+            self._send(200, json.dumps(mode).encode())
+            return
+        route = self.path
+        if (
+            identity
+            and identity.mode == "oidc"
+            and route.partition("?")[0] == "/auth/callback"
+        ):
+            route = "/"
+        asset = _ASSETS.get(route)
         if not asset:
             self._send(404, b"{}")
             return
@@ -98,19 +120,23 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         auth = self.headers.get_all("Authorization", [])
+        identity = self.server.identity
+        login = identity is not None and self.path in (
+            "/auth/start",
+            "/auth/finish",
+            "/auth/login",
+        )
         if (
             not self._local()
             or self.headers.get_all("Origin") != [self.server.origin]
-            or len(auth) != 1
-            or not secrets.compare_digest(
-                auth[0].encode(), ("Bearer " + self.server.token).encode()
-            )
+            or len(auth) != (0 if login else 1)
+            or (not login and not self._authorize(auth[0], {}, preflight=True))
         ):
             self._send(403, b"{}")
             return
         try:
             size = json_length(self.headers, digits=7)
-            if size > 1048576:
+            if size > (16384 if self.path.startswith("/auth/") else 1048576):
                 raise ValueError
             raw = self.rfile.read(size)
             if len(raw) != size:
@@ -118,6 +144,26 @@ class _Handler(BaseHTTPRequestHandler):
             body = decode_object(raw, max_depth=12)
             if not _browser_safe(body):
                 self._send(422, b"{}")
+                return
+            if login and identity:
+                status, reply = identity.authenticate(
+                    self.path, self.server.origin, body
+                )
+                self._send(status, json.dumps(reply).encode())
+                return
+            if not self._authorize(auth[0], body):
+                self._send(403, b"{}")
+                return
+            if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
+                self._send(200, b"{}")
+                return
+            restricted = {"/api/decide": "reviewer", "/api/propose": "author"}
+            if (
+                self.path in restricted
+                and self.server.data.role != restricted[self.path]
+                and identity
+            ):
+                self._send(403, b"{}")
                 return
             payload = self._action(body)
             if not _browser_safe(payload):
@@ -135,6 +181,27 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(503, b"{}")
         else:
             self._send(200, result)
+
+    def _authorize(
+        self, auth: str, body: dict[str, Any], *, preflight: bool = False
+    ) -> bool:
+        if not auth.startswith("Bearer "):
+            return False
+        token = auth[7:]
+        identity = self.server.identity
+        if identity is None:
+            return self.path.startswith("/api/") and secrets.compare_digest(
+                token.encode(), self.server.token.encode()
+            )
+        if self.path.startswith("/auth/") and body:
+            return False
+        if not identity.sessions.valid(
+            token, touch=not preflight and self.path == "/auth/activity"
+        ):
+            return False
+        if not preflight and self.path == "/auth/logout":
+            identity.sessions.revoke(token)
+        return True
 
     def _action(self, body: dict[str, Any]) -> object:
         source = self.server.data
@@ -169,7 +236,29 @@ def main() -> None:
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--role", choices=("author", "reviewer"), required=True)
+    methods = parser.add_mutually_exclusive_group()
+    methods.add_argument("--identity", type=Path)
+    methods.add_argument("--enroll-local", type=Path)
+    parser.add_argument("--username")
     args = parser.parse_args()
+    if (args.username is None) != (args.enroll_local is None):
+        parser.error("--username and --enroll-local must be used together")
+    if args.enroll_local:
+        try:
+            enroll(
+                args.enroll_local,
+                args.username,
+                args.tenant,
+                args.workspace,
+                os.environ["MAPLE_PG_USER"],
+                args.role,
+            )
+        except (KeyError, ValueError, OSError, EOFError):
+            parser.error(
+                "Enrollment failed. Check terminal, operator, new file path and factors."
+            )
+        print("Enrolled. Sign in with the next authenticator code.")
+        return
     try:
         db = Database.from_env()
         reader = replace(
@@ -186,12 +275,23 @@ def main() -> None:
             ca=os.getenv("MAPLE_RUNTIME_CA"),
             password=os.getenv("MAPLE_RUNTIME_PASSWORD"),
         )
-        data = StudioData(operator=db, reporting=reader, runtime=runtime, **vars(args))
+        data = StudioData(
+            operator=db,
+            reporting=reader,
+            runtime=runtime,
+            tenant=args.tenant,
+            workspace=args.workspace,
+            role=args.role,
+        )
+        identity = load_identity(args.identity, data) if args.identity else None
         data.snapshot()
-    except (KeyError, ValueError, DurableError):
-        parser.error("Check tenant, role, reader connections and privileges.")
-    with StudioServer(data) as host:
-        print(host.origin, "Session key", host.token, flush=True)
+    except (KeyError, ValueError, DurableError, OSError):
+        parser.error("Check identity file, scope, reader connections and privileges.")
+    with StudioServer(data, identity=identity) as host:
+        if identity:
+            print(host.origin, identity.mode, flush=True)
+        else:
+            print(host.origin, "Session key", host.token, flush=True)
         try:
             host.serve_forever()
         except KeyboardInterrupt:

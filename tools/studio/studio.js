@@ -91,9 +91,42 @@ $("#theme").onclick = () =>
   theme(document.documentElement.dataset.theme !== "dark");
 $("#refresh").insertAdjacentHTML("afterbegin", icon("refresh"));
 $("#exit").innerHTML = icon("exit");
-$("#exit").onclick = () => {
-  if (!draft || confirm("Discard the unsent draft and end this session?"))
-    location.reload();
+const login = $("#login"),
+  submit = $("#login button"),
+  hint = $("#loginHint"),
+  loginError = $("#loginError");
+const bindingKey = "studio.binding";
+let mode,
+  nextActivity = 0,
+  idleTimer;
+
+function clearStudio() {
+  session = "";
+  dialog.close();
+  document.body.hidden = true;
+  location.replace("/");
+}
+window.addEventListener("pagehide", () => {
+  if (session) document.body.hidden = true;
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) clearStudio();
+});
+
+$("#exit").onclick = async () => {
+  if (draft && !confirm("Discard the unsent draft and end this session?"))
+    return;
+  if (mode === "key") return clearStudio();
+  $("#exit").disabled = true;
+  try {
+    await post("/auth/logout", {});
+    clearStudio();
+  } catch {
+    message(
+      "Could not confirm sign-out. Check the connection and end the session again.",
+    );
+    $("#exit").disabled = false;
+  }
 };
 const pages = [
   "Overview",
@@ -103,17 +136,23 @@ const pages = [
   "Review inbox",
   "Audit",
 ];
-async function api(action, body = {}) {
-  const response = await fetch("/api/" + action, {
+function api(action, body = {}) {
+  return post("/api/" + action, body);
+}
+async function post(path, body, authenticated = true) {
+  const response = await fetch(path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + session,
+      ...(authenticated && { Authorization: "Bearer " + session }),
     },
     body: JSON.stringify(body),
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
+  if (authenticated && response.status === 403 && (mode !== "key" || data))
+    clearStudio();
   if (!response.ok) throw Error(String(response.status));
   return response.json();
 }
@@ -132,6 +171,7 @@ function failed(error) {
     {
       400: "Check the policy fields and current version before retrying.",
       403: "Access refused. Check your session key and login.",
+      429: "Too many attempts. Wait a minute before trying again.",
       422: "A value exceeds browser precision. Use the operator console to review it.",
       409: "Policy changed or proposal expired. Refresh and inspect the current version.",
     }[error.message] ||
@@ -145,9 +185,6 @@ async function refresh(auto = false, success = "") {
   )
     return;
   loading = true;
-  const submit = $("#login button");
-  submit.disabled = true;
-  submit.textContent = "Connecting…";
   $("#refresh").disabled = true;
   if (data && !auto) message("Refreshing workspace…");
   try {
@@ -165,8 +202,7 @@ async function refresh(auto = false, success = "") {
   } catch (error) {
     if (!data) {
       session = "";
-      $("#loginError").textContent = failed(error);
-      $("#key").focus();
+      throw error;
     } else {
       stale = true;
       message(
@@ -177,21 +213,179 @@ async function refresh(auto = false, success = "") {
     }
   } finally {
     loading = false;
-    submit.disabled = false;
-    submit.textContent = "Open Studio";
     $("#refresh").disabled = false;
   }
 }
-$("#login").onsubmit = async (event) => {
-  event.preventDefault();
-  session = $("#key").value.trim();
-  $("#key").value = "";
-  $("#loginError").textContent = "";
-  await refresh();
-  if (data) main.focus({ preventScroll: true });
-};
 $("#refresh").onclick = () => refresh();
-setInterval(() => refresh(true), 30000);
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(clearStudio, 15 * 60_000);
+}
+async function activity(event) {
+  if (!event.isTrusted || performance.now() < nextActivity) return;
+  nextActivity = performance.now() + 60_000;
+  try {
+    await post("/auth/activity", {});
+    resetIdleTimer();
+  } catch {
+    message(
+      "Could not confirm activity. Check the connection before your session expires.",
+    );
+  }
+}
+async function poll() {
+  if (mode === "key" || !(busy || dialog.open || draft || document.hidden))
+    return refresh(true);
+  // Validate the session without interrupting an edit or extending idle time.
+  try {
+    await post("/auth/check", {});
+  } catch {
+    message("Could not check the session. Check the connection and refresh.");
+  }
+}
+
+async function startSingleSignOn() {
+  const binding = Array.from(
+    crypto.getRandomValues(new Uint8Array(32)),
+    (value) => value.toString(16).padStart(2, "0"),
+  ).join("");
+  const { url } = await post("/auth/start", { binding }, false);
+  const target = new URL(url);
+  if (target.protocol !== "https:") throw Error("Invalid provider");
+  sessionStorage.setItem(bindingKey, binding);
+  location.assign(target.href);
+}
+
+async function signIn(callback) {
+  if (submit.disabled) return;
+  const label = submit.textContent;
+  submit.disabled = true;
+  submit.textContent = "Connecting…";
+  loginError.textContent = "";
+  try {
+    if (mode === "key") {
+      session = $("#key").value.trim();
+      $("#key").value = "";
+    } else if (mode === "local") {
+      const credentials = {
+        username: $("#username").value.trim(),
+        password: $("#password").value,
+        code: $("#code").value,
+      };
+      $("#password").value = $("#code").value = "";
+      session = (await post("/auth/login", credentials, false)).token;
+    } else if (callback) {
+      session = (await post("/auth/finish", callback, false)).token;
+    } else {
+      await startSingleSignOn();
+      return;
+    }
+    if (typeof session !== "string" || !session) throw Error("Missing token");
+    await refresh();
+    main.focus({ preventScroll: true });
+    setInterval(poll, 30_000);
+    if (mode !== "key") {
+      resetIdleTimer();
+      setTimeout(clearStudio, 8 * 60 * 60_000);
+      for (const type of ["keydown", "pointerdown", "wheel"])
+        document.addEventListener(type, activity, { passive: true });
+    }
+  } catch (error) {
+    session = "";
+    submit.disabled = false;
+    submit.textContent = label;
+    loginError.textContent =
+      error.message === "429" || mode === "key"
+        ? failed(error)
+        : mode === "local"
+          ? "Sign-in failed. Check your username and password and enter a new code."
+          : "Single sign-on failed. Start again in this tab.";
+    login.querySelector("input:enabled, button").focus();
+  }
+}
+
+async function initialize() {
+  let callback;
+  try {
+    if (location.pathname === "/auth/callback") {
+      const params = new URLSearchParams(location.search);
+      history.replaceState(null, "", "/");
+      const binding = sessionStorage.getItem(bindingKey);
+      sessionStorage.removeItem(bindingKey);
+      callback = {
+        binding,
+        code: params.get("code"),
+        state: params.get("state"),
+      };
+      if (
+        !binding ||
+        !callback.code ||
+        !callback.state ||
+        params.has("error") ||
+        params.getAll("code").length !== 1 ||
+        params.getAll("state").length !== 1
+      )
+        throw Error("Invalid callback");
+    }
+    const response = await fetch("/auth/mode", {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw Error(String(response.status));
+    const config = await response.json();
+    mode = config.mode;
+    if (
+      !["key", "local", "oidc"].includes(mode) ||
+      (callback && mode !== "oidc")
+    )
+      throw Error("Invalid mode");
+    if (mode !== "key") {
+      $("#loginScope").textContent = [
+        config.tenant,
+        config.workspace,
+        config.role,
+      ].join(" · ");
+      $("#loginScope").hidden = false;
+    }
+    if (mode === "key") {
+      $("#keyField").hidden = $("#key").disabled = false;
+      hint.textContent =
+        "Enter the session key from your local Studio terminal. It stays in this tab.";
+      submit.textContent = "Open Studio";
+    } else if (mode === "local") {
+      $("#localFields").hidden = $("#localFields").disabled = false;
+      hint.textContent = "Use the six-digit code from your authenticator app.";
+      submit.textContent = "Sign in";
+    } else {
+      hint.textContent =
+        "Sign in through your organization and complete multifactor authentication.";
+      submit.textContent = "Continue with single sign-on";
+    }
+    login.onsubmit = (event) => {
+      event.preventDefault();
+      signIn();
+    };
+    submit.hidden = submit.disabled = false;
+    if (callback) await signIn(callback);
+    else login.querySelector("input:enabled, button").focus();
+  } catch (error) {
+    hint.textContent = "";
+    loginError.textContent =
+      error.message === "429"
+        ? failed(error)
+        : "Could not start sign-in. Check the connection and try again.";
+    submit.hidden = submit.disabled = false;
+    submit.textContent = "Try again";
+    login.onsubmit = (event) => {
+      event.preventDefault();
+      location.replace("/");
+    };
+    submit.focus();
+  }
+}
+initialize();
 function topology() {
   const agents = data.agents.slice(0, 4);
   if (!agents.length) return note("No agents registered for this workspace.");
