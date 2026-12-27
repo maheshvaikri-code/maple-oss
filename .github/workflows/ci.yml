@@ -149,6 +149,7 @@ jobs:
             tests/autonomy/test_federated_listener.py \
             tests/security/test_distributed_policy.py \
             tests/security/test_federated_tokens.py \
+            tests/security/test_policy_watch.py \
             tests/autonomy/test_managed_governance.py \
             tests/security/test_governance_journal.py \
             tests/security/test_governance_report.py \

@@ -11,6 +11,7 @@ MAX_REPORT_BYTES = 16 * 1024 * 1024
 
 MODULES = {
     "governance": {
+        "tests.security.test_policy_watch",
         "tests.autonomy.test_federated_listener",
         "tests.security.test_distributed_policy",
         "tests.security.test_federated_tokens",
@@ -49,6 +50,9 @@ MODULES = {
         "tests.connect.test_credentials",
     },
     "durable": {
+        "tests.durable.test_governance_console",
+        "tests.durable.test_governance_recovery",
+        "tests.durable.test_policy_changes",
         "tests.durable.test_policy_authority",
         "tests.durable.test_policy_nodes",
         "tests.durable.test_assurance_failover",
@@ -81,6 +85,104 @@ MODULES = {
 
 REQUIRED_CASES = {
     "governance": {
+        (
+            "tests.security.test_policy_watch",
+            "test_compare_shows_exact_changes_and_order",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_dashboard_propagates_outage[current]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_dashboard_propagates_outage[report]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_dashboard_redacts_detects_drift_and_counts_live_expiry",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[array]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[bad_tenant]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[boolean_expiry]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[boolean_version]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[depth]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[duplicate_grant]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[duplicate_rule]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[duplicate_subject]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[duplicate_tenant]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[empty]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[extra]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[grants]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[method]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[nan]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[path]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[rules]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[scope]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[unknown_key]",
+        ),
+        (
+            "tests.security.test_policy_watch",
+            "test_load_rejects_malformed_snapshot[zero_version]",
+        ),
+        ("tests.security.test_policy_watch", "test_load_round_trip_and_size_boundary"),
+        (
+            "tests.security.test_policy_watch",
+            "test_offboard_removes_every_client_and_preserves_unrelated_grants",
+        ),
+        ("tests.security.test_policy_watch", "test_tenant_mismatch_rejected_before_io"),
         (
             "tests.autonomy.test_federated_listener",
             "test_federated_reviewer_and_live_policy",
@@ -362,6 +464,38 @@ REQUIRED_CASES = {
         ),
     },
     "durable": {
+        (
+            "tests.durable.test_governance_console",
+            "test_console_review_and_offboarding",
+        ),
+        ("tests.durable.test_governance_console", "test_watch_stops_on_first_drift"),
+        ("tests.durable.test_governance_recovery", "test_governance_recovery"),
+        (
+            "tests.durable.test_policy_changes",
+            "test_concurrent_approval_rejects_stale_base",
+        ),
+        (
+            "tests.durable.test_policy_changes",
+            "test_exact_publication_rejection_and_replay",
+        ),
+        ("tests.durable.test_policy_changes", "test_expiry_and_cleanup"),
+        (
+            "tests.durable.test_policy_changes",
+            "test_reject_unsafe_assignment_and_inputs",
+        ),
+        ("tests.durable.test_policy_changes", "test_restricted_logins_and_self_review"),
+        (
+            "tests.durable.test_policy_changes",
+            "test_runtime_login_cannot_operate_after_assignment",
+        ),
+        (
+            "tests.durable.test_policy_changes",
+            "test_sql_checks_session_even_with_inherited_permissions",
+        ),
+        (
+            "tests.durable.test_policy_changes",
+            "test_sql_rejects_invalid_drafts_without_changing_policy",
+        ),
         ("tests.durable.test_policy_authority", "test_binding_and_snapshot_validation"),
         ("tests.durable.test_policy_authority", "test_concurrent_publish_and_capacity"),
         (
