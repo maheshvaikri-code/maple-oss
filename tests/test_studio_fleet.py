@@ -166,3 +166,36 @@ def test_reporting_processes(tmp_path: Path) -> None:
             "runtime.queue",
             "observe.errors",
         }
+
+
+def test_restored_journal_refuses_prior_queue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools._studio_control_store import Store
+    from tools._studio_recovery import backup, restore
+
+    monkeypatch.setenv("SSL_CERT_FILE", "")
+    tmp_path.chmod(0o700)
+    with Issuer(tmp_path) as server:
+        receiver = Receiver(server.server_port, tmp_path / "issuer.pem", "chat")
+        store = Store(tmp_path / "live", "lab", "ops", ["east"])
+        witness = backup(store, tmp_path / "backup")
+        q = receiver.queue(tmp_path / "queue", store)
+        item = dict(
+            id="a" * 32, cluster="east", at=1, code="runtime.queue", status="warning"
+        )
+        q.ingest([item], 1)
+
+        def reject(_: dict) -> None:
+            raise ValueError
+
+        assert q.deliver(reject, 1) == "dead"
+        q.command("east", "author", "b" * 32, dict(op="requeue", id=item["id"]), 2)
+        restored = restore(
+            store, tmp_path / "backup", tmp_path / "restored", witness, 3
+        )
+        with pytest.raises(ValueError):
+            receiver.queue(tmp_path / "queue", restored)
+        assert (
+            receiver.queue(tmp_path / "new", restored).report("east", 4)["dead"] == []
+        )

@@ -138,8 +138,8 @@ def _dispatch(args: argparse.Namespace, store: Store, stop: Event) -> None:
     def tick() -> dict:
         if not args.drain:
             items = store.read(_now())["outbox"]
-            queue.ingest(items, _now())
-        return {"status": queue.deliver(send, _now())}
+            queue.ingest(items, _now)
+        return {"status": queue.deliver(send, _now)}
 
     run(
         tick,

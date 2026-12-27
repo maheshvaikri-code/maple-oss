@@ -235,3 +235,29 @@ def test_corrupt_claim_denies_reclaim(q: Queue) -> None:
         db.execute("UPDATE jobs SET tries=1,claim='bad',due=30001")
     with pytest.raises(ValueError, match="Invalid delivery claim"):
         q.deliver(permanent, 30001)
+
+
+def test_concurrent_live_clocks() -> None:
+    import tempfile
+    import time
+    from threading import Barrier
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "queue.db"
+        barrier = Barrier(4)
+
+        def now() -> int:
+            return time.time_ns() // 1000000
+
+        def work(index: int) -> None:
+            client = Queue(path, "scope")
+            barrier.wait(timeout=5)
+            for _ in range(40):
+                if index:
+                    assert client.report("east", now)["counts"]["dead"] == 0
+                else:
+                    client.ingest([], now)
+                    assert client.deliver(lambda _: None, now) == "idle"
+
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(work, range(4)))

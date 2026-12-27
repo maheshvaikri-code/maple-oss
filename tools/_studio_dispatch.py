@@ -136,8 +136,12 @@ class Queue:
 
     @contextmanager
     def _transaction(
-        self, now: int = 0, *, initialize: bool = False, complete: bool = False
-    ) -> Iterator[sqlite3.Connection]:
+        self,
+        now: int | Callable[[], int] = 0,
+        *,
+        initialize: bool = False,
+        complete: bool = False,
+    ) -> Iterator[tuple[sqlite3.Connection, int]]:
         try:
             _private(self.path.parent, directory=True)
             if initialize:
@@ -180,6 +184,9 @@ class Queue:
                 ):
                     raise ValueError("Invalid delivery scope or clock")
                 _validate_active(db, state[0][1])
+                # Capture wall time only after BEGIN IMMEDIATE has serialized clients.
+                if callable(now):
+                    now = now()
                 if not (initialize or complete):
                     if not _timestamp(now, _MAX_CLOCK) or now < state[0][1]:
                         raise ValueError("Invalid or stale queue clock")
@@ -194,13 +201,13 @@ class Queue:
                         "END WHERE claim IS NOT NULL AND due<=?",
                         (now,),
                     )
-                yield db
+                yield db, now
         except (OSError, sqlite3.Error, RecursionError, OverflowError) as exc:
             raise ValueError("Cannot access private delivery queue") from exc
 
-    def ingest(self, entries: list[dict], now: int) -> None:
+    def ingest(self, entries: list[dict], now: int | Callable[[], int]) -> None:
         """Append a newest-first Store snapshot atomically or signal pressure/gap."""
-        with self._transaction(now) as db:
+        with self._transaction(now) as (db, now):
             _validate(entries, now)
             checkpoint = db.execute("SELECT checkpoint FROM state").fetchone()[0]
             fresh = _new(entries, checkpoint, now)
@@ -217,10 +224,12 @@ class Queue:
             if fresh or checkpoint is None:
                 db.execute("UPDATE state SET checkpoint=?", (json.dumps(entries),))
 
-    def deliver(self, send: Callable[[dict], None], now: int) -> str:
+    def deliver(
+        self, send: Callable[[dict], None], now: int | Callable[[], int]
+    ) -> str:
         """Claim one attempt. Use a sender deadline shorter than the 30s lease."""
         token = secrets.token_hex(16)
-        with self._transaction(now) as db:
+        with self._transaction(now) as (db, now):
             row = db.execute(
                 "SELECT id,cluster,at,code,status,tries FROM jobs INDEXED BY ready "
                 "WHERE due<=? AND "
@@ -245,7 +254,7 @@ class Queue:
         else:
             result = "sent"
         # Other clients may have advanced the clock or reclaimed this job.
-        with self._transaction(complete=True) as db:
+        with self._transaction(complete=True) as (db, _):
             if result == "sent":
                 changed = db.execute("DELETE FROM jobs WHERE claim=?", (token,))
             else:
@@ -257,11 +266,11 @@ class Queue:
                 )
             return result if changed.rowcount else "idle"
 
-    def report(self, cluster: str, now: int) -> dict:
+    def report(self, cluster: str, now: int | Callable[[], int]) -> dict:
         """Return local counts and quarantine without operator identities."""
         if not _cluster(cluster):
             raise ValueError("Invalid delivery cluster")
-        with self._transaction(now) as db:
+        with self._transaction(now) as (db, now):
             counts = dict(queued=0, inflight=0, dead=0)
             dead = []
             for row in db.execute(
@@ -297,7 +306,12 @@ class Queue:
             return dict(counts=counts, dead=dead)
 
     def command(
-        self, cluster: str, role: str, member: str, body: dict, now: int
+        self,
+        cluster: str,
+        role: str,
+        member: str,
+        body: dict,
+        now: int | Callable[[], int],
     ) -> None:
         """Request or decide one retry cycle using server-authenticated identities."""
         if (
@@ -309,7 +323,7 @@ class Queue:
         ):
             raise ValueError("Invalid delivery command")
         op, key = body["op"], body["id"]
-        with self._transaction(now) as db:
+        with self._transaction(now) as (db, now):
             if role == "author" and op == "requeue":
                 if db.execute(
                     "UPDATE jobs SET request=?,author=?,expires=? WHERE cluster=? "

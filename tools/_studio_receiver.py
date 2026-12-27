@@ -34,7 +34,17 @@ class Receiver:
         self._binding = [port, kind, hashlib.sha256(pem).hexdigest()]
 
     def queue(self, path: Path, store: Store) -> Queue:
-        scope = json.dumps([store._scope, self._binding])
+        # Never carry pending retry authority into a restored journal.
+        info = store.path.stat()
+        scope = json.dumps(
+            [
+                store._scope,
+                str(store.path.resolve()),
+                info.st_dev,
+                info.st_ino,
+                self._binding,
+            ]
+        )
         return Queue(path, hashlib.sha256(scope.encode()).hexdigest())
 
     def __call__(self, item: dict) -> None:

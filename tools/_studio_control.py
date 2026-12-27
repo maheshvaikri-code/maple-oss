@@ -80,7 +80,7 @@ class Control:
     def report(self, access: str) -> dict:
         state = self._store.read(_now())
         if self.queue:
-            state["delivery"] = self.queue.report(self._local, _now())
+            state["delivery"] = self.queue.report(self._local, _now)
         for row in state["clusters"]:
             points = row.pop("points")
             rules = self._rules[row["name"]]
@@ -99,6 +99,6 @@ class Control:
         if body["op"] in ("requeue", "allow", "deny"):
             if not self.queue:
                 raise ValueError("No delivery queue")
-            self.queue.command(self._local, access, self.identity.member, body, _now())
+            self.queue.command(self._local, access, self.identity.member, body, _now)
         else:
             self._store.command(self._local, access, self.identity.member, body, _now())
