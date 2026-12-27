@@ -12,6 +12,7 @@ from tools._studio_control_metrics import analytics, project, validate_rules
 from tools._studio_control_store import Store
 from tools._studio_dispatch import Queue
 from tools._studio_identity import Admin, Identity
+from tools._studio_lifecycle import Life
 from tools._studio_pg_scheduler import PgLedger
 
 
@@ -71,6 +72,7 @@ class Control:
         )
         self.queue: Queue | None = None
         self.scheduler: PgLedger | None = None
+        self.lifecycle: Life | None = None
         self.background = False
         self.identity = identity
         self._local = cluster
@@ -81,6 +83,8 @@ class Control:
 
     def report(self, access: str) -> dict:
         state = self._store.read(_now())
+        if self.lifecycle:
+            state["lifecycle"] = self.lifecycle.report()
         if self.scheduler:
             state["scheduler"] = self.scheduler.report()
         if self.queue:
@@ -100,7 +104,11 @@ class Control:
     def decide(self, access: str, body: dict) -> None:
         if access != self.identity.source.role:
             raise ValueError("Role mismatch")
-        if body["op"] in ("pool_request", "pool_approve", "pool_reject"):
+        if body["op"].startswith("life_"):
+            if not self.lifecycle or not self.identity.member:
+                raise ValueError("No managed lifecycle pool")
+            self.lifecycle.command(access, self.identity.member, body)
+        elif body["op"] in ("pool_request", "pool_approve", "pool_reject"):
             if not self.scheduler or not self.identity.member:
                 raise ValueError("No managed scheduler")
             self.scheduler.command(access, self.identity.member, body)

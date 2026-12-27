@@ -235,6 +235,7 @@ def main() -> None:
     from tools._studio_control import Control
     from tools._studio_custody import Custody
     from tools._studio_dispatch import Queue
+    from tools._studio_lifecycle import Life
     from tools._studio_native import NativeDirectory
     from tools._studio_pg_scheduler import PgLedger
     from tools._studio_placement import initial
@@ -288,6 +289,10 @@ def main() -> None:
                 dict(id=f"job{n}", tenant=TENANT, skill="square", value=n)
                 for n in range(3)
             ]
+            lifecycle = Life(owner, TENANT, WORKSPACE)
+            lifecycle.install(policy, "local", secrets.token_hex(32))
+            lifecycle.stage(secrets.token_hex(32))
+            lifecycle.submit("demo", jobs)
             leader = secrets.token_hex(16)
             scheduler.write(
                 leader, scheduler.acquire(leader, 1), 0, initial(policy, jobs)
@@ -395,6 +400,7 @@ def main() -> None:
                 )
                 control = Control(journal, "east", rules, identity)
                 control.scheduler = scheduler
+                control.lifecycle = lifecycle
                 control.queue = Queue(Path(tmp) / "delivery.db", "synthetic-east")
                 if role == "author":
                     # A real second runtime supplies a single peer observation.

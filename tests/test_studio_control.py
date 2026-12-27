@@ -151,6 +151,23 @@ def test_scheduler_commands_require_managed_role(tmp_path: Path) -> None:
             scheduler.command.assert_not_called()
             assert call(host, url, body, token)[0] == 200
             scheduler.command.assert_called_once_with("author", member, body)
+            lifecycle = Mock()
+            control.lifecycle = lifecycle
+            for action in ("pause", "resume", "revoke", "rotate"):
+                request = {"op": "life_" + action, "version": 2}
+                assert call(host, url, dict(request, version=False), token)[0] == 400
+                assert call(host, url, dict(request, token="never"), token)[0] == 400
+                assert call(host, url, request, token)[0] == 200
+                lifecycle.command.assert_called_once_with("author", member, request)
+                lifecycle.reset_mock()
+            for action in ("approve", "reject"):
+                assert (
+                    call(host, url, {"op": "life_" + action, "version": 3}, token)[0]
+                    == 403
+                )
+            lifecycle.command.assert_not_called()
             change(directory, "active", id=member, active=False)
             assert call(host, url, body, token)[0] == 403
             assert scheduler.command.call_count == 1
+            assert call(host, url, request, token)[0] == 403
+            lifecycle.command.assert_not_called()

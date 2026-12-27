@@ -182,3 +182,21 @@
     margin: 0;
   }
 }
+
+.control-view [data-control="lifecycle"] .scheduler-counts {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.control-view [data-control="lifecycle"] .control-table th:first-child {
+  max-width: none;
+}
+
+@container (max-width: 40rem) {
+  .control-view [data-control="lifecycle"] .scheduler-counts {
+    grid-template-columns: 1fr;
+  }
+  .control-view [data-control="lifecycle"] .actions,
+  .control-view [data-control="lifecycle"] button {
+    width: 100%;
+  }
+}

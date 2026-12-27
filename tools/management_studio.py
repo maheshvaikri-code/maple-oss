@@ -20,10 +20,13 @@ from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
 from tools._studio_identity import Admin, Identity, enroll, load_identity
+from tools._studio_lifecycle import Life
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_receiver import Receiver
 from tools.studio_fleet import delivery_args, runtime_database
 
+_LIFE_REQUESTS = ("life_pause", "life_resume", "life_revoke", "life_rotate")
+_LIFE_ACTIONS = (*_LIFE_REQUESTS, "life_approve", "life_reject")
 _ASSETS = {
     "/": ("index.html", "text/html"),
     "/control.js": ("control.js", "text/javascript"),
@@ -205,7 +208,7 @@ class _Handler(BaseHTTPRequestHandler):
                 op = body.get("op")
                 required = (
                     "author"
-                    if op in ("request", "requeue", "pool_request")
+                    if op in ("request", "requeue", "pool_request", *_LIFE_REQUESTS)
                     else "reviewer"
                 )
                 if self.access != required or self.server.data.role != required:
@@ -271,7 +274,13 @@ class _Handler(BaseHTTPRequestHandler):
                 op = body.get("op")
                 if not (
                     (
-                        op in ("pool_request", "pool_approve", "pool_reject")
+                        op
+                        in (
+                            "pool_request",
+                            "pool_approve",
+                            "pool_reject",
+                            *_LIFE_ACTIONS,
+                        )
                         and set(body) == {"op", "version"}
                         and type(body["version"]) is int
                         and 0 <= body["version"] < 2**53
@@ -368,6 +377,11 @@ def main() -> None:
         action="store_true",
         help="Enable managed admission for one configured private scheduler",
     )
+    parser.add_argument(
+        "--lifecycle",
+        action="store_true",
+        help="Manage one resident agent pool in the configured scheduler database",
+    )
     delivery_args(parser, required=False)
     parser.add_argument(
         "--background-reports",
@@ -385,7 +399,9 @@ def main() -> None:
         parser.error(
             "Control Center requires a managed identity, journal, cluster and rules"
         )
-    if args.scheduler and not (all(fleet) and args.native_directory):
+    if (args.scheduler or args.lifecycle) and not (
+        all(fleet) and args.native_directory
+    ):
         parser.error("Scheduler requires a native directory and managed Control Center")
     delivery = (args.delivery_queue, args.receiver_port, args.receiver_ca)
     if (args.background_reports and not all(fleet)) or (
@@ -465,7 +481,7 @@ def main() -> None:
             Control(*fleet, identity) if identity and args.control_journal else None
         )
         if control:
-            if args.scheduler:
+            if args.scheduler or args.lifecycle:
                 scheduler_db = Database(
                     os.environ["MAPLE_SCHEDULER_USER"],
                     os.environ["MAPLE_SCHEDULER_DATABASE"],
@@ -475,8 +491,14 @@ def main() -> None:
                     ca=os.getenv("MAPLE_SCHEDULER_CA"),
                     password=os.getenv("MAPLE_SCHEDULER_PASSWORD"),
                 )
-                control.scheduler = PgLedger(scheduler_db, args.tenant, args.workspace)
-                control.scheduler.report()
+                if args.scheduler:
+                    control.scheduler = PgLedger(
+                        scheduler_db, args.tenant, args.workspace
+                    )
+                    control.scheduler.report()
+                if args.lifecycle:
+                    control.lifecycle = Life(scheduler_db, args.tenant, args.workspace)
+                    control.lifecycle.report()
             control.background = args.background_reports
             if args.delivery_queue:
                 receiver = Receiver(

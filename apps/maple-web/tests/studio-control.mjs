@@ -34,8 +34,12 @@ async function confirm(p, name) {
 
 const scheduler = p => p.getByRole("region", { name: "Job scheduler" });
 
+const lifecycle = p => p.getByRole("region", { name: "Agent lifecycle" });
+
 async function changeAdmission(p, label, op, version) {
-  const trigger = button(scheduler(p), label);
+  const key = op.startsWith("life_") ? "lifecycle" : "scheduler";
+  const panel = key === "lifecycle" ? lifecycle(p) : scheduler(p);
+  const trigger = button(panel, label);
   await trigger.press("Enter");
   const dialog = p.getByRole("dialog");
   await dialog.waitFor();
@@ -50,11 +54,11 @@ async function changeAdmission(p, label, op, version) {
   const response = await command;
   assert.equal(response.status(), 200);
   assert.deepEqual(response.request().postDataJSON(), { op, version });
-  const report = (await (await result).json()).scheduler;
+  const report = (await (await result).json())[key];
   assert.equal(report.version, version + 1);
   assert.equal(report.queued, 3);
   await p.locator("#control[aria-busy]").waitFor({ state: "hidden" });
-  assert.ok(await scheduler(p).evaluate(el => el === document.activeElement));
+  assert.ok(await panel.evaluate(el => el === document.activeElement));
   return report;
 }
 
@@ -92,6 +96,82 @@ async function walkScheduler(a, r, initial, shots) {
   console.log("Scheduler passed with three queued jobs, rejection, pause and resume across managed accounts.");
 }
 
+async function refreshLifecycle(p) {
+  const result = sample(p);
+  await button(p, "Refresh").click();
+  const report = (await (await result).json()).lifecycle;
+  await p.locator("#control[aria-busy]").waitFor({ state: "hidden" });
+  return report;
+}
+
+async function walkLifecycle(a, r, initial, review, shots) {
+  let report = initial;
+  assert.equal(report.generation, 1);
+  assert.equal(report.staged, true);
+  assert.equal(report.revoked, false);
+  assert.equal(report.paused, false);
+  assert.deepEqual(await lifecycle(a).locator("dd").allTextContents(), ["3", "0", "0", "0"]);
+  assert.equal(await lifecycle(r).getByRole("button").count(), 0);
+
+  // Exercise display-only edge states without changing the lab clock.
+  const history = r.getByRole("table", { name: "Administrative events" });
+  for (const events of [[], [{ action: "expire_pause", at: review.at, version: 2 }]]) {
+    const json = { ...review, lifecycle: { ...initial, events } };
+    await r.route(path, route => route.fulfill({ json }), { times: 1 });
+    await refreshLifecycle(r);
+    if (events.length) await history.getByText(/Job pause request expired/).waitFor();
+    else await lifecycle(r).getByText("No administrative events yet.").waitFor();
+    assert.equal(await lifecycle(r).getByRole("button").count(), 0);
+  }
+
+  await button(lifecycle(a), "Request job pause").press("Enter");
+  await a.route(path, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await button(a.getByRole("dialog"), "Confirm").press("Enter");
+  await a.getByText(/Refresh and check Agent lifecycle/).waitFor();
+  assert.deepEqual(await refreshLifecycle(a), initial);
+
+  for (const [action, subject, decision] of [
+    ["pause", "job pause", "Reject"],
+    ["pause", "job pause", "Approve"],
+    ["resume", "job resumption", "Approve"],
+    ["revoke", "credential revocation", "Approve"],
+    ["rotate", "credential rotation", "Approve"],
+  ]) {
+    const requested = await changeAdmission(a, "Request " + subject, "life_" + action, report.version);
+    assert.equal(requested.pending, action);
+    assert.equal(requested.events[0].action, "request_" + action);
+    for (const key of ["paused", "revoked", "staged", "generation"]) assert.equal(requested[key], report[key]);
+    assert.equal(await lifecycle(a).getByRole("button").count(), 0);
+    assert.deepEqual(await refreshLifecycle(r), requested);
+    assert.equal(await lifecycle(r).getByRole("button").count(), 2);
+    if (action === "revoke") {
+      await r.setViewportSize({ width: 390, height: 900 });
+      await button(lifecycle(r), "Approve " + subject).scrollIntoViewIfNeeded();
+      assert.ok(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (shots) await r.screenshot({ path: shots + "/lifecycle-review.png" });
+    }
+    const op = decision.toLowerCase();
+    report = await changeAdmission(r, decision + " " + subject, "life_" + op, requested.version);
+    assert.equal(report.pending, null);
+    assert.equal(report.events[0].action, op + "_" + action);
+    assert.equal(report.paused, action === "pause" && decision === "Approve");
+    assert.equal(report.revoked, action === "revoke");
+    assert.equal(report.generation, action === "rotate" ? 2 : 1);
+    assert.equal(report.staged, action !== "rotate");
+    assert.deepEqual(await refreshLifecycle(a), report);
+    for (const page of [a, r]) {
+      const events = lifecycle(page).getByRole("table", { name: "Administrative events" });
+      assert.match(await events.locator("tbody tr").first().innerText(), new RegExp(subject + (op === "approve" ? " approved" : " rejected"), "i"));
+      assert.equal(await events.locator("tbody tr").count(), report.events.length);
+    }
+  }
+  assert.equal(await button(lifecycle(a), "Request credential rotation").count(), 0);
+  for (const event of report.events) assert.deepEqual(Object.keys(event).sort(), ["action", "at", "version"]);
+  assert.doesNotMatch(JSON.stringify(report), /[0-9a-f]{32}/);
+  await r.setViewportSize({ width: 1440, height: 940 });
+  console.log("Agent lifecycle passed with rejection, pause, resume, revocation, rotation and shared redacted history.");
+}
+
 export async function walkControl(a, r, shots) {
   const initial = await visit(a);
   assert.deepEqual(initial.clusters.map(c => c.name), ["east", "west"]);
@@ -115,6 +195,8 @@ export async function walkControl(a, r, shots) {
         await a.screenshot({path: shots + "/control-" + colorScheme + "-" + width + "-" + zoom + ".png"});
         await scheduler(a).scrollIntoViewIfNeeded();
         await a.screenshot({path: shots + "/scheduler-" + colorScheme + "-" + width + "-" + zoom + ".png"});
+        await lifecycle(a).scrollIntoViewIfNeeded();
+        await a.screenshot({path: shots + "/lifecycle-" + colorScheme + "-" + width + "-" + zoom + ".png"});
       }
     }
   }
@@ -159,6 +241,7 @@ export async function walkControl(a, r, shots) {
   assert.equal(new Set(entries.map(row => row.id)).size,entries.length);
   await walkScheduler(a, r, initial.scheduler, shots);
   await walkDelivery(a, r, shots);
+  await walkLifecycle(a, r, initial.lifecycle, review, shots);
   for (const p of [a,r]) {
     await button(p,"Overview").click();
     await p.getByRole("heading",{name:"Overview",exact:true}).waitFor();

@@ -195,18 +195,23 @@ function journal(title, entries, exportable = false) {
   return section;
 }
 
+function jobCounts(report, keys) {
+  const counts = node("dl", "scheduler-counts");
+  for (const key of keys) {
+    const label = key[0].toUpperCase() + key.slice(1);
+    const attention = report[key] > 0 && (key === "failed" || key === "quarantined");
+    counts.append(box("", node("dt", "", label), node("dd", attention ? "control-critical" : "", count(report[key]))));
+  }
+  return counts;
+}
+
 function schedulerPanel({ scheduler, role }, send) {
   const { version, paused, pending, revision } = scheduler;
   const next = paused ? "resume" : "pause";
   const effect = paused ? "Resuming lets queued jobs start again." :
     "Pausing blocks new starts. Jobs already in flight can finish.";
   const state = status(paused ? "Admission paused" : "Admission open", paused ? "warning" : "met");
-  const counts = node("dl", "scheduler-counts");
-  for (const key of ["queued", "running", "done", "failed", "quarantined"]) {
-    const label = key[0].toUpperCase() + key.slice(1);
-    const attention = scheduler[key] > 0 && (key === "failed" || key === "quarantined");
-    counts.append(box("", node("dt", "", label), node("dd", attention ? "control-critical" : "", count(scheduler[key]))));
-  }
+  const counts = jobCounts(scheduler, ["queued", "running", "done", "failed", "quarantined"]);
   const summary = box("scheduler-summary", state, note(effect));
   if (pending) summary.append(note("Awaiting review to " + pending + ". Requests expire after 2 minutes."));
   const row = box("foot", summary);
@@ -231,6 +236,71 @@ function schedulerPanel({ scheduler, role }, send) {
       action("Reject " + pending, "pool_reject", paused ? "Admission will stay paused." : "Admission will stay open."),
       action("Approve " + pending, "pool_approve", effect)));
   }
+  return section;
+}
+
+const lifecycleActions = {
+  pause: ["job pause", "Pausing blocks new work. Jobs already in flight can finish."],
+  resume: ["job resumption", "Resuming lets a controller start queued jobs again."],
+  rotate: ["credential rotation", "The staged credential replaces the current one. The current controller loses access immediately."],
+  revoke: ["credential revocation", "The current controller loses access immediately. A new credential must be approved before work can restart."],
+};
+
+function lifecycleEvent(action) {
+  if (action === "stage") return "Replacement credential staged";
+  const [decision, change] = action.split("_");
+  const verb = { request: "requested", approve: "approved", reject: "rejected", expire: "request expired" }[decision];
+  const label = lifecycleActions[change]?.[0];
+  return label && verb ? label[0].toUpperCase() + label.slice(1) + " " + verb : unknown;
+}
+
+function lifecyclePanel({ lifecycle, role }, send) {
+  const { version, paused, revoked, staged, pending, generation, live, epoch, events } = lifecycle;
+  const counts = jobCounts(lifecycle, ["queued", "running", "done", "failed"]);
+  const section = panel("Agent lifecycle",
+    (live ? "Controller active" : "No active controller") + " · Epoch " + count(epoch), counts);
+  section.tabIndex = -1;
+  section.dataset.control = "lifecycle";
+  section.setAttribute("aria-label", "Agent lifecycle");
+
+  function action(verb, change, op) {
+    const [subject, effect] = lifecycleActions[change];
+    const label = verb + " " + subject;
+    const trigger = button(label, () => {
+      if (section.closest('[aria-busy="true"]') || section.querySelector("[aria-disabled]")) return;
+      const detail = op === "reject" ? "The current settings will stay in effect." :
+        op === "approve" ? effect : "A separate reviewer must approve within 2 minutes. " + effect;
+      confirmChange(trigger, label + " for this agent pool?", detail, { op: "life_" + op, version }, send);
+    });
+    trigger.dataset.control = "lifecycle-" + op;
+    return trigger;
+  }
+
+  const jobs = box("foot", status(paused ? "Job admission paused" : "Job admission open", paused ? "warning" : "met"));
+  const credentials = box("foot", box("scheduler-summary",
+    status("Credential " + (revoked ? "revoked" : "active") + " · Generation " + count(generation), revoked ? "critical" : "plain"),
+    note(staged ? "Replacement credential staged" : "No replacement staged")));
+  if (!pending && role === "author") {
+    const next = paused ? "resume" : "pause";
+    jobs.append(action("Request", next, next));
+    const actions = box("actions");
+    if (staged) actions.append(action("Request", "rotate", "rotate"));
+    if (!revoked) actions.append(action("Request", "revoke", "revoke"));
+    if (actions.childElementCount) credentials.append(actions);
+  }
+  section.append(jobs, credentials);
+  if (pending) {
+    const review = box("foot", box("scheduler-summary",
+      status("Awaiting review · " + lifecycleActions[pending][0], "warning"),
+      note("Requests expire after 2 minutes.")));
+    if (role === "reviewer") review.append(box("actions",
+      action("Reject", pending, "reject"), action("Approve", pending, "approve")));
+    section.append(review);
+  }
+  section.append(box("foot", node("h3", "", "Administrative events"), note("Latest 20 · Newest first")),
+    events.length ? table("Administrative events", ["Action", "Time (UTC)", "Version"],
+      events.map(event => [lifecycleEvent(event.action), time(event.at), count(event.version)]))
+      : box("control-line", note("No administrative events yet.")));
   return section;
 }
 
@@ -283,6 +353,7 @@ export function renderControl(root, data, send) {
   const positions = new Map([...root.querySelectorAll(".control-table")].map(el => [el.dataset.control, el.scrollTop]));
   const view = box("control-view", comparison(data));
   if (data.scheduler) view.append(schedulerPanel(data, send));
+  if (data.lifecycle) view.append(lifecyclePanel(data, send));
   if (data.clusters.length) view.append(incidents(data, send), snapshots(data.clusters));
   if (data.delivery) view.append(deliveryPanel(data, send));
   view.append(journal("Incident activity", data.events), journal("Local notifications", data.outbox, true));
@@ -291,7 +362,7 @@ export function renderControl(root, data, send) {
   for (const frame of view.querySelectorAll(".control-table")) frame.scrollTop = positions.get(frame.dataset.control) || 0;
   if (focused) {
     const target = [...view.querySelectorAll("[data-control]")].find(el => el.dataset.control === focused);
-    const fallback = ["delivery", "scheduler"].find(key => focused.startsWith(key + "-")) || "reminders";
+    const fallback = ["delivery", "scheduler", "lifecycle"].find(key => focused.startsWith(key + "-")) || "reminders";
     (target || view.querySelector('[data-control="' + fallback + '"]') || view.querySelector("button")).focus({ preventScroll: true });
   }
 }
