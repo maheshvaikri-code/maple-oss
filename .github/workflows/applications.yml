@@ -38,3 +38,18 @@ jobs:
 
       - name: Verify applications and browser workflows
         run: bash tools/check_applications.sh
+
+      - name: Ensure PostgreSQL 17 binaries are available
+        run: |
+          if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
+            # The Ubuntu 24.04 image ships PostgreSQL 16 and postgresql-common.
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-17
+          fi
+
+      - name: Verify management workflows on isolated databases
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          node apps/maple-web/tests/management-studio.mjs

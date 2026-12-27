@@ -30,6 +30,8 @@ PYTHON=$(command -v python)
   # npm test builds TypeScript and the extension before running the Web tests.
   npm test
   node tests/browser.mjs
+  node tests/design-core.mjs
+  node tests/design-web.mjs
 )
 node --test tests/designer/canvas.test.mjs
 node tests/designer/browser.mjs
