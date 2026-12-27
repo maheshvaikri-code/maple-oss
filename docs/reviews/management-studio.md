@@ -54,3 +54,15 @@ $ python -m pytest -o addopts= -q tests/test_management_studio.py tests/test_des
 .........                                                                [100%]
 9 passed in 0.18s
 ```
+
+## G4 addendum for `ac94dc8`
+
+Pass. The macOS helper enlarges only undersized native Chrome windows during optional image capture and detaches the DevTools session in a finally block. Core and Web call it through the shared viewport helper. Studio calls it after the overflow assertion. The emulated dimensions, application code and existing assertions are unchanged. [Central QA](../qa/management-studio.md) records runs with and without captures and the independent check of all 203 images. I reviewed that evidence and did not repeat the browser runs.
+
+`git diff --check ac94dc8^..ac94dc8` produced no output. Local supporting checks at the documentation-only follow-up `1bf4eec` returned the same pytest-asyncio warning and the following result.
+
+```text
+$ python -m pytest -o addopts= -q tests/test_gate_workflows.py tests/test_design_references.py
+....                                                                     [100%]
+4 passed in 0.04s
+```
