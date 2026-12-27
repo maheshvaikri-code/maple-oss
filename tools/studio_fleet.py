@@ -18,6 +18,7 @@ from tools._studio_control_store import Store
 from tools._studio_monitor import Monitor
 from tools._studio_receiver import Receiver
 from tools._studio_recovery import backup, restore
+from tools._studio_reporting import readers
 from tools._studio_stream import decode, encode, run
 from tools._studio_telemetry import telemetry
 
@@ -97,8 +98,7 @@ def _collect(args: argparse.Namespace, stop: Event) -> None:
         raise ValueError("Use a dedicated workspace ledger")
     ledger = Ledger(path, args.tenant) if path else None
     monitor = Monitor(
-        runtime_database(),
-        Database.from_env(),
+        *readers(runtime_database()),
         args.tenant,
         args.workspace,
         (lambda now: telemetry(ledger, args.tenant, now)) if ledger else None,

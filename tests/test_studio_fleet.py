@@ -91,7 +91,7 @@ def test_reporting_processes(tmp_path: Path) -> None:
         _observations(root / "ledger")
         env = {k: v for k, v in os.environ.items() if not k.startswith("MAPLE_")}
         env.update(
-            MAPLE_PG_USER="reporter",
+            MAPLE_REPORT_USER="reporter",
             MAPLE_PG_DATABASE="postgres",
             MAPLE_PG_SOCKET=str(owner.unix_sock),
             MAPLE_RUNTIME_USER="observer",
@@ -118,6 +118,21 @@ def test_reporting_processes(tmp_path: Path) -> None:
             assert b"test-only-secret" not in reply.stdout + reply.stderr
             return reply.stdout
 
+        once = ["--cluster", "east", "--limit", "1"]
+        for key, value in (
+            ("MAPLE_REPORT_USER", "owner"),
+            ("MAPLE_RUNTIME_USER", "owner"),
+            ("MAPLE_REPORT_USER", "author"),
+            ("MAPLE_RUNTIME_USER", "runner"),
+        ):
+            saved = env[key]
+            env[key] = value
+            assert not run("collect", once, success=False)
+            env[key] = saved
+        del env["MAPLE_REPORT_USER"]
+        env["MAPLE_PG_USER"] = "owner"
+        assert not run("collect", once, success=False)
+        env["MAPLE_REPORT_USER"] = "reporter"
         frames = run(
             "collect",
             [
