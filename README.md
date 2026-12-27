@@ -912,6 +912,10 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[MAPLE Management Studio](docs/management-studio.md) brings registered agents, workflow stages, policy changes and aggregate decisions into one local console. An author drafts a change and a separate reviewer inspects the exact proposal before publication. Try the disposable PostgreSQL lab with `python -m tests.studio_lab` from a configured checkout.
+
+[Light preview](docs/qa/studio-light.png) · [Dark preview](docs/qa/studio-dark.png) · [Browser verification](docs/qa/management-studio.md) · [Design workflow](DESIGN.md)
+
 [Governance operations](docs/governance-ops.md) adds an internal terminal console for policy drafts, independent approval, identity offboarding and automated drift checks. See the [three-host client measurements](docs/qa/governance-ops-site.md).
 
 [Distributed governance](docs/control-plane.md) is undergoing local qualification with PostgreSQL policy publication, coordinated revocation, retained node counts, offline simulation and issuer-specific identity bindings.

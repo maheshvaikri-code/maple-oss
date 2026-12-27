@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Added — Enterprise Management Studio
+
+- Inspect agent registrations, workflow stages and aggregate decisions for a configured tenant and workspace. Download redacted node totals.
+- Draft grants and rules, offboard an identity, compare changes and use separate operator sessions to approve or reject a proposal. Values beyond browser integer precision require the operator CLI.
+- Run a disposable PostgreSQL lab from the [Studio guide](docs/management-studio.md). Existing Python APIs, storage schemas and extension privileges are unchanged.
+- Update light and dark layouts for Web, the Bot widget, network views, popup, Designer, Connect, Operations and Observe. Add a pinned [design workflow](DESIGN.md) and repeatable Playwright checks.
+
 ### Added — Enterprise governance operations
 
 - [Operator console](docs/governance-ops.md) for JSON policy comparison, immutable proposals, separate database authors and reviewers, grant removal and baseline monitoring.

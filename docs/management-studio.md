@@ -17,6 +17,8 @@ flowchart LR
   W -->|Versioned decisions| R[Aggregate evidence]
 ~~~
 
+[Light preview](qa/studio-light.png) · [Dark preview](qa/studio-dark.png) · [Verification record](qa/management-studio.md)
+
 ## Try the disposable lab
 
 From a checkout, use Python 3.12 with the durable and security extras and
@@ -33,6 +35,32 @@ The lab uses restricted synthetic database logins on a trusted local socket.
 It simulates two people on one machine. Use separately controlled machines
 and credentials for actual independent approval. Never send keys, screenshots
 or drafts through chat. Closing a tab does not stop the process.
+
+## Walk through an access change
+
+1. In the author session, open **Workflows** and select **View run** to see recorded tasks. Check **Agents** for their registered capabilities.
+2. In **Access policy**, select **Offboard mira** to remove that synthetic subject’s grants across clients. Use **Review draft** to check every removal before selecting **Submit proposal**. Unsubmitted edits stay in memory and disappear when the page reloads.
+3. In the reviewer session, refresh **Review inbox**, inspect the new proposal and expand **Full proposal**. Confirm approval only after checking the version and every change. A rejection leaves the current policy intact.
+4. Refresh **Access policy** to verify the new version and remaining grants. In **Audit**, select **Export JSON** to download node totals. The file does not contain a review history.
+
+~~~mermaid
+sequenceDiagram
+    actor A as Author
+    participant S as Local Studio
+    participant P as Policy database
+    actor R as Reviewer in separate Studio
+    A->>S: Review local draft
+    S->>P: Submit against current version
+    R->>P: Inspect proposal and confirmation
+    alt Approved and still current
+        R->>P: Confirm exact change
+        P-->>A: New version on refresh
+    else Rejected or stale
+        P-->>R: No policy replacement
+    end
+~~~
+
+Studio normally checks for changes every 30 seconds while the tab is visible and no draft or dialog is open. On a connection failure, check the last update time and refresh before retrying a write. Verify the review inbox first if the result was uncertain. A conflict requires a fresh comparison. If Studio reports a precision limit, use the [operator CLI](governance-ops.md) to inspect the original values. Studio refuses integers outside the exact JavaScript range.
 
 ## Configure an operator
 
