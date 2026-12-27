@@ -248,7 +248,7 @@ class Scim:
 
     def handle(self, method: str, path: str, body: _Object) -> _Result:
         """Return status and SCIM object. Emit no HTTP entity for 204."""
-        from tools._studio_directory import Conflict
+        from tools._studio_directory import Conflict, DirectoryUnavailable
 
         route, _, query = path.partition("?")
         match = _ROUTE.fullmatch(route) or _DISCOVERY.fullmatch(route)
@@ -265,6 +265,8 @@ class Scim:
             ):
                 raise ValueError
             return self._dispatch(method, kind, identifier, query, body)
+        except DirectoryUnavailable:
+            return _error(503, "Directory unavailable.")
         except Conflict:
             return _error(409, "Duplicate resource or concurrent change. Read again.")
         except ValueError:

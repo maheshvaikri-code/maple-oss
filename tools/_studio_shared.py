@@ -17,6 +17,7 @@ from tools._studio_directory import (
     _SCHEMA,
     Conflict,
     Directory,
+    DirectoryUnavailable,
     _audit,
     _folded,
     _text,
@@ -135,7 +136,7 @@ class SharedDirectory(Directory):
     def _locked(self, create: bool, write: bool) -> Iterator[tuple[Any, bytes]]:
         try:
             if _configuration(self.path) != (self._database, self._key):
-                raise ValueError("Shared directory configuration changed")
+                raise DirectoryUnavailable("Shared directory configuration changed")
             with self._database._transaction() as cur:
                 if create:
                     cur.execute(_TABLE)
@@ -157,10 +158,10 @@ class SharedDirectory(Directory):
                 if not row or not hmac.compare_digest(
                     row[1], self._tag(b"state:", row[0])
                 ):
-                    raise ValueError("Missing or unauthenticated directory")
+                    raise DirectoryUnavailable("Missing or unauthenticated directory")
                 yield cur, row[0]
         except DurableError:
-            raise ValueError("Shared directory unavailable") from None
+            raise DirectoryUnavailable("Shared directory unavailable") from None
 
     @contextmanager
     def _transaction(
@@ -194,7 +195,7 @@ class SharedDirectory(Directory):
                     db.commit()
                     image = cast(_Image, db).serialize()
                     if len(image) > _LIMIT:
-                        raise ValueError("Shared directory capacity exceeded")
+                        raise DirectoryUnavailable("Shared directory capacity exceeded")
                     cur.execute(
                         (
                             "INSERT INTO public.maple_studio_directory_v1 "

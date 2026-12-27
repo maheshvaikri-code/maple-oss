@@ -79,6 +79,10 @@ _FIELDS = {
 }
 
 
+class DirectoryUnavailable(ValueError):
+    """The configured directory cannot serve this operation."""
+
+
 class Conflict(RuntimeError):
     """Reload the directory before retrying a stale or duplicate edit."""
 

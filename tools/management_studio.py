@@ -16,7 +16,7 @@ from typing import Any
 from maple._http_contract import decode_object, json_length
 from maple.durable import Database, DurableError
 from tools._studio_data import StudioData
-from tools._studio_directory import Conflict, Directory
+from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
 from tools._studio_identity import Admin, Identity, enroll, load_identity
 
 _ASSETS = {
@@ -188,6 +188,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(422, b"{}")
                 return
             result = json.dumps(payload, allow_nan=False).encode()
+        except DirectoryUnavailable:
+            self._send(503, b"{}")
         except Conflict:
             self._send(409, b"{}")
         except ValueError:

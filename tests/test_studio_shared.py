@@ -18,6 +18,7 @@ import pytest
 
 from maple.durable.db import Database
 from tools._studio_directory import Conflict, Directory
+from tools._studio_scim import Scim
 from tools._studio_shared import SharedDirectory
 from tools.durable_restore_drill import _command, _server
 
@@ -263,3 +264,9 @@ def test_database_outage_denies_live_session(tmp_path: Path, cluster: Database) 
         conn.cursor().execute("ALTER DATABASE outage ALLOW_CONNECTIONS false")
     with pytest.raises(ValueError, match="unavailable"):
         directory.check(session, touch=True)
+    for resource in ("Users", "ServiceProviderConfig"):
+        status, body = Scim(directory, "unavailable").handle(
+            "GET", "/scim/v2/" + resource, {}
+        )
+        assert status == 503 and body["status"] == "503"
+        assert "scimType" not in body
