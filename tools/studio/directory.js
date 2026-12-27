@@ -111,6 +111,10 @@ function edit(
   form.method = "post";
   const heading = element("h2", "", title);
   heading.id = "dialogTitle";
+  if (fields.some((field) => field.classList.contains("directory-review"))) {
+    heading.tabIndex = -1;
+    heading.autofocus = true;
+  }
   const help = text(description);
   help.id = "directoryHelp";
   const error = element("p", "error");
@@ -152,7 +156,7 @@ function edit(
   dialog.scrollTop = 0;
 }
 
-function usersView(users, roles, org, save) {
+function usersView(users, roles, org, save, shared) {
   const assigned = new Map(roles.map((role) => [role.id, role.name]));
   const add = button(
     "Add user",
@@ -194,7 +198,9 @@ function usersView(users, roles, org, save) {
               save,
               "Assign access",
               subject +
-                " · Changing the assignment ends current sessions. The login can use up to 63 bytes.",
+                (shared
+                  ? " · Another administrator must approve this assignment. Approval ends current sessions. The login can use up to 63 bytes."
+                  : " · Changing the assignment ends current sessions. The login can use up to 63 bytes."),
               [
                 input("PostgreSQL login", "operator", operator, ".*\\S.*", 63),
                 element(
@@ -211,7 +217,7 @@ function usersView(users, roles, org, save) {
                   ),
                 ),
               ],
-              "Assign access",
+              shared ? "Request approval" : "Assign access",
               (form) => ({
                 op: "assign",
                 id,
@@ -298,7 +304,7 @@ function retire(save, type, id, subject) {
         save,
         "Retire " + type,
         subject +
-          " · Retirement is permanent. The name stays reserved." +
+          " · Retirement is permanent. The name stays reserved while the record is retained." +
           (type === "user" ? " This also ends current sessions." : ""),
         [],
         "Retire " + type,
@@ -359,7 +365,7 @@ function teamsView(teams, users, org, save) {
   };
 }
 
-function rolesView(roles, users, org, save) {
+function rolesView(roles, users, org, save, shared) {
   return {
     note: "Roles limit the permissions of the PostgreSQL login.",
     empty: "Add a role, then assign it in Users.",
@@ -399,9 +405,11 @@ function rolesView(roles, users, org, save) {
                 role.name +
                   " · " +
                   org.name +
-                  " · Changes end sessions for all assigned users.",
+                  (shared
+                    ? " · Another administrator must approve this change. Approval ends sessions for all assigned users."
+                    : " · Changes end sessions for all assigned users."),
                 [access(role.access)],
-                "Save access",
+                shared ? "Request approval" : "Save access",
                 (form) => ({
                   op: "access",
                   id: role.id,
@@ -417,7 +425,98 @@ function rolesView(roles, users, org, save) {
   };
 }
 
+function approvalsView(data, save) {
+  const index = (items) => new Map(items.map((item) => [item.id, item]));
+  const users = index(data.users);
+  const roles = index(data.roles);
+  const orgs = index(data.organizations);
+
+  function requestRow({ id, actor, expires, command }) {
+    const assign = command.op === "assign";
+    const target = (assign ? users : roles).get(command.id);
+    const org = orgs.get(target?.org);
+    const role = roles.get(command.role);
+    if (!org || target.retired || (assign && role?.org !== org.id))
+      return row(identity("Request unavailable", id), "Refresh to review.");
+
+    const details = () => [
+      element(
+        "div",
+        "",
+        value(assign ? "User" : "Role", assign ? target.username : target.name),
+        value("Organization", org.name),
+        value("Workspace", org.workspace),
+      ),
+      assign
+        ? element(
+            "div",
+            "",
+            value("Current role", roles.get(target.role)?.name || "Unassigned"),
+            value("Current login", target.operator || "Unassigned"),
+          )
+        : value("Current access", target.access),
+      assign
+        ? element(
+            "div",
+            "",
+            value("Requested role", role.name),
+            value("Maximum access", role.access),
+            value("Requested login", command.operator),
+          )
+        : value("Requested access", command.access),
+      element(
+        "div",
+        "",
+        value("Requested by", actor),
+        value("Expires", localTime(expires)),
+      ),
+    ];
+
+    function decide(approve) {
+      const title = approve ? "Approve request" : "Reject request";
+      const impact = assign
+        ? "This applies the assignment and ends the user’s current sessions."
+        : "This changes the role and ends sessions for all assigned users.";
+      edit(
+        save,
+        title,
+        approve
+          ? impact +
+              " Approval invalidates all other pending requests across organizations."
+          : "This closes the request and leaves access unchanged.",
+        [element("div", "directory-review", ...details())],
+        title,
+        () => ({ op: approve ? "approve" : "reject", id }),
+        !approve,
+      );
+    }
+
+    const controls = actions();
+    if (expires * 1000 <= Date.now()) controls.append("Expired");
+    else if (actor === data.administrator)
+      controls.append("Awaiting another administrator");
+    else
+      controls.append(
+        button("Reject", () => decide(false), "", id),
+        button("Approve", () => decide(true), "primary", id),
+      );
+    return element(
+      "li",
+      "directory-row directory-request",
+      ...details(),
+      controls,
+    );
+  }
+
+  return {
+    note: "You can review requests from other administrators across all organizations. Times are local.",
+    empty: "No pending requests.",
+    rows: data.approvals.map(requestRow),
+  };
+}
+
 function view(data, org, save) {
+  if (page === "Approvals") return approvalsView(data, save);
   if (page === "Organizations")
     return {
       note: "Each organization manages one workspace.",
@@ -494,6 +593,12 @@ function view(data, org, save) {
               access_author: "Author access set",
               access_reviewer: "Reviewer access set",
               retire: "Account or team retired",
+              request_assign: "Assignment requested",
+              request_access: "Role change requested",
+              approve: "Request approved",
+              reject: "Request rejected",
+              prune: "Retention policy applied",
+              restore: "Directory restored",
               assign: "Access assigned",
               unassign: "Access removed",
               suspend: "User suspended",
@@ -519,8 +624,10 @@ function view(data, org, save) {
   const inScope = (record) => record.org === org.id;
   const users = data.users.filter(inScope);
   const roles = data.roles.filter(inScope);
-  if (page === "Users") return usersView(users, roles, org, save);
-  if (page === "Roles") return rolesView(roles, users, org, save);
+  if (page === "Users")
+    return usersView(users, roles, org, save, data.administrator);
+  if (page === "Roles")
+    return rolesView(roles, users, org, save, data.administrator);
   if (page === "Teams")
     return teamsView(data.teams.filter(inScope), users, org, save);
   const names = new Map(users.map((user) => [user.id, user.username]));
@@ -568,7 +675,9 @@ export function renderDirectory(data, save) {
   organization = org?.id;
   $(".scope small").textContent = "Administration";
   $("#workspace").textContent = data.workspace;
-  $("#role").textContent = data.role;
+  $("#role").textContent = data.administrator || data.role;
+  $("#role").classList.toggle("directory-admin", Boolean(data.administrator));
+  if (!data.administrator && page === "Approvals") page = "Organizations";
   $("#initial").hidden = true;
   $("#tenant").textContent = data.tenant;
   $("#section").textContent = page;
@@ -580,6 +689,7 @@ export function renderDirectory(data, save) {
     "Teams",
     "Roles",
     "Sessions",
+    ...(data.administrator ? ["Approvals"] : []),
     "Security history",
   ]) {
     if (name === "Organizations" || name === "Sessions")
@@ -593,6 +703,11 @@ export function renderDirectory(data, save) {
       window.scrollTo(0, 0);
     });
     if (name === page) item.setAttribute("aria-current", "page");
+    if (name === "Approvals" && data.approvals.length) {
+      const badge = element("span", "count", data.approvals.length);
+      badge.setAttribute("aria-hidden", "true");
+      item.append(badge);
+    }
     nav.append(item);
   }
   const { note, rows, add, empty } = view(data, org, save);
@@ -603,11 +718,13 @@ export function renderDirectory(data, save) {
   );
   if (add) title.append(add);
   const panel = element("section", "panel directory");
-  const noun = page === "Security history" ? "events" : page.toLowerCase();
+  const noun =
+    { "Security history": "events", Approvals: "pending requests" }[page] ||
+    page.toLowerCase();
   const count =
     rows.length + " " + (rows.length === 1 ? noun.slice(0, -1) : noun);
   const head = element("div", "head", element("h2", "", count));
-  if (org && page !== "Organizations" && page !== "Security history") {
+  if (org && ["Users", "Teams", "Roles", "Sessions"].includes(page)) {
     const scope = select(
       "org",
       data.organizations.map((o) => [o.id, o.name + " · " + o.workspace]),
@@ -625,6 +742,18 @@ export function renderDirectory(data, save) {
     head,
     rows.length ? element("ul", "", ...rows) : element("p", "pad", empty),
   );
-  main.replaceChildren(title, panel);
+  main.replaceChildren(title);
+  if (
+    data.approvals?.length &&
+    ["Organizations", "Users", "Roles", "Teams"].includes(page)
+  )
+    main.append(
+      element(
+        "p",
+        "notice directory-warning",
+        "Saving changes here invalidates pending requests across all organizations. Submitting a new request keeps existing requests open.",
+      ),
+    );
+  main.append(panel);
   restore(focused);
 }

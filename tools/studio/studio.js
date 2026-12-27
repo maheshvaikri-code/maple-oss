@@ -645,7 +645,15 @@ function render() {
       $("#refresh").disabled = true;
       try {
         await api("directory", { version, command });
-        await refresh(false, "Directory updated.");
+        const pending =
+          data.administrator &&
+          (command.op === "access" || (command.op === "assign" && command.role));
+        await refresh(
+          false,
+          pending
+            ? "Request submitted. Another administrator must approve it in Approvals."
+            : "Directory updated.",
+        );
       } catch (error) {
         throw Error(
           {

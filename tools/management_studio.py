@@ -238,7 +238,7 @@ class _Handler(BaseHTTPRequestHandler):
                 and isinstance(body["command"], dict)
             ):
                 target = source.directory.change(
-                    "admin", body["version"], body["command"]
+                    source.actor, body["version"], body["command"]
                 )
                 return {"id": target}
             raise ValueError
@@ -271,7 +271,9 @@ def main() -> None:
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--role", choices=("author", "reviewer"), required=True)
-    parser.add_argument("--directory", type=Path)
+    stores = parser.add_mutually_exclusive_group()
+    stores.add_argument("--directory", type=Path)
+    stores.add_argument("--shared-directory", type=Path)
     methods = parser.add_mutually_exclusive_group()
     methods.add_argument("--identity", type=Path)
     methods.add_argument("--enroll-local", type=Path)
@@ -279,7 +281,7 @@ def main() -> None:
     args = parser.parse_args()
     if (args.username is None) != (args.enroll_local is None):
         parser.error("--username and --enroll-local must be used together")
-    if args.directory and not args.identity:
+    if (args.directory or args.shared_directory) and not args.identity:
         parser.error("--directory requires a managed --identity profile")
     if args.enroll_local:
         try:
@@ -322,6 +324,10 @@ def main() -> None:
             role=args.role,
         )
         directory = Directory(args.directory, args.tenant) if args.directory else None
+        if args.shared_directory:
+            from tools._studio_shared import SharedDirectory
+
+            directory = SharedDirectory(args.shared_directory, args.tenant)
         identity = (
             load_identity(args.identity, data, directory=directory)
             if args.identity

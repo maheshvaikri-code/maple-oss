@@ -143,7 +143,11 @@ class _ProvisionRequest(BaseHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tenant", required=True)
-    parser.add_argument("--directory", type=Path, required=True)
+    stores = parser.add_mutually_exclusive_group(required=True)
+    stores.add_argument("--directory", type=Path)
+    stores.add_argument(
+        "--shared-directory", type=Path, help="Private PostgreSQL configuration"
+    )
     modes = parser.add_subparsers(dest="action", required=True)
     modes.add_parser("init")
     setup = modes.add_parser("enroll")
@@ -154,9 +158,43 @@ def main() -> None:
     scim.add_argument("--org", required=True)
     scim.add_argument("--certificate", type=Path, required=True)
     scim.add_argument("--key-file", type=Path, required=True)
+    modes.add_parser("prune").add_argument("--days", required=True, type=int)
+    for action in ("backup", "recover"):
+        modes.add_parser(action).add_argument("--file", type=Path, required=True)
+    modes.add_parser("verify")
     args = parser.parse_args()
     try:
-        directory = Directory(args.directory, args.tenant, create=args.action == "init")
+        directory: Directory
+        if args.shared_directory:
+            from tools._studio_shared import SharedDirectory
+
+            if args.action == "recover":
+                SharedDirectory.recover(
+                    args.shared_directory,
+                    args.tenant,
+                    args.file,
+                    input("Independent checkpoint: "),
+                )
+                return
+            shared = SharedDirectory(
+                args.shared_directory, args.tenant, create=args.action == "init"
+            )
+            if args.action == "backup":
+                print(shared.export_backup(args.file))
+                return
+            if args.action == "verify":
+                shared.verify_checkpoint(input("Independent checkpoint: "))
+                return
+            if args.action == "prune":
+                print("Removed users, teams and sessions", shared.prune(args.days))
+                return
+            directory = shared
+        else:
+            if args.action in ("prune", "backup", "recover", "verify"):
+                parser.error("Maintenance requires --shared-directory")
+            directory = Directory(
+                args.directory, args.tenant, create=args.action == "init"
+            )
         if args.action == "init":
             return
         admin = Admin(directory)

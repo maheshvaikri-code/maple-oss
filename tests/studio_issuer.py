@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tools._studio_data import StudioData
+from tools._studio_directory import Directory
 from tools._studio_identity import Identity
 
 
@@ -72,7 +73,9 @@ class Issuer(ThreadingHTTPServer):
         self.socket = ctx.wrap_socket(self.socket, server_side=True)
         self.url = f"https://127.0.0.1:{self.server_port}"
 
-    def identity(self, data: StudioData) -> Identity:
+    def identity(
+        self, data: StudioData, *, directory: Directory | None = None, member: str = ""
+    ) -> Identity:
         settings = dict(
             issuer=self.url,
             authorization_endpoint=self.url + "/authorize",
@@ -96,7 +99,9 @@ class Issuer(ThreadingHTTPServer):
                 tenant=data._tenant,
                 workspace=data._workspace,
                 settings=settings,
+                **({"member": member} if directory else {}),
             ),
+            directory=directory,
         )
 
 

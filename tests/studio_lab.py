@@ -130,6 +130,11 @@ def main() -> None:
         action="store_true",
         help="Private tenant directory and three MFA profiles",
     )
+    modes.add_argument(
+        "--shared",
+        action="store_true",
+        help="Shared directory, second administrator and managed test issuer",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
@@ -153,21 +158,42 @@ def main() -> None:
         owner = stack.enter_context(_server(data))
         runtime = prepare(owner, stack)
         endpoints: dict[str, Any] = {}
-        directory = None
+        directory: Directory | None = None
         org = ""
-        if args.directory:
+        actor = "admin"
+        if args.shared:
+            from tools._studio_shared import SharedDirectory
+
+            path = Path(tmp) / "shared.json"
+            path.touch(mode=0o600)
+            path.write_text(
+                json.dumps(
+                    dict(
+                        user=owner.user,
+                        database=owner.database,
+                        unix_sock=owner.unix_sock,
+                        key=secrets.token_hex(32),
+                    )
+                )
+            )
+            directory = SharedDirectory(path, TENANT, create=True)
+            actor = "admin:administrator"
+        elif args.directory:
             directory = Directory(Path(tmp) / "accounts.db", TENANT, create=True)
+        if directory:
             org = directory.change(
-                "admin",
+                actor,
                 0,
                 dict(op="organization", name="Procurement", workspace=WORKSPACE),
             )
         roles = ["author", "reviewer"]
         if directory:
             roles.append("administrator")
+        if args.shared:
+            roles.append("approver")
         for role in roles:
             source: StudioData | Admin
-            if directory and role == "administrator":
+            if directory and role in ("administrator", "approver"):
                 source = Admin(directory)
             else:
                 source = StudioData(
@@ -200,33 +226,47 @@ def main() -> None:
                     tenant=TENANT,
                     workspace=source._workspace,
                     operator="admin" if isinstance(source, Admin) else role,
-                    role=role,
+                    role=source.role,
                     settings=settings,
                 )
                 managed = None
                 if directory and not isinstance(source, Admin):
                     version = directory.snapshot()["version"]
                     user = directory.change(
-                        "admin",
+                        actor,
                         version,
                         dict(op="user", org=org, username=role, active=True),
                     )
                     grant = directory.change(
-                        "admin",
+                        actor,
                         version + 1,
                         dict(op="role", org=org, name=role.title(), access=role),
                     )
-                    directory.change(
-                        "admin",
+                    ticket = directory.change(
+                        actor,
                         version + 2,
                         dict(op="assign", id=user, operator=role, role=grant),
                     )
                     config["member"] = user
-                    managed = Directory(directory.path, TENANT)
+                    if args.shared:
+                        directory.change(
+                            "admin:approver", version + 2, dict(op="approve", id=ticket)
+                        )
+                    managed = type(directory)(directory.path, TENANT)
                 identity = Identity(source, config, directory=managed)
                 info = dict(
                     username=role, password=password, setup_key=settings["secret"]
                 )
+                if (
+                    args.shared
+                    and role == "reviewer"
+                    and isinstance(source, StudioData)
+                ):
+                    from tests.studio_issuer import start
+
+                    issuer = start(Path(tmp), stack)
+                    identity = issuer.identity(source, directory=managed, member=user)
+                    info = dict(pin=issuer.pin, provider=issuer.url)
             server = stack.enter_context(StudioServer(source, identity=identity))
             if issuer:
                 issuer.redirect = server.origin + "/auth/callback"

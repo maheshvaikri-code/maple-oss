@@ -93,6 +93,7 @@
 }
 dialog[open]:has(.directory-form) {
   animation: none;
+  max-height: 90%;
 }
 @container (max-width: 1060px) {
   .directory-row,
@@ -113,4 +114,34 @@ dialog[open]:has(.directory-form) {
   .directory-row .actions {
     margin-top: 0.25rem;
   }
+}
+.directory-admin {
+  text-transform: none;
+}
+.directory-request {
+  align-items: start;
+}
+.directory-request .actions {
+  grid-column: 1 / -1;
+  color: var(--sub);
+}
+.directory-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.directory-request > div > div + div,
+.directory-review > div > div + div {
+  margin-top: 0.5rem;
+}
+@container (max-width: 520px) {
+  .directory-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.directory-warning {
+  margin: 0 0 1rem;
 }

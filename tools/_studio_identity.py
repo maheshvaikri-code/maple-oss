@@ -68,12 +68,14 @@ class Admin:
 
     def __init__(self, directory: Directory) -> None:
         self.directory = directory
+        self.actor = "admin"
         self._tenant = directory.tenant
 
     def snapshot(self) -> dict[str, Any]:
-        return dict(
-            self.directory.snapshot(), role=self.role, workspace=self._workspace
-        )
+        data = self.directory.snapshot()
+        if self.directory.shared:
+            data["administrator"] = self.actor
+        return dict(data, role=self.role, workspace=self._workspace)
 
 
 class Identity:
@@ -119,6 +121,10 @@ class Identity:
             if self.mode == "local"
             else OIDC(config["settings"])
         )
+        if isinstance(data, Admin) and data.directory.shared:
+            if not isinstance(self.provider, LocalCredentials) or data.actor != "admin":
+                raise ValueError("Use a dedicated administrator with local MFA")
+            data.actor = "admin:" + self.provider.username.lower()
         self.sessions = Sessions()
         self.starts = Attempts()
         self.finishes = Attempts()
@@ -147,7 +153,7 @@ class Identity:
         with self._lock:
             data = self.source
             if isinstance(data, Admin):
-                data.directory.event("admin", "login" if ok else "denied", "admin")
+                data.directory.event(data.actor, "login" if ok else "denied", "admin")
             elif self.directory:
                 if ok:
                     try:
@@ -192,7 +198,9 @@ class Identity:
                     self.sessions.revoke(token)
                     self._close()
                     if isinstance(self.source, Admin):
-                        self.source.directory.event("admin", "logout", "admin")
+                        self.source.directory.event(
+                            self.source.actor, "logout", "admin"
+                        )
                 return access
             except ValueError:
                 self.sessions.revoke(token)

@@ -8,11 +8,12 @@ import { chromium } from "playwright";
 import { fitWindow } from "./design-capture.mjs";
 import { totp } from "./studio-totp.mjs";
 
+const shared = process.argv.includes("--shared");
 const shots = process.env.MAPLE_DIRECTORY_SHOTS;
 if (shots) await mkdir(shots, { recursive: true });
 const lab = spawn(
   process.env.PYTHON || "python",
-  ["-m", "tests.studio_lab", "--directory"],
+  ["-m", "tests.studio_lab", shared ? "--shared" : "--directory"],
   {
     cwd: new URL("../../../", import.meta.url),
     stdio: ["pipe", "pipe", "inherit"],
@@ -31,7 +32,10 @@ try {
   const profiles = JSON.parse(line);
   browser = await chromium.launch({
     channel: "chrome",
-    args: ["--disable-gpu"],
+    args: [
+      "--disable-gpu",
+      ...(shared ? ["--ignore-certificate-errors-spki-list=" + profiles.reviewer.pin] : []),
+    ],
   });
   const errors = [];
   const session = new Map();
@@ -45,9 +49,17 @@ try {
     p.setDefaultTimeout(6000);
     p.on("pageerror", () => errors.push("page error"));
     p.on("request", (req) => {
-      if (new URL(req.url()).origin !== config.url) errors.push("outside lab");
+      const origin = new URL(req.url()).origin;
+      if (![config.url, config.provider].includes(origin)) errors.push("outside lab");
+      if (origin === config.provider && req.headers().authorization)
+        errors.push("bearer escaped");
     });
     await p.goto(config.url);
+    if (config.provider) {
+      await button(p, "Continue with single sign-on").press("Enter");
+      await button(p, "Review inbox").waitFor();
+      return p;
+    }
     await p.getByLabel("Username").fill(config.username);
     await p.getByLabel("Password").fill(config.password);
     await p.getByLabel("Authenticator code").fill(await totp(config.setup_key));
@@ -125,6 +137,31 @@ try {
     .locator("[name=role]")
     .selectOption({ label: "Observers · read" });
   await save();
+  if (shared) {
+    await nav("Approvals");
+    await p.getByText("Awaiting another administrator").waitFor();
+    assert.equal(await button(p, "Approve").count(), 0);
+    await capture("pending");
+    const q = await open("approver");
+    await button(q.locator("nav"), "Approvals").press("Enter");
+    await q.getByText("admin:administrator", { exact: true }).waitFor();
+    await button(q, "Approve").press("Enter");
+    const confirm = q.getByRole("dialog");
+    await confirm.getByText("observer", { exact: true }).waitFor();
+    if (shots) await q.screenshot({ path: shots + "/confirm.png" });
+    await q.evaluate(() => (document.documentElement.style.zoom = "2"));
+    assert.ok(
+      await confirm.evaluate((dialog) => {
+        const box = dialog.getBoundingClientRect();
+        return box.top >= -1 && box.bottom <= innerHeight + 1;
+      }),
+    );
+    await button(confirm, "Approve request").press("Enter");
+    await q.getByText("No pending requests.").waitFor();
+    await button(p, "Refresh").click();
+    await p.getByText("No pending requests.").waitFor();
+    await nav("Users");
+  }
   await row("taylor").getByText("Observers", { exact: true }).waitFor();
   await nav("Teams");
   await button(p, "Add team").click();
@@ -146,7 +183,7 @@ try {
   await button(row("reviewer"), "Reactivate").click();
   await save();
   await button(r, "Refresh").click();
-  await button(r, "Sign in").waitFor();
+  await button(r, shared ? "Continue with single sign-on" : "Sign in").waitFor();
   await nav("Security history");
   await row("User suspended").waitFor();
   await row("User reactivated").waitFor();
@@ -164,7 +201,9 @@ try {
   await button(p, "Sign in").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Directory passed: three MFA profiles, PostgreSQL operators, user, role, team, revoke, suspend/reactivate, history, organization, themes, keyboard and zoom.",
+    shared
+      ? "Shared directory passed with PostgreSQL, two administrators, managed OIDC, access approval and revocation."
+      : "Directory passed: three MFA profiles, PostgreSQL operators, user, role, team, revoke, suspend/reactivate, history, organization, themes, keyboard and zoom.",
   );
 } finally {
   lab.stdin.end("\n");
