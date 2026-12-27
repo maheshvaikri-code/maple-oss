@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Shared Studio identity
+
+- Coordinate operator access and revocation through a bounded, authenticated PostgreSQL directory. Require a second administrator to confirm grants and access changes.
+- Discover supported SCIM capabilities and test managed OIDC, retention and witnessed recovery in the [synthetic lab](docs/studio-hardening.md).
+
 ### Added — Studio identity administration
 
 - Manage organizations, teams, users and configurable access levels in a separate MFA administrator console. Suspend users, revoke operator sessions and review the latest 200 security events.

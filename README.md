@@ -918,6 +918,8 @@ For a password and authenticator demo, run `python -m tests.studio_lab --local`.
 
 [Studio identity administration](docs/studio-directory.md) adds a private directory for organizations, teams, users, role assignments, active sessions and security history. Run `python -m tests.studio_lab --directory` to try all three roles with synthetic data. An optional local SCIM Users and Groups adapter supports provisioning without granting policy access.
 
+[Shared identity and access reviews](docs/studio-hardening.md) add PostgreSQL coordination, independent approvals, named administrators, SCIM discovery, retention and checkpoint recovery. Run `python -m tests.studio_lab --shared` for the synthetic four-profile lab.
+
 [Light preview](docs/qa/studio-light.png) · [Dark preview](docs/qa/studio-dark.png) · [Browser verification](docs/qa/management-studio.md) · [Design workflow](DESIGN.md)
 
 [Governance operations](docs/governance-ops.md) adds an internal terminal console for policy drafts, independent approval, identity offboarding and automated drift checks. See the [three-host client measurements](docs/qa/governance-ops-site.md).
