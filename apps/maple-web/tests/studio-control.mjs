@@ -1,6 +1,7 @@
 // Run against two separate managed accounts in the disposable native Studio lab.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { walkDelivery } from "./studio-delivery.mjs";
 import { fitWindow } from "./design-capture.mjs";
 
 const button = (p, name) => p.getByRole("button", { name, exact: true });
@@ -94,6 +95,7 @@ export async function walkControl(a, r, shots) {
   const entries = JSON.parse(await readFile(await file.path(),"utf8"));
   assert.ok(entries.some(row => row.code === "observe.errors" && row.cluster === "east"));
   assert.equal(new Set(entries.map(row => row.id)).size,entries.length);
+  await walkDelivery(a, r, shots);
   for (const p of [a,r]) {
     await button(p,"Overview").click();
     await p.getByRole("heading",{name:"Overview",exact:true}).waitFor();

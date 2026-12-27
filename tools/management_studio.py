@@ -20,6 +20,8 @@ from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
 from tools._studio_identity import Admin, Identity, enroll, load_identity
+from tools._studio_receiver import Receiver
+from tools.studio_fleet import delivery_args, runtime_database
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
@@ -200,7 +202,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/control" and body:
                 op = body.get("op")
-                required = "author" if op == "request" else "reviewer"
+                required = "author" if op in ("request", "requeue") else "reviewer"
                 if self.access != required or self.server.data.role != required:
                     self._send(403, b"{}")
                     return
@@ -265,13 +267,16 @@ class _Handler(BaseHTTPRequestHandler):
                 if not (
                     (op == "request" and set(body) == {"op"})
                     or (
-                        op in ("approve", "reject")
+                        op in ("approve", "reject", "requeue", "allow", "deny")
                         and set(body) == {"op", "id"}
                         and isinstance(body["id"], str)
                     )
                 ):
                     raise ValueError
-            control.collect(source.operations())
+            if control.background:
+                source._changes()
+            else:
+                control.collect(source.operations())
             if body:
                 # Recheck managed authority after potentially slow reporting reads.
                 if not self._authorize(self.headers["Authorization"], body):
@@ -347,6 +352,12 @@ def main() -> None:
     parser.add_argument(
         "--control-rules", help="JSON map of cluster names to thresholds"
     )
+    delivery_args(parser, required=False)
+    parser.add_argument(
+        "--background-reports",
+        action="store_true",
+        help="Use independent fleet collection",
+    )
     parser.add_argument("--username")
     args = parser.parse_args()
     fleet = (args.control_journal, args.cluster, args.control_rules)
@@ -358,6 +369,11 @@ def main() -> None:
         parser.error(
             "Control Center requires a managed identity, journal, cluster and rules"
         )
+    delivery = (args.delivery_queue, args.receiver_port, args.receiver_ca)
+    if (args.background_reports and not all(fleet)) or (
+        any(v is not None for v in delivery) and not (all(delivery) and all(fleet))
+    ):
+        parser.error("Use managed fleet settings and complete delivery configuration")
     if (args.observe_ledger is None) != (args.observe_workspace is None) or (
         args.observe_ledger
         and (
@@ -398,15 +414,7 @@ def main() -> None:
             user=os.environ["MAPLE_REPORT_USER"],
             password=os.getenv("MAPLE_REPORT_PASSWORD"),
         )
-        runtime = Database(
-            os.environ["MAPLE_RUNTIME_USER"],
-            os.environ["MAPLE_RUNTIME_DATABASE"],
-            unix_sock=os.getenv("MAPLE_RUNTIME_SOCKET"),
-            host=os.getenv("MAPLE_RUNTIME_HOST"),
-            port=int(os.getenv("MAPLE_RUNTIME_PORT", "5432")),
-            ca=os.getenv("MAPLE_RUNTIME_CA"),
-            password=os.getenv("MAPLE_RUNTIME_PASSWORD"),
-        )
+        runtime = runtime_database()
         data = StudioData(
             ledger=(
                 Ledger(args.observe_ledger, args.tenant)
@@ -438,6 +446,13 @@ def main() -> None:
         control = (
             Control(*fleet, identity) if identity and args.control_journal else None
         )
+        if control:
+            control.background = args.background_reports
+            if args.delivery_queue:
+                receiver = Receiver(
+                    args.receiver_port, args.receiver_ca, args.receiver_format
+                )
+                control.queue = receiver.queue(args.delivery_queue, control._store)
     except (KeyError, ValueError, DurableError, OSError):
         parser.error("Check identity file, scope, reader connections and privileges.")
     with StudioServer(data, identity=identity, control=control) as host:

@@ -128,3 +128,20 @@
     margin-right: auto;
   }
 }
+
+.control-view .delivery-list {
+  overflow: auto;
+  max-height: 24rem;
+  overflow-wrap: anywhere;
+}
+.control-view .delivery-list .control-line {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.control-view .delivery-list .actions {
+  margin: 0 0 0 auto;
+  flex-wrap: wrap;
+}
+.control-view dialog p {
+  overflow-wrap: anywhere;
+}

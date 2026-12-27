@@ -320,7 +320,15 @@ class Store:
         except (sqlite3.Error, OSError, OverflowError, RecursionError) as exc:
             raise ValueError("Cannot access private Studio journal") from exc
 
-    def record(self, cluster: str, point: dict, signals: dict, now: int) -> None:
+    def record(
+        self,
+        cluster: str,
+        point: dict,
+        signals: dict,
+        now: int,
+        *,
+        strict: bool = False,
+    ) -> None:
         """Keep the latest observation per UTC minute and cluster."""
         at = point["at"]
         if cluster not in self._clusters or not 0 <= at <= now:
@@ -332,6 +340,8 @@ class Store:
                 (cluster,),
             ).fetchone()
             if minute <= now // _MINUTE - 1440 or latest and at <= latest[0]:
+                if strict:
+                    raise ValueError("Stale or replayed observation")
                 return
             db.execute(
                 "INSERT OR REPLACE INTO points VALUES (?,?,?,?)",

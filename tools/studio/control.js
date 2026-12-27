@@ -99,9 +99,13 @@ function comparison({ clusters, local, at }) {
 function confirmPause(trigger, name, body, send) {
   const verb = body.op[0].toUpperCase() + body.op.slice(1);
   const title = verb + " a 15-minute pause on " + name + "?";
-  const dialog = node("dialog", "", node("h2", "", title),
-    node("p", "", body.op === "reject" ? "Warning reminders will continue." :
-      "Approval pauses repeated warnings only. Critical alerts and incident changes still reach the local outbox."));
+  const detail = body.op === "reject" ? "Warning reminders will continue." :
+    "Approval pauses repeated warnings only. Critical alerts and incident changes still reach the local outbox.";
+  confirmChange(trigger, title, detail, body, send);
+}
+
+function confirmChange(trigger, title, detail, body, send) {
+  const dialog = node("dialog", "", node("h2", "", title), node("p", "", detail));
   dialog.setAttribute("aria-label", title);
   const cancel = button("Cancel", () => dialog.close());
   const submit = button("Confirm", async () => {
@@ -191,18 +195,63 @@ function journal(title, entries, exportable = false) {
   return section;
 }
 
+function deliveryPanel({ local, role, delivery }, send) {
+  const { counts, dead } = delivery;
+  const section = panel("Notification delivery", local + " · Local HTTPS",
+    box("foot", note(count(counts.queued) + " queued · " + count(counts.inflight) +
+      " in flight · " + count(counts.dead) + " quarantined")));
+  section.tabIndex = -1;
+  section.dataset.control = "delivery";
+  if (!dead.length) return section;
+  const list = box("delivery-list");
+  for (const entry of dead) {
+    const row = box("control-line", node("code", "", entry.code),
+      status(entry.status, entry.status), note("ID " + entry.id));
+    const actions = box("actions");
+    function action(label, op) {
+      const trigger = button(label, () => {
+        if (row.closest('[aria-busy="true"]') || row.querySelector("[aria-disabled]")) return;
+        const body = { op, id: entry.pending?.id || entry.id };
+        const detail = op === "deny" ? "This notification will stay in quarantine." :
+          "Approval releases one cycle of up to three attempts with the same notification ID. Check the receiver for earlier delivery first.";
+        confirmChange(trigger, label + " for " + local + "?", entry.code + " · " + entry.id + ". " + detail, body, send);
+      });
+      trigger.dataset.control = "delivery-" + op + entry.id;
+      actions.append(trigger);
+    }
+    if (entry.pending) {
+      row.append(note("Awaiting review until " + time(entry.pending.expires) + " UTC"));
+      if (role === "reviewer") {
+        action("Reject retry", "deny");
+        action("Approve retry", "allow");
+      }
+    } else if (role === "author") action("Request retry", "requeue");
+    if (actions.childElementCount) row.append(actions);
+    list.append(row);
+  }
+  if (dead.length > 5) {
+    list.tabIndex = 0;
+    list.setAttribute("role", "region");
+    list.setAttribute("aria-label", "Quarantined notifications");
+  }
+  section.append(list);
+  return section;
+}
+
 /** Render the scoped journal. The caller refreshes after each command and reports failures. */
 export function renderControl(root, data, send) {
   const focused = root.contains(document.activeElement) && document.activeElement.dataset.control;
   const positions = new Map([...root.querySelectorAll(".control-table")].map(el => [el.dataset.control, el.scrollTop]));
   const view = box("control-view", comparison(data));
   if (data.clusters.length) view.append(incidents(data, send), snapshots(data.clusters));
+  if (data.delivery) view.append(deliveryPanel(data, send));
   view.append(journal("Incident activity", data.events), journal("Local notifications", data.outbox, true));
   for (const label of root.querySelectorAll(".control-view small")) clearTimeout(label.staleTimer);
   root.replaceChildren(view);
   for (const frame of view.querySelectorAll(".control-table")) frame.scrollTop = positions.get(frame.dataset.control) || 0;
   if (focused) {
     const target = [...view.querySelectorAll("[data-control]")].find(el => el.dataset.control === focused);
-    (target || view.querySelector('[data-control="reminders"]') || view.querySelector("button")).focus({ preventScroll: true });
+    const fallback = focused.startsWith("delivery-") ? "delivery" : "reminders";
+    (target || view.querySelector('[data-control="' + fallback + '"]') || view.querySelector("button")).focus({ preventScroll: true });
   }
 }

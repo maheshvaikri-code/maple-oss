@@ -10,11 +10,36 @@ from pathlib import Path
 from maple._http_contract import decode_object
 from tools._studio_control_metrics import analytics, project, validate_rules
 from tools._studio_control_store import Store
+from tools._studio_dispatch import Queue
 from tools._studio_identity import Admin, Identity
 
 
 def _now() -> int:
     return int(time.time() * 1000)
+
+
+def fleet(
+    path: Path, tenant: str, workspace: str, raw: str, kind: str, profile: Path
+) -> tuple[Store, dict]:
+    """Use identical roster binding for managed views and offline reporting."""
+    if len(raw) > 8192 or not profile.is_file():
+        raise ValueError("Expected bounded rule map and directory profile")
+    rules = decode_object(raw.encode(), max_depth=2)
+    for thresholds in rules.values():
+        validate_rules(thresholds)
+    binding = json.dumps(
+        [kind, str(profile.resolve(strict=True)), rules], sort_keys=True
+    )
+    return (
+        Store(
+            path,
+            tenant,
+            workspace,
+            sorted(rules),
+            scope=hashlib.sha256(binding.encode()).hexdigest(),
+        ),
+        rules,
+    )
 
 
 class Control:
@@ -35,22 +60,18 @@ class Control:
         rules = decode_object(raw.encode(), max_depth=2)
         if cluster not in rules:
             raise ValueError("Unknown local cluster")
-        for thresholds in rules.values():
-            validate_rules(thresholds)
-        binding = json.dumps(
-            [type(directory).__name__, str(directory.path.resolve(strict=True)), rules],
-            sort_keys=True,
-        )
-        self._store = Store(
+        self._store, self._rules = fleet(
             path,
             source._tenant,
             source._workspace,
-            sorted(rules),
-            scope=hashlib.sha256(binding.encode()).hexdigest(),
+            raw,
+            type(directory).__name__,
+            directory.path,
         )
+        self.queue: Queue | None = None
+        self.background = False
         self.identity = identity
         self._local = cluster
-        self._rules = rules
 
     def collect(self, sample: dict) -> None:
         point, signals = project(sample, self._rules[self._local])
@@ -58,6 +79,8 @@ class Control:
 
     def report(self, access: str) -> dict:
         state = self._store.read(_now())
+        if self.queue:
+            state["delivery"] = self.queue.report(self._local, _now())
         for row in state["clusters"]:
             points = row.pop("points")
             rules = self._rules[row["name"]]
@@ -73,4 +96,9 @@ class Control:
     def decide(self, access: str, body: dict) -> None:
         if access != self.identity.source.role:
             raise ValueError("Role mismatch")
-        self._store.command(self._local, access, self.identity.member, body, _now())
+        if body["op"] in ("requeue", "allow", "deny"):
+            if not self.queue:
+                raise ValueError("No delivery queue")
+            self.queue.command(self._local, access, self.identity.member, body, _now())
+        else:
+            self._store.command(self._local, access, self.identity.member, body, _now())

@@ -234,6 +234,7 @@ def main() -> None:
     args = parser.parse_args()
     from tools._studio_control import Control
     from tools._studio_custody import Custody
+    from tools._studio_dispatch import Queue
     from tools._studio_native import NativeDirectory
 
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
@@ -375,6 +376,7 @@ def main() -> None:
                     dict(east=thresholds, west=dict(thresholds, queue=5, errors=2))
                 )
                 control = Control(journal, "east", rules, identity)
+                control.queue = Queue(Path(tmp) / "delivery.db", "synthetic-east")
                 if role == "author":
                     # A real second runtime supplies a single peer observation.
                     with ExitStack() as peer:
@@ -391,6 +393,19 @@ def main() -> None:
                         Control(journal, "west", rules, identity).collect(
                             remote.operations()
                         )
+
+                    def refused(_: dict) -> None:
+                        raise ValueError("Synthetic receiver rejection")
+
+                    control.collect(source.operations())
+                    entries = control.report("author")["outbox"]
+                    now = int(time() * 1000)
+                    control.queue.ingest(entries, now)
+                    if (
+                        control.queue.deliver(refused, now) != "dead"
+                        or control.queue.deliver(lambda _: None, now) != "sent"
+                    ):
+                        raise RuntimeError("Missing synthetic quarantine")
             server = stack.enter_context(
                 StudioServer(source, identity=identity, control=control)
             )
