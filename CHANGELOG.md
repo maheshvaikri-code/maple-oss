@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Supervised multi-site recovery
+
+- Added the [Phase 24 drill](docs/studio-multisite.md) with a single-use promotion record, replicated pool checks, independent gateway processes and a second handoff after a cold rebuild.
+- Added regression tests for interrupted approvals, stale settlements, replay divergence and changed gateway code. The drill uses disposable data and leaves the public runtime unchanged.
+
 ### Resident pool recovery
 
 - Added [gateway and PostgreSQL recovery drills](docs/studio-recovery.md) for repeatable resident jobs, including combined loss, state comparison and refusal of late results.

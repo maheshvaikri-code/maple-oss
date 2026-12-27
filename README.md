@@ -293,6 +293,7 @@ These checkout tools exercise repeatable arithmetic on approved capacity. Use a 
 | 21 | [One distributed batch](docs/studio-scheduler.md) | Reserve work in PostgreSQL, check authority before launch and dispatch through MAPLE agents with optional pinned SSH workers. Two operators control admission. Run `python -m tools.studio_scheduler_drill` for the disposable replication drill. |
 | 22 | [Resident pools](docs/studio-lifecycle.md) | Submit successive batches to reusable workers. A standby can reclaim abandoned work after lease expiry. Studio records reviewed pause, resume, credential rotation and revocation decisions. See [site results and limits](docs/qa/studio-lifecycle-site.md). |
 | 23 | [Resident pool recovery](docs/studio-recovery.md) | Use `python -m tools.studio_recovery_drill` to exercise gateway loss, writer loss and combined failure with disposable PostgreSQL 17. Check recovery against the same verified source revision. |
+| 24 | [Multi-site resilience](docs/studio-multisite.md) | Run `python -m tools.studio_multisite_drill` to rehearse two supervised PostgreSQL handoffs locally. Verify standby replay, old writer shutdown, credential continuity and rejection of stale results. [Qualification record](docs/qa/studio-multisite.md) |
 
 ```mermaid
 flowchart TD
@@ -305,6 +306,11 @@ flowchart TD
     Agent -->|Verified result| Active
     Active -->|Settle current reservation| DB
     Standby["Standby controller"] -->|Acquire new epoch after expiry| DB
+    DB -->|Synchronous WAL| Peer[("Read-only replica")]
+    Peer --> Gate{"Frozen state matches and old writer fenced?"}
+    Gate -->|No or uncertain| Closed["Keep recovery gateway closed"]
+    Gate -->|Yes and authorized| Promote["Promote and verify timeline and pool state"]
+    Promote -->|Verified| Next["Recovery gateway acquires next epoch"]
 ```
 
 **A lost reply can mean repeated execution.** If the gateway exits after a calculation, a replacement can repeat the job. The database must reject settlement from the previous controller. Lease expiry alone gives no authority to promote a database. The recovery drill checks replay, lifecycle records and exclusion of the old writer before promotion.
