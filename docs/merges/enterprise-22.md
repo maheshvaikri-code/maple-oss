@@ -40,3 +40,12 @@ Ran pytest with the harness drill, private PostgreSQL 17 and local NATS against 
 ~~~
 
 All five council members independently approved through 97c3ed8. No open blockers, major findings, vetoes or waivers. The final documentation commit updates these records and the changelog. Require green hosted checks on that exact head.
+
+## CI evidence correction
+
+The [preflight run](https://github.com/maheshvaikri-code/maple-oss/actions/runs/52172080483) passed all 49 resilience cases but could not find the named deadline test because parametrization added suffixes. Commit cf4586a gives each scenario a distinct name and reuses the same assertions. No gate or runtime change. Independent incremental votes on de6e56c..cf4586a were Code PASS, Security PASS, QA PASS, Scope PASS and Compliance PASS under the existing synthetic-data restriction. Zero vetoes or waivers. The local preflight produced
+
+~~~text
+49 passed in 1.53s
+resilience: 49 distinct passing tests
+~~~
