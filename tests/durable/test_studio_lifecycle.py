@@ -344,4 +344,4 @@ def test_retry_reaches_third_host_and_new_jobs_share_capacity(db: Database) -> N
         assert task
         chosen.append(task["host"])
         life.finish(A, epoch, task, True)
-    assert set(chosen) == set(POLICY["hosts"])
+    assert set(chosen) == {"east", "north", "west"}
