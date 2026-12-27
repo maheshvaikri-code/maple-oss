@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Management Studio · MAPLE</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true">
+      <symbol id="brand" viewBox="0 0 32 32">
+        <path
+          fill="#59e4cf"
+          d="M1 27V5h5l10 12L26 5h5v22h-6V15l-9 11-9-11v12z"
+        />
+        <path fill="#20ae99" d="M10 4h12l-6 8z" />
+      </symbol>
+    </svg>
+    <form id="login">
+      <div class="brand">
+        <svg aria-hidden="true"><use href="#brand" /></svg>MAPLE
+      </div>
+      <h1>Management Studio</h1>
+      <p>
+        Enter the session key from your local Studio terminal. It stays in this
+        tab.
+      </p>
+      <label
+        >Session key<input
+          required
+          id="key"
+          type="password"
+          autocomplete="off"
+          autofocus
+      /></label>
+      <button class="primary">Open Studio</button>
+      <p role="alert" id="loginError"></p>
+    </form>
+    <div id="shell" hidden>
+      <a href="#main" class="skip">Skip to workspace</a>
+      <aside>
+        <div class="brand">
+          <svg aria-hidden="true"><use href="#brand" /></svg>MAPLE
+        </div>
+        <div class="scope">
+          <small>Workspace</small><strong id="workspace"></strong>
+        </div>
+        <nav aria-label="Studio"></nav>
+        <div class="identity">
+          <span class="tile" id="initial"></span>
+          <div><b id="role"></b><small id="tenant"></small></div>
+          <button
+            id="exit"
+            aria-label="End session"
+            title="End session"
+          ></button>
+        </div>
+      </aside>
+      <div class="desk">
+        <header>
+          <div class="crumb">
+            Management Studio <span>/</span> <strong id="section"></strong>
+          </div>
+          <div class="tools">
+            <span id="stamp"></span><button id="refresh">Refresh</button
+            ><button
+              id="theme"
+              aria-label="Switch theme"
+              title="Switch theme"
+            ></button>
+          </div>
+        </header>
+        <div id="status" role="status"></div>
+        <main id="main" tabindex="-1"></main>
+      </div>
+    </div>
+    <dialog aria-labelledby="dialogTitle"></dialog>
+  </body>
+</html>

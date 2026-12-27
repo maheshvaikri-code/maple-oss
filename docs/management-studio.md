@@ -1,0 +1,92 @@
+# MAPLE Management Studio
+
+Internal browser console for an operator managing one tenant and one
+workflow workspace. It uses real database reads and the existing
+[governance approval workflow](governance-ops.md). No public service, browser
+extension permission or database migration is required.
+
+~~~mermaid
+flowchart LR
+  A[Author browser] -->|Session key| B[Local author process]
+  C[Reviewer browser] -->|Separate key| D[Local reviewer process]
+  B -->|Submit| P[(Tenant proposals)]
+  D -->|Review and decide| P
+  P -->|Atomic publication| W[(Policy authority)]
+  B -->|Read only| T[(Workflow runtime)]
+  D -->|Read only| T
+  W -->|Versioned decisions| R[Aggregate evidence]
+~~~
+
+## Try the disposable lab
+
+From a checkout, use Python 3.12 with the durable and security extras and
+PostgreSQL 17 command line tools on PATH. Run as a non-root user on a private
+machine. Start `python -m tests.studio_lab` in a private terminal. It creates
+a temporary PostgreSQL cluster with no TCP listener, registers four workers,
+submits workflows, and prepares a synthetic tenant. The terminal displays
+the two role-specific URL and session key pairs. Keep that output private.
+Open the author URL in a private browser profile and enter the corresponding
+key. Open the reviewer URL in a separate private profile. Press Enter in the
+terminal to close both lab servers and clean up the disposable cluster.
+
+The lab uses restricted synthetic database logins on a trusted local socket.
+It simulates two people on one machine. Use separately controlled machines
+and credentials for actual independent approval. Never send keys, screenshots
+or drafts through chat. Closing a tab does not stop the process.
+
+## Configure an operator
+
+Set up a dedicated tenant database with a current policy, proposal tables
+and restricted operator logins per the [operator guide](governance-ops.md).
+Use one process per identity. Keep the database owner and listener credentials
+out of Studio. The browser never receives a database password.
+
+The reporting account needs schema usage and SELECT on only the following
+columns in the policy database. The runtime reader needs schema usage and
+SELECT on the listed columns in its own database. Restrict the runtime
+database to the tenant. A workspace filter alone cannot protect a shared
+database against a compromised database login.
+
+| Schema and table | Columns |
+|---|---|
+| maple_policy.state | tenant, retention |
+| maple_policy.decisions | node, allowed, recorded |
+| maple_policy.changes | id, author, base, approved, expires |
+| maple_v1.agents | workspace, agent_id, capabilities, expires_at |
+| maple_v1.runs | workspace, run_id, workflow, state, created_at |
+| maple_v1.tasks | run_id, name, stage, state, agent_id |
+
+Configure MAPLE_PG_DATABASE, MAPLE_PG_USER and the existing MAPLE_PG_SOCKET
+or verified TLS settings for the operator. Supply MAPLE_REPORT_USER and
+MAPLE_REPORT_PASSWORD for the reporting login on that same database.
+Set MAPLE_RUNTIME_DATABASE, MAPLE_RUNTIME_USER and MAPLE_RUNTIME_SOCKET
+or MAPLE_RUNTIME_HOST, MAPLE_RUNTIME_PORT, MAPLE_RUNTIME_CA and
+MAPLE_RUNTIME_PASSWORD for the separate workflow reader. Supply secrets
+through a local secret manager. Passwords are unnecessary for the isolated
+socket fixture.
+
+~~~sh
+python -m tools.management_studio --tenant northstar --workspace procurement --role author
+~~~
+
+Use --role reviewer for the separately provisioned reviewer. Connect only
+through the exact 127.0.0.1 URL printed by the process. Never proxy, forward,
+embed or share it. Use a trusted private profile without third-party
+extensions. Keep the terminal secure. Stop with Ctrl+C to invalidate the
+session key. A new process generates a new key.
+
+## Interpret the data
+
+The topology shows registered capabilities and lease status. A current
+lease does not establish that an agent can complete work. Workflows show
+recorded execution stages and assigned agents. Stages appear as tasks
+materialize. These are execution records, not a speculative future graph.
+The view is bounded to 100 registrations, 50 runs and 100 unexpired
+proposals. Refresh after changes. Counts from separate reads can differ
+when an operation commits during refresh.
+
+An audit download includes aggregate node decisions only, plus context
+for the reporting window. Counts can include preflight refusals. They
+cannot prove completion of a workflow or compliance with a regulation.
+Keep reports restricted, use opaque node names and expire downloads per
+site policy. No browser history or local storage is required to review.

@@ -1,0 +1,158 @@
+"""Disposable PostgreSQL fixture for the browser matrix. Never reads a site DSN."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from contextlib import ExitStack, closing
+from dataclasses import replace
+from pathlib import Path
+from threading import Thread
+from time import time
+from typing import Any
+
+from maple.durable import Database, DurableClient, DurableWorker
+from maple.security._authority import PolicyAuthority
+from maple.security._policy_changes import PolicyChanges
+from maple.security.governance import Grant, Rule
+from tools.durable_restore_drill import _command, _server
+
+TENANT = "northstar"
+WORKSPACE = "procurement"
+
+
+def prepare(owner: Database, stack: ExitStack) -> Database:
+    with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
+        conn.autocommit = True
+        cur.execute("CREATE DATABASE workflows")
+        for login in ("author", "reviewer", "reporter", "observer", "sender", "runner"):
+            cur.execute(f'CREATE ROLE "{login}" LOGIN')
+    db = replace(owner, database="workflows")
+    db.install()
+    db.grant("sender", WORKSPACE, "submitter")
+    client = DurableClient(replace(db, user="sender"), WORKSPACE)
+    for i, (agent, workflow) in enumerate(
+        [
+            ("Atlas", "supplier-screening"),
+            ("Cedar", "contract-review"),
+            ("Birch", "invoice-matching"),
+            ("Delta", "payment-checks"),
+        ]
+    ):
+        plan = [
+            [{"name": name, "policy": "pure"}]
+            for name in ("collect", "verify", "reconcile")
+        ]
+        db.grant("runner", WORKSPACE, "worker", workflow + "@1")
+        db.define(WORKSPACE, workflow, "1", plan)
+        worker = stack.enter_context(
+            DurableWorker(
+                replace(db, user="runner"),
+                WORKSPACE,
+                agent,
+                workflow,
+                "1",
+                {row[0]["name"]: lambda payload, prior, key: payload for row in plan},
+            )
+        )
+        client.submit(agent, workflow, "1", {"private": "test-only-secret"}, plan)
+        for _ in range(3 - i):
+            if not worker.run_once():
+                raise RuntimeError("Missing lab work")
+    with db._transaction() as cur:
+        cur.execute("GRANT USAGE ON SCHEMA maple_v1 TO observer")
+        cur.execute(
+            "GRANT SELECT(workspace,agent_id,capabilities,expires_at) "
+            "ON maple_v1.agents TO observer"
+        )
+        cur.execute(
+            "GRANT SELECT(workspace,run_id,workflow,state,created_at) "
+            "ON maple_v1.runs TO observer"
+        )
+        cur.execute(
+            "GRANT SELECT(run_id,name,stage,state,agent_id) "
+            "ON maple_v1.tasks TO observer"
+        )
+    authority = PolicyAuthority(owner, tenant=TENANT)
+    authority.install(retention_seconds=3600)
+    grants = tuple(
+        Grant(subject, "console", "reader", "ops", "internal", int(time()) + 86400)
+        for subject in ("mira", "devon", "rowan")
+    )
+    rules = (Rule("reader", "GET", ("healthz",), "health:read", "ops", "internal"),)
+    authority.publish(expected_version=0, grants=grants, rules=rules)
+    changes = PolicyChanges(owner, tenant=TENANT)
+    changes.install()
+    changes.assign("author", reviewer=False)
+    changes.assign("reviewer", reviewer=True)
+    with owner._transaction() as cur:
+        cur.execute("GRANT USAGE ON SCHEMA maple_policy TO reporter")
+        cur.execute(
+            "GRANT SELECT(tenant,retention) " "ON maple_policy.state TO reporter"
+        )
+        cur.execute(
+            "GRANT SELECT(node,allowed,recorded) "
+            "ON maple_policy.decisions TO reporter"
+        )
+        cur.execute(
+            "GRANT SELECT(id,author,base,approved,expires) "
+            "ON maple_policy.changes TO reporter"
+        )
+    PolicyChanges(replace(owner, user="author"), tenant=TENANT).propose(
+        expected_version=1, grants=grants[:-1], rules=rules
+    )
+    for node, total in (("east", 18), ("central", 12), ("west", 8)):
+        for n in range(total):
+            if not authority.acknowledge(version=1, node=node, allowed=n % 11 != 0):
+                raise RuntimeError("Missing lab decision")
+    return replace(db, user="observer")
+
+
+def main() -> None:
+    from tools._studio_data import StudioData
+    from tools.management_studio import StudioServer
+
+    with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
+        data = Path(tmp) / "db"
+        _command(
+            "initdb",
+            "-D",
+            str(data),
+            "-U",
+            "owner",
+            "--auth-local=trust",
+            "--auth-host=reject",
+            "-E",
+            "UTF8",
+            "-c",
+            "listen_addresses=",
+            "-c",
+            "unix_socket_directories=.",
+            "-c",
+            "port=5432",
+        )
+        owner = stack.enter_context(_server(data))
+        runtime = prepare(owner, stack)
+        endpoints: dict[str, Any] = {}
+        for role in ("author", "reviewer"):
+            source = StudioData(
+                tenant=TENANT,
+                workspace=WORKSPACE,
+                role=role,
+                operator=replace(owner, user=role),
+                reporting=replace(owner, user="reporter"),
+                runtime=runtime,
+            )
+            source.snapshot()
+            server = stack.enter_context(StudioServer(source))
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            stack.callback(thread.join)
+            stack.callback(server.shutdown)
+            endpoints[role] = [server.origin, server.token]
+        print(json.dumps(endpoints), flush=True)
+        input()
+
+
+if __name__ == "__main__":
+    main()

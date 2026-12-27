@@ -69,7 +69,7 @@ def test_studio_refuses_wrong_scope_and_role(
     config: dict[str, Any], db: Database
 ) -> None:
     operator = _login(db, reviewer=False)
-    params = dict(config, operator=operator, role="author")
+    params: dict[str, Any] = dict(config, operator=operator, role="author")
     for invalid in (
         dict(role="owner"),
         dict(workspace="*"),
@@ -84,6 +84,7 @@ def test_studio_refuses_wrong_scope_and_role(
             StudioData(**{**params, **wrong}).snapshot()
     studio = StudioData(**params)
     draft = _draft()
+    bad: dict[str, Any]
     for bad in (
         dict(version=True),
         dict(version=2),

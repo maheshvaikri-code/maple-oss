@@ -1,0 +1,892 @@
+const $ = (selector) => document.querySelector(selector);
+const icons = {
+  Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  Agents: "M9 2h6v6H9z M2 16h6v6H2z M16 16h6v6h-6z M12 8v4 M5 16v-4h14v4",
+  Workflows:
+    "M3 3h7v7H3z M14 14h7v7h-7z M6.5 10v5a3 3 0 0 0 3 3H14 M14 6h6m-3-3 3 3-3 3",
+  "Access policy": "M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6",
+  "Review inbox": "M3 14 6 4h12l3 10v6H3z M3 14h5l2 3h4l2-3h5",
+  Audit:
+    "M6 4h12a2 2 0 0 1 2 2v15H4V6a2 2 0 0 1 2-2 M9 2h6v5H9z M8 12h8m-8 4h5",
+  refresh: "M20 11a8 8 0 1 0-2 6 M20 4v7h-7",
+  moon: "M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  exit: "M10 4H3v16h7 M8 12h13m-5-5 5 5-5 5",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  close: "M5 5l14 14M5 19 19 5",
+  agent:
+    "M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M12 3v4M9 12v2m6-2v2",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  plus: "M12 4v16M4 12h16",
+};
+const icon = (name) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  icons[name] +
+  '"/></svg>';
+const escape = (value) =>
+  String(value).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const btn = (label, action, cls = "", symbol = "") =>
+  '<button type="button" class="' +
+  cls +
+  '" data-action="' +
+  escape(action) +
+  '">' +
+  (symbol ? icon(symbol) : "") +
+  escape(label) +
+  "</button>";
+const control = (title, detail = "") =>
+  "<div><b>" +
+  escape(title) +
+  "</b><small>" +
+  escape(detail) +
+  "</small></div>";
+const chip = (label, cls = "good") =>
+  '<span class="chip ' +
+  cls +
+  '"><span class="dot"></span>' +
+  escape(label) +
+  "</span>";
+const row = (...values) => '<div class="gridrow">' + values.join("") + "</div>";
+const note = (text) => '<p class="pad">' + escape(text) + "</p>";
+const panel = (title, subtitle, content, action = "") =>
+  '<section class="panel"><div class="head"><div><h2>' +
+  title +
+  "</h2><p>" +
+  subtitle +
+  "</p></div>" +
+  action +
+  "</div>" +
+  content +
+  "</section>";
+const actions = (...buttons) =>
+  '<div class="actions">' + buttons.join("") + "</div>";
+const clone = structuredClone;
+const main = $("#main"),
+  dialog = $("dialog"),
+  status = $("#status");
+let session = "",
+  data,
+  view = "Overview",
+  draft,
+  review,
+  operation,
+  loading = false,
+  lastRead = "",
+  busy = false,
+  stale = false;
+const media = matchMedia("(prefers-color-scheme: dark)");
+function theme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("#theme").innerHTML = icon(dark ? "sun" : "moon");
+}
+theme(media.matches);
+media.onchange = (e) => theme(e.matches);
+$("#theme").onclick = () =>
+  theme(document.documentElement.dataset.theme !== "dark");
+$("#refresh").insertAdjacentHTML("afterbegin", icon("refresh"));
+$("#exit").innerHTML = icon("exit");
+$("#exit").onclick = () => {
+  if (!draft || confirm("Discard the unsent draft and end this session?"))
+    location.reload();
+};
+const pages = [
+  "Overview",
+  "Agents",
+  "Workflows",
+  "Access policy",
+  "Review inbox",
+  "Audit",
+];
+async function api(action, body = {}) {
+  const response = await fetch("/api/" + action, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + session,
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw Error(String(response.status));
+  return response.json();
+}
+function message(text = "", success = false, retry = false) {
+  status.className = success ? "success" : "";
+  status.replaceChildren();
+  if (text) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    status.append(span);
+    if (retry) status.insertAdjacentHTML("beforeend", btn("Retry", "retry"));
+  }
+}
+function failed(error) {
+  return (
+    {
+      400: "Check the policy fields and current version before retrying.",
+      403: "Access refused. Check your session key and login.",
+      409: "Policy changed or proposal expired. Refresh and inspect the current version.",
+    }[error.message] ||
+    "Studio could not confirm the result. Check the connection and refresh before retrying."
+  );
+}
+async function refresh(auto = false, success = "") {
+  if (loading || (auto && (busy || dialog.open || draft || document.hidden)))
+    return;
+  loading = true;
+  const submit = $("#login button");
+  submit.disabled = true;
+  submit.textContent = "Connecting…";
+  $("#refresh").disabled = true;
+  if (data && !auto) message("Refreshing workspace…");
+  try {
+    const next = await api("snapshot");
+    if (auto && (dialog.open || draft || busy)) return;
+    const changed = JSON.stringify(data) !== JSON.stringify(next);
+    data = next;
+    lastRead = new Date().toLocaleTimeString();
+    $("#stamp").textContent = "Updated " + lastRead;
+    $("#login").hidden = true;
+    $("#shell").hidden = false;
+    if (stale || !auto) message(success, !!success);
+    stale = false;
+    if (changed || !auto || view === "Access policy") render();
+  } catch (error) {
+    if (!data) {
+      session = "";
+      $("#loginError").textContent = failed(error);
+      $("#key").focus();
+    } else {
+      stale = true;
+      message(
+        "Showing data from " + lastRead + ". " + failed(error),
+        false,
+        true,
+      );
+    }
+  } finally {
+    loading = false;
+    submit.disabled = false;
+    submit.textContent = "Open Studio";
+    $("#refresh").disabled = false;
+  }
+}
+$("#login").onsubmit = async (event) => {
+  event.preventDefault();
+  session = $("#key").value.trim();
+  $("#key").value = "";
+  $("#loginError").textContent = "";
+  await refresh();
+  if (data) main.focus({ preventScroll: true });
+};
+$("#refresh").onclick = () => refresh();
+setInterval(() => refresh(true), 30000);
+function topology() {
+  const agents = data.agents.slice(0, 4);
+  if (!agents.length) return note("No agents registered for this workspace.");
+  const lines = agents
+    .map(
+      (_, i) =>
+        '<path d="M0 50 C55 50 45 ' +
+        ((i + 0.5) * 100) / agents.length +
+        " 100 " +
+        ((i + 0.5) * 100) / agents.length +
+        '"/>',
+    )
+    .join("");
+  return (
+    '<div class="topology"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">' +
+    lines +
+    '</svg><div class="hub"><span class="tile">' +
+    icon("Agents") +
+    "</span>" +
+    control(data.workspace, "Workspace") +
+    "</div><div>" +
+    agents
+      .map(
+        (a) =>
+          '<div class="agent"><span class="tile blue">' +
+          icon("agent") +
+          "</span>" +
+          control(a.id, a.capabilities[0] || "No capability") +
+          '<span role="img" aria-label="' +
+          (a.active ? "Active" : "Expired") +
+          '" class="dot ' +
+          (a.active ? "" : "inactive") +
+          '"></span></div>',
+      )
+      .join("") +
+    "</div></div>"
+  );
+}
+function decisions() {
+  const rows = Object.entries(data.nodes).sort();
+  if (!rows.length) return note("No retained decisions.");
+  return (
+    '<div class="bars"><div class="legend"><span><i class="dot"></i>Allowed</span><span><i class="dot"></i>Denied</span></div>' +
+    rows
+      .map(([key, r]) => {
+        const ratio = (r.allowed / (r.allowed + r.denied || 1)) * 100;
+        return (
+          '<div class="bar"><div class="row"><b>' +
+          escape(key) +
+          "</b><small>" +
+          r.allowed +
+          " allowed · " +
+          r.denied +
+          ' denied</small></div><svg aria-hidden="true"><rect width="100%" height="10" class="deny"/><rect width="' +
+          ratio +
+          '%" height="10"/></svg></div>'
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function workflows(limit) {
+  const rows = data.runs
+    .slice(0, limit)
+    .map((r, i) =>
+      row(
+        control(r.workflow, "Run " + r.id.slice(0, 8)),
+        chip(
+          r.state.replaceAll("_", " "),
+          r.state === "succeeded"
+            ? "good"
+            : r.state === "failed"
+              ? "amber"
+              : "blue",
+        ),
+        '<div><span class="track">' +
+          r.tasks
+            .map((t) => '<i class="' + escape(t.state) + '"></i>')
+            .join("") +
+          "</span><small>" +
+          r.tasks.length +
+          (r.tasks.length === 1 ? " recorded task" : " recorded tasks") +
+          "</small></div>",
+        control(
+          new Date(r.created).toLocaleTimeString(),
+          new Date(r.created).toLocaleDateString(),
+        ),
+        btn("View run", "run:" + i, "link"),
+      ),
+    )
+    .join("");
+  return panel(
+    limit ? "Recent workflows" : "Workflow executions",
+    "Newest runs first",
+    rows || note("No runs in this workspace."),
+    limit ? btn("All workflows", "Workflows", "link", "arrow") : "",
+  );
+}
+function overview() {
+  const metric = (name, label, total, hint, cls = "") =>
+    '<div class="metric"><div class="row"><span class="tile ' +
+    cls +
+    '">' +
+    icon(name) +
+    "</span>" +
+    label +
+    "</div><strong>" +
+    total +
+    "</strong><small>" +
+    hint +
+    "</small></div>";
+  const active = data.agents.filter((a) => a.active).length;
+  const totals = Object.values(data.nodes);
+  const denied = totals.reduce((n, r) => n + r.denied, 0);
+  return (
+    '<section class="metrics" aria-label="Workspace summary">' +
+    metric(
+      "Agents",
+      "Active agents",
+      active,
+      data.agents.length + " registrations",
+    ) +
+    metric(
+      "Workflows",
+      "Workflow runs",
+      data.runs.length,
+      data.runs.filter((r) => r.state === "succeeded").length + " succeeded",
+      "blue",
+    ) +
+    metric(
+      "Review inbox",
+      "Pending reviews",
+      pending(),
+      "Policy version " + data.version,
+      "amber",
+    ) +
+    metric(
+      "Audit",
+      "Decisions",
+      totals.reduce((n, r) => n + r.allowed, denied),
+      denied + " denied",
+    ) +
+    '</section><div class="split">' +
+    panel(
+      "Agent topology",
+      "Workspace and registered capabilities",
+      topology(),
+      btn("All agents", "Agents", "link", "arrow"),
+    ) +
+    panel(
+      "Policy decisions",
+      "Retained evidence by node",
+      decisions(),
+      btn("Audit log", "Audit", "link", "arrow"),
+    ) +
+    "</div>" +
+    workflows(4)
+  );
+}
+const pending = () => data.changes.filter((c) => c.status === "pending").length;
+const policy = () => ({
+  tenant: data.tenant,
+  version: data.version,
+  grants: clone(data.grants),
+  rules: clone(data.rules),
+});
+function displayExpiry(epoch) {
+  return epoch > 253402300799
+    ? "After 9999"
+    : new Date(epoch * 1000).toLocaleDateString();
+}
+function access() {
+  const edit = data.role === "author",
+    item = draft || data;
+  const tools = (key, i) =>
+    edit
+      ? actions(
+          btn("Edit", "edit:" + key + ":" + i, "link"),
+          btn("Remove", "remove:" + key + ":" + i, "link"),
+        )
+      : "";
+  const subjects = [...new Set(item.grants.map((g) => g.subject))];
+  return (
+    (draft
+      ? '<div class="panel head">' +
+        control(
+          "Unsent draft",
+          "Based on version " +
+            draft.version +
+            (draft.version === data.version
+              ? ""
+              : " · Stale base, discard and reapply changes"),
+        ) +
+        actions(
+          btn("Discard", "discard"),
+          btn("Review draft", "diff", "primary"),
+        ) +
+        "</div>"
+      : "") +
+    panel(
+      "Identity grants",
+      "Roles, clearance and expiry",
+      item.grants
+        .map((g, i) =>
+          row(
+            control(g.subject, g.client_id),
+            control(g.role, g.purpose),
+            control(g.clearance, displayExpiry(g.expires_at)),
+            chip(
+              g.expires_at * 1000 <= Date.now() ? "Expired" : "Current",
+              g.expires_at * 1000 <= Date.now() ? "amber" : "good",
+            ),
+            tools("grants", i),
+          ),
+        )
+        .join("") || note("No grants. All access is denied."),
+      edit ? btn("Add grant", "edit:grants", "primary", "plus") : "",
+    ) +
+    panel(
+      "Operation rules",
+      "Exact methods and paths",
+      item.rules
+        .map((r, i) =>
+          row(
+            control(r.method, "/" + r.path.join("/")),
+            control(r.role, r.purpose),
+            control(r.scope, "Scope"),
+            escape(r.classification),
+            tools("rules", i),
+          ),
+        )
+        .join("") || note("No operations are permitted."),
+      edit ? btn("Add rule", "edit:rules", "", "plus") : "",
+    ) +
+    (edit && subjects.length
+      ? panel(
+          "Offboard an identity",
+          "Remove all grants across clients in a draft.",
+          '<div class="pad row">' +
+            subjects
+              .map((s, i) => btn("Offboard " + s, "offboard:" + i))
+              .join("") +
+            "</div>",
+        )
+      : "")
+  );
+}
+function render() {
+  const focused = document.activeElement?.dataset?.action;
+  $("#workspace").textContent = data.workspace;
+  $("#role").textContent = data.role;
+  $("#tenant").textContent = data.tenant;
+  $("#initial").textContent = data.role[0].toUpperCase();
+  $("#section").textContent = view;
+  $("nav").innerHTML = pages
+    .map(
+      (name, i) =>
+        (i === 0 ? "<h2>Monitor</h2>" : i === 3 ? "<h2>Governance</h2>" : "") +
+        '<button data-action="' +
+        name +
+        '" aria-label="' +
+        name +
+        '" ' +
+        (view === name ? 'aria-current="page"' : "") +
+        ">" +
+        icon(name) +
+        name +
+        (i === 4 && pending()
+          ? '<span class="count">' + pending() + "</span>"
+          : "") +
+        "</button>",
+    )
+    .join("");
+  const views = {
+    Overview: ["Live activity and access decisions", overview],
+    Agents: [
+      "Registrations and lease status",
+      () =>
+        panel(
+          "Registered agents",
+          "Capabilities advertised by this workspace",
+          data.agents
+            .map((a) =>
+              row(
+                control(a.id, "Agent"),
+                chip(
+                  a.active ? "Active" : "Expired",
+                  a.active ? "good" : "amber",
+                ),
+                '<div class="wide">' +
+                  a.capabilities.map(escape).join(", ") +
+                  "</div>",
+              ),
+            )
+            .join("") || note("No registered agents."),
+        ),
+    ],
+    Workflows: ["Inspect execution stages and dependencies", () => workflows()],
+    "Access policy": [
+      "Version " +
+        data.version +
+        " · " +
+        (data.role === "author"
+          ? "Changes require independent approval"
+          : "Reviewer access"),
+      access,
+    ],
+    "Review inbox": [
+      "Proposals in the retention window",
+      () =>
+        panel(
+          "Policy changes",
+          pending() + " pending review",
+          data.changes
+            .map((c, i) =>
+              row(
+                control(c.id.slice(0, 8), "Change"),
+                control(c.author, "Author"),
+                "Base v" + c.base,
+                chip(
+                  c.status,
+                  c.status === "pending"
+                    ? "amber"
+                    : c.status === "approved"
+                      ? "good"
+                      : "blue",
+                ),
+                btn("Inspect", "inspect:" + i),
+              ),
+            )
+            .join("") || note("No retained proposals."),
+        ),
+    ],
+    Audit: [
+      "Aggregate decisions for the current tenant",
+      () =>
+        panel(
+          "Decisions by node",
+          "No subjects, request paths or payloads are exported.",
+          decisions(),
+          btn("Export JSON", "export", "primary", "download"),
+        ) +
+        panel(
+          "Evidence scope",
+          "",
+          note(
+            "Counts cover retained policy decisions. An allowed decision does not prove workflow completion. Compare with workflow receipts before reporting.",
+          ),
+        ),
+    ],
+  };
+  const [subtitle, content] = views[view];
+  main.innerHTML =
+    '<div class="title"><div><h1>' +
+    view +
+    "</h1><p>" +
+    subtitle +
+    "</p></div>" +
+    chip("Policy v" + data.version, "blue") +
+    "</div>" +
+    content();
+  if (focused)
+    Array.from(document.querySelectorAll("[data-action]"))
+      .find((el) => el.dataset.action === focused)
+      ?.focus({ preventScroll: true });
+}
+function modal(title, body, buttons = "") {
+  dialog.innerHTML =
+    '<div class="head"><h2 id="dialogTitle">' +
+    title +
+    "</h2>" +
+    btn("Close", "close") +
+    "</div>" +
+    body +
+    '<p class="error" role="alert"></p>' +
+    (buttons ? actions(buttons) : "");
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  dialog.querySelector("input,select,button")?.focus();
+}
+function runDetail(run) {
+  const stages = [...new Set(run.tasks.map((t) => t.stage))];
+  modal(
+    "Workflow execution",
+    control(run.workflow, run.id) +
+      '<p>Recorded stages in order. Tasks in a stage can run in parallel.</p><div class="steps">' +
+      stages
+        .map(
+          (n) =>
+            '<section class="stage"><h3>Stage ' +
+            (n + 1) +
+            "</h3>" +
+            run.tasks
+              .filter((t) => t.stage === n)
+              .map(
+                (t) =>
+                  "<p><b>" +
+                  escape(t.name) +
+                  "</b><br>" +
+                  escape(t.state) +
+                  "<br>" +
+                  escape(t.agent || "Unassigned") +
+                  "</p>",
+              )
+              .join("") +
+            "</section>",
+        )
+        .join(icon("arrow")) +
+      "</div>",
+  );
+}
+const levels = ["public", "internal", "confidential", "restricted"];
+function editor(key, index) {
+  const grant = key === "grants";
+  const value = (draft || data)[key][index] || {};
+  const fields = grant
+    ? {
+        subject: "Subject",
+        client_id: "Client ID",
+        role: "Role",
+        purpose: "Purpose",
+        clearance: levels,
+        expires_at: "Expiry (UTC)",
+      }
+    : {
+        role: "Role",
+        method: ["GET", "POST"],
+        path: "Path, e.g. /healthz",
+        scope: "Scope, e.g. health:read",
+        purpose: "Purpose",
+        classification: levels,
+      };
+  const inputs = Object.entries(fields)
+    .map(([k, v]) => {
+      let val = value[k] ?? "";
+      if (k === "path" && val) val = "/" + val.join("/");
+      if (k === "expires_at" && val && val <= 253402300799)
+        val = new Date(val * 1000).toISOString().slice(0, 19);
+      if (Array.isArray(v))
+        return (
+          "<label>" +
+          escape(k[0].toUpperCase() + k.slice(1)) +
+          '<select name="' +
+          k +
+          '">' +
+          v
+            .map(
+              (option) =>
+                "<option " +
+                (val === option ? "selected" : "") +
+                ">" +
+                option +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>"
+        );
+      return (
+        "<label>" +
+        v +
+        '<input required name="' +
+        k +
+        '" value="' +
+        escape(val) +
+        '" ' +
+        (k === "expires_at"
+          ? 'type="datetime-local" step="1"'
+          : k === "path"
+            ? 'pattern="/[A-Za-z0-9._:/\\-]+"'
+            : 'maxlength="128"') +
+        "></label>"
+      );
+    })
+    .join("");
+  modal(
+    (index === undefined ? "Add " : "Edit ") + (grant ? "grant" : "rule"),
+    '<form id="edit"><div class="fields">' +
+      inputs +
+      '</div><div class="actions"><button class="primary">Save to draft</button></div></form>',
+  );
+  $("#edit input")?.focus();
+  $("#edit").onsubmit = (e) => {
+    e.preventDefault();
+    const item = Object.fromEntries(new FormData(e.target));
+    if (grant) item.expires_at = Date.parse(item.expires_at + "Z") / 1000;
+    else item.path = item.path.slice(1).split("/");
+    const validId = (v) => /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(v);
+    if (
+      ![item.role, item.purpose].every(validId) ||
+      (grant
+        ? ![item.subject, item.client_id].every(validId) ||
+          !Number.isSafeInteger(item.expires_at) ||
+          item.expires_at <= 0
+        : !item.path.every(validId) ||
+          !/^[a-z][a-z0-9_.-]{0,63}:[a-z][a-z0-9_.-]{0,63}$/.test(item.scope))
+    ) {
+      dialog.querySelector(".error").textContent =
+        "Check identifiers, date and exact path. Use a scope such as health:read.";
+      return;
+    }
+    draft ??= policy();
+    draft[key][index ?? draft[key].length] = item;
+    dialog.close();
+    render();
+  };
+}
+function difference(before, after) {
+  let out = "";
+  for (const key of ["grants", "rules"]) {
+    for (const [old, other, verb] of [
+      [before, after, "Remove"],
+      [after, before, "Add"],
+    ]) {
+      const same = (x, y) =>
+        Object.keys(x).every(
+          (k) => JSON.stringify(x[k]) === JSON.stringify(y[k]),
+        );
+      for (const item of old[key].filter(
+        (x) => !other[key].some((y) => same(x, y)),
+      )) {
+        out +=
+          '<div class="record ' +
+          (verb === "Remove" ? "removed" : "") +
+          '"><b>' +
+          verb +
+          " " +
+          key.slice(0, -1) +
+          "</b><br>" +
+          Object.entries(item)
+            .map(([k, v]) =>
+              escape(
+                k.replaceAll("_", " ") +
+                  " · " +
+                  (Array.isArray(v) ? "/" + v.join("/") : v),
+              ),
+            )
+            .join("<br>") +
+          "</div>";
+      }
+    }
+  }
+  return out;
+}
+async function inspect(id) {
+  const result = await api("inspect", { change: id });
+  review = result;
+  const current =
+    result.proposal.version === data.version &&
+    result.current_version === data.version;
+  const editable = data.role === "reviewer" && result.status === "pending";
+  const summary = current
+    ? difference(data, result.proposal)
+    : note(
+        "The policy changed. Refresh before review. An older proposal cannot be published.",
+      );
+  modal(
+    "Review proposal",
+    control(
+      result.author,
+      "Base version " + result.proposal.version + " · " + result.status,
+    ) +
+      (summary ||
+        note(
+          "No additions or removals. Check full content for order changes.",
+        )) +
+      "<details><summary>Full proposal</summary><code>" +
+      escape(JSON.stringify(result.proposal, null, 2)) +
+      "</code></details>",
+    editable
+      ? btn("Reject", "reject", "danger") +
+          (current ? btn("Approve", "approve", "primary") : "")
+      : "",
+  );
+}
+function exportReport() {
+  const report = {
+    generated: new Date().toISOString(),
+    scope: "Retained decisions across versions",
+    nodes: data.nodes,
+  };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
+  );
+  a.download = "maple-decisions.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function act(action) {
+  if (pages.includes(action)) {
+    view = action;
+    window.scrollTo(0, 0);
+    if (!stale) message();
+    render();
+    main.focus({ preventScroll: true });
+    return;
+  }
+  const [verb, key, index] = action.split(":");
+  if (verb === "retry") return refresh();
+  if (verb === "close") return dialog.close();
+  if (verb === "export") return exportReport();
+  if (verb === "run") return runDetail(data.runs[key]);
+  if (verb === "edit") {
+    if (
+      key === "grants" &&
+      index !== undefined &&
+      (draft || data).grants[index].expires_at > 253402300799
+    ) {
+      message(
+        "Expiry is beyond the date editor range. Use the operator console.",
+      );
+      return;
+    }
+    return editor(key, index);
+  }
+  if (verb === "discard")
+    return modal(
+      "Discard this draft?",
+      note("The published policy will stay unchanged."),
+      btn("Discard draft", "reset", "danger"),
+    );
+  if (verb === "reset") {
+    draft = null;
+    dialog.close();
+    render();
+    return;
+  }
+  if (verb === "remove" || verb === "offboard") {
+    draft ??= policy();
+    if (verb === "remove") draft[key].splice(Number(index), 1);
+    else {
+      const target = [...new Set(draft.grants.map((g) => g.subject))][key];
+      draft.grants = draft.grants.filter((g) => g.subject !== target);
+    }
+    render();
+    message("Draft updated. Review it before submitting.", true);
+    return;
+  }
+  if (verb === "diff") {
+    const delta = difference(data, draft);
+    const changed = draft.version === data.version && delta;
+    return modal(
+      "Review draft",
+      changed ? delta : note("No changes or stale version. Check your draft."),
+      changed ? btn("Submit proposal", "submit", "primary") : "",
+    );
+  }
+  if (verb === "submit") {
+    await api("propose", { draft });
+    draft = null;
+    dialog.close();
+    view = "Review inbox";
+    return refresh(false, "Proposal submitted");
+  }
+  if (verb === "inspect") return inspect(data.changes[key].id);
+  if (["approve", "reject"].includes(verb)) {
+    operation = verb === "approve";
+    return modal(
+      operation ? "Publish this policy?" : "Reject this proposal?",
+      control(review.change, "Base version " + review.proposal.version) +
+        (operation
+          ? note("Approval replaces the current policy for all listeners.")
+          : note("This closes the proposal without changing access.")),
+      btn(
+        operation ? "Confirm approval" : "Confirm rejection",
+        "decide",
+        operation ? "primary" : "danger",
+      ),
+    );
+  }
+  if (verb === "decide") {
+    await api("decide", {
+      change: review.change,
+      confirmation: review.confirmation,
+      approve: operation,
+    });
+    dialog.close();
+    return refresh(
+      false,
+      operation ? "Proposal approved" : "Proposal rejected",
+    );
+  }
+}
+document.addEventListener("click", async (event) => {
+  const target = event.target.closest("[data-action]");
+  if (!target || busy || loading) return;
+  busy = true;
+  const request = ["submit", "inspect", "decide"].includes(
+    target.dataset.action.split(":")[0],
+  );
+  if (request) target.disabled = true;
+  try {
+    await act(target.dataset.action);
+  } catch (error) {
+    if (dialog.open) dialog.querySelector(".error").textContent = failed(error);
+    else message(failed(error), false, true);
+  } finally {
+    busy = false;
+    if (request) target.disabled = false;
+  }
+});

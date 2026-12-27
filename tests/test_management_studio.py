@@ -1,0 +1,113 @@
+"""Verify the private Studio transport without a live authority."""
+
+from __future__ import annotations
+
+import http.client
+import json
+from threading import Thread
+from typing import Iterator, cast
+from unittest.mock import Mock
+
+import pytest
+
+from tools.management_studio import StudioServer
+
+
+@pytest.fixture
+def server() -> Iterator[StudioServer]:
+    data = Mock(role="author")
+    data.snapshot.return_value = {"version": 1}
+    with StudioServer(data) as host:
+        thread = Thread(target=host.serve_forever, kwargs={"poll_interval": 0.02})
+        thread.start()
+        try:
+            yield host
+        finally:
+            host.shutdown()
+            thread.join(3)
+            assert not thread.is_alive()
+
+
+def request(
+    host: StudioServer, path: str, body: bytes = b"{}", **headers: str
+) -> tuple[int, bytes]:
+    connection = http.client.HTTPConnection("127.0.0.1", host.server_port, timeout=3)
+    fields = {
+        "Origin": host.origin,
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + host.token,
+        **headers,
+    }
+    try:
+        connection.request("POST", path, body, fields)
+        response = connection.getresponse()
+        assert response.getheader("Cache-Control") == "no-store"
+        data = response.read()
+        assert host.token.encode() not in data
+        return response.status, data
+    finally:
+        connection.close()
+
+
+def test_studio_rejects_cross_origin_and_invalid_authorization(
+    server: StudioServer,
+) -> None:
+    for fields in (
+        {"Origin": "null"},
+        {"Origin": ""},
+        {"Host": "other.test"},
+        {"Authorization": ""},
+        {"Authorization": "Bearer wrong"},
+    ):
+        assert request(server, "/api/snapshot", b"{}", **fields)[0] == 403
+    assert not cast(Mock, server.data).mock_calls
+    assert request(server, "/api/snapshot") == (200, b'{"version": 1}')
+
+
+def test_studio_invalid_actions_have_no_effect(server: StudioServer) -> None:
+    for path, body in (
+        ("snapshot", b'{"other":1}'),
+        ("inspect", b'{"change":"a","change":"b"}'),
+        ("decide", b'{"approve":1,"change":"a","confirmation":"pin"}'),
+        ("propose", b"[]"),
+        (
+            "decide",
+            b'{"approve":true,"change":"a","confirmation":"pin","role":"reviewer"}',
+        ),
+    ):
+        assert request(server, "/api/" + path, body)[0] == 400
+    assert request(server, "/api/propose", **{"Content-Type": "text/plain"})[0] == 400
+    assert not cast(Mock, server.data).mock_calls
+
+
+def test_studio_assets_and_errors_never_expose_credentials(
+    server: StudioServer,
+) -> None:
+    for path, expected in (
+        ("/", 200),
+        ("/studio.js", 200),
+        ("/studio.css", 200),
+        ("/../management_studio.py", 404),
+        ("/api/snapshot", 404),
+    ):
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+        conn.request("GET", path)
+        reply = conn.getresponse()
+        assert reply.status == expected
+        assert "frame-ancestors 'none'" in str(
+            reply.getheader("Content-Security-Policy")
+        )
+        assert server.token.encode() not in reply.read()
+        conn.close()
+    cast(Mock, server.data).snapshot.side_effect = RuntimeError("private credentials")
+    status, body = request(server, "/api/snapshot")
+    assert status == 503 and b"private" not in body
+
+
+def test_studio_forwards_exact_decision(server: StudioServer) -> None:
+    cast(Mock, server.data).role = "reviewer"
+    body = json.dumps(dict(change="change", approve=False, confirmation="pin")).encode()
+    assert request(server, "/api/decide", body)[0] == 200
+    cast(Mock, server.data).decide.assert_called_once_with(
+        "change", approve=False, confirmation="pin"
+    )
