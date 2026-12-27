@@ -49,3 +49,20 @@ def test_evidence_required_on_main(profile: str) -> None:
     assert commands.index("--junitxml=") < commands.index(
         f"python tools/check_test_evidence.py {profile} "
     )
+
+
+def test_matrix_provisions_private_reporting_database() -> None:
+    path = ROOT / ".github/workflows/ci.yml"
+    config = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    steps = config["jobs"]["test"]["steps"]
+    test = next(i for i, step in enumerate(steps) if step.get("name") == "Run tests")
+    setup = next(step for step in steps[:test] if "initdb" in step.get("run", ""))
+    assert setup["if"] == "runner.os != 'Windows' && matrix.python-version != '3.10'"
+    for required in (
+        "postgresql@17",
+        "/usr/lib/postgresql/17/bin",
+        "GITHUB_PATH",
+        "pg8000",
+    ):
+        assert required in setup["run"]
+    assert "continue-on-error" not in setup

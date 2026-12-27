@@ -192,6 +192,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev,security,llm,adapters]"
 
+      - name: Prepare private PostgreSQL binaries for Studio reporting
+        if: runner.os != 'Windows' && matrix.python-version != '3.10'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            if [[ ! -x "$(brew --prefix postgresql@17)/bin/initdb" ]]; then
+              brew install postgresql@17
+            fi
+            pg_bin="$(brew --prefix postgresql@17)/bin"
+          else
+            pg_bin=/usr/lib/postgresql/17/bin
+            if [[ ! -x "$pg_bin/initdb" ]]; then
+              sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+              echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends postgresql-17
+            fi
+          fi
+          "$pg_bin/initdb" --version
+          "$pg_bin/postgres" --version
+          echo "$pg_bin" >> "$GITHUB_PATH"
+          python -m pip install -e ".[durable]"
+          python -c 'import pg8000'
+
       - name: Run tests
         run: |
           python -m pytest tests/ -v --tb=short -q
