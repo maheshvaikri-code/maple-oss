@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Studio Operations
+
+- Added an authenticated Operations view for leases, workflow health, tenant policy counts, source outages and process-local incident escalation and recovery.
+- Added optional workspace-dedicated Observe traces, usage, latency, cost and ledger capacity estimates. Partial retention windows are labeled and cannot clear an earlier error incident on missing evidence.
+- Extended the native Studio lab with synthetic cross-producer traces and Playwright checks. See the [operator guide](docs/studio-operations.md).
+
 ### Added — Native Studio identity
 
 - Store one tenant per dedicated PostgreSQL database. Register and revoke named administrators, issue temporary containment access and require independent approval for grants.
