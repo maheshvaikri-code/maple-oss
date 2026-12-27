@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Distributed Studio operations
+
+- Added [background collection and ingestion](docs/studio-distributed.md) through dedicated reporting roles and bounded aggregate streams. Managed Studio can consume those observations without resampling.
+- Added private HTTPS webhook and chat formats with durable delivery claims, retry limits and quarantine. Separate managed accounts request and approve a retry cycle.
+- Added consistent journal snapshots and witnessed restore to fresh storage. Recovery invalidates reminder authority and requires separate delivery reconciliation.
+- Recorded a monitored synthetic three-host client trial, independent reviews and offline replay. No external provider delivery or database promotion was performed.
+
 ### Studio Control Center
 
 - Compare up to eight reporting clusters with per-cluster thresholds, 24 hours of observed minutes, coverage, SLO and SLA comparisons, signed error budgets and hourly usage snapshots.
