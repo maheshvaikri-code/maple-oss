@@ -80,3 +80,15 @@ Clean git archives, each with a private PostgreSQL 17 socket and loopback NATS s
 ~~~text
 5815 passed, 7 skipped, 5 subtests passed in 305.12s (0:05:05)
 ~~~
+
+Final clean archive on c322963 with all review fixes.
+
+~~~text
+=========================== short test summary info ============================
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+5815 passed, 7 skipped, 5 subtests passed in 308.48s (0:05:08)
+~~~
