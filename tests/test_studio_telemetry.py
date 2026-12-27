@@ -54,6 +54,7 @@ def test_window_and_forecast(ledger: Ledger) -> None:
     ledger.prune(NOW - 1, confirm=True)
     short = telemetry(ledger, "lab", NOW)
     assert short["used"] == 2 and short["events"] == 1
+    assert short["partial"] and not report["partial"]
     assert short["minutes_left"] is None
 
 

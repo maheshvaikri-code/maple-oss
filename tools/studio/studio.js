@@ -186,7 +186,7 @@ function failed(error) {
 async function refresh(auto = false, success = "") {
   if (
     loading ||
-    (auto && (!data || busy || dialog.open || draft || document.hidden))
+    (auto && (!data || pollPaused()))
   )
     return;
   loading = true;
@@ -266,8 +266,11 @@ async function activity(event) {
     );
   }
 }
+function pollPaused() {
+  return busy || dialog.open || (draft && view !== "Operations") || document.hidden;
+}
 async function poll() {
-  if (mode === "key" || !(busy || dialog.open || draft || document.hidden))
+  if (mode === "key" || !pollPaused())
     return refresh(true);
   // Validate the session without interrupting an edit or extending idle time.
   try {

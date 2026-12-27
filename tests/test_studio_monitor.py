@@ -76,6 +76,19 @@ def test_no_retry_or_error_leak(healthy: Mock, error: Exception) -> None:
     assert "private" not in json.dumps(sample)
 
 
+def test_pruning_cannot_resolve_errors(healthy: Mock) -> None:
+    observe = Mock(return_value=_usage(1, 10))
+    m = monitor.Monitor(_DB, _DB, TENANT, WORKSPACE, observe)
+    try:
+        assert _alerts(m.sample())["observe.errors"] == "warning"
+        observe.return_value = dict(_usage(0, 10), partial=True)
+        assert _alerts(m.sample())["observe.errors"] == "warning"
+        observe.return_value = dict(_usage(0, 10), partial=False)
+        assert _alerts(m.sample())["observe.errors"] == "resolved"
+    finally:
+        m.close()
+
+
 def test_escalation_and_unavailable_are_independent(
     healthy: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

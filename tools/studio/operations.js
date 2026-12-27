@@ -168,14 +168,14 @@ function observe(data) {
     : o.minutes_left === 0 ? "At capacity" : "Full in about " + number(o.minutes_left, "minute");
   return panel(
     "Observe",
-    "Last 15 minutes",
+    o.partial ? "Partial window" : "Last 15 minutes",
     node("dl", "ops-row ops-values", ...values.map(([name, value]) =>
       box("", node("dt", "", name), node("dd", "", value)),
     )),
     box("ops-row",
       box("ops-line", strong("Ledger capacity"), node("span", "", count(o.used) + " of " + count(o.capacity) + " records")),
       meter,
-      label(forecast + " · Based on the last 15 minutes without pruning."),
+      label(o.partial ? forecast + " · Retention removed part of the last 15 minutes. Metrics cover retained events only." : forecast + " · Based on the last 15 minutes without pruning."),
     ),
   );
 }
@@ -216,7 +216,7 @@ function traces(o) {
     const rows = o.traces.filter((trace) => !errorsOnly || trace.errors > 0);
     list.replaceChildren();
     if (!rows.length)
-      list.append(empty(errorsOnly ? "No errors in the displayed traces." : "No traces in the last 15 minutes."));
+      list.append(empty(errorsOnly ? "No errors in the displayed traces." : "No traces in the retained window."));
     for (const [index, trace] of rows.entries()) {
       const expanded = selected === trace.id;
       const button = control("", "trace-" + trace.id, () => {
@@ -248,7 +248,7 @@ function traces(o) {
     }));
   }
   draw();
-  const section = panel("Traces", o.traces_truncated ? "Latest 20 · Last 15 minutes" : "Last 15 minutes", list);
+  const section = panel("Traces", (o.traces_truncated ? "Latest 20 · " : "") + (o.partial ? "Partial window" : "Last 15 minutes"), list);
   section.firstChild.append(filters);
   return section;
 }

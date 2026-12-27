@@ -122,6 +122,7 @@ def telemetry(ledger: Ledger, tenant: str, now_ms: int) -> dict[str, Any]:
             continue
         groups.setdefault(event.trace_id, []).append(event)
     return dict(
+        partial=floor > start,
         events=len(events),
         errors=report["errors"],
         retries=report["retries"],

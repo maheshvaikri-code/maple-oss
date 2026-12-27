@@ -5,6 +5,14 @@ import { fitWindow } from "./design-capture.mjs";
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 
 export async function walkOperations(p, shots) {
+  await button(p, "Access policy").click();
+  await button(p, "Add rule").click();
+  await p.getByLabel("Role", { exact: true }).fill("reader");
+  await p.getByLabel("Path, e.g. /healthz").fill("/v1/jobs");
+  await p.getByLabel("Scope, e.g. health:read").fill("jobs:read");
+  await p.getByLabel("Purpose").fill("ops");
+  await button(p, "Save to draft").click();
+  await button(p, "Discard").waitFor();
   const response = p.waitForResponse((r) => r.url().endsWith("/api/operations"));
   await button(p, "Operations").press("Enter");
   const sample = await (await response).json();
@@ -48,6 +56,19 @@ export async function walkOperations(p, shots) {
   assert.equal(await trace.getAttribute("aria-expanded"), "true");
   await button(p, "All traces").click();
   assert.equal(await p.locator(".ops-trigger").count(), 4);
+  await p.route(route, (req) => req.fulfill({json: {
+    ...sample, observe: {...sample.observe, partial: true, minutes_left: null},
+  }}));
+  await button(p, "Refresh").click();
+  await p.getByText(/Metrics cover retained events only/).waitFor();
+  await p.unroute(route);
+  // Wait for a real automatic sample while an unrelated draft is pending.
+  const poll = await p.waitForResponse((r) => r.url().endsWith("/api/operations"), {timeout: 35000});
+  assert.equal((await poll.json()).observe.partial, false);
+  await p.getByText(/Metrics cover retained events only/).waitFor({state: "hidden"});
+  await button(p, "Access policy").click();
+  await p.getByText("/v1/jobs", {exact: true}).waitFor();
+  await button(p, "Discard").click();
   await button(p, "Overview").click();
   await p.getByRole("heading", {name:"Overview", exact:true}).waitFor();
   console.log("Operations passed with authenticated live sources, scope, trace parents, filtering, stale data, retry, keyboard, themes and zoom.");

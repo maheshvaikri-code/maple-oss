@@ -300,13 +300,14 @@ class Monitor:
                 "Check heartbeat delivery and worker availability.",
             )
         if observe is not None:
-            self._incident(
-                at,
-                "observe.errors",
-                observe["errors"] > 0,
-                "Errors in the last 15 minutes",
-                "Inspect error traces and affected producers.",
-            )
+            if observe["errors"] or not observe.get("partial", False):
+                self._incident(
+                    at,
+                    "observe.errors",
+                    observe["errors"] > 0,
+                    "Errors in the last 15 minutes",
+                    "Inspect error traces and affected producers.",
+                )
             self._incident(
                 at,
                 "observe.capacity",
