@@ -34,7 +34,10 @@ def _summary(state: dict, revision: int) -> dict[str, int]:
     )
 
 
-def _dispatch(execute: _Executor, job: dict) -> bool:
+def _dispatch(
+    execute: _Executor, job: dict, ledger: Ledger, owner: str, epoch: int, revision: int
+) -> bool:
+    ledger.authorize(owner, epoch, revision)
     try:
         return execute(job["host"], job["skill"], job["value"]) is True
     except OSError:
@@ -68,7 +71,12 @@ def supervise(
             active = [j for j in wave["jobs"] if j["status"] == "running"]
             if not active:
                 return _summary(wave, revision)
-            futures = {j["id"]: pool.submit(_dispatch, execute, j) for j in active}
+            futures = {
+                j["id"]: pool.submit(
+                    _dispatch, execute, j, ledger, owner, epoch, revision
+                )
+                for j in active
+            }
             results = {key: f.result() for key, f in futures.items()}
             if ledger.acquire(owner, _TTL) != epoch:
                 raise RuntimeError("Lost controller lease")

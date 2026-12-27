@@ -144,8 +144,9 @@ class Ledger:
                     raise ValueError("Unexpected ledger schema")
                 row = db.execute(
                     "SELECT clock,owner,epoch,expires,revision, "
-                    f"CASE WHEN length(snapshot)<={_LIMIT} THEN snapshot END AS snapshot "
-                    "FROM ledger WHERE id=1"
+                    "CASE WHEN length(snapshot)<=? THEN snapshot END AS snapshot "
+                    "FROM ledger WHERE id=1",
+                    (_LIMIT,),
                 ).fetchone()
                 if row is None or any(
                     type(row[k]) is not int or row[k] < 0
@@ -185,6 +186,19 @@ class Ledger:
         """Return the committed revision and a detached snapshot."""
         with self._transaction() as (_, row, _now, snapshot):
             return row["revision"], snapshot
+
+    def authorize(self, owner: str, epoch: int, revision: int) -> None:
+        """Check a queued launch again after it gets a worker thread."""
+        _owner(owner)
+        with self._transaction() as (_, row, now, _):
+            if (
+                type(epoch) is not int
+                or type(revision) is not int
+                or now >= row["expires"]
+                or (owner, epoch, revision)
+                != (row["owner"], row["epoch"], row["revision"])
+            ):
+                raise RuntimeError("Expired lease, stale epoch or stale revision")
 
     def write(self, owner: str, epoch: int, revision: int, state: dict) -> int:
         """Advance one revision only for a live lease and current snapshot."""

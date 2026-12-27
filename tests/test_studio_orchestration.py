@@ -94,3 +94,30 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main([path], raw) == 2
     assert main([str(tmp_path / "new.db")], raw) == 0
     assert json.loads(capsys.readouterr().out)["done"] == 1
+
+
+def test_pending_executor_fenced_after_takeover(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [leases.time_ns() // 10**9 + 1]
+    monkeypatch.setattr(leases, "time_ns", lambda: now[0] * 10**9)
+    hosts = {h: dict(HOST, slots=8) for h in ("east", "west", "south")}
+    policy = dict(hosts=hosts, quotas=dict(a=17), attempts=1)
+    jobs = [dict(JOB, id=f"j{i}", value=i) for i in range(17)]
+    arrived = Barrier(16)
+    finished = Barrier(16)
+    calls = []
+
+    def delayed(host: str, skill: str, value: int) -> bool:
+        calls.append(value)
+        if value == 16:
+            return True
+        if arrived.wait(timeout=10) == 0:
+            now[0] += 61
+            assert supervise(ledger, policy, jobs, list(hosts))["failed"] == 17
+        finished.wait(timeout=10)
+        return True
+
+    with pytest.raises(RuntimeError):
+        supervise(ledger, policy, jobs, list(hosts), delayed)
+    assert sorted(calls) == list(range(16))
