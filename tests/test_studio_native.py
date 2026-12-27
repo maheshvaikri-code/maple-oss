@@ -181,3 +181,20 @@ def test_native_audit_beyond_serialized_limit(
     view = NativeDirectory(path, "lab").snapshot()
     assert view["version"] == 1 and len(view["audit"]) == 200
     assert view["audit"][0]["action"] == "organization"
+    org = view["organizations"][0]["id"]
+    user = directory.change(
+        "scim", 1, dict(op="user", org=org, username="writer", active=True)
+    )
+    role = directory.change(
+        ALICE, 2, dict(op="role", org=org, name="Writer", access="author")
+    )
+    request = directory.change(
+        ALICE, 3, dict(op="assign", id=user, operator="writer", role=role)
+    )
+    peer = NativeDirectory(path, "lab")
+    peer.change(BOB, 3, dict(op="approve", id=request))
+    session = directory.open_session(user, "orders", "writer", "author")
+    assert peer.check(session, touch=True) == "author"
+    directory.change(ALICE, 4, dict(op="revoke", id=session))
+    with pytest.raises(ValueError, match="Session unavailable"):
+        peer.check(session, touch=True)

@@ -24,6 +24,10 @@ def test_evidence_required_on_main(profile: str) -> None:
     commands = "\n".join(step.get("run", "") for step in steps)
     if profile == "applications":
         assert "node apps/maple-web/tests/studio-directory.mjs" in commands
+        assert "node apps/maple-web/tests/studio-directory.mjs --native" in commands
+        assert "python -m tools.studio_resilience_drill" in commands
+        for module in ("native", "custody", "evidence", "resilience"):
+            assert f"tests/test_studio_{module}.py" in commands
         assert "node apps/maple-web/tests/studio-identity.mjs" in commands
         assert "node apps/maple-web/tests/management-studio.mjs" in commands
         assert "bash tools/check_applications.sh" in commands
