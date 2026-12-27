@@ -10,6 +10,8 @@
 
 ### Supervised multi-site recovery
 
+- Completed a [three-host PostgreSQL 18 handoff](docs/qa/studio-multisite.md#final-three-host-handoff) with a disposable VM writer, a separate recovery host and a Mac witness. The synthetic trial reconciled three workflows and 12 resident jobs.
+
 - Added the [Phase 24 drill](docs/studio-multisite.md) with a single-use promotion record, replicated pool checks, independent gateway processes and a second handoff after a cold rebuild.
 - Added regression tests for interrupted approvals, stale settlements, replay divergence and changed gateway code. The drill uses disposable data and leaves the public runtime unchanged.
 

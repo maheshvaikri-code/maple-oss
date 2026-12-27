@@ -110,3 +110,72 @@ Recorded failed claim unchanged. Callbacks: 0
 ```
 
 The site verifier and launcher use distinct processes and scopes under the same trusted account. This proves exclusion of the specific disposable process under those assumptions. It offers no protection against a compromised hypervisor, account or controller.
+
+## Final three-host handoff
+
+**Passed for one supervised synthetic exercise on 27 December 2026.** The operator authorized one additional monitored KVM unit under the existing conditional lab promotion rules. An initial aroora SSH preflight timed out. A fresh delegated check with SSH keepalives confirmed the correct host, no prior VM scope, access to KVM and the pinned UTC-capable image. Both clocks reported synchronization. The Mac compared the controller manifest, then ran one fresh exercise against the same aea08b3 kit. Both Linux hosts reported PostgreSQL 18.7 and Python 3.14.
+
+One-minute KVM load was 5.47 before launch with 41,099,884 KiB available. Service readback and selected controller output follow. Times following UTC timestamps are elapsed seconds from controller start. The SSH forwarding refusal followed the shutdown of the source VM. Independent process and storage checks established the fence.
+
+```text
+ActiveState=active
+RuntimeMaxUSec=3min 45s
+CPUQuotaPerSecUSec=500ms
+MemoryMax=536870912
+TasksMax=48
+IPAddressAllow=127.0.0.0/8 ::1/128
+IPAddressDeny=::/0 0.0.0.0/0
+DynamicUser=yes
+preflight_passed 2.2.0
+primary timeline 1
+verified base backup and cluster identity
+synchronous streaming with TLS confirmed
+submission 2026-12-27T23:11:39Z 22.79
+primary gateway exited, epoch 1
+freeze 2026-12-27T23:11:44Z 27.417
+independent verifier before 1798413107 True
+flush 0/30AC600 timeline 1 cluster 22006b05112550b0
+{'before': {'replay_lsn': '0/30AC600', 'received_lsn': '0/30AC600', 'receipts': 3, 'blockers': ['FENCE_UNCONFIRMED']}}
+replay 2026-12-27T23:11:48Z 32.115
+fence readback {'vm_identity': True, 'no_block_devices': True, 'paused': True, 'pidfd_exit': True, 'monitor_absent': True, 'port_closed': True}
+fence UTC 2026-12-27T23:11:49Z
+{'hypervisor_reaped': True}
+{'clean': True, 'cpu_usec': 3751644, 'peak': 570531840, 'oom': 0, 'load': 0.29150390625}
+channel 2: open failed: connect failed: Connection refused
+independent verifier after 1798413109 True
+{'after': {'replay_lsn': '0/30AC600', 'received_lsn': '0/30AC600', 'receipts': 3, 'blockers': []}}
+replay 2026-12-27T23:11:51Z 34.89
+promotion gates satisfied
+promotion requested 2026-12-27T23:11:52Z 35.372
+{'promoted': 2, 'parent': 1, 'fork': '0/30AC600'}
+independent verifier after 1798413114 True
+{'retired_refused': True}
+{'done': 12, 'retried': 1, 'epoch': 2}
+resumed 2026-12-27T23:12:08Z 52.095
+recovery pool drained 3
+original run, task, key, history and replay verified 0
+original run, task, key, history and replay verified 1
+original run, task, key, history and replay verified 2
+empty discovery, 3 runs, 3 tasks, 15 events
+reconciled 2026-12-27T23:12:16Z 59.441
+{'confirmed_success': 3}
+{'stopped': True}
+{'clean': True, 'cpu_usec': 18996216, 'peak': 261697536, 'oom': 0, 'load': 5.869140625}
+{'steps': ['prepare', 'verify_before', 'fence', 'verify_fenced', 'promote', 'verify_promoted', 'reopen']}
+trial complete 60.703
+```
+
+The writer and standby matched at `0/30AC600`. The standby had all three receipts before fencing and retained them after loss of the source. The new timeline forked at that exact position. The gateway reported 12 completions, one retry and epoch 2. The [pinned gateway code](../../tools/_studio_regional_gateway.py) requires a matching unsettled reservation, refusal of stale settlement and credential generation 2 to return this result. The transcript does not independently log each of those checks. The Mac runner separately reconciled the three durable workflows with their original IDs, task keys and histories. All three replay checks passed.
+
+Freeze to confirmation of the completed resident batch took 24.678 seconds. Freeze to full workflow reconciliation took 32.024 seconds. These are observations from one run. They include verification work and do not establish a recovery objective.
+
+The controller exited successfully. The subsequent KVM check found no MAPLE unit and showed load 5.96 and 41,097,276 KiB available. A separate delegated check found neither the VM PID nor its scope. Both temporary work directories reported cleanup. Reusable boot image files remained in MAPLE-only volatile scratch on aroora. No production telemetry was collected.
+
+The witness record contained the exclusive claim and all seven completed steps. Post-run checks correlated three distinct host reports with the same exercise and wheel, one pre-fence and two post-fence attestations. The private evidence manifest SHA-256 is `df9fb7a18d5ca63f2c642af0abeec9c3901a8ef188d0d8411a6901c6722a00e8`. Keep the evidence private. The approval is spent.
+
+[Independent site review](studio-multisite-site-review.md) covers the recorded handoff. After the run, the four Phase 24 test files ran again from the verified candidate with disposable PostgreSQL 17. Pytest emitted a deprecation warning about the default asyncio fixture loop scope.
+
+```text
+..................................                                       [100%]
+34 passed in 26.23s
+```

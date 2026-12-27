@@ -293,7 +293,7 @@ These checkout tools exercise repeatable arithmetic on approved capacity. Use a 
 | 21 | [One distributed batch](docs/studio-scheduler.md) | Reserve work in PostgreSQL, check authority before launch and dispatch through MAPLE agents with optional pinned SSH workers. Two operators control admission. Run `python -m tools.studio_scheduler_drill` for the disposable replication drill. |
 | 22 | [Resident pools](docs/studio-lifecycle.md) | Submit successive batches to reusable workers. A standby can reclaim abandoned work after lease expiry. Studio records reviewed pause, resume, credential rotation and revocation decisions. See [site results and limits](docs/qa/studio-lifecycle-site.md). |
 | 23 | [Resident pool recovery](docs/studio-recovery.md) | Use `python -m tools.studio_recovery_drill` to exercise gateway loss, writer loss and combined failure with disposable PostgreSQL 17. Check recovery against the same verified source revision. |
-| 24 | [Multi-site resilience](docs/studio-multisite.md) | Run `python -m tools.studio_multisite_drill` to rehearse two supervised PostgreSQL handoffs locally. Verify standby replay, old writer shutdown, credential continuity and rejection of stale results. [Qualification record](docs/qa/studio-multisite.md) |
+| 24 | [Multi-site resilience](docs/studio-multisite.md) | Run `python -m tools.studio_multisite_drill` to rehearse two supervised PostgreSQL handoffs locally. Verify standby replay, old writer shutdown, credential continuity and rejection of stale results. [One supervised three-host trial](docs/qa/studio-multisite.md#final-three-host-handoff) recovered 12 resident jobs with one retry and reconciled three durable workflows. |
 
 ```mermaid
 flowchart TD
