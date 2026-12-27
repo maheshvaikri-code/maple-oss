@@ -32,6 +32,66 @@ async function confirm(p, name) {
   else assert.ok(local.muted_until > 0);
 }
 
+const scheduler = p => p.getByRole("region", { name: "Job scheduler" });
+
+async function changeAdmission(p, label, op, version) {
+  const trigger = button(scheduler(p), label);
+  await trigger.press("Enter");
+  const dialog = p.getByRole("dialog");
+  await dialog.waitFor();
+  await p.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  await trigger.press("Enter");
+  const command = p.waitForResponse(r =>
+    r.url().endsWith("/api/control") && r.request().postDataJSON().op === op);
+  const result = sample(p);
+  await button(dialog, "Confirm").press("Enter");
+  const response = await command;
+  assert.equal(response.status(), 200);
+  assert.deepEqual(response.request().postDataJSON(), { op, version });
+  const report = (await (await result).json()).scheduler;
+  assert.equal(report.version, version + 1);
+  assert.equal(report.queued, 3);
+  await p.locator("#control[aria-busy]").waitFor({ state: "hidden" });
+  assert.ok(await scheduler(p).evaluate(el => el === document.activeElement));
+  return report;
+}
+
+async function walkScheduler(a, r, initial, shots) {
+  let report = initial;
+  assert.equal(report.paused, false);
+  assert.equal(report.pending, null);
+  assert.equal(report.queued, 3);
+  assert.deepEqual(await scheduler(a).locator("dd").allTextContents(), ["3", "0", "0", "0", "0"]);
+  assert.equal(await scheduler(r).getByRole("button").count(), 0);
+  for (const [action, decision] of [["pause", "Reject"], ["pause", "Approve"], ["resume", "Approve"]]) {
+    const before = report.paused;
+    const requested = await changeAdmission(a, "Request scheduler " + action, "pool_request", report.version);
+    assert.equal(requested.pending, action);
+    assert.equal(requested.paused, before);
+    assert.equal(await scheduler(a).getByRole("button").count(), 0);
+    await button(r, "Refresh").click();
+    const label = decision + " " + action;
+    await button(scheduler(r), label).waitFor();
+    assert.equal(await scheduler(r).getByRole("button").count(), 2);
+    if (decision === "Approve" && action === "pause") {
+      await r.setViewportSize({ width: 390, height: 900 });
+      await scheduler(r).scrollIntoViewIfNeeded();
+      assert.ok(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (shots) await r.screenshot({ path: shots + "/scheduler-review.png" });
+    }
+    report = await changeAdmission(r, label, "pool_" + decision.toLowerCase(), requested.version);
+    assert.equal(report.pending, null);
+    assert.equal(report.paused, decision === "Approve" ? !before : before);
+    await button(a, "Refresh").click();
+    await button(scheduler(a), report.paused ? "Request scheduler resume" : "Request scheduler pause").waitFor();
+    await scheduler(a).getByText(report.paused ? "Admission paused" : "Admission open").waitFor();
+  }
+  await r.setViewportSize({ width: 1440, height: 940 });
+  console.log("Scheduler passed with three queued jobs, rejection, pause and resume across managed accounts.");
+}
+
 export async function walkControl(a, r, shots) {
   const initial = await visit(a);
   assert.deepEqual(initial.clusters.map(c => c.name), ["east", "west"]);
@@ -53,6 +113,8 @@ export async function walkControl(a, r, shots) {
       if (shots) {
         await fitWindow(a);
         await a.screenshot({path: shots + "/control-" + colorScheme + "-" + width + "-" + zoom + ".png"});
+        await scheduler(a).scrollIntoViewIfNeeded();
+        await a.screenshot({path: shots + "/scheduler-" + colorScheme + "-" + width + "-" + zoom + ".png"});
       }
     }
   }
@@ -95,6 +157,7 @@ export async function walkControl(a, r, shots) {
   const entries = JSON.parse(await readFile(await file.path(),"utf8"));
   assert.ok(entries.some(row => row.code === "observe.errors" && row.cluster === "east"));
   assert.equal(new Set(entries.map(row => row.id)).size,entries.length);
+  await walkScheduler(a, r, initial.scheduler, shots);
   await walkDelivery(a, r, shots);
   for (const p of [a,r]) {
     await button(p,"Overview").click();

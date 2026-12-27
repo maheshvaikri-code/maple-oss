@@ -236,6 +236,8 @@ def main() -> None:
     from tools._studio_custody import Custody
     from tools._studio_dispatch import Queue
     from tools._studio_native import NativeDirectory
+    from tools._studio_pg_scheduler import PgLedger
+    from tools._studio_placement import initial
 
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
@@ -273,6 +275,22 @@ def main() -> None:
                 actor,
                 0,
                 dict(op="organization", name="Procurement", workspace=WORKSPACE),
+            )
+        if args.native:
+            scheduler = PgLedger(owner, TENANT, WORKSPACE)
+            scheduler.install()
+            policy = dict(
+                hosts=dict(east=dict(tenant=TENANT, skill="square", slots=1)),
+                quotas={TENANT: 1},
+                attempts=1,
+            )
+            jobs = [
+                dict(id=f"job{n}", tenant=TENANT, skill="square", value=n)
+                for n in range(3)
+            ]
+            leader = secrets.token_hex(16)
+            scheduler.write(
+                leader, scheduler.acquire(leader, 1), 0, initial(policy, jobs)
             )
         roles = ["author", "reviewer"]
         if directory:
@@ -376,6 +394,7 @@ def main() -> None:
                     dict(east=thresholds, west=dict(thresholds, queue=5, errors=2))
                 )
                 control = Control(journal, "east", rules, identity)
+                control.scheduler = scheduler
                 control.queue = Queue(Path(tmp) / "delivery.db", "synthetic-east")
                 if role == "author":
                     # A real second runtime supplies a single peer observation.

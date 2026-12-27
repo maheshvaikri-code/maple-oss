@@ -20,6 +20,7 @@ from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
 from tools._studio_identity import Admin, Identity, enroll, load_identity
+from tools._studio_pg_scheduler import PgLedger
 from tools._studio_receiver import Receiver
 from tools.studio_fleet import delivery_args, runtime_database
 
@@ -202,7 +203,11 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/control" and body:
                 op = body.get("op")
-                required = "author" if op in ("request", "requeue") else "reviewer"
+                required = (
+                    "author"
+                    if op in ("request", "requeue", "pool_request")
+                    else "reviewer"
+                )
                 if self.access != required or self.server.data.role != required:
                     self._send(403, b"{}")
                     return
@@ -265,7 +270,13 @@ class _Handler(BaseHTTPRequestHandler):
             if body:
                 op = body.get("op")
                 if not (
-                    (op == "request" and set(body) == {"op"})
+                    (
+                        op in ("pool_request", "pool_approve", "pool_reject")
+                        and set(body) == {"op", "version"}
+                        and type(body["version"]) is int
+                        and 0 <= body["version"] < 2**53
+                    )
+                    or (op == "request" and set(body) == {"op"})
                     or (
                         op in ("approve", "reject", "requeue", "allow", "deny")
                         and set(body) == {"op", "id"}
@@ -352,6 +363,11 @@ def main() -> None:
     parser.add_argument(
         "--control-rules", help="JSON map of cluster names to thresholds"
     )
+    parser.add_argument(
+        "--scheduler",
+        action="store_true",
+        help="Enable managed admission for one configured private scheduler",
+    )
     delivery_args(parser, required=False)
     parser.add_argument(
         "--background-reports",
@@ -369,6 +385,8 @@ def main() -> None:
         parser.error(
             "Control Center requires a managed identity, journal, cluster and rules"
         )
+    if args.scheduler and not (all(fleet) and args.native_directory):
+        parser.error("Scheduler requires a native directory and managed Control Center")
     delivery = (args.delivery_queue, args.receiver_port, args.receiver_ca)
     if (args.background_reports and not all(fleet)) or (
         any(v is not None for v in delivery) and not (all(delivery) and all(fleet))
@@ -447,6 +465,18 @@ def main() -> None:
             Control(*fleet, identity) if identity and args.control_journal else None
         )
         if control:
+            if args.scheduler:
+                scheduler_db = Database(
+                    os.environ["MAPLE_SCHEDULER_USER"],
+                    os.environ["MAPLE_SCHEDULER_DATABASE"],
+                    unix_sock=os.getenv("MAPLE_SCHEDULER_SOCKET"),
+                    host=os.getenv("MAPLE_SCHEDULER_HOST"),
+                    port=int(os.getenv("MAPLE_SCHEDULER_PORT", "5432")),
+                    ca=os.getenv("MAPLE_SCHEDULER_CA"),
+                    password=os.getenv("MAPLE_SCHEDULER_PASSWORD"),
+                )
+                control.scheduler = PgLedger(scheduler_db, args.tenant, args.workspace)
+                control.scheduler.report()
             control.background = args.background_reports
             if args.delivery_queue:
                 receiver = Receiver(

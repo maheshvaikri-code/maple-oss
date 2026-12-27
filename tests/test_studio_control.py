@@ -119,3 +119,38 @@ def test_fleet_requires_complete_managed_configuration(
             main()
         assert exc.value.code == 2
         assert "Control Center requires" in capsys.readouterr().err
+
+
+def test_scheduler_commands_require_managed_role(tmp_path: Path) -> None:
+    from unittest.mock import Mock
+
+    from tools._studio_pg_scheduler import PgLedger
+
+    tmp_path.chmod(0o700)
+    data = source()
+    directory = Directory(tmp_path / "directory", data._tenant, create=True)
+    member, _ = account(directory)
+    with patch("tools._studio_auth.time.time", return_value=12345678):
+        cfg, fields = config(data)
+        cfg["member"] = member
+        identity = Identity(data, cfg, directory=directory)
+        control = Control(tmp_path / "journal", "east", RULE_MAP, identity)
+        host = StudioServer(data, identity=identity, control=control)
+        data.operations.return_value = dict(sample(), at=12345678000)
+        with serving(host):
+            token = call(host, "/auth/login", fields)[1]["token"]
+            url = "/api/control"
+            body = {"op": "pool_request", "version": 0}
+            assert call(host, url, body, token)[0] == 400
+            scheduler = Mock(spec=PgLedger)
+            control.scheduler = scheduler
+            for op in ("pool_approve", "pool_reject"):
+                assert call(host, url, dict(body, op=op), token)[0] == 403
+            for invalid in (dict(body, version=True), dict(body, tenant="foreign")):
+                assert call(host, url, invalid, token)[0] == 400
+            scheduler.command.assert_not_called()
+            assert call(host, url, body, token)[0] == 200
+            scheduler.command.assert_called_once_with("author", member, body)
+            change(directory, "active", id=member, active=False)
+            assert call(host, url, body, token)[0] == 403
+            assert scheduler.command.call_count == 1

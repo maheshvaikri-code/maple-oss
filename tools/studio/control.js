@@ -195,6 +195,45 @@ function journal(title, entries, exportable = false) {
   return section;
 }
 
+function schedulerPanel({ scheduler, role }, send) {
+  const { version, paused, pending, revision } = scheduler;
+  const next = paused ? "resume" : "pause";
+  const effect = paused ? "Resuming lets queued jobs start again." :
+    "Pausing blocks new starts. Jobs already in flight can finish.";
+  const state = status(paused ? "Admission paused" : "Admission open", paused ? "warning" : "met");
+  const counts = node("dl", "scheduler-counts");
+  for (const key of ["queued", "running", "done", "failed", "quarantined"]) {
+    const label = key[0].toUpperCase() + key.slice(1);
+    const attention = scheduler[key] > 0 && (key === "failed" || key === "quarantined");
+    counts.append(box("", node("dt", "", label), node("dd", attention ? "control-critical" : "", count(scheduler[key]))));
+  }
+  const summary = box("scheduler-summary", state, note(effect));
+  if (pending) summary.append(note("Awaiting review to " + pending + ". Requests expire after 2 minutes."));
+  const row = box("foot", summary);
+  const section = panel("Job scheduler", "Batch revision " + count(revision), counts, row);
+  section.tabIndex = -1;
+  section.dataset.control = "scheduler";
+  section.setAttribute("aria-label", "Job scheduler");
+
+  function action(label, op, detail) {
+    const trigger = button(label, () => {
+      if (section.closest('[aria-busy="true"]') || section.querySelector("[aria-disabled]")) return;
+      confirmChange(trigger, label + " for this batch?", detail, { op, version }, send);
+    });
+    trigger.dataset.control = "scheduler-" + op;
+    return trigger;
+  }
+  if (!pending && role === "author") {
+    row.append(action("Request scheduler " + next, "pool_request",
+      "A separate reviewer must approve within 2 minutes. " + effect));
+  } else if (pending && role === "reviewer") {
+    row.append(box("actions",
+      action("Reject " + pending, "pool_reject", paused ? "Admission will stay paused." : "Admission will stay open."),
+      action("Approve " + pending, "pool_approve", effect)));
+  }
+  return section;
+}
+
 function deliveryPanel({ local, role, delivery }, send) {
   const { counts, dead } = delivery;
   const section = panel("Notification delivery", local + " · Local HTTPS",
@@ -243,6 +282,7 @@ export function renderControl(root, data, send) {
   const focused = root.contains(document.activeElement) && document.activeElement.dataset.control;
   const positions = new Map([...root.querySelectorAll(".control-table")].map(el => [el.dataset.control, el.scrollTop]));
   const view = box("control-view", comparison(data));
+  if (data.scheduler) view.append(schedulerPanel(data, send));
   if (data.clusters.length) view.append(incidents(data, send), snapshots(data.clusters));
   if (data.delivery) view.append(deliveryPanel(data, send));
   view.append(journal("Incident activity", data.events), journal("Local notifications", data.outbox, true));
@@ -251,7 +291,7 @@ export function renderControl(root, data, send) {
   for (const frame of view.querySelectorAll(".control-table")) frame.scrollTop = positions.get(frame.dataset.control) || 0;
   if (focused) {
     const target = [...view.querySelectorAll("[data-control]")].find(el => el.dataset.control === focused);
-    const fallback = focused.startsWith("delivery-") ? "delivery" : "reminders";
+    const fallback = ["delivery", "scheduler"].find(key => focused.startsWith(key + "-")) || "reminders";
     (target || view.querySelector('[data-control="' + fallback + '"]') || view.querySelector("button")).focus({ preventScroll: true });
   }
 }

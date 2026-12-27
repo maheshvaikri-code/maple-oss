@@ -195,9 +195,11 @@ async function sendControl(body) {
   busy = true;
   try {
     await api("control", body);
-    await refresh(false, ["request", "requeue"].includes(body.op) ? "Request recorded." : "Decision recorded.");
+    await refresh(false, ["request", "requeue", "pool_request"].includes(body.op) ? "Request recorded." : "Decision recorded.");
   } catch {
-    if (session) message("Could not confirm the change. Refresh and check incident activity before trying again.", false, true);
+    if (session) message(body.op.startsWith("pool_") ?
+      "Could not confirm the change. Refresh and check Job scheduler before trying again." :
+      "Could not confirm the change. Refresh and check incident activity before trying again.", false, true);
   } finally {
     busy = false;
   }

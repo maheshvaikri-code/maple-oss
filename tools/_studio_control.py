@@ -12,6 +12,7 @@ from tools._studio_control_metrics import analytics, project, validate_rules
 from tools._studio_control_store import Store
 from tools._studio_dispatch import Queue
 from tools._studio_identity import Admin, Identity
+from tools._studio_pg_scheduler import PgLedger
 
 
 def _now() -> int:
@@ -69,6 +70,7 @@ class Control:
             directory.path,
         )
         self.queue: Queue | None = None
+        self.scheduler: PgLedger | None = None
         self.background = False
         self.identity = identity
         self._local = cluster
@@ -79,6 +81,8 @@ class Control:
 
     def report(self, access: str) -> dict:
         state = self._store.read(_now())
+        if self.scheduler:
+            state["scheduler"] = self.scheduler.report()
         if self.queue:
             state["delivery"] = self.queue.report(self._local, _now)
         for row in state["clusters"]:
@@ -96,7 +100,11 @@ class Control:
     def decide(self, access: str, body: dict) -> None:
         if access != self.identity.source.role:
             raise ValueError("Role mismatch")
-        if body["op"] in ("requeue", "allow", "deny"):
+        if body["op"] in ("pool_request", "pool_approve", "pool_reject"):
+            if not self.scheduler or not self.identity.member:
+                raise ValueError("No managed scheduler")
+            self.scheduler.command(access, self.identity.member, body)
+        elif body["op"] in ("requeue", "allow", "deny"):
             if not self.queue:
                 raise ValueError("No delivery queue")
             self.queue.command(self._local, access, self.identity.member, body, _now)
