@@ -1,13 +1,21 @@
 maple-bot {
-  --teal: #086753;
-  --soft: #e7f6ef;
-  --edge: #b1c6bf;
+  color-scheme: light dark;
+  --ink: light-dark(#132439, #eef5ff);
+  --muted: light-dark(#536379, #b8c8dc);
+  --surface: light-dark(#fff, #172638);
+  --line: light-dark(#d5dee8, #35485e);
+  --control: light-dark(#78889a, #8297ae);
+  --accent: light-dark(#006b60, #61dfca);
+  --on-accent: light-dark(#fff, #102238);
+  --soft: light-dark(#e4f4f1, #143e40);
+  --focus: light-dark(#1559ca, #92caff);
   --gap: clamp(10px, 2vw, 20px);
+  overflow-wrap: anywhere;
   position: fixed;
   z-index: 100;
   right: var(--gap);
   bottom: max(var(--gap), env(safe-area-inset-bottom));
-  color: #182c2b;
+  color: var(--ink);
   font:
     14px/1.45 system-ui,
     sans-serif;
@@ -23,15 +31,16 @@ maple-bot [data-bot="panel"] {
   right: 0;
   bottom: 64px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   width: min(396px, 100vw - 2 * var(--gap));
   max-height: calc(100dvh - 64px - 2 * var(--gap) - env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 var(--gap) var(--gap);
-  background: white;
-  border: 1px solid #dce4e3;
-  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   box-shadow: 0 12px 50px #0c332d32;
 }
 maple-bot [data-bot="panel"][hidden] {
@@ -45,21 +54,21 @@ maple-bot h2 {
 }
 maple-bot h3 {
   padding-top: 16px;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--line);
   font-size: 16px;
 }
 maple-bot p {
-  color: #465e57;
+  color: var(--muted);
 }
 maple-bot :is(button, select, input:not([type="checkbox"])) {
-  background: white;
+  background: var(--surface);
   color: inherit;
   font: inherit;
   min-width: 0;
   min-height: 44px;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 0 12px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--control);
 }
 maple-bot :is(input:not([type="checkbox"]), select) {
   width: 100%;
@@ -75,15 +84,15 @@ maple-bot button:disabled {
   cursor: default;
 }
 maple-bot button:is([data-bot="toggle"], [data-bot="ask"], [data-bot="submit"]) {
-  color: white;
+  color: var(--on-accent);
   border-color: transparent;
-  background: var(--teal);
+  background: var(--accent);
 }
 maple-bot button:not(:disabled):hover {
   filter: brightness(0.92);
 }
 maple-bot :focus-visible {
-  outline: 3px solid #1266b2;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 maple-bot button[data-bot="toggle"] {
@@ -92,7 +101,7 @@ maple-bot button[data-bot="toggle"] {
   gap: 10px;
   padding: 0 18px;
   height: 52px;
-  border-radius: 30px;
+  border-radius: 12px;
   box-shadow: 0 5px 18px #0c332d38;
 }
 maple-bot [data-bot="toggle"]::before {
@@ -107,7 +116,7 @@ maple-bot [data-bot="heading"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(115deg, #103732, #125949);
+  background: #102238;
   color: white;
   margin: 0 calc(-1 * var(--gap));
   padding: 10px var(--gap);
@@ -117,7 +126,7 @@ maple-bot button[data-bot="close"] {
   background: #ffffff15;
   border: none;
   font-size: 24px;
-  outline-color: white;
+  outline-color: var(--surface);
 }
 maple-bot [data-bot="row"],
 maple-bot [data-bot="samples"],
@@ -137,7 +146,7 @@ maple-bot [data-bot="consent"] {
 }
 maple-bot input[type="checkbox"] {
   flex: none;
-  accent-color: var(--teal);
+  accent-color: var(--accent);
   width: 19px;
   height: 19px;
 }
@@ -147,8 +156,8 @@ maple-bot [data-bot="samples"] {
 maple-bot button[data-bot="sample"] {
   border: none;
   background: var(--soft);
-  color: var(--teal);
-  border-radius: 24px;
+  color: var(--accent);
+  border-radius: 8px;
   padding-inline: 10px;
   font-size: 13px;
 }

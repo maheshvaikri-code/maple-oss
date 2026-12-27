@@ -18,22 +18,22 @@ input {
   font-size: 1rem;
   padding: 11px;
   margin: 6px 0 12px;
-  border-radius: 10px;
-  border: 1px solid #aabcb4;
-  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--control);
+  background: var(--surface);
   color: var(--ink);
 }
 button[type="submit"],
 #allow,
 #generate {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   padding: 11px 16px;
 }
 button[type="submit"]:hover:enabled,
 #allow:hover,
 #generate:hover {
-  background: var(--ink);
+  background: var(--hover);
 }
 button[type="submit"] {
   width: 100%;
@@ -44,7 +44,7 @@ button[type="submit"] {
 }
 #detail,
 #explain {
-  color: var(--dim);
+  color: var(--muted);
   margin: 12px 0;
   font-size: 0.95rem;
   overflow-wrap: anywhere;
@@ -61,7 +61,7 @@ button[type="submit"] {
 }
 #evidence:empty:before {
   content: "No policy retrieved yet.";
-  color: var(--dim);
+  color: var(--muted);
 }
 #badge {
   font-size: 0.82rem;
@@ -69,8 +69,19 @@ button[type="submit"] {
 }
 [role="alert"],
 [data-state="error"] #state {
-  color: #93281e;
+  color: var(--error);
 }
 a {
   color: var(--accent);
+}
+
+#state {
+  padding: 12px;
+  background: var(--canvas);
+  border-radius: 8px;
+}
+#consent:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }

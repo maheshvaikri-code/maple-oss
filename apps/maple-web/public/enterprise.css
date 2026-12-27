@@ -2,14 +2,23 @@
   box-sizing: border-box;
 }
 :root {
-  --ink: #122e2a;
-  --muted: #4a6662;
-  --accent: #006657;
-  --line: #d7e4e0;
+  color-scheme: light dark;
+  --ink: light-dark(#132439, #eef5ff);
+  --muted: light-dark(#536379, #b8c8dc);
+  --canvas: light-dark(#f4f6f9, #0e1825);
+  --surface: light-dark(#fff, #172638);
+  --line: light-dark(#d5dee8, #35485e);
+  --control: light-dark(#78889a, #8297ae);
+  --accent: light-dark(#006b60, #61dfca);
+  --on-accent: light-dark(#fff, #102238);
+  --hover: light-dark(#00554d, #94eddd);
+  --soft: light-dark(#e4f4f1, #143e40);
+  --focus: light-dark(#1559ca, #92caff);
+  --error: light-dark(#a02c20, #ffad9e);
 }
 body {
   margin: 0;
-  background: #f3f7f6;
+  background: var(--canvas);
   color: var(--ink);
   font:
     16px/1.5 system-ui,
@@ -18,7 +27,7 @@ body {
   overflow-wrap: anywhere;
 }
 header {
-  background: var(--ink);
+  background: #102238;
   color: white;
   padding: 18px 0;
 }
@@ -64,18 +73,17 @@ section {
   margin-bottom: 20px;
   padding: clamp(16px, 3vw, 32px);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  background: white;
-  box-shadow: 0 4px 12px #12382e05;
+  border-radius: 12px;
+  background: var(--surface);
 }
 #access,
+#access:not([hidden]) + .row,
 #access:not([hidden]) ~ #status {
   max-width: 490px;
   margin-inline: auto;
 }
 #access {
-  margin-top: 8vh;
-  border-top: 4px solid var(--accent);
+  margin-top: 4vh;
 }
 h1,
 h2 {
@@ -106,9 +114,9 @@ select,
 button {
   max-width: 100%;
   min-height: 46px;
-  border: 1px solid #718c85;
+  border: 1px solid var(--control);
   border-radius: 8px;
-  background: white;
+  background: var(--surface);
   padding: 8px 12px;
   font: inherit;
   color: inherit;
@@ -126,30 +134,30 @@ button {
   font-weight: 600;
   background: var(--accent);
   border-color: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 #close {
-  background: white;
+  background: var(--surface);
   color: var(--accent);
 }
 button:hover,
 #close:hover {
-  background: var(--ink);
-  color: white;
+  background: var(--hover);
+  color: var(--on-accent);
 }
 :disabled {
   cursor: wait;
   opacity: 0.65;
 }
 :focus-visible {
-  outline: 3px solid #1559ca;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 #status {
   margin-block: 14px;
 }
 #status[data-error] {
-  color: #982511;
+  color: var(--error);
   font-weight: 600;
 }
 dl {
@@ -158,9 +166,9 @@ dl {
   gap: 10px;
 }
 dl div {
-  background: #eff7f4;
+  background: var(--soft);
   padding: 16px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 dd {
   margin: 0;
@@ -191,10 +199,13 @@ td {
   vertical-align: top;
 }
 tbody tr:hover {
-  background: #f6faf9;
+  background: var(--canvas);
 }
 @media (max-width: 700px) {
   .events thead {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
     position: absolute;
     clip-path: inset(50%);
   }
@@ -217,4 +228,20 @@ tbody tr:hover {
   header small {
     margin-left: 0;
   }
+}
+
+#controls {
+  margin-left: auto;
+}
+#report .row {
+  margin-block: 20px;
+}
+.events td:last-child {
+  font: 13px/1.5 ui-monospace, monospace;
+}
+th {
+  background: var(--canvas);
+}
+table:not(.events) :is(th, td):not(:first-child) {
+  text-align: right;
 }

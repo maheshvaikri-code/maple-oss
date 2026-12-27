@@ -1,17 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#132439, #eef5ff);
+  --muted: light-dark(#536379, #b8c8dc);
+  --canvas: light-dark(#f4f6f9, #0e1825);
+  --surface: light-dark(#fff, #172638);
+  --line: light-dark(#d5dee8, #35485e);
+  --control: light-dark(#78889a, #8297ae);
+  --accent: light-dark(#006b60, #61dfca);
+  --on-accent: light-dark(#fff, #102238);
+  --hover: light-dark(#00554d, #94eddd);
+  --focus: light-dark(#1559ca, #92caff);
+}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: #f4f8f7;
-  color: #152e2a;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background: var(--canvas);
+  color: var(--ink);
   font:
     16px/1.55 system-ui,
     sans-serif;
 }
 header {
-  background: white;
-  border-bottom: 1px solid #dce7e3;
+  background: #102238;
+  color: white;
 }
 header div,
 main {
@@ -21,6 +36,8 @@ main {
 header div {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   padding: 16px 0;
 }
@@ -31,14 +48,17 @@ strong {
 strong span {
   font-weight: 400;
 }
-#network,
+#network {
+  font-size: 14px;
+  color: #61dfca;
+}
 small {
   font-size: 13px;
-  color: #086753;
+  color: var(--accent);
   font-weight: 700;
 }
 main {
-  padding: 36px 0;
+  padding: 28px 0;
 }
 h1,
 h2,
@@ -46,15 +66,15 @@ p {
   margin: 0 0 12px;
 }
 h1 {
-  font-size: clamp(32px, 5vw, 44px);
-  letter-spacing: -0.05em;
+  font-size: 2rem;
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 h2 {
   letter-spacing: -0.03em;
 }
 p {
-  color: #475f59;
+  color: var(--muted);
 }
 .layout {
   display: grid;
@@ -63,12 +83,11 @@ p {
   margin: 24px 0 20px;
 }
 section {
-  background: white;
-  border: 1px solid #d6e2de;
-  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   padding: clamp(16px, 3vw, 28px);
   min-width: 0;
-  box-shadow: 0 3px 8px #113c3110;
 }
 label {
   font-weight: 600;
@@ -77,7 +96,7 @@ textarea,
 input,
 button {
   font: inherit;
-  border-radius: 9px;
+  border-radius: 8px;
   padding: 10px 14px;
 }
 textarea,
@@ -85,25 +104,26 @@ input {
   display: block;
   width: 100%;
   margin: 6px 0 12px;
-  border: 1px solid #78988f;
+  border: 1px solid var(--control);
   color: inherit;
+  background: var(--surface);
   resize: vertical;
 }
 button {
-  border: 1px solid #086753;
-  color: white;
-  background: #086753;
+  border: 1px solid var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
   cursor: pointer;
   font-weight: 600;
   margin: 4px 6px 4px 0;
 }
 button.secondary {
-  background: white;
-  color: #086753;
+  background: var(--surface);
+  color: var(--accent);
 }
 button:hover:enabled {
-  background: #104339;
-  color: white;
+  background: var(--hover);
+  color: var(--on-accent);
 }
 button:disabled {
   opacity: 0.5;
@@ -112,8 +132,8 @@ button:disabled {
 output,
 #notice {
   display: block;
-  background: #e9f6f1;
-  border-radius: 10px;
+  background: var(--canvas);
+  border-radius: 8px;
   padding: 14px;
   margin-top: 16px;
   overflow-wrap: anywhere;
@@ -125,7 +145,7 @@ ul {
 }
 li {
   padding: 14px 0;
-  border-top: 1px solid #d6e2de;
+  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 li span {
@@ -133,7 +153,7 @@ li span {
   margin-bottom: 8px;
 }
 :focus-visible {
-  outline: 3px solid #a45c00;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 @media (max-width: 720px) {
@@ -147,17 +167,24 @@ h3 {
   margin-bottom: 4px;
 }
 a {
-  color: #086753;
+  color: var(--accent);
   font-weight: 600;
 }
 #inference select {
   display: block;
   max-width: 100%;
   font: inherit;
-  background: white;
+  background: var(--surface);
   color: inherit;
-  border: 1px solid #78988f;
-  border-radius: 9px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
   padding: 10px;
   margin: 6px 0 14px;
+}
+
+#inference p {
+  max-width: 70ch;
+}
+#queue-panel {
+  margin-top: 20px;
 }

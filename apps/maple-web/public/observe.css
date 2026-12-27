@@ -1,16 +1,14 @@
 #observe {
-  --edge: #d6e2de;
-  --accent: #086753;
   margin-block: 20px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 #observe details {
-  background: white;
+  background: var(--surface);
   padding: 0 clamp(14px, 3vw, 24px);
-  border: 1px solid var(--edge);
-  border-radius: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 #observe summary {
   cursor: pointer;
@@ -21,17 +19,17 @@
 }
 #observe p {
   margin: 0 0 14px;
-  color: #475f59;
+  color: var(--muted);
 }
 #observe dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
   gap: 12px;
-  border-block: 1px solid var(--edge);
+  border-block: 1px solid var(--line);
   padding-block: 14px;
 }
 #observe dt {
-  color: #475f59;
+  color: var(--muted);
   font-size: 13px;
 }
 #observe dd {
@@ -47,8 +45,8 @@
 #observe button {
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--edge);
-  background: white;
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: var(--accent);
   margin: 0;
 }
@@ -56,6 +54,7 @@
   max-height: 240px;
   overflow: auto;
   padding: 6px;
+  scroll-padding: 6px;
 }
 #observe-runs button,
 #observe-trace div {
@@ -72,11 +71,11 @@
 }
 #observe button:hover:enabled,
 #observe button[aria-pressed="true"] {
-  background: #e9f6f1;
+  background: var(--soft);
   border-color: var(--accent);
 }
 #observe-trace {
-  background: #f5f8f7;
+  background: var(--canvas);
   padding: 16px;
   border-radius: 12px;
 }
@@ -85,7 +84,7 @@
   margin: 0 0 6px;
 }
 #observe-trace div {
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--line);
   padding-block: 8px;
 }
 #observe-actions {
@@ -96,11 +95,11 @@
 }
 #observe #observe-export {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 #observe #observe-export:hover:enabled {
-  background: #104339;
-  color: white;
+  background: var(--hover);
+  color: var(--on-accent);
 }
 @media (max-width: 720px) {
   #observe-view {
@@ -114,4 +113,16 @@
 /* Leave space for the fixed Bot launcher below the last controls. */
 .wrap #observe {
   margin-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+#observe-trace code {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+#observe-runs button[aria-pressed="true"] {
+  font-weight: 750;
+}
+#observe-actions {
+  padding-bottom: 16px;
 }
