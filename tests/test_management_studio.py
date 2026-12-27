@@ -76,7 +76,10 @@ def test_studio_invalid_actions_have_no_effect(server: StudioServer) -> None:
         ),
     ):
         assert request(server, "/api/" + path, body)[0] == 400
-    assert request(server, "/api/propose", **{"Content-Type": "text/plain"})[0] == 400
+    assert (
+        request(server, "/api/propose", b"{}", **{"Content-Type": "text/plain"})[0]
+        == 400
+    )
     assert not cast(Mock, server.data).mock_calls
 
 
@@ -111,3 +114,16 @@ def test_studio_forwards_exact_decision(server: StudioServer) -> None:
     cast(Mock, server.data).decide.assert_called_once_with(
         "change", approve=False, confirmation="pin"
     )
+
+
+def test_studio_refuses_lossy_policy_numbers(server: StudioServer) -> None:
+    source = cast(Mock, server.data)
+    policy = {"grants": [{"expires_at": 2**53 + 1}]}
+    source.snapshot.return_value = policy
+    assert request(server, "/api/snapshot") == (422, b"{}")
+    source.role = "reviewer"
+    source.inspect.return_value = {"proposed": policy, "confirmation": "pin"}
+    body = b'{"change":"proposal"}'
+    assert request(server, "/api/inspect", body) == (422, b"{}")
+    policy["grants"][0]["expires_at"] = 2**53 - 1
+    assert request(server, "/api/inspect", body)[0] == 200

@@ -57,7 +57,16 @@ try {
       if (!r.url().startsWith(url + "/") && !r.url().startsWith("blob:"))
         errors.push("external request");
     });
+    if (role === "author") await page.clock.install();
+    let reads = 0;
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/snapshot")) reads++;
+    });
     await page.goto(url);
+    if (role === "author") {
+      await page.clock.fastForward(31000);
+      assert.equal(reads, 0, "login must remain idle until authenticated");
+    }
     await page.getByLabel("Session key").fill(token);
     await page.keyboard.press("Enter");
     await page
@@ -73,6 +82,10 @@ try {
   await p.getByText("Atlas", { exact: true }).first().waitFor();
   for (const theme of ["light", "dark"]) {
     await p.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await p.waitForFunction(
+      (expected) => document.documentElement.dataset.theme === expected,
+      theme,
+    );
     for (const width of [1280, 1440, 390]) {
       await p.setViewportSize({ width, height: width > 800 ? 1240 : 940 });
       await capture(p, theme + "-" + width);

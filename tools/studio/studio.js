@@ -132,13 +132,17 @@ function failed(error) {
     {
       400: "Check the policy fields and current version before retrying.",
       403: "Access refused. Check your session key and login.",
+      422: "A value exceeds browser precision. Use the operator console to review it.",
       409: "Policy changed or proposal expired. Refresh and inspect the current version.",
     }[error.message] ||
     "Studio could not confirm the result. Check the connection and refresh before retrying."
   );
 }
 async function refresh(auto = false, success = "") {
-  if (loading || (auto && (busy || dialog.open || draft || document.hidden)))
+  if (
+    loading ||
+    (auto && (!data || busy || dialog.open || draft || document.hidden))
+  )
     return;
   loading = true;
   const submit = $("#login button");

@@ -28,6 +28,17 @@ _CSP = (
 )
 
 
+def _browser_safe(value: object) -> bool:
+    """Keep every integer exact through JSON.parse and draft serialization."""
+    if isinstance(value, int):
+        return abs(value) < 2**53
+    if isinstance(value, dict):
+        return all(_browser_safe(item) for item in value.values())
+    if isinstance(value, (tuple, list)):
+        return all(_browser_safe(item) for item in value)
+    return True
+
+
 class StudioServer(ThreadingHTTPServer):
     daemon_threads = False
 
@@ -105,7 +116,14 @@ class _Handler(BaseHTTPRequestHandler):
             if len(raw) != size:
                 raise ValueError
             body = decode_object(raw, max_depth=12)
-            result = json.dumps(self._action(body), allow_nan=False).encode()
+            if not _browser_safe(body):
+                self._send(422, b"{}")
+                return
+            payload = self._action(body)
+            if not _browser_safe(payload):
+                self._send(422, b"{}")
+                return
+            result = json.dumps(payload, allow_nan=False).encode()
         except ValueError:
             self._send(400, b"{}")
         except DurableError as error:
