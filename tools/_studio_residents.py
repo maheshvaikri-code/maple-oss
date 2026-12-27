@@ -67,6 +67,14 @@ def _start(host: str, command: list[str]) -> _Session:
         if process.stdout is None or process.stdin is None:
             raise RuntimeError("Missing resident pipe")
         channel = Channel(host, process.stdout, process.stdin)
+        session = _attach(host, channel)
+        stack.callback(session.resources.close)
+        return _Session(stack.pop_all(), session.sender, session.worker)
+
+
+def _attach(host: str, channel: Channel) -> _Session:
+    """Attach a MAPLE agent pair to an externally supervised worker."""
+    with ExitStack() as stack:
         scope = "memory://resident-" + secrets.token_hex(16)
         stack.callback(_release, scope)
         sender = Agent(Config(agent_id="controller", broker_url=scope))
