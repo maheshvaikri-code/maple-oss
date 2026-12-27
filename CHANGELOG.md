@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Enterprise governance operations
+
+- [Operator console](docs/governance-ops.md) for JSON policy comparison, immutable proposals, separate database authors and reviewers, grant removal and baseline monitoring.
+- A disposable PostgreSQL recovery drill verifies policy and decision continuity. CI now requires the operator workflow, drift and recovery scenarios.
+
 ### Added — Distributed governance qualification
 
 - [Internal control plane](docs/control-plane.md) checks policy versions against a dedicated tenant writer, aggregates node decisions and supports offline simulation. Federation maps explicitly trusted certificate-bound identities into local reviewer accounts.

@@ -912,6 +912,8 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
+[Governance operations](docs/governance-ops.md) adds an internal terminal console for policy drafts, independent approval, identity offboarding and automated drift checks. See the [three-host client measurements](docs/qa/governance-ops-site.md).
+
 [Distributed governance](docs/control-plane.md) is undergoing local qualification with PostgreSQL policy publication, coordinated revocation, retained node counts, offline simulation and issuer-specific identity bindings.
 
 [Enterprise governance](docs/governance.md) adds opt-in tenant access rules, classification clearance, independent human review and a bounded local audit journal. Inspect aggregate policy decisions with `control_report`.
