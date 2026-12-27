@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import tempfile
 from contextlib import closing
@@ -127,8 +128,12 @@ def _prepare(store: Custody) -> str:
 
 
 def qualify() -> None:
-    with tempfile.TemporaryDirectory(prefix="id16-", dir="/tmp") as tmp:
-        root = Path(tmp)
+    with tempfile.TemporaryDirectory(prefix="id16-") as tmp:
+        root = Path(tmp).absolute()
+        if len(str(root)) > 76 or not re.fullmatch(r"/[A-Za-z0-9_./-]+", str(root)):
+            raise ValueError(
+                "Use a short private temporary path without special characters"
+            )
         primary, standby = root / "primary", root / "standby"
         _seed(primary, standby)
         key = secrets.token_hex(32)
