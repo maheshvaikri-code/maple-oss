@@ -1,0 +1,5 @@
+# 242 • Single-use supervised regional handoff
+
+Choose explicit operator-controlled promotion with a trusted Mac witness and two isolated site roles. Preserve Phase 23. Reuse the durable site rehearsal for the physical VM, exact process binding, pinned transport, receipt and access checks. Use the resident authority for actual agent work. Snapshot after gateway withdrawal and before any further admission. Recheck replay and parity on both sides of the fence. Never infer write exclusion from liveness. An interrupted or uncertain handoff requires investigation and a new authorization.
+
+CISO co-sign for synthetic tests only. A disposable supervised local process and an external VM fence are different levels of assurance. A remote promotion requires a fresh operator decision scoped to this exercise, verified independent readback and disabled restart. No automatic fencing of existing VMs, hosts or other storage. No exception or production promotion. Graphify unavailable, consulted existing site plan, ADR 183 and Phase 23 code.
