@@ -16,6 +16,7 @@ from typing import Any
 
 from maple._http_contract import decode_object
 from tools._studio_auth import Attempts, LocalCredentials, Sessions, create_local
+from tools._studio_custody import Custody
 from tools._studio_data import StudioData
 from tools._studio_directory import Directory
 from tools._studio_oidc import OIDC
@@ -23,7 +24,7 @@ from tools._studio_oidc import OIDC
 
 def enroll(
     path: Path, username: str, tenant: str, workspace: str, operator: str, role: str
-) -> None:
+) -> dict[str, str]:
     """Interactive, create-only enrollment on a private POSIX workstation."""
     if (
         os.name != "posix"
@@ -58,6 +59,7 @@ def enroll(
         json.dump(record, out)
         out.flush()
         os.fsync(fd)
+    return settings
 
 
 class Admin:
@@ -75,6 +77,9 @@ class Admin:
         data = self.directory.snapshot()
         if self.directory.shared:
             data["administrator"] = self.actor
+            if isinstance(self.directory, Custody) and self.directory.emergency:
+                data["emergencyUntil"] = self.directory.emergency_until
+                data["approvals"] = []
         return dict(data, role=self.role, workspace=self._workspace)
 
 
@@ -125,6 +130,8 @@ class Identity:
             if not isinstance(self.provider, LocalCredentials) or data.actor != "admin":
                 raise ValueError("Use a dedicated administrator with local MFA")
             data.actor = "admin:" + self.provider.username.lower()
+            if isinstance(data.directory, Custody):
+                data.directory.bind_admin(data.actor, config["settings"])
         self.sessions = Sessions()
         self.starts = Attempts()
         self.finishes = Attempts()
@@ -189,6 +196,10 @@ class Identity:
             if not self.sessions.valid(token, touch=touch):
                 return ""
             try:
+                if isinstance(self.source, Admin) and isinstance(
+                    self.source.directory, Custody
+                ):
+                    self.source.directory.require_admin()
                 access = (
                     self.directory.check(self._sid, touch=touch)
                     if self.directory

@@ -276,6 +276,7 @@ def main() -> None:
     stores = parser.add_mutually_exclusive_group()
     stores.add_argument("--directory", type=Path)
     stores.add_argument("--shared-directory", type=Path)
+    stores.add_argument("--native-directory", type=Path)
     methods = parser.add_mutually_exclusive_group()
     methods.add_argument("--identity", type=Path)
     methods.add_argument("--enroll-local", type=Path)
@@ -283,7 +284,9 @@ def main() -> None:
     args = parser.parse_args()
     if (args.username is None) != (args.enroll_local is None):
         parser.error("--username and --enroll-local must be used together")
-    if (args.directory or args.shared_directory) and not args.identity:
+    if (
+        args.directory or args.shared_directory or args.native_directory
+    ) and not args.identity:
         parser.error("--directory requires a managed --identity profile")
     if args.enroll_local:
         try:
@@ -330,6 +333,10 @@ def main() -> None:
             from tools._studio_shared import SharedDirectory
 
             directory = SharedDirectory(args.shared_directory, args.tenant)
+        if args.native_directory:
+            from tools._studio_custody import Custody
+
+            directory = Custody(args.native_directory, args.tenant)
         identity = (
             load_identity(args.identity, data, directory=directory)
             if args.identity

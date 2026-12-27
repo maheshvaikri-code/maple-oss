@@ -114,8 +114,27 @@ def verify_history(store: NativeDirectory, witness: str) -> None:
     """Compare a quiesced database's entire audit history to an independent witness."""
     if isinstance(store, Custody):
         store.require_maintenance()
-    mac = hmac.new(store._key, digestmod="sha256")
     with store._cursor() as cur:
-        for line in _history(cur, store.tenant):
-            mac.update(line)
+        _compare_history(store, cur, witness)
+
+
+def _compare_history(store: NativeDirectory, cur: Any, witness: str) -> None:
+    mac = hmac.new(store._key, digestmod="sha256")
+    for line in _history(cur, store.tenant):
+        mac.update(line)
     _check(mac.hexdigest(), witness)
+
+
+def reset_recovery(store: Custody, witness: str) -> None:
+    """Contain a restored, isolated database before granting any new access."""
+    store.require_maintenance()
+    with store._cursor(write=True) as cur:
+        _compare_history(store, cur, witness)
+        cur.execute("UPDATE sessions SET closed=1 WHERE closed=0")
+        cur.execute("UPDATE users SET operator=NULL, role=NULL WHERE role IS NOT NULL")
+        cur.execute("UPDATE administrators SET revoked=true WHERE NOT revoked")
+        cur.execute("DELETE FROM approvals")
+        cur.execute("UPDATE state SET version=version+1")
+        cur.execute("""INSERT INTO audit(at,actor,action,target)
+                       VALUES(floor(extract(epoch FROM clock_timestamp()))::bigint,
+                              'maintenance','recovery_reset','directory')""")

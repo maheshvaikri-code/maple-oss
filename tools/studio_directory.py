@@ -15,7 +15,15 @@ from pathlib import Path
 from typing import Any
 
 from maple._http_contract import decode_object, json_length
-from tools._studio_directory import Directory
+from tools._studio_custody import Custody
+from tools._studio_directory import Conflict, Directory
+from tools._studio_evidence import (
+    archive,
+    reset_recovery,
+    rotate,
+    verify_archive,
+    verify_history,
+)
 from tools._studio_identity import Admin, enroll, load_identity
 from tools._studio_scim import Scim
 from tools.management_studio import StudioServer
@@ -148,9 +156,17 @@ def main() -> None:
     stores.add_argument(
         "--shared-directory", type=Path, help="Private PostgreSQL configuration"
     )
+    stores.add_argument(
+        "--native-directory",
+        type=Path,
+        help="Dedicated relational PostgreSQL configuration",
+    )
     modes = parser.add_subparsers(dest="action", required=True)
     modes.add_parser("init")
     setup = modes.add_parser("enroll")
+    setup.add_argument(
+        "--emergency-minutes", type=int, choices=range(1, 31), metavar="1–30"
+    )
     setup.add_argument("--username", required=True)
     setup.add_argument("--identity", required=True, type=Path)
     modes.add_parser("serve").add_argument("--identity", required=True, type=Path)
@@ -162,10 +178,58 @@ def main() -> None:
     for action in ("backup", "recover"):
         modes.add_parser(action).add_argument("--file", type=Path, required=True)
     modes.add_parser("verify")
+    modes.add_parser("revoke-admin").add_argument("--username", required=True)
+    modes.add_parser("rotate").add_argument("--new-config", required=True, type=Path)
+    for action in ("archive", "verify-archive"):
+        modes.add_parser(action).add_argument("--file", required=True, type=Path)
+    modes.add_parser("verify-history")
+    modes.add_parser("reset-recovery").add_argument(
+        "--isolated-restored-copy", required=True, action="store_true"
+    )
     args = parser.parse_args()
+    if not args.native_directory and (
+        args.action == "reset-recovery"
+        or args.action
+        in ("rotate", "archive", "verify-archive", "verify-history", "revoke-admin")
+        or getattr(args, "emergency_minutes", None)
+    ):
+        parser.error("This operation requires --native-directory")
     try:
         directory: Directory
-        if args.shared_directory:
+        if args.native_directory:
+            if args.action in ("backup", "recover", "verify"):
+                parser.error("Use PostgreSQL backup and the native audit commands")
+            if args.action == "verify-archive":
+                verify_archive(
+                    args.native_directory,
+                    args.tenant,
+                    args.file,
+                    input("Independent witness: "),
+                )
+                return
+            native = Custody(
+                args.native_directory, args.tenant, create=args.action == "init"
+            )
+            if args.action == "revoke-admin":
+                native.revoke_admin("admin:" + args.username.lower())
+                return
+            if args.action == "rotate":
+                rotate(native, args.new_config)
+                return
+            if args.action == "archive":
+                print(archive(native, args.file))
+                return
+            if args.action == "reset-recovery":
+                reset_recovery(native, input("Independent witness: "))
+                return
+            if args.action == "verify-history":
+                verify_history(native, input("Independent witness: "))
+                return
+            if args.action == "prune":
+                print("Removed users, teams and sessions", native.prune(args.days))
+                return
+            directory = native
+        elif args.shared_directory:
             from tools._studio_shared import SharedDirectory
 
             if args.action == "recover":
@@ -199,7 +263,7 @@ def main() -> None:
             return
         admin = Admin(directory)
         if args.action == "enroll":
-            enroll(
+            settings = enroll(
                 args.identity,
                 args.username,
                 args.tenant,
@@ -207,6 +271,12 @@ def main() -> None:
                 "admin",
                 admin.role,
             )
+            if isinstance(directory, Custody):
+                directory.register(
+                    "admin:" + args.username.lower(),
+                    settings,
+                    minutes=args.emergency_minutes or 0,
+                )
             print("Administrator enrolled. Use a fresh code to sign in.", flush=True)
             return
         if args.action == "serve":
@@ -227,7 +297,7 @@ def main() -> None:
                     listener.origin + "/scim/v2", "Bearer", listener.token, flush=True
                 )
                 listener.serve_forever()
-    except (ValueError, OSError, EOFError):
+    except (Conflict, ValueError, OSError, EOFError):
         parser.error(
             "Check directory ownership, tenant, operator or provisioning configuration."
         )
