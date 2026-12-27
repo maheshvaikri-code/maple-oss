@@ -135,7 +135,15 @@ def main() -> None:
         action="store_true",
         help="Shared directory, second administrator and managed test issuer",
     )
+    modes.add_argument(
+        "--native",
+        action="store_true",
+        help="Relational directory with emergency containment",
+    )
     args = parser.parse_args()
+    from tools._studio_custody import Custody
+    from tools._studio_native import NativeDirectory
+
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
         _command(
@@ -161,7 +169,7 @@ def main() -> None:
         directory: Directory | None = None
         org = ""
         actor = "admin"
-        if args.shared:
+        if args.shared or args.native:
             from tools._studio_shared import SharedDirectory
 
             path = Path(tmp) / "shared.json"
@@ -176,7 +184,10 @@ def main() -> None:
                     )
                 )
             )
-            directory = SharedDirectory(path, TENANT, create=True)
+            if args.native:
+                directory = NativeDirectory(path, TENANT, create=True)
+            else:
+                directory = SharedDirectory(path, TENANT, create=True)
             actor = "admin:administrator"
         elif args.directory:
             directory = Directory(Path(tmp) / "accounts.db", TENANT, create=True)
@@ -189,12 +200,16 @@ def main() -> None:
         roles = ["author", "reviewer"]
         if directory:
             roles.append("administrator")
-        if args.shared:
+        if args.shared or args.native:
             roles.append("approver")
+        if args.native:
+            roles.append("responder")
         for role in roles:
             source: StudioData | Admin
-            if directory and role in ("administrator", "approver"):
-                source = Admin(directory)
+            if directory and role in ("administrator", "approver", "responder"):
+                source = Admin(
+                    Custody(directory.path, TENANT) if args.native else directory
+                )
             else:
                 source = StudioData(
                     tenant=TENANT,
@@ -248,17 +263,23 @@ def main() -> None:
                         dict(op="assign", id=user, operator=role, role=grant),
                     )
                     config["member"] = user
-                    if args.shared:
+                    if args.shared or args.native:
                         directory.change(
                             "admin:approver", version + 2, dict(op="approve", id=ticket)
                         )
                     managed = type(directory)(directory.path, TENANT)
+                if isinstance(source, Admin) and isinstance(source.directory, Custody):
+                    source.directory.register(
+                        "admin:" + role,
+                        settings,
+                        minutes=15 if role == "responder" else 0,
+                    )
                 identity = Identity(source, config, directory=managed)
                 info = dict(
                     username=role, password=password, setup_key=settings["secret"]
                 )
                 if (
-                    args.shared
+                    (args.shared or args.native)
                     and role == "reviewer"
                     and isinstance(source, StudioData)
                 ):

@@ -57,3 +57,6 @@ jobs:
           node apps/maple-web/tests/studio-directory.mjs
           python -m pytest -q -o addopts= tests/test_studio_shared.py tests/test_studio_approvals.py tests/test_studio_scim.py
           node apps/maple-web/tests/studio-directory.mjs --shared
+          python -m pytest -q -o addopts= tests/test_studio_native.py tests/test_studio_custody.py tests/test_studio_evidence.py tests/test_studio_resilience.py
+          node apps/maple-web/tests/studio-directory.mjs --native
+          python -m tools.studio_resilience_drill

@@ -156,7 +156,7 @@ function edit(
   dialog.scrollTop = 0;
 }
 
-function usersView(users, roles, org, save, shared) {
+function usersView(users, roles, org, save, shared, emergency) {
   const assigned = new Map(roles.map((role) => [role.id, role.name]));
   const add = button(
     "Add user",
@@ -189,7 +189,7 @@ function usersView(users, roles, org, save, shared) {
   function userActions({ id, username, active, operator, role }) {
     const subject = username + " · " + org.name;
     const controls = actions();
-    if (roles.length) {
+    if (!emergency && roles.length) {
       controls.append(
         button(
           "Assign access",
@@ -249,6 +249,7 @@ function usersView(users, roles, org, save, shared) {
           id,
         ),
       );
+    if (emergency && !active) return controls;
     const verb = active ? "Suspend" : "Reactivate";
     controls.append(
       button(
@@ -270,14 +271,16 @@ function usersView(users, roles, org, save, shared) {
         id,
       ),
     );
-    controls.append(retire(save, "user", id, subject));
+    if (!emergency) controls.append(retire(save, "user", id, subject));
     return controls;
   }
 
   return {
-    add,
-    empty: "Add a user to this organization.",
-    note: roles.length
+    add: emergency ? null : add,
+    empty: emergency ? "No users in this organization." : "Add a user to this organization.",
+    note: emergency
+      ? "Suspend a user to end their sessions, or remove access to clear their assignment."
+      : roles.length
       ? "Each user can have one role and one PostgreSQL login."
       : "Create a role in Roles before assigning access.",
     rows: users.map((user) =>
@@ -606,6 +609,11 @@ function view(data, org, save) {
               revoke: "Session revoked",
               login: "Signed in",
               logout: "Signed out",
+              register_admin: "Administrator enrolled",
+              register_emergency: "Emergency access issued",
+              revoke_admin: "Administrator revoked",
+              rotate: "Directory key rotated",
+              recovery_reset: "Restored access cleared",
               denied: "Sign-in denied",
             }[event.action] || event.action,
           ),
@@ -615,6 +623,8 @@ function view(data, org, save) {
         ),
       ),
     };
+  if (!org && data.emergencyUntil)
+    return { note: "No workspaces configured.", rows: [], empty: "Contact an administrator." };
   if (!org)
     return {
       note: "Set up a workspace first.",
@@ -625,7 +635,7 @@ function view(data, org, save) {
   const users = data.users.filter(inScope);
   const roles = data.roles.filter(inScope);
   if (page === "Users")
-    return usersView(users, roles, org, save, data.administrator);
+    return usersView(users, roles, org, save, data.administrator, data.emergencyUntil);
   if (page === "Roles")
     return rolesView(roles, users, org, save, data.administrator);
   if (page === "Teams")
@@ -677,6 +687,9 @@ export function renderDirectory(data, save) {
   $("#workspace").textContent = data.workspace;
   $("#role").textContent = data.administrator || data.role;
   $("#role").classList.toggle("directory-admin", Boolean(data.administrator));
+  const emergency = data.emergencyUntil;
+  const allowed = ["Users", "Sessions", "Security history"];
+  if (emergency && !allowed.includes(page)) page = "Users";
   if (!data.administrator && page === "Approvals") page = "Organizations";
   $("#initial").hidden = true;
   $("#tenant").textContent = data.tenant;
@@ -692,7 +705,8 @@ export function renderDirectory(data, save) {
     ...(data.administrator ? ["Approvals"] : []),
     "Security history",
   ]) {
-    if (name === "Organizations" || name === "Sessions")
+    if (emergency && !allowed.includes(name)) continue;
+    if (name === "Organizations" || name === "Sessions" || (emergency && name === "Users"))
       nav.append(
         element("h2", "", name === "Sessions" ? "Security" : "Manage"),
       );
@@ -743,6 +757,15 @@ export function renderDirectory(data, save) {
     rows.length ? element("ul", "", ...rows) : element("p", "pad", empty),
   );
   main.replaceChildren(title);
+  if (emergency)
+    main.append(
+      element(
+        "p",
+        "notice directory-warning",
+        element("strong", "", "Emergency access"),
+        "Ends " + localTime(emergency) + " local time. You can only suspend users, remove access and revoke sessions.",
+      ),
+    );
   if (
     data.approvals?.length &&
     ["Organizations", "Users", "Roles", "Teams"].includes(page)

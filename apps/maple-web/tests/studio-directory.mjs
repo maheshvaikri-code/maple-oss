@@ -8,12 +8,13 @@ import { chromium } from "playwright";
 import { fitWindow } from "./design-capture.mjs";
 import { totp } from "./studio-totp.mjs";
 
-const shared = process.argv.includes("--shared");
+const native = process.argv.includes("--native");
+const shared = native || process.argv.includes("--shared");
 const shots = process.env.MAPLE_DIRECTORY_SHOTS;
 if (shots) await mkdir(shots, { recursive: true });
 const lab = spawn(
   process.env.PYTHON || "python",
-  ["-m", "tests.studio_lab", shared ? "--shared" : "--directory"],
+  ["-m", "tests.studio_lab", native ? "--native" : shared ? "--shared" : "--directory"],
   {
     cwd: new URL("../../../", import.meta.url),
     stdio: ["pipe", "pipe", "inherit"],
@@ -195,6 +196,31 @@ try {
   await capture("history");
   for (const token of session.values())
     assert.ok(!(await p.locator("main").innerText()).includes(token));
+  if (native) {
+    const e = await open("responder");
+    await e.getByText("Emergency access", { exact: true }).waitFor();
+    for (const action of ["Approvals", "Roles", "Teams", "Add user", "Assign access", "Retire"])
+      assert.equal(await button(e, action).count(), 0);
+    for (const colorScheme of ["light", "dark"]) {
+      await e.emulateMedia({ colorScheme });
+      await e.waitForFunction((t) => document.documentElement.dataset.theme === t, colorScheme);
+      for (const [width, zoom] of [[1440, 1], [1280, 1], [1280, 2], [390, 1]]) {
+        await e.setViewportSize({width, height: 940});
+        await e.evaluate((z) => (document.documentElement.style.zoom = z), zoom);
+        assert.ok(await e.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        if (shots) await fitWindow(e);
+        if (shots) await e.screenshot({path: shots + "/emergency-" + colorScheme + "-" + width + "-" + zoom + ".png"});
+      }
+    }
+    const target = e.locator(".directory-row").filter({ hasText: "taylor" });
+    await button(target, "Suspend").press("Enter");
+    await button(e.getByRole("dialog"), "Suspend user").press("Enter");
+    await target.getByText("Suspended").waitFor();
+    assert.equal(await button(target, "Reactivate").count(), 0);
+    await button(p, "Refresh").click();
+    await row("admin:responder").waitFor();
+    console.log("Native emergency access passed with restricted controls and audited suspension.");
+  }
   await nav("Organizations");
   await button(p, "Add organization").click();
   await dialog.locator("[name=name]").fill("Support");
