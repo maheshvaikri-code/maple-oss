@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, unquote
 
 if TYPE_CHECKING:
     from tools._studio_directory import Directory
@@ -14,6 +14,9 @@ _CORE = "urn:ietf:params:scim:schemas:core:2.0:"
 _MESSAGE = "urn:ietf:params:scim:api:messages:2.0:"
 _PAGE = 100
 _ROUTE = re.compile(r"/scim/v2/(User|Group)s(?:/([A-Za-z0-9_-]+))?")
+_DISCOVERY = re.compile(
+    r"/scim/v2/(ServiceProviderConfig|ResourceTypes|Schemas)(?:/([^/]+))?"
+)
 _REMOVE = re.compile(r'members\[value eq "([A-Za-z0-9_-]+)"\]', re.I | re.ASCII)
 _Object = dict[str, Any]
 _Result = tuple[int, _Object]
@@ -26,7 +29,7 @@ def _error(status: int, detail: str, reason: str = "") -> _Result:
     return status, result
 
 
-def _page(query: str, resources: list[_Object], name: str) -> _Result:
+def _page(query: str, resources: list[_Object], name: str | None = None) -> _Result:
     pairs = parse_qsl(
         query,
         keep_blank_values=True,
@@ -43,6 +46,8 @@ def _page(query: str, resources: list[_Object], name: str) -> _Result:
     start = max(1, int(params.get("startIndex", "1")))
     count = max(0, min(_PAGE, int(params.get("count", _PAGE))))
     if "filter" in params:
+        if name is None:
+            return _error(400, "Discovery does not support filters.", "invalidFilter")
         match = re.fullmatch(name + r' +eq +(".*")', params["filter"], re.I | re.ASCII)
         if not match:
             return _error(400, "Expected an equality filter.", "invalidFilter")
@@ -56,6 +61,111 @@ def _page(query: str, resources: list[_Object], name: str) -> _Result:
         itemsPerPage=len(page),
         Resources=page,
     )
+
+
+def _schema(kind: str) -> _Object:
+    label = "userName" if kind == "User" else "displayName"
+    attributes: list[_Object] = [
+        dict(
+            name=label,
+            type="string",
+            multiValued=False,
+            required=True,
+            caseExact=False,
+            mutability="immutable",
+            uniqueness="server",
+        )
+    ]
+    if kind == "User":
+        attributes.append(
+            dict(
+                name="active",
+                type="boolean",
+                multiValued=False,
+                required=False,
+                mutability="readWrite",
+            )
+        )
+    else:
+        attributes.append(
+            dict(
+                name="members",
+                type="complex",
+                multiValued=True,
+                required=False,
+                mutability="readWrite",
+                subAttributes=[
+                    dict(
+                        name="value",
+                        type="string",
+                        multiValued=False,
+                        required=True,
+                        caseExact=True,
+                        mutability="immutable",
+                        description="ID of a User in this organization.",
+                    )
+                ],
+            )
+        )
+    return dict(
+        schemas=[_CORE + "Schema"],
+        id=_CORE + kind,
+        name=kind,
+        attributes=attributes,
+        meta=dict(resourceType="Schema"),
+    )
+
+
+def _discover(kind: str, identifier: str | None, query: str) -> _Result:
+    if kind == "ServiceProviderConfig":
+        if identifier:
+            return _error(404, "Resource not found.")
+        if query:
+            raise ValueError
+        return 200, dict(
+            schemas=[_CORE + kind],
+            meta=dict(resourceType=kind),
+            patch=dict(supported=True),
+            bulk=dict(supported=False, maxOperations=0, maxPayloadSize=0),
+            filter=dict(supported=True, maxResults=_PAGE),
+            changePassword=dict(supported=False),
+            sort=dict(supported=False),
+            etag=dict(supported=False),
+            authenticationSchemes=[
+                dict(
+                    type="oauthbearertoken",
+                    name="Bearer",
+                    description="Use the organization-scoped Studio bearer over TLS.",
+                    primary=True,
+                )
+            ],
+        )
+    resources = [
+        (
+            _schema(name)
+            if kind == "Schemas"
+            else dict(
+                schemas=[_CORE + "ResourceType"],
+                id=name,
+                name=name,
+                endpoint=f"/{name}s",
+                schema=_CORE + name,
+                meta=dict(resourceType="ResourceType"),
+                description=f"Equality filter on {label}. PATCH supports {field} only.",
+            )
+        )
+        for name, label, field in (
+            ("User", "userName", "active"),
+            ("Group", "displayName", "members"),
+        )
+    ]
+    if identifier is None:
+        return _page(query, resources)
+    requested = unquote(identifier, errors="strict")
+    for item in resources:
+        if item["id"] == requested:
+            return 200, item
+    return _error(404, "Resource not found.")
 
 
 def _members(items: object, users: set[str]) -> list[str]:
@@ -141,7 +251,7 @@ class Scim:
         from tools._studio_directory import Conflict
 
         route, _, query = path.partition("?")
-        match = _ROUTE.fullmatch(route)
+        match = _ROUTE.fullmatch(route) or _DISCOVERY.fullmatch(route)
         if not match:
             return _error(404, "Resource not found.")
         kind, identifier = match.groups()
@@ -166,6 +276,10 @@ class Scim:
         state = self._directory.snapshot()
         if not any(org["id"] == self._org for org in state["organizations"]):
             return _error(404, "Resource not found.")
+        if kind not in ("User", "Group"):
+            if method != "GET":
+                return _error(405, "Discovery is read-only.")
+            return _discover(kind, identifier, query)
         resources, users = self._resources(state, kind)
         is_user = kind == "User"
         name, field = ("userName", "active") if is_user else ("displayName", "members")

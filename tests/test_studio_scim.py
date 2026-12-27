@@ -222,3 +222,122 @@ def test_stale_write_returns_conflict(
         status, error = client.handle("PATCH", USERS + "/" + user["id"], patch(ACTIVE))
     assert status == 409 and error["status"] == "409"
     assert client.handle("GET", USERS + "/" + user["id"], {}) == (200, user)
+
+
+def test_discovery_is_read_only_and_scoped(setup: Setup) -> None:
+    directory, client, other = setup
+    other.handle("POST", USERS, USER)
+    before = directory.snapshot()
+    missing = Scim(directory, "unknown")
+    for path in (
+        "ServiceProviderConfig",
+        "ResourceTypes",
+        "ResourceTypes/User",
+        "Schemas",
+        "Schemas/" + CORE + "Group",
+    ):
+        route = "/scim/v2/" + path
+        assert missing.handle("GET", route, {})[0] == 404
+        assert client.handle("GET", route, USER)[0] == 400
+        for method in ("POST", "PATCH", "DELETE"):
+            status, error = client.handle(method, route, {})
+            assert status == 405 and error["schemas"] == [MESSAGE + "Error"]
+        status, response = client.handle("GET", route, {})
+        assert status == 200 and "buyer" not in str(response)
+        assert other.handle("GET", route, {}) == (status, response)
+    assert directory.snapshot() == before
+
+
+def test_discovery_describes_provisioned_attributes(setup: Setup) -> None:
+    from urllib.parse import quote
+
+    _, client, _ = setup
+    root = "/scim/v2"
+    for name in ("Schemas", "ResourceTypes"):
+        path = f"{root}/{name}"
+        status, listing = client.handle("GET", path, {})
+        assert status == 200 and listing["schemas"] == [MESSAGE + "ListResponse"]
+        assert listing["totalResults"] == listing["itemsPerPage"] == 2
+        assert (
+            client.handle("GET", path + "?startIndex=2&count=1", {})[1]["Resources"]
+            == listing["Resources"][1:]
+        )
+        assert client.handle("GET", path + "/unknown", {})[0] == 404
+        assert (
+            client.handle("GET", path + "?filter=name", {})[1]["scimType"]
+            == "invalidFilter"
+        )
+        for item in listing["Resources"]:
+            assert client.handle("GET", path + "/" + item["id"], {}) == (200, item)
+            assert client.handle("GET", path + "/" + quote(item["id"]), {}) == (
+                200,
+                item,
+            )
+            assert (
+                client.handle("GET", path + "/" + item["id"] + "?count=1", {})[0] == 400
+            )
+    for kind, record, key in (
+        ("User", USER, "userName"),
+        ("Group", GROUP, "displayName"),
+    ):
+        descriptor = client.handle("GET", root + "/ResourceTypes/" + kind, {})[1]
+        assert descriptor["schema"] == CORE + kind
+        schema = client.handle("GET", root + "/Schemas/" + descriptor["schema"], {})[1]
+        attrs = {a["name"]: a for a in schema["attributes"]}
+        status, resource = client.handle("POST", root + descriptor["endpoint"], record)
+        assert status == 201 and set(resource) == {"schemas", "id", *attrs}
+        assert attrs[key]["required"] and attrs[key]["mutability"] == "immutable"
+        if kind == "User":
+            assert attrs["active"]["type"] == "boolean"
+        else:
+            assert attrs["members"]["multiValued"]
+            assert attrs["members"]["subAttributes"][0]["name"] == "value"
+
+
+def test_discovery_requires_listener_bearer(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import ssl
+    from http.client import HTTPSConnection
+
+    from tests.studio_issuer import Issuer
+    from tests.test_directory_boundary import serving
+    from tools.studio_directory import Provisioner
+
+    directory, _, _ = setup
+    org = directory.snapshot()["organizations"][0]["id"]
+    monkeypatch.setenv("SSL_CERT_FILE", "")
+    with Issuer(tmp_path):
+        cert, key = tmp_path / "issuer.pem", tmp_path / "private.pem"
+        key.chmod(0o600)
+        server = Provisioner(directory, org, cert, key)
+        tls = ssl.create_default_context(cafile=str(cert))
+        with serving(server):
+            for token, expected in (("wrong", 401), (server.token, 200)):
+                conn = HTTPSConnection(
+                    "127.0.0.1", server.server_port, timeout=4, context=tls
+                )
+                try:
+                    conn.request(
+                        "GET",
+                        "/scim/v2/ServiceProviderConfig",
+                        headers={"Authorization": "Bearer " + token},
+                    )
+                    reply = conn.getresponse()
+                    raw = reply.read()
+                    assert server.token.encode() not in raw
+                    assert reply.status == expected
+                    assert reply.getheader("Cache-Control") == "no-store"
+                    assert reply.getheader("Content-Type") == "application/scim+json"
+                finally:
+                    conn.close()
+            config = json.loads(raw)
+            assert config["schemas"] == [CORE + "ServiceProviderConfig"]
+            assert config["authenticationSchemes"][0]["type"] == "oauthbearertoken"
+            assert config["patch"]["supported"]
+            assert config["filter"] == dict(supported=True, maxResults=100)
+            assert not any(
+                config[name]["supported"]
+                for name in ("bulk", "sort", "changePassword", "etag")
+            )
