@@ -47,3 +47,32 @@ An additional private Chrome probe held the first Operations request open and si
 ~~~text
 Initial load, busy state, 503, No sample, keyboard retry and reduced motion passed.
 ~~~
+
+## Clean archive regression
+
+Two separate Git archives ran with private PostgreSQL sockets, separate loopback NATS servers, MAPLE_TEST_POSTGRES=1 and MAPLE_TEST_HARNESS_DRILL=1. Command used `python -m pytest -q -o addopts= -rs --junitxml="$T/reg.xml" --tb=short`. Pytest reported the unset pytest-asyncio fixture loop scope deprecation warning.
+
+An existing second Python 3.12 environment with protobuf 7.37.1 and no NATS driver exercised the three protobuf and two missing-driver paths separately. Two transport capability exclusions remain by design. Counts overlap and must be kept separate.
+
+~~~text
+python -m pytest -q -rs -o addopts= tests/core/test_serialization.py tests/broker/test_broker_config_fidelity.py
+51 passed in 0.27s
+~~~
+
+Initial integration 6a95152
+
+~~~text
+5854 passed, 7 skipped, 5 subtests passed in 310.16s (0:05:10)
+~~~
+
+Final code b5fb548
+
+~~~text
+=========================== short test summary info ============================
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+5855 passed, 7 skipped, 5 subtests passed in 311.36s (0:05:11)
+~~~
