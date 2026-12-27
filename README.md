@@ -4,8 +4,6 @@
 
 # MAPLE - Multi Agent Protocol Language Engine
 
-**Creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)**
-
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![TypeScript for MAPLE Web](https://img.shields.io/badge/TypeScript-Web-3178C6?logo=typescript)](apps/maple-web/src/)
@@ -34,9 +32,9 @@ MAPLE is a Python runtime for agents that exchange typed messages, call tools an
 [![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-175C51)](docs/quickstart/ko.md)
 [![العربية](https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-175C51)](docs/quickstart/ar.md)
 
-[Human-in-the-loop (HITL)](#human-in-the-loop-hitl) · [Quick start](#quick-start) · [Architecture](#architecture) · [Distributed agents](#running-distributed-agents-from-this-checkout) · [Durable workflows](#durable-workflows) · [Mailbox](#mailbox-protocol) · [Observe](#observe-and-evaluation) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Features and capabilities](#features-and-capabilities) · [Architecture](#architecture) · [Core recipes](#core-recipes) · [Management Studio](#management-studio) · [Recovery drills](#scheduling-and-recovery) · [Changelog](CHANGELOG.md)
 
-**Choose a build.** [VERSION](VERSION) records the 2.2.0 release baseline. The distributed runtime, mailbox, Harness, Bot, Web and Observe guides here describe the **development checkout**. Use the source tree containing these guides to try those features. Record `git rev-parse HEAD` alongside the package version for reproducible results.
+**Choose a build.** [VERSION](VERSION) records the 2.2.0 release baseline. The feature guide below describes the **development checkout**, including separate applications and private operator tools. Use the source tree for these examples and record `git rev-parse HEAD` with the package version. Check the [release notes](#release-status) before relying on a feature in a published package.
 
 ## Installation
 
@@ -56,6 +54,8 @@ On Windows activate with `.venv\Scripts\Activate.ps1`. The doctor runs offline. 
 | Core or Harness | Base install | [Exchange a message](#quick-start) or [test tool decisions](docs/harness.md) |
 | Live agents across hosts | `python -m pip install -e '.[nats]'` and a NATS server | [Echo request](#try-a-worker-and-requester) |
 | Recoverable workers | `python -m pip install -e '.[durable]'` and a disposable PostgreSQL 17 instance | [Crash and recover](docs/durable-runtime.md) |
+| Model-backed agents | [Provider extras](pyproject.toml) such as `.[llm]` and host credentials | [Register a calculator tool](#autonomous-agent-with-a-safe-local-tool) |
+| Studio lab | Python 3.12, `.[durable,security]`, PostgreSQL 17 tools on PATH and a private, unprivileged POSIX account | [Review a policy change](#management-studio) |
 | Local document lookup | `python -m pip install ./apps/maple-bot` | [Try Bot with bundled text](apps/maple-bot/README.md) |
 | Browser workers | [Web setup](apps/maple-web/README.md) with its own Node dependencies | Compare offers and inspect a trace |
 | Agent and model metrics | Local POSIX storage, Core and Bot for the combined demo | [Synthetic tenant](docs/observe.md) |
@@ -117,7 +117,21 @@ sequenceDiagram
     end
 ```
 
-For a second offline check run `python -m maple.cli harness test`. [Harness](docs/harness.md) checks the outcome and the attempted tool sequence, including denied and over-budget cases. The simulated ticket uses no external account.
+For a second offline check run `python -m maple.cli harness test`. [Harness](docs/harness.md) checks the outcome and the attempted tool sequence, including denied and over-budget cases. The simulated ticket uses no external account. Use the Python API to set the allowlist, deadlines, declared costs and expected output. With the durable extra, [rehearse worker loss](docs/harness.md#exercise-recovery) or [inspect an existing receipt](docs/harness.md#inspect-a-real-receipt) before deciding whether to retry.
+
+## Features and capabilities
+
+Choose a starting point by the result you need. Each guide identifies the services and permissions you supply.
+
+| Goal | Where to start | What to check |
+|---|---|---|
+| Exchange a typed message | [Core](#quick-start), [distributed agents](#running-distributed-agents-from-this-checkout), [mailbox](#mailbox-protocol) | A send, a delivery receipt and a completed task are different outcomes. |
+| Give an agent tools | [Core capabilities](#capability-surface), [Connect](#maple-connect), [protocol adapters](#integrations-and-protocol-boundaries) | Select a provider, limit calls and costs, and grant only the operations the agent needs. |
+| Test decisions before execution | [Harness](docs/harness.md), [Graph Designer](#local-guardrails-and-graph-workflows), [human review](#human-in-the-loop-hitl) | Check proposed actions, blocked paths and review points with synthetic data. |
+| Continue after a restart | [Durable workflows](#durable-workflows), [shared state](#shared-state-and-recovery) | Save the submission key or receipt and identify which effects are safe to retry. |
+| Search documents or compare offers | [Bot and Web](#browser-and-bot-workflows), [browser agent networks](#build-a-browser-agent-network) | Choose local data, pair a gateway only when needed and inspect the citations or trace. |
+| Diagnose a failed run | [Observe](#observe-and-evaluation), [operations](#enterprise-operations-and-reliability), [Studio](#management-studio) | Follow the trace, check missing measurements and consult the authoritative run record. |
+| Control access and capacity | [Governance](#governance-and-access), [scheduling and recovery](#scheduling-and-recovery) | Separate authors from reviewers and distinguish worker recovery from database promotion. |
 
 ## Architecture
 
@@ -131,9 +145,12 @@ flowchart TD
     Web -->|Explicit pairing| Gateway["Loopback gateway"]
     Gateway -->|Selected pilot| BotAPI["Python Bot or local inference"]
     Gateway -->|Scoped jobs| Jobs["Durable client"]
+    Core -->|Approved operations| Connect["Connect catalog and host handlers"]
     Core -->|Live messages| Broker["Memory, FileBroker or NATS"]
     Core -->|Recoverable work| Jobs
     Jobs --> PG[("PostgreSQL authority")]
+    Studio["Management Studio"] -->|Inspect workspace| PG
+    Studio -->|Propose and review| Policy[("Tenant policy database")]
     Pool["Trusted worker pool"] -->|Claim and commit| PG
     Core -.->|Opt in| Obs["Observe events"]
     Bot -.->|Opt in| Obs
@@ -222,7 +239,83 @@ policies when constructing a NATS agent.
 
 [See the tested scope](docs/qa/enterprise-operations.md) and [synthetic incident report](docs/qa/enterprise-operations.png).
 
+The following phases belong to the enterprise engineering work in this checkout. Connect and Graph Designer have their own release histories.
+
+| Phase | Capability | Operator check |
+|---|---|---|
+| 1 | [Engineering checks](docs/engineering-gates.md) | Require all four merge checks, including installed application and rollback exercises. |
+| 2 | [Enterprise RunServer](docs/enterprise-identity.md) | Bind OAuth access tokens to client certificates and require an independent reviewer and audit acknowledgement. |
+| 3 | [HTTP contracts](docs/request-contracts.md) | Check JSON body limits, media types and failure formats across five services. |
+| 4 | [Supply chain](docs/supply-chain.md) | Scan Git history and package contents, inventory locks and check advisories. |
+| 5 | [Storage upgrades](docs/persistence.md) | Check SQLite versions, PostgreSQL migration history and rollback against the [store inventory](docs/persistence-inventory.md). |
+| 6 | [Runtime resilience](docs/resilience.md) | Bound connections and request time, apply circuit breakers and retry rules, and drain listeners on shutdown. |
+| 7 | [Capacity](docs/capacity.md) | Limit tenant demand and worker sessions, narrow queue polling and measure throughput across processes. |
+| 8 | [Disaster recovery](docs/recovery-assurance.md) | Run six synthetic scenarios with `python -m tools.recovery_assurance` in a disposable lab. Verify receipts and results after restore, failover and worker replacement. |
+
+### Governance and access
+
+A human approving an agent action grants permission for that action. Publishing the rules that govern future requests requires a separate policy review.
+
+| Phase | Scope | Workflow |
+|---|---|---|
+| 9 | [Enterprise governance](docs/governance.md) | Evaluate roles, purpose, clearance and expiry with `ManagedPolicy`. Record decisions in a tenant SQLite journal and inspect aggregates with `control_report`. |
+| 10 | [Distributed governance](docs/control-plane.md) | Coordinate policy versions and revocation through a dedicated PostgreSQL writer. Bind identities by issuer, simulate policies offline and aggregate node decisions. See [local verification](docs/qa/control-plane.md). |
+| 11 | [Governance operations](docs/governance-ops.md) | Compare a draft with the active policy in the terminal, submit an immutable proposal, obtain a separate review, offboard identities and monitor drift. See [three-host client measurements](docs/qa/governance-ops-site.md). |
+
+## Management Studio
+
+[Management Studio](docs/management-studio.md) is an internal browser console for one tenant and workspace per operator process. Use synthetic records and a private terminal. Run `python -m tests.studio_lab` with the [lab prerequisites](#installation). Choose one of the optional modes below when starting a fresh lab.
+
+1. Open the author session. Inspect registered agents, workflow stages and aggregate decisions. Draft a policy change and compare it with the current version.
+2. Open a separate reviewer session. Review the exact proposal and approve or reject it. A directory administrator manages identities separately from policy publication.
+3. In the native lab, open **Operations → Errors only** as author. Follow a failed tool call to its parent spans. Check sample coverage in **Control Center** before comparing clusters.
+
+| Phase | Lab or view | Capabilities |
+|---|---|---|
+| 12 | [Default lab](docs/management-studio.md) | Developer session keys, two-person policy publication and redacted node totals. |
+| 13 | [Sign-in](docs/studio-identity.md) · `--local` | Try password and authenticator sign-in. A separately configured OIDC provider can assert MFA. Sessions expire and can be revoked. |
+| 14 | [Directory](docs/studio-directory.md) · `--directory` | Manage organizations, teams, users, roles, sessions and security history on one host. The optional SCIM Users and Groups subset provisions identities. |
+| 15 | [Shared identity](docs/studio-hardening.md) · `--shared` | Coordinate access reviews and revocation through PostgreSQL, require independent grant approval and exercise retention and witnessed recovery. |
+| 16 | [Native directory](docs/studio-resilience.md) · `--native` | Try five profiles in a fresh relational database. Revoke administrators, issue temporary emergency access, export audit records, rotate keys and rehearse recovery. |
+| 17 | [Operations](docs/studio-operations.md) | Inspect leases, runs, policy counts, source outages, optional Observe traces, usage and capacity. This view tracks incidents within the Studio process. |
+| 18 | [Control Center](docs/studio-control.md) | Compare reporting availability, error budgets and cost across up to eight clusters. Retain incident history in SQLite and export a JSON outbox. Two operators can pause warning reminders. Critical alerts stay active. |
+| 19 | [Distributed operations](docs/studio-distributed.md) | Collect aggregate reports outside the browser with `tools.studio_fleet`, queue private HTTPS webhook and chat deliveries, review retries and restore a witnessed journal. The synthetic lab uses private receivers. |
+
+[Light preview](docs/qa/studio-light.png) · [Dark preview](docs/qa/studio-dark.png) · [Browser verification](docs/qa/management-studio.md) · [Design workflow](DESIGN.md)
+
+## Scheduling and recovery
+
+These checkout tools exercise repeatable arithmetic on approved capacity. Use a trusted private lab. The individual batch scheduler and the resident pool have separate queues and pause controls.
+
+| Phase | Choose this mode for | Execution and recovery |
+|---|---|---|
+| 20 | [Local orchestration](docs/studio-orchestration.md) | Try skill matching, tenant quotas, placement, drain, quarantine and takeover with SQLite and a child process per task. Host labels simulate placement. |
+| 21 | [One distributed batch](docs/studio-scheduler.md) | Reserve work in PostgreSQL, check authority before launch and dispatch through MAPLE agents with optional pinned SSH workers. Two operators control admission. Run `python -m tools.studio_scheduler_drill` for the disposable replication drill. |
+| 22 | [Resident pools](docs/studio-lifecycle.md) | Submit successive batches to reusable workers. A standby can reclaim abandoned work after lease expiry. Studio records reviewed pause, resume, credential rotation and revocation decisions. See [site results and limits](docs/qa/studio-lifecycle-site.md). |
+| 23 | [Resident pool recovery](docs/studio-recovery.md) | Use `python -m tools.studio_recovery_drill` to exercise gateway loss, writer loss and combined failure with disposable PostgreSQL 17. Check recovery against the same verified source revision. |
+
+```mermaid
+flowchart TD
+    Submit["Submit named batch"] --> DB[("PostgreSQL pool queue and lease")]
+    Review["Studio author and reviewer"] -->|Admission and credential decisions| DB
+    Active["Active controller"] -->|Claim and authorize| DB
+    Active --> Agent["MAPLE requester and worker"]
+    Agent --> Task["Local or pinned SSH interpreter"]
+    Task -->|Reply| Agent
+    Agent -->|Verified result| Active
+    Active -->|Settle current reservation| DB
+    Standby["Standby controller"] -->|Acquire new epoch after expiry| DB
+```
+
+**A lost reply can mean repeated execution.** If the gateway exits after a calculation, a replacement can repeat the job. The database must reject settlement from the previous controller. Lease expiry alone gives no authority to promote a database. The recovery drill checks replay, lifecycle records and exclusion of the old writer before promotion.
+
+The [source archive tool](tools/studio_artifact.py) builds a tar archive from a full Git revision. Verify the revision and independently supplied SHA-256 digest before running the extracted checkout. The drill runs fixed tasks with resource limits and keeps database credentials out of the worker processes.
+
+Read the three JSON reports separately. Each scenario should finish 12 jobs across two batches. Expect one retry for gateway loss and combined loss. With writer loss alone, the gateway retains the verified reply and settles it without repeating the calculation. This isolated exercise cannot establish production failover, multi-tenant isolation or sustained availability.
+
 ## Local guardrails and graph workflows
+
+Start with a [stage policy](docs/guardrails-foundation.md) to classify a proposed action as allowed, denied or subject to approval. Enable enforcement in the agent or workflow that executes it.
 
 [Rehearse an upgrade and rollback](docs/graph-qualification.md) on an isolated PostgreSQL cluster. The [Phase 8 report](docs/qa/graph-qualification.md) covers competing workers, legacy receipts, installed-package checks and keyboard access.
 
@@ -275,6 +368,15 @@ Two calls can produce one update when the provider honors the key. If the provid
 | Bound and inspect traffic | [Pending mail quotas](docs/exchange-quota.md), [evaluation scheduling](docs/durable-evaluation.md), [cross-agent traces](docs/distributed-monitoring.md) | Evaluation workers execute a fixed roster of synthetic cases |
 | Audit and recover | [Audit archive](docs/audit-archive.md), [independent custody](docs/independent-custody.md), [restore evidence](docs/enterprise-reconciliation.md) | Check external receipts and effects before resuming dispatch |
 | Maintain a fleet | [Credential rotation](docs/fleet-rotation.md), [worker rollback](docs/rollback-rehearsal.md), [failover drill](docs/automatic-failover.md) | A disposable lab handoff requires exclusion of the old writer. Production promotion remains an operator decision |
+
+### Shared state and recovery
+
+[State durability](docs/state-durability.md) depends on the records each component commits. A replacement worker still needs compatible handlers and permissions. The [continuity APIs](docs/state-continuity.md) commit separately.
+
+1. Grant trusted participants access to a [coordination workspace](docs/coordination.md). Use [SharedContext](docs/shared-context.md) to resume turns and facts with stable identifiers and version checks. Workspace participants can read each other's checkpoints.
+2. For a planned handoff, provision a [successor](docs/succession.md) and remove the original coordination grant. A timeout alone leaves ownership unchanged.
+3. Before restoring service, check [standby readiness and retention](docs/durable-readiness.md), compare [restore evidence](docs/restore-evidence.md) with an independent reference and verify the [administrative audit archive](docs/audit.md). These checks are advisory.
+4. For a separate synthetic site trial, start with the [qualification kit](docs/site-qualification.md) and [offline preflight](docs/site-preflight.md). Exercise a [two-login exchange](docs/site-exchange.md), a [distributed workflow](docs/site-workflow.md) or [identity rotation during promotion](docs/identity-drill.md) in an isolated lab.
 
 ## Mailbox protocol
 
@@ -341,7 +443,9 @@ The [Web Networks guide](apps/maple-web/NETWORKS.md) walks through creating, val
 
 ## Browser and Bot workflows
 
-The [Bot CLI](apps/maple-bot/README.md) searches selected local files and cites passages. The [Web workspace](apps/maple-web/README.md) runs multiple trusted browser workers and can display an advisory result without a server-side agent. The browser SDK also supports [numeric jobs and ticket classification](apps/maple-web/PLATFORM.md) with WebGPU or WebAssembly.
+The [Bot CLI](apps/maple-bot/README.md) searches selected local files, cites source lines and reports a miss when it finds no passage. Ask a single question, use an interactive session or pipe UTF-8 lines into the command. Recording to Observe is optional.
+
+The [Web workspace](apps/maple-web/README.md) runs multiple trusted browser workers and can display an advisory result without a server-side agent. The browser SDK also supports [numeric jobs and ticket classification](apps/maple-web/PLATFORM.md) with WebGPU or WebAssembly.
 
 ```mermaid
 flowchart TD
@@ -418,7 +522,7 @@ The examples simulate decisions. Applications supply the reviewer interface and 
 
 - Typed workflow nodes, conditional routing, bounded fan-out/fan-in,
   deterministic joins, composable sub-workflows, and per-node retry/backoff.
-- Durable in-memory and file-backed agent-run checkpoints with stable run IDs,
+- In-memory or persistent file-backed agent-run checkpoints with stable run IDs,
   bounded history, CAS versions, fencing leases, and cooperative cancellation.
 - Durable approval and human-input records, schema-validated responses,
   bounded follow-up rounds, actor authorization hooks, notification outboxes,
@@ -500,23 +604,18 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
-[Phase 9 enterprise operations](docs/connect-phase9.md) adds regional routing, gated failover, a role-based HTTPS console, federated access tokens, a shared audit and cost journal and a private connector release catalog. Try the loopback operator, auditor and viewer demos with the security extra.
+[MAPLE Connect](docs/connect.md) lets a host grant specific operations to a tenant and actor. Search all **195 built-in operations** offline with `python -m maple.connect inventory`. The catalog lists contracts. A live call also needs a configured handler, grants, any required approval and access to the target resource.
 
-[Phase 8 distributed controls](docs/connect-phase8.md) coordinate grants, revocation, quotas and circuit recovery across workers through one PostgreSQL writer. Try the two-worker SQLite example, inspect an offline admin dashboard or configure the Vault KV v2 resolver. Private synthetic preview with host-managed database failover.
+| Category | Operations | Scope | Offline command |
+|---|---:|---|---|
+| [Local data](docs/connect.md) | 3 | Exact ID lookups in CSV, JSON or SQLite snapshots | Use the demo below |
+| [Messaging](docs/connect-phase2.md) | 17 | Approved outbound email, workplace chat, notifications, WhatsApp and Telegram to configured recipients | `python -m maple.connect messaging` |
+| [Engineering](docs/connect-phase3.md) | 25 | Read status for developer and DevOps resources selected by host aliases | `python -m maple.connect devops` |
+| [Data and cloud](docs/connect-phase4.md) | 50 | Inspect metadata without reading table rows or object contents | `python -m maple.connect data` |
+| [Business](docs/connect-phase5.md) | 50 | Read approved CRM, ERP and finance metadata | `python -m maple.connect business` |
+| [Workplace](docs/connect-phase6.md) | 50 | Check one field per productivity, collaboration, HR or IT service request | `python -m maple.connect workplace` |
 
-[Phase 7 connector management](docs/connect-phase7.md) adds a tenant-scoped manager for the 195 built-in operations. Search them offline with `python -m maple.connect inventory`. Control grants, pause connectors, coordinate OAuth refresh and review passive health and MAPLE Observe outcomes. Management state is local to one process.
-
-[Phase 6 workplace readers](docs/connect-phase6.md) add 50 productivity, collaboration, HR and IT service management integrations. Explore the **195** built-in connectors starting with `python -m maple.connect workplace` for the newest 50. Each workplace operation returns one checked metadata field.
-
-[Phase 5 business readers](docs/connect-phase5.md) add 50 CRM, ERP and finance integrations, bringing the catalog to **145**. Inspect them offline with `python -m maple.connect business`. This preview uses synthetic responses and supports read-only checks on approved resources.
-
-[Phase 4 data and cloud](docs/connect-phase4.md) brings the built-in catalog to 95 connectors. Explore the 50 new readers with `python -m maple.connect data`. They inspect metadata without retrieving table rows or downloading object contents.
-
-[Phase 3 engineering status](docs/connect-phase3.md) adds 25 read-only developer and DevOps integrations, bringing the Phase 3 count to 45. Search with `python -m maple.connect devops`. The host assigns aliases to specific resources. Agents cannot supply endpoints or commands.
-
-[Phase 2 messaging](docs/connect-phase2.md) includes 17 outbound connectors across email, workplace chat, notifications, WhatsApp and Telegram. Run `python -m maple.connect messaging` to inspect them offline. A trusted host configures exact recipients, approvals and credential aliases. The demo below stays offline.
-
-[MAPLE Connect](docs/connect.md) gives agents a searchable catalog with exact tenant and actor grants. Try CSV, JSON and SQLite lookups locally. Discover allowlisted tools from a trusted loopback MCP server and approve each call. The Python SDK supports host credential resolution, a persistent audit journal and Core ToolRegistry integration.
+Try a local inventory lookup and inspect its audit record. The demo uses synthetic data and stays offline.
 
 ```sh
 work=$(mktemp -d)
@@ -526,13 +625,15 @@ python -m maple.connect call "$work/desk" inventory.lookup A1
 python -m maple.connect history "$work/desk"
 ```
 
-See [architecture and workflow](docs/adr/202-connect.md) for the trust boundaries and trial lifetime.
+The [Python gateway](docs/adr/202-connect.md) also supports credential resolution, persistent audit and Core ToolRegistry integration. Discover allowlisted tools from a trusted loopback MCP server and approve each call separately. Dynamically discovered tools are outside the built-in count.
+
+- **One process.** Use [connector management](docs/connect-phase7.md) for tenant grants, pauses, coordinated OAuth refresh, passive health and Observe outcomes.
+- **Several workers.** Use [distributed controls](docs/connect-phase8.md) to share revocation, quotas and circuit recovery with SQLite on one host or a single PostgreSQL writer across hosts. An offline dashboard and optional Vault KV v2 resolver support administration.
+- **Several regions.** The [operations preview](docs/connect-phase9.md) adds regional routing, gated failover, a role-based HTTPS console, federated access tokens, a shared audit and cost journal and a private connector release catalog. The console demos use synthetic identities and data. Database failover remains host-managed.
 
 ## Integrations and protocol boundaries
 
-The Python package contains ten adapter modules under `maple/adapters`. Each
-one is a translation boundary, not a claim that an external runtime is bundled
-inside MAPLE:
+The [ten Python adapters](maple/adapters/) translate messages, tools and capabilities. The host supplies external runtimes, credentials and deployment.
 
 | Adapter | Module | Boundary |
 | --- | --- | --- |
@@ -546,10 +647,6 @@ inside MAPLE:
 | IBM ACP | `acp_adapter.py` | ACP message and capability translation. |
 | Doctrine | `doctrine_adapter.py` | Typed work packages, gate results and references to hashed artifacts. |
 | S2.dev | `s2_adapter.py` | Optional durable stream and state backend integration. |
-
-Each adapter is a deliberately narrow translation
-boundary: it maps messages, tools, or capabilities into MAPLE contracts while
-leaving identity, credentials, and deployment with the host.
 
 ## Core recipes
 
@@ -861,17 +958,16 @@ identity. It does not run Python, shell, browser, or computer-use code.
 
 ## Operational boundaries
 
-MAPLE supplies local contracts. The application or platform hosting MAPLE
-supplies the environment around them:
+The host configures identity, deployment and recovery for each runtime.
 
-| Host responsibility | MAPLE's local contribution |
+| Host responsibility | MAPLE contribution |
 | --- | --- |
 | Secret storage and rotation | Explicit authentication configuration and token lifecycle |
 | Model credentials and provider choice | Provider interfaces, capability checks, and typed failures |
 | Authorization policy and tenancy | Scoped local control-plane routes and host policy hooks |
 | External side effects | Approval, bounded tools, cancellation signals, and durable records |
-| Deployment, TLS, and network exposure | Loopback transport with bounded requests and responses |
-| Distributed coordination | Local file fencing, version checks, and clear at-least-once boundaries |
+| Deployment, TLS, and network exposure | Bounded local listeners and optional certificate-bound enterprise access |
+| Distributed coordination | Local file fencing, version checks and optional PostgreSQL leases and receipts |
 | Untrusted-code isolation | Trusted host handlers only; MAPLE is not a sandbox |
 
 Keeping this boundary visible is part of using MAPLE correctly. Local
@@ -912,49 +1008,7 @@ The [TypeScript project](n8n-integration/README.md) has Agent, Coordinator and R
 
 ## Testing and quality
 
-[MAPLE Management Studio](docs/management-studio.md) brings registered agents, workflow stages, policy changes and aggregate decisions into one local console. An author drafts a change and a separate reviewer inspects the exact proposal before publication. Try the disposable PostgreSQL lab with `python -m tests.studio_lab` from a configured checkout.
-
-For a password and authenticator demo, run `python -m tests.studio_lab --local`. [Studio identity](docs/studio-identity.md) explains how to configure a single operator, require MFA, use OIDC single sign-on and revoke a session.
-
-[Studio identity administration](docs/studio-directory.md) adds a private directory for organizations, teams, users, role assignments, active sessions and security history. Run `python -m tests.studio_lab --directory` to try all three roles with synthetic data. An optional local SCIM Users and Groups adapter supports provisioning without granting policy access.
-
-[Shared identity and access reviews](docs/studio-hardening.md) add PostgreSQL coordination, independent approvals, named administrators, SCIM discovery, retention and checkpoint recovery. Run `python -m tests.studio_lab --shared` for the synthetic four-profile lab.
-
-[Native Studio identity](docs/studio-resilience.md) adds relational PostgreSQL storage, administrator revocation, temporary emergency controls, audit export, key rotation and a disposable promotion and restore drill. Run `python -m tests.studio_lab --native` for five synthetic profiles.
-
-[Studio Operations](docs/studio-operations.md) shows workspace leases and runs, tenant policy decisions and optional Observe traces. In the native lab, sign in as **author**, open **Operations** and choose **Errors only** to inspect a failed tool call, its parent spans and usage. The view retries transient reads, tracks incidents within the Studio process and estimates ledger capacity.
-
-[Studio Control Center](docs/studio-control.md) compares up to eight configured reporting clusters in a single workspace. Review sampled availability, error budgets, cost snapshots and durable incident history. In the native lab, have the author request a temporary pause on warning reminders and a separate reviewer approve it. Critical notifications stay active. The private preview uses a local SQLite journal and downloadable JSON outbox.
-
-[Resident agent pools](docs/studio-lifecycle.md) reuse MAPLE workers across batches. A standby can recover abandoned jobs. Studio lets two operators review pauses, resumptions, controller credential changes and recent decisions. The private lab supports repeatable synthetic tasks.
-
-[Distributed scheduling](docs/studio-scheduler.md) adds PostgreSQL leases, MAPLE agent execution, pinned SSH workers and two-person admission controls in Studio. Exercise the private failover drill with `python -m tools.studio_scheduler_drill`.
-
-[Runtime orchestration](docs/studio-orchestration.md) exercises tenant quotas, automatic slot placement, worker quarantine and scheduler takeover in a private synthetic batch. Run `python -m tools.studio_orchestration --help` from this checkout. Local host labels simulate placement.
-
-[Distributed Studio operations](docs/studio-distributed.md) adds an unattended reporting CLI, scoped telemetry ingestion, private HTTPS webhook and chat receivers, human-reviewed notification retries and witnessed journal recovery. Run `python -m tools.studio_fleet --help` for the five commands. In the native lab, open **Control Center → Notification delivery** as author and reviewer to practice a failed delivery handoff. The synthetic lab does not contact a messaging provider.
-
-[Light preview](docs/qa/studio-light.png) · [Dark preview](docs/qa/studio-dark.png) · [Browser verification](docs/qa/management-studio.md) · [Design workflow](DESIGN.md)
-
-[Governance operations](docs/governance-ops.md) adds an internal terminal console for policy drafts, independent approval, identity offboarding and automated drift checks. See the [three-host client measurements](docs/qa/governance-ops-site.md).
-
-[Distributed governance](docs/control-plane.md) is undergoing local qualification with PostgreSQL policy publication, coordinated revocation, retained node counts, offline simulation and issuer-specific identity bindings.
-
-[Enterprise governance](docs/governance.md) adds opt-in tenant access rules, classification clearance, independent human review and a bounded local audit journal. Inspect aggregate policy decisions with `control_report`.
-
-[Disaster recovery rehearsal](docs/recovery-assurance.md) measures restore, failover and worker isolation through verified results. Run `python -m tools.recovery_assurance` in a disposable PostgreSQL 17 lab to include commit loss, rolling worker replacement and guarded rollback.
-
-[Performance and scalability](docs/capacity.md) covers tenant capacity, selective queue polling, worker connection limits and measured two-process throughput.
-
-[Runtime resilience](docs/resilience.md) covers HTTP and mTLS capacity, circuit breakers, safe retries, shutdown and restart.
-
-[Database integrity and upgrade guidance](docs/persistence.md) covers SQLite version conflicts, PostgreSQL migration history and rollback.
-
-[Secrets and dependency checks](docs/supply-chain.md) cover Git history, built packages, lock inventories and advisory checks.
-
-[HTTP request contracts](docs/request-contracts.md) list body limits, error formats, enterprise POST fields and the five-service validation suite.
-
-See [Phase 1 engineering checks](docs/engineering-gates.md) for the four merge checks, the installed Bot and browser tests, required HITL evidence and PostgreSQL rollback rehearsal.
+The [engineering checks](docs/engineering-gates.md) cover CI, security, installed applications, human review scenarios and PostgreSQL rollback. Run the relevant checks from the repository root with development dependencies installed.
 
 ```bash
 python -m pytest tests/ -q
@@ -990,6 +1044,8 @@ QA and review records live under [docs/qa/](docs/qa/) and
 | Mailbox | Structured addresses, context limits, receipts and legacy translation | [Mailbox profile](docs/mailbox.md) |
 | Applications | Local citations, browser workers, offline submissions and scoped gateways | [Browser job trial](docs/qa/web-site-trial.md) |
 | Observe | Agent and workflow evaluations, token costs, incident routing and independent telemetry replicas | [Resilience verification](docs/qa/observe-resilience.md) |
+
+The [feature guide](#features-and-capabilities) also covers [Connect](#maple-connect), [guarded graphs](#local-guardrails-and-graph-workflows), [governance](#governance-and-access), [Studio](#management-studio) and [resident agent recovery](#scheduling-and-recovery).
 
 See the [unreleased changelog](CHANGELOG.md#unreleased) for the complete development history, including Apache-2.0 adoption. Earlier distributions retain their original terms.
 
@@ -1083,6 +1139,7 @@ maple-oss/
 ├── apps/                  Separate Bot and Web applications
 ├── maple/                 Python runtime and public package
 ├── docs/                  specifications, ADRs, plans, reviews, and QA records
+├── tools/                 Studio, operator commands and recovery drills
 ├── tests/                 Python regression and contract tests
 ├── examples/              supported examples
 ├── demo/                  adapter-focused demonstrations
@@ -1106,8 +1163,7 @@ boundaries, and update the relevant docs, changelog, and review/QA artifact.
 
 ## License and attribution
 
-MAPLE is available under the [Apache License 2.0](LICENSE). You can use
-it in open source projects, proprietary products and hosted services.
+MAPLE is available under the [Apache License 2.0](LICENSE). You can use it in open source projects, proprietary products and hosted services.
 [Enterprise support](COMMERCIAL_LICENSE.md) is optional.
 
 Created by [Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)](ATTRIBUTION.md).

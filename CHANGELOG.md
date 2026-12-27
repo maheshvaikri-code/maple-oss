@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Resident pool recovery
+
+- Added [gateway and PostgreSQL recovery drills](docs/studio-recovery.md) for repeatable resident jobs, including combined loss, state comparison and refusal of late results.
+- Added isolated fixed workers, source archive verification and an expanded [feature guide](README.md#features-and-capabilities) covering enterprise phases 1–23.
+
 ### Cross-platform fixes
 
 - Enforced the HTTP request deadline during partial body reads, including when socket shutdown leaves a Windows reader waiting.
