@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Studio Control Center
+
+- Compare up to eight reporting clusters with per-cluster thresholds, 24 hours of observed minutes, coverage, SLO and SLA comparisons, signed error budgets and hourly usage snapshots.
+- Retain incident transitions and local notification history across Studio restarts. Download a bounded JSON snapshot for local integration.
+- Request, approve or reject temporary warning reminder pauses through separate managed accounts. Critical transitions bypass pauses.
+- Added an opt-in [Control Center](docs/studio-control.md) and a second disposable PostgreSQL runtime in the native lab. Existing launch commands remain available.
+
 ### Studio Operations
 
 - Added an authenticated Operations view for leases, workflow health, tenant policy counts, source outages and process-local incident escalation and recovery.
