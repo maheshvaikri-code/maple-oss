@@ -224,3 +224,69 @@ def test_bad_schema_and_payload(path: Path) -> None:
             raw.execute("CREATE TABLE unexpected (id INTEGER)")
         with pytest.raises(ValueError):
             journal(path)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE events SET cluster='north'",
+        "UPDATE outbox SET cluster='north'",
+        "UPDATE outbox SET id='secret'",
+        "UPDATE events SET code='private payload'",
+        "UPDATE outbox SET status='approved'",
+        "UPDATE pending SET id='invalid'",
+        "UPDATE incidents SET code='invalid code'",
+        "UPDATE incidents SET sent='later'",
+        "UPDATE clusters SET muted=-1",
+        'UPDATE points SET payload=\'{"at":0,"at":0}\'',
+    ],
+)
+def test_malformed_journal_is_not_projected(path: Path, statement: str) -> None:
+    import sqlite3
+    from contextlib import closing
+
+    db = journal(path)
+    db.record("east", {"at": 0}, WARN, 0)
+    request(db, 0)
+    with closing(sqlite3.connect(path)) as raw, raw:
+        assert raw.execute(statement).rowcount
+    with pytest.raises(ValueError):
+        db.read(0)
+
+
+def test_oversize_incident_set_blocks_update(path: Path) -> None:
+    import sqlite3
+    from contextlib import closing
+
+    db = journal(path)
+    with closing(sqlite3.connect(path)) as raw, raw:
+        raw.executemany(
+            "INSERT INTO incidents VALUES ('east',?,'warning',0,0)",
+            [(letter,) for letter in "abcdefghijklmnopq"],
+        )
+    with pytest.raises(ValueError):
+        db.record("east", {"at": 1}, {}, 1)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE pending SET author=''",
+        "UPDATE pending SET expires=9999999",
+        "UPDATE pending SET expires=0",
+        "DELETE FROM incidents",
+    ],
+)
+def test_malformed_pending_decision_fails_closed(path: Path, statement: str) -> None:
+    import sqlite3
+    from contextlib import closing
+
+    db = journal(path)
+    db.record("east", {"at": 0}, WARN, 0)
+    approve = request(db, 0)
+    with closing(sqlite3.connect(path)) as raw:
+        with raw:
+            assert raw.execute(statement).rowcount
+        with pytest.raises(ValueError):
+            db.command("east", "reviewer", REVIEWER, approve, 0)
+        assert raw.execute("SELECT max(muted) FROM clusters").fetchone() == (0,)

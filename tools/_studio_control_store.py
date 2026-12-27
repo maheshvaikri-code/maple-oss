@@ -12,6 +12,8 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from maple._http_contract import decode_object
+
 _MINUTE = 60_000
 _REMINDER = 5 * _MINUTE
 _PENDING = 5 * _MINUTE
@@ -50,6 +52,103 @@ def _private(path: Path, *, directory: bool = False) -> None:
         raise ValueError(
             "Use an owner-only Studio directory (0700) and single-link file (0600)"
         )
+
+
+def _timestamp(value: object, ceiling: int) -> bool:
+    return type(value) is int and 0 <= value <= ceiling
+
+
+def _identifier(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch("[0-9a-f]{32}", value))
+
+
+def _code(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch("[a-z][a-z._]{0,63}", value))
+
+
+def _validate_controls(
+    db: sqlite3.Connection, roster: tuple[str, ...], clock: int
+) -> None:
+    """Validate the small mutable state before deriving or changing any actions."""
+    if not _timestamp(clock, 253402300799999 - _MUTE):
+        raise ValueError("Invalid journal clock")
+    paused = set()
+    warnings = set()
+    for cluster, until in db.execute("SELECT name,muted FROM clusters"):
+        if until:
+            paused.add(cluster)
+        if not _timestamp(until, clock + _MUTE) or (until and until <= clock):
+            raise ValueError("Invalid reminder expiry")
+    for name, token, author, expires in db.execute(
+        "SELECT cluster,id,author,expires FROM pending LIMIT 9"
+    ):
+        if (
+            name not in roster
+            or not _identifier(token)
+            or not _identifier(author)
+            or name in paused
+            or not _timestamp(expires, clock + _PENDING)
+            or expires <= clock
+        ):
+            raise ValueError("Invalid pending decision")
+        paused.add(name)
+    counts = dict.fromkeys(roster, 0)
+    for name, code, severity, since, sent in db.execute(
+        "SELECT cluster,code,severity,since,sent FROM incidents LIMIT 129"
+    ):
+        if (
+            name not in counts
+            or not _code(code)
+            or severity not in ("warning", "critical")
+            or not _timestamp(sent, clock)
+            or not _timestamp(since, sent)
+        ):
+            raise ValueError("Invalid incident")
+        if severity == "warning":
+            warnings.add(name)
+        counts[name] += 1
+        if counts[name] > 16:
+            raise ValueError("Too many incidents")
+    if not paused.issubset(warnings):
+        raise ValueError("Warning required for a pending or active pause")
+
+
+def _history(
+    db: sqlite3.Connection, roster: tuple[str, ...], now: int, *, outbox: bool
+) -> list[dict]:
+    query = (
+        "SELECT at,cluster,code,status,id FROM outbox ORDER BY rowid DESC LIMIT 201"
+        if outbox
+        else "SELECT at,cluster,code,status FROM events ORDER BY rowid DESC LIMIT 201"
+    )
+    result = []
+    for row in db.execute(query):
+        code, status = row["code"], row["status"]
+        if (
+            len(result) >= 200
+            or row["cluster"] not in roster
+            or not _timestamp(row["at"], now)
+            or (outbox and not _identifier(row["id"]))
+        ):
+            raise ValueError("Invalid journal entry")
+        if code == "pause":
+            if outbox or status not in (
+                "approved",
+                "rejected",
+                "cancelled",
+                "expired",
+                "requested",
+            ):
+                raise ValueError("Invalid decision history")
+        elif not _code(code) or status not in (
+            "warning",
+            "critical",
+            "resolved",
+            "reminder",
+        ):
+            raise ValueError("Invalid alert history")
+        result.append(dict(row))
+    return result
 
 
 def _event(
@@ -164,6 +263,8 @@ class Store:
             with closing(
                 sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True)
             ) as db, db:
+                if hasattr(db, "setlimit"):
+                    db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 16384)
                 db.row_factory = sqlite3.Row
                 db.execute("PRAGMA trusted_schema=OFF")
                 db.execute("PRAGMA foreign_keys=ON")
@@ -199,6 +300,7 @@ class Store:
                     or type(state[0][1]) is not int
                 ):
                     raise ValueError("Studio journal scope mismatch")
+                _validate_controls(db, roster, state[0][1])
                 now = max(now, state[0][1])
                 if now > state[0][1]:
                     db.execute("UPDATE state SET clock=?", (now,))
@@ -218,8 +320,7 @@ class Store:
             raise ValueError("Cannot access private Studio journal") from exc
 
     def record(self, cluster: str, point: dict, signals: dict, now: int) -> None:
-        """Accept ordered observations per cluster, keeping the latest per UTC "
-        "minute."""
+        """Keep the latest observation per UTC minute and cluster."""
         at = point["at"]
         if cluster not in self._clusters or not 0 <= at <= now:
             raise ValueError("Invalid cluster or sample time")
@@ -252,13 +353,17 @@ class Store:
                     muted_until=muted,
                     pending=dict(id=token, expires=expires) if token else None,
                 )
-            for cluster, payload in db.execute(
-                "SELECT cluster,payload FROM points ORDER BY cluster,minute LIMIT 11521"
+            for cluster, minute, at, payload in db.execute(
+                "SELECT cluster,minute,at,payload FROM points ORDER BY cluster,minute LIMIT 11521"
             ):
-                point = json.loads(payload)
+                if not isinstance(payload, str) or len(payload) > 4096:
+                    raise ValueError("Invalid observation payload")
+                point = decode_object(payload.encode(), max_depth=1)
                 if (
                     cluster not in rows
-                    or not isinstance(point, dict)
+                    or not _timestamp(at, now)
+                    or minute != at // _MINUTE
+                    or point.get("at") != at
                     or len(rows[cluster]["points"]) >= 1440
                 ):
                     raise ValueError("Invalid journal observation")
@@ -275,20 +380,8 @@ class Store:
             return dict(
                 at=now,
                 clusters=list(rows.values()),
-                events=[
-                    dict(r)
-                    for r in db.execute(
-                        "SELECT at,cluster,code,status FROM events ORDER BY rowid "
-                        "DESC LIMIT 200"
-                    )
-                ],
-                outbox=[
-                    dict(r)
-                    for r in db.execute(
-                        "SELECT at,cluster,code,status,id FROM outbox ORDER BY rowid "
-                        "DESC LIMIT 200"
-                    )
-                ],
+                events=_history(db, self._clusters, now, outbox=False),
+                outbox=_history(db, self._clusters, now, outbox=True),
             )
 
     def command(

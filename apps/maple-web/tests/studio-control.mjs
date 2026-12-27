@@ -62,6 +62,14 @@ export async function walkControl(a, r, shots) {
   await a.keyboard.press("Escape");
   await a.getByRole("dialog").waitFor({state:"hidden"});
   assert.ok(await pause.evaluate(el => el === document.activeElement));
+  // Age only the peer. A successful sample can contain a stale remote reading.
+  const aged = structuredClone(initial);
+  aged.clusters[1].latest.at = aged.at - 120001;
+  await a.route(path, req => req.fulfill({json:aged}), {times:1});
+  await button(a,"Refresh").click();
+  const comparison = a.getByRole("table",{name:"Cluster comparison"});
+  await comparison.getByRole("row").filter({hasText:"west"}).getByText(/Stale/).first().waitFor();
+  assert.equal(await comparison.getByRole("row").filter({hasText:"east"}).getByText(/Stale/).count(),0);
   await a.route(path, req => req.fulfill({status:503,json:{}}), {times:1});
   await button(a, "Refresh").click();
   await a.getByText(/previous sample is shown/).waitFor();
