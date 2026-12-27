@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Distributed scheduling
+
+- Added [shared PostgreSQL reservations](docs/studio-scheduler.md), stale launch fencing and a synchronous replication drill for disposable databases.
+- Added MAPLE agent dispatch, optional pinned SSH worker channels, and managed pause and resume decisions in Studio. Existing SQLite mode remains available.
+
 ### Runtime orchestration
 
 - Added a private [synthetic pool controller](docs/studio-orchestration.md) with host and tenant limits, skill matching, drain, bounded retry and durable leadership fencing.
