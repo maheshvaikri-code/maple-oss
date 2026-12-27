@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -90,3 +92,68 @@ def test_single_flight_channels(scheduler: PgLedger) -> None:
     with pytest.raises(ValueError):
         run_agents(scheduler, dict(POLICY, hosts=dict(east=dict(HOST, slots=2))), JOBS)
     assert scheduler.read() == (0, None)
+
+
+def test_recovery_requires_same_worker_binding(
+    scheduler: PgLedger, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import json
+    import sys
+
+    from tools._studio_placement import advance, initial
+    from tools._studio_workers import workers
+    from tools.studio_scheduler import main
+
+    tmp_path.chmod(0o700)
+    addresses = {
+        h: dict(user="worker", port=22, address=f"127.0.0.{i}")
+        for i, h in enumerate(("east", "west"), 1)
+    }
+    for name, value in (
+        ("identity", "unused"),
+        ("hosts.json", json.dumps(addresses)),
+        ("known_hosts", "east ssh-ed25519 key1\nwest ssh-ed25519 key2"),
+    ):
+        path = tmp_path / name
+        path.touch(mode=0o600)
+        path.write_text(value)
+    with workers(tmp_path, list(addresses)) as remote:
+        bound = scheduler.for_execution(remote.binding)
+        owner = "a" * 32
+        epoch = bound.acquire(owner, 60)
+        running = advance(initial(POLICY, JOBS), ["east"], {})
+        bound.write(owner, epoch, 0, running)
+    with scheduler._db._transaction() as cur:
+        cur.execute("UPDATE maple_scheduler.ledger SET expires=clock_timestamp()")
+    monkeypatch.setattr(Database, "from_env", lambda: scheduler._db)
+
+    def takeover(extra: list[str]) -> int:
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["scheduler", "standby", "--tenant", "demo", "--workspace", "lab", *extra],
+        )
+        monkeypatch.setattr(
+            sys,
+            "stdin",
+            io.TextIOWrapper(
+                io.BytesIO(json.dumps(dict(policy=POLICY, jobs=JOBS)).encode())
+            ),
+        )
+        return main()
+
+    with patch("subprocess.Popen") as launch:
+        assert takeover([]) == 2
+        addresses["east"]["port"] = 23
+        (tmp_path / "hosts.json").write_text(json.dumps(addresses))
+        assert takeover(["--workers", str(tmp_path)]) == 2
+        addresses["east"]["port"] = 22
+        (tmp_path / "hosts.json").write_text(json.dumps(addresses))
+        (tmp_path / "known_hosts").write_text(
+            "east ssh-ed25519 changed\nwest ssh-ed25519 key2"
+        )
+        assert takeover(["--workers", str(tmp_path)]) == 2
+        launch.assert_not_called()
+    assert bound.read() == (1, running)
+    assert bound.acquire("b" * 32, 1) == epoch + 1

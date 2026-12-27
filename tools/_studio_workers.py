@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
+import json
 import re
 import shlex
 import subprocess
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 from typing import Callable, Iterator
@@ -17,7 +20,7 @@ from tools._studio_control_store import _private
 from tools._studio_placement import _name
 
 
-def _commands(directory: Path, hosts: list[str]) -> dict[str, list[str]]:
+def _commands(directory: Path, hosts: list[str]) -> tuple[dict[str, list[str]], str]:
     # OpenSSH expands tokens in path options. Restrict the complete spelling.
     if (
         not directory.is_absolute()
@@ -37,12 +40,14 @@ def _commands(directory: Path, hosts: list[str]) -> dict[str, list[str]]:
     if not 1 <= len(entries) <= 16 or sorted(entries) != sorted(hosts):
         raise ValueError("Worker map must match configured hosts")
     aliases = []
+    keys = {}
     for line in pins.read_text(encoding="ascii").splitlines():
         fields = line.split()
         if len(fields) < 3 or fields[1] != "ssh-ed25519":
             raise ValueError("Expected pinned Ed25519 keys")
         aliases.append(fields[0])
-    if sorted(aliases) != sorted(entries):
+        keys[fields[0]] = fields[2]
+    if sorted(aliases) != sorted(entries) or len(set(keys.values())) != len(entries):
         raise ValueError("Expected one exact host pin per worker")
     commands = {}
     for host, row in entries.items():
@@ -88,7 +93,10 @@ def _commands(directory: Path, hosts: list[str]) -> dict[str, list[str]]:
             user + "@" + address,
             shlex.join(["python3", "-I", "-B", "-S", "-u", "-c", SCRIPT]),
         ]
-    return commands
+    canonical = json.dumps(
+        [entries, keys], sort_keys=True, separators=(",", ":")
+    ).encode()
+    return commands, "ssh-" + hashlib.sha256(canonical).hexdigest()
 
 
 def _close(process: subprocess.Popen[bytes]) -> None:
@@ -104,12 +112,19 @@ def _close(process: subprocess.Popen[bytes]) -> None:
             process.stdout.close()
 
 
+@dataclass(frozen=True)
+class Bound:
+    binding: str
+    execute: Callable[[str, str, int], bool]
+
+    def __call__(self, host: str, skill: str, value: int) -> bool:
+        return self.execute(host, skill, value)
+
+
 @contextmanager
-def workers(
-    directory: Path, hosts: list[str]
-) -> Iterator[Callable[[str, str, int], bool]]:
+def workers(directory: Path, hosts: list[str]) -> Iterator[Bound]:
     """Validate the operator roster first. Open a pipe only after lease admission."""
-    commands = _commands(directory, hosts)
+    commands, binding = _commands(directory, hosts)
     channels: dict[str, Channel] = {}
     lock = Lock()
     with ExitStack() as stack:
@@ -132,4 +147,4 @@ def workers(
                     channels[host] = Channel(host, process.stdout, process.stdin)
             return channels[host](host, skill, value)
 
-        yield execute
+        yield Bound(binding, execute)

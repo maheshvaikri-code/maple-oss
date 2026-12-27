@@ -15,7 +15,7 @@ from maple.core.message import Message
 from maple.durable import Database, DurableError
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_placement import initial
-from tools._studio_workers import workers
+from tools._studio_workers import Bound, workers
 from tools.studio_orchestration import _LIMIT, _Executor, _local, supervise
 
 
@@ -124,8 +124,13 @@ def main() -> int:
             if args.workers
             else nullcontext(_local)
         ) as execute:
+            binding = execute.binding if isinstance(execute, Bound) else "local"
             report = run_agents(
-                ledger, policy, body["jobs"], execute, standby=args.action == "standby"
+                ledger.for_execution(binding),
+                policy,
+                body["jobs"],
+                execute,
+                standby=args.action == "standby",
             )
         print(json.dumps(report, sort_keys=True))
         return int(bool(report["queued"] or report["failed"]))

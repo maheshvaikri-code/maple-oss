@@ -19,6 +19,8 @@ CREATE TABLE maple_scheduler.ledger (
     tenant text NOT NULL CHECK (length(tenant) BETWEEN 1 AND 128),
     workspace text NOT NULL CHECK (workspace ~ '^[A-Za-z0-9_-]{{1,100}}$'),
     clock timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(clock)),
+    execution text CHECK (execution IN ('local','embedded') OR execution ~ '^ssh-[a-f0-9]{{64}}$'),
+    CHECK ((execution IS NULL)=(epoch=0)),
     owner text NOT NULL DEFAULT '',
     epoch bigint NOT NULL DEFAULT 0,
     expires timestamptz NOT NULL DEFAULT 'epoch' CHECK (isfinite(expires)),
@@ -89,6 +91,16 @@ class PgLedger:
         self._db = db
         self._scope = (_text(tenant), workspace)
 
+        self._execution = "embedded"
+
+    def for_execution(self, binding: str) -> PgLedger:
+        """Keep CLI local and pinned transports distinct from embedded controllers."""
+        if binding != "local" and not re.fullmatch(r"ssh-[a-f0-9]{64}", binding):
+            raise ValueError("Invalid execution binding")
+        result = PgLedger(self._db, *self._scope)
+        result._execution = binding
+        return result
+
     def install(self) -> None:
         """Provision once. Never recreate missing state in an existing schema."""
         with self._db._transaction() as cur:
@@ -112,15 +124,19 @@ class PgLedger:
                 raise ValueError("Scheduler scope mismatch")
 
     @contextmanager
-    def _locked(self) -> Iterator[tuple[Any, _Row, dict | None]]:
+    def _locked(
+        self, *, controller: bool = True
+    ) -> Iterator[tuple[Any, _Row, dict | None]]:
         with self._db._transaction() as cur:
             cur.execute(
-                "SELECT snapshot FROM maple_scheduler.ledger WHERE tenant=%s AND workspace=%s FOR UPDATE",
+                "SELECT snapshot,execution FROM maple_scheduler.ledger WHERE tenant=%s AND workspace=%s FOR UPDATE",
                 self._scope,
             )
             saved = cur.fetchone()
             if saved is None:
                 raise ValueError("Scheduler scope mismatch")
+            if controller and saved[1] is not None and saved[1] != self._execution:
+                raise ValueError("Execution mode or worker roster changed")
             state = None if saved[0] is None else _wave(saved[0])
             # Sample once after lock acquisition and validation. Expiration consumes
             # a control version, even when the arriving vote is then refused.
@@ -155,8 +171,8 @@ class PgLedger:
                 if epoch > _MAX_INT:
                     raise RuntimeError("Epoch exhausted")
                 cur.execute(
-                    "UPDATE maple_scheduler.ledger SET owner=%s,epoch=%s,expires=%s WHERE id",
-                    (owner, epoch, row.now + timedelta(seconds=ttl)),
+                    "UPDATE maple_scheduler.ledger SET execution=%s,owner=%s,epoch=%s,expires=%s WHERE id",
+                    (self._execution, owner, epoch, row.now + timedelta(seconds=ttl)),
                 )
                 return epoch
         raise Busy("Ledger busy")
@@ -196,7 +212,7 @@ class PgLedger:
 
     def report(self) -> dict:
         """Expose only counts and admission state to Studio."""
-        with self._locked() as (_, row, state):
+        with self._locked(controller=False) as (_, row, state):
             counts = Counter(j["status"] for j in state["jobs"]) if state else Counter()
             pending = ("resume" if row.paused else "pause") if row.author else None
             return dict(
@@ -219,7 +235,7 @@ class PgLedger:
         ):
             raise ValueError("Invalid scheduler action")
         op = body["op"]
-        with self._locked() as (cur, row, _):
+        with self._locked(controller=False) as (cur, row, _):
             if row.version == body["version"]:
                 if access == "author" and op == "pool_request" and row.author is None:
                     cur.execute(
