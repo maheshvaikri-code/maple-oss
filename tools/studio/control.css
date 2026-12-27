@@ -1,0 +1,130 @@
+.control-view {
+  container-type: inline-size;
+  font-size: 0.9rem;
+}
+
+.control-view :is(.head, .foot) {
+  gap: 8px 16px;
+  padding: 16px;
+}
+
+.control-view .control-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 0 16px 16px;
+}
+
+.control-view .control-line small:not(:only-child) {
+  margin-inline-start: auto;
+}
+
+.control-view small {
+  font-size: 0.825rem;
+}
+
+.control-view .control-table[tabindex] {
+  max-height: 26rem;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+
+.control-view .control-table:focus-visible {
+  outline-offset: -3px;
+}
+
+.control-view table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 0.875rem;
+}
+
+.control-view :is(th, td) {
+  padding: 12px;
+  max-width: 18ch;
+}
+
+.control-view th:first-child {
+  padding-inline-start: 16px;
+  text-align: left;
+}
+
+.control-view :is(th, td):last-child {
+  padding-inline-end: 16px;
+}
+
+.control-view thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  font-weight: 600;
+  color: var(--sub);
+}
+
+.control-view tbody tr + tr {
+  border-top: 1px solid var(--line);
+}
+
+.control-view td strong {
+  display: block;
+}
+
+.control-view .control-met {
+  color: var(--accent);
+}
+
+.control-view .control-warning {
+  color: var(--warn);
+}
+
+.control-view :is(.control-critical, .control-breached) {
+  color: var(--danger);
+}
+
+.control-view :is(.control-line strong, td strong)::first-letter {
+  text-transform: uppercase;
+}
+
+.control-view .control-key {
+  display: none;
+}
+
+.control-view dialog[open] {
+  animation: none;
+}
+
+@container (max-width: 58rem) {
+  .control-view thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .control-view :is(table, tbody, tr) {
+    display: block;
+  }
+
+  .control-view tbody tr {
+    padding-block: 8px;
+  }
+
+  .control-view tbody :is(td, th) {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    text-align: right;
+    padding: 4px 16px;
+    max-width: none;
+  }
+
+  .control-view .control-key {
+    display: block;
+    color: var(--sub);
+    margin-right: auto;
+  }
+}
