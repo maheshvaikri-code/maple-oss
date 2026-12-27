@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import http.client
 import json
+from pathlib import Path
 from threading import Thread
 from typing import Iterator, cast
 from unittest.mock import Mock
 
 import pytest
 
-from tools.management_studio import StudioServer
+from tools.management_studio import StudioServer, main
 
 
 @pytest.fixture
@@ -127,3 +128,45 @@ def test_studio_refuses_lossy_policy_numbers(server: StudioServer) -> None:
     assert request(server, "/api/inspect", body) == (422, b"{}")
     policy["grants"][0]["expires_at"] = 2**53 - 1
     assert request(server, "/api/inspect", body)[0] == 200
+
+
+def test_operations_route_scoped_to_authenticated_operator(
+    server: StudioServer,
+) -> None:
+    source = cast(Mock, server.data)
+    source.operations.return_value = {"sources": [], "observe": None}
+    for fields in ({"Origin": "null"}, {"Authorization": "Bearer invalid"}):
+        assert request(server, "/api/operations", b"{}", **fields)[0] == 403
+    assert request(server, "/api/operations", b'{"workspace":"other"}')[0] == 400
+    source.operations.assert_not_called()
+    status, raw = request(server, "/api/operations")
+    assert status == 200 and json.loads(raw) == source.operations.return_value
+    source.operations.assert_called_once_with()
+    source.operations.side_effect = RuntimeError("private-flow-data")
+    assert request(server, "/api/operations") == (503, b"{}")
+
+
+@pytest.mark.parametrize(
+    "case", ["missing", "unconfirmed", "wrong", "enrollment", "orphan"]
+)
+def test_observe_configuration(
+    case: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    ledger = tmp_path / "observe.db"
+    if case != "missing":
+        ledger.touch()
+    args = ["studio", "--role", "author", "--workspace", "north", "--tenant", "example"]
+    if case != "orphan":
+        args.extend(["--observe-ledger", str(ledger)])
+    if case != "unconfirmed":
+        args.extend(["--observe-workspace", "south" if case == "wrong" else "north"])
+    if case == "enrollment":
+        args.extend(["--enroll-local", "identity", "--username", "operator"])
+    monkeypatch.setattr("sys.argv", args)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "matching --observe-workspace" in capsys.readouterr().err

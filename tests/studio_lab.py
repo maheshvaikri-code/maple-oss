@@ -14,6 +14,7 @@ from time import time
 from typing import Any
 
 from maple.durable import Database, DurableClient, DurableWorker
+from maple.observe import Event, Ledger, RateCard, usage
 from maple.security._authority import PolicyAuthority
 from maple.security._policy_changes import PolicyChanges
 from maple.security.governance import Grant, Rule
@@ -110,6 +111,75 @@ def prepare(owner: Database, stack: ExitStack) -> Database:
     return replace(db, user="observer")
 
 
+def _observations(path: Path) -> Ledger:
+    """Synthetic metadata, never derived from job payloads."""
+    ledger = Ledger(path, TENANT, capacity=100)
+    now = int(time() * 1000)
+    events = []
+    for i, (agent, workflow) in enumerate(
+        [
+            ("Atlas", "supplier-screening"),
+            ("Cedar", "contract-review"),
+            ("Birch", "invoice-matching"),
+            ("Delta", "payment-checks"),
+        ]
+    ):
+        suffix = f"-{i}" if i else ""
+        trace = workflow + "-01"
+        start = now - 10000 - 10000 * i
+        events.extend(
+            [
+                Event(
+                    TENANT,
+                    "dispatcher",
+                    "dispatch" + suffix,
+                    trace,
+                    start,
+                    "workflow",
+                    "ok",
+                    agent,
+                    duration_ms=24,
+                    workflow=workflow,
+                ),
+                usage(
+                    Event(
+                        TENANT,
+                        "model-pool",
+                        "score" + suffix,
+                        trace,
+                        start + 30,
+                        "model",
+                        "ok",
+                        agent,
+                        model="fixture",
+                        parent_id="dispatch" + suffix,
+                        duration_ms=370 + i * 10,
+                        workflow=workflow,
+                    ),
+                    1200 + i * 100,
+                    180,
+                    rates=RateCard("fixture", 1000, 3000, 0, 0),
+                ),
+                Event(
+                    TENANT,
+                    "connector",
+                    "lookup" + suffix,
+                    trace,
+                    start + 650,
+                    "tool",
+                    "error" if i == 0 else "ok",
+                    agent,
+                    parent_id="score" + suffix,
+                    duration_ms=1500 if i == 0 else 95,
+                    workflow=workflow,
+                    retries=2 if i == 0 else 0,
+                ),
+            ]
+        )
+    ledger.append(events)
+    return ledger
+
+
 def main() -> None:
     from tools._studio_auth import create_local
     from tools._studio_data import StudioData
@@ -165,6 +235,7 @@ def main() -> None:
         )
         owner = stack.enter_context(_server(data))
         runtime = prepare(owner, stack)
+        ledger = _observations(Path(tmp) / "observe.db") if args.native else None
         endpoints: dict[str, Any] = {}
         directory: Directory | None = None
         org = ""
@@ -218,6 +289,7 @@ def main() -> None:
                     operator=replace(owner, user=role),
                     reporting=replace(owner, user="reporter"),
                     runtime=runtime,
+                    ledger=ledger,
                 )
             source.snapshot()
             identity = None

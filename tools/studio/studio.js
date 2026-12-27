@@ -1,6 +1,8 @@
 import { renderDirectory } from "./directory.js";
+import { renderOperations, resetOperations } from "./operations.js";
 const $ = (selector) => document.querySelector(selector);
 const icons = {
+  Operations: "M2 12h5l3-8 4 16 3-8h5",
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Agents: "M9 2h6v6H9z M2 16h6v6H2z M16 16h6v6h-6z M12 8v4 M5 16v-4h14v4",
   Workflows:
@@ -102,6 +104,7 @@ let mode,
   idleTimer;
 
 function clearStudio() {
+  resetOperations();
   session = "";
   dialog.close();
   document.body.hidden = true;
@@ -133,6 +136,7 @@ const pages = [
   "Overview",
   "Agents",
   "Workflows",
+  "Operations",
   "Access policy",
   "Review inbox",
   "Audit",
@@ -189,6 +193,33 @@ async function refresh(auto = false, success = "") {
   $("#refresh").disabled = true;
   if (data && !auto) message("Refreshing workspace…");
   try {
+    if (view === "Operations") {
+      const root = $("#operations");
+      root.setAttribute("aria-busy", "true");
+      try {
+        const sample = await api("operations");
+        if (!session || !root.isConnected) return;
+        renderOperations(root, sample);
+        $("#stamp").textContent = "Sampled " + new Date(sample.at).toLocaleTimeString();
+        message();
+      } catch {
+        if (!session || !root.isConnected) return;
+        if (!root.querySelector(".ops-grid")) {
+          root.replaceChildren();
+          $("#stamp").textContent = "No sample";
+        }
+        message(
+          root.childElementCount
+            ? "Operations refresh failed. The previous sample is shown."
+            : "Operations are unavailable. Check the connection and retry.",
+          false,
+          true,
+        );
+      } finally {
+        root.removeAttribute("aria-busy");
+      }
+      return;
+    }
     const next = await api("snapshot");
     if (auto && (dialog.open || draft || busy)) return;
     const changed = JSON.stringify(data) !== JSON.stringify(next);
@@ -678,7 +709,7 @@ function render() {
   $("nav").innerHTML = pages
     .map(
       (name, i) =>
-        (i === 0 ? "<h2>Monitor</h2>" : i === 3 ? "<h2>Governance</h2>" : "") +
+        (i === 0 ? "<h2>Monitor</h2>" : name === "Access policy" ? "<h2>Governance</h2>" : "") +
         '<button data-action="' +
         name +
         '" aria-label="' +
@@ -688,13 +719,17 @@ function render() {
         ">" +
         icon(name) +
         name +
-        (i === 4 && pending()
+        (name === "Review inbox" && pending()
           ? '<span class="count">' + pending() + "</span>"
           : "") +
         "</button>",
     )
     .join("");
   const views = {
+    Operations: [
+      "Workspace health and incident investigation",
+      () => '<div id="operations" aria-live="off"><p role="status">Reading monitoring sources…</p></div>',
+    ],
     Overview: ["Live activity and access decisions", overview],
     Agents: [
       "Registrations and lease status",
@@ -781,7 +816,7 @@ function render() {
     "</h1><p>" +
     subtitle +
     "</p></div>" +
-    chip("Policy v" + data.version, "blue") +
+    (view === "Operations" ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
     content();
   if (focused)
@@ -1013,11 +1048,20 @@ function exportReport() {
 }
 async function act(action) {
   if (pages.includes(action)) {
+    const leavingOperations = view === "Operations";
     view = action;
     window.scrollTo(0, 0);
     if (!stale) message();
     render();
     main.focus({ preventScroll: true });
+    if (view === "Operations") {
+      $("#stamp").textContent = "Sampling…";
+      await refresh();
+    } else if (leavingOperations) {
+      resetOperations();
+      $("#stamp").textContent = "Updated " + lastRead;
+      await refresh();
+    }
     return;
   }
   const [verb, key, index] = action.split(":");

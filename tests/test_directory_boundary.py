@@ -118,6 +118,8 @@ def test_next_request_denied(action: str, directory: Directory, tmp_path: Path) 
                 (tmp_path / "accounts.db").rename(tmp_path / "moved")
             assert call(host, "/api/snapshot", {}, token)[0] == 403
             assert call(host, "/api/propose", {"draft": {}}, token)[0] == 403
+            assert call(host, "/api/operations", {}, token)[0] == 403
+            data.operations.assert_not_called()
             data.propose.assert_not_called()
             if action == "downgrade":
                 with patch("tools._studio_auth.time.time", return_value=12345708):
@@ -155,7 +157,7 @@ def test_admin_is_separate(directory: Directory) -> None:
             )
             assert call(host, "/api/directory", cmd, token)[0] == 200
             assert call(host, "/api/directory", cmd, token)[0] == 409
-            for action in ("propose", "inspect", "decide"):
+            for action in ("propose", "inspect", "decide", "operations"):
                 assert call(host, "/api/" + action, {}, token)[0] in (400, 403)
             assert call(host, "/auth/logout", {}, token)[0] == 200
             assert call(host, "/api/snapshot", {}, token)[0] == 403

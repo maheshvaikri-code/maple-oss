@@ -10,11 +10,14 @@ from typing import Any
 from uuid import UUID
 
 from maple.durable import Database, DurableError
+from maple.observe import Ledger
 from maple.security._authority import PolicyAuthority
 from maple.security._policy_changes import PolicyChanges
 from maple.security._policy_watch import Snapshot
 from maple.security.governance import Grant, Rule
 from tools import governance_console
+from tools._studio_monitor import Monitor
+from tools._studio_telemetry import telemetry
 
 
 def _parse(draft: dict[str, Any]) -> Snapshot:
@@ -53,6 +56,7 @@ class StudioData:
         reporting: Database,
         runtime: Database,
         role: str,
+        ledger: Ledger | None = None,
     ) -> None:
         if role not in ("author", "reviewer") or not re.fullmatch(
             "[A-Za-z0-9_-]{1,100}", workspace
@@ -71,6 +75,23 @@ class StudioData:
         self._operator = operator
         self._reporting = reporting
         self._runtime = runtime
+        if ledger is not None and ledger.tenant != tenant:
+            raise ValueError("Observe tenant mismatch")
+        self._monitor = Monitor(
+            runtime,
+            reporting,
+            tenant,
+            workspace,
+            (lambda now: telemetry(ledger, tenant, now)) if ledger else None,
+        )
+
+    def operations(self) -> dict[str, Any]:
+        """Enforce operator privileges before sampling the bound reporting sources."""
+        self._changes()
+        return self._monitor.sample()
+
+    def close(self) -> None:
+        self._monitor.close()
 
     def _changes(self) -> PolicyChanges:
         # Refuse owner credentials and mismatched roles even for read-only requests.

@@ -15,12 +15,15 @@ from typing import Any
 
 from maple._http_contract import decode_object, json_length
 from maple.durable import Database, DurableError
+from maple.observe import Ledger
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
 from tools._studio_identity import Admin, Identity, enroll, load_identity
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
+    "/operations.js": ("operations.js", "text/javascript"),
+    "/operations.css": ("operations.css", "text/css"),
     "/directory.js": ("directory.js", "text/javascript"),
     "/directory.css": ("directory.css", "text/css"),
     "/studio.js": ("studio.js", "text/javascript"),
@@ -62,6 +65,8 @@ class StudioServer(ThreadingHTTPServer):
 
     def server_close(self) -> None:
         super().server_close()
+        if isinstance(self.data, StudioData):
+            self.data.close()
         if self.identity:
             self.identity.shutdown()
 
@@ -233,6 +238,12 @@ class _Handler(BaseHTTPRequestHandler):
             if self.access == "read":
                 result["role"] = "reader"
             return result
+        if (
+            self.path == "/api/operations"
+            and not body
+            and not isinstance(source, Admin)
+        ):
+            return source.operations()
         if isinstance(source, Admin):
             if (
                 self.path == "/api/directory"
@@ -273,6 +284,14 @@ def main() -> None:
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--role", choices=("author", "reviewer"), required=True)
+    parser.add_argument(
+        "--observe-ledger",
+        type=Path,
+        help="Existing private Observe ledger dedicated to this workspace",
+    )
+    parser.add_argument(
+        "--observe-workspace", help="Confirm the workspace of the dedicated ledger"
+    )
     stores = parser.add_mutually_exclusive_group()
     stores.add_argument("--directory", type=Path)
     stores.add_argument("--shared-directory", type=Path)
@@ -282,6 +301,17 @@ def main() -> None:
     methods.add_argument("--enroll-local", type=Path)
     parser.add_argument("--username")
     args = parser.parse_args()
+    if (args.observe_ledger is None) != (args.observe_workspace is None) or (
+        args.observe_ledger
+        and (
+            args.observe_workspace != args.workspace
+            or not args.observe_ledger.is_file()
+            or args.enroll_local
+        )
+    ):
+        parser.error(
+            "Use an existing ledger with a matching --observe-workspace when serving"
+        )
     if (args.username is None) != (args.enroll_local is None):
         parser.error("--username and --enroll-local must be used together")
     if (
@@ -321,6 +351,11 @@ def main() -> None:
             password=os.getenv("MAPLE_RUNTIME_PASSWORD"),
         )
         data = StudioData(
+            ledger=(
+                Ledger(args.observe_ledger, args.tenant)
+                if args.observe_ledger
+                else None
+            ),
             operator=db,
             reporting=reader,
             runtime=runtime,
