@@ -76,6 +76,8 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send(self, code: int, body: bytes, media: str = "application/json") -> None:
         self.send_response(code)
+        if code == 429:
+            self.send_header("Retry-After", "60")
         self.send_header("Content-Type", media + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")

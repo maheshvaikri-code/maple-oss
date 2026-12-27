@@ -87,6 +87,8 @@ def call(
         )
         reply = conn.getresponse()
         assert reply.getheader("Cache-Control") == "no-store"
+        if reply.status == 429:
+            assert reply.getheader("Retry-After") == "60"
         return reply.status, json.loads(reply.read())
     finally:
         conn.close()
