@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +20,16 @@ from tools.management_studio import StudioServer
 RULE_MAP = json.dumps({"east": RULES, "west": RULES})
 
 
+def _directory(root: Path, tenant: str) -> Directory | None:
+    path = root / "directory"
+    if os.name != "posix":
+        with pytest.raises(ValueError, match="requires POSIX permissions"):
+            Directory(path, tenant, create=True)
+        assert not list(root.iterdir())
+        return None
+    return Directory(path, tenant, create=True)
+
+
 def test_control_config(tmp_path: Path) -> None:
     tmp_path.chmod(0o700)
     data = source()
@@ -26,7 +37,9 @@ def test_control_config(tmp_path: Path) -> None:
     path = tmp_path / "journal"
     with pytest.raises(ValueError):
         Control(path, "east", RULE_MAP, Identity(data, cfg))
-    directory = Directory(tmp_path / "directory", data._tenant, create=True)
+    directory = _directory(tmp_path, data._tenant)
+    if directory is None:
+        return
     cfg["member"] = account(directory)[0]
     identity = Identity(data, cfg, directory=directory)
     for raw in [
@@ -54,7 +67,9 @@ def test_control_config(tmp_path: Path) -> None:
 def test_control_boundary(tmp_path: Path, readonly: bool) -> None:
     tmp_path.chmod(0o700)
     data = source()
-    directory = Directory(tmp_path / "directory", data._tenant, create=True)
+    directory = _directory(tmp_path, data._tenant)
+    if directory is None:
+        return
     member, rid = account(directory)
     if readonly:
         change(directory, "access", id=rid, access="read")
@@ -128,7 +143,9 @@ def test_scheduler_commands_require_managed_role(tmp_path: Path) -> None:
 
     tmp_path.chmod(0o700)
     data = source()
-    directory = Directory(tmp_path / "directory", data._tenant, create=True)
+    directory = _directory(tmp_path, data._tenant)
+    if directory is None:
+        return
     member, _ = account(directory)
     with patch("tools._studio_auth.time.time", return_value=12345678):
         cfg, fields = config(data)
