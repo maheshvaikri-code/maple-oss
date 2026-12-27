@@ -56,3 +56,48 @@ independent verifier after 1798410764 True
 ```text
 PermissionError: [Errno 13] Permission denied: '/tmp/maple/maple-e72_1tsa'
 ```
+
+4. The independent site review caught a callback that shadowed the pre-handoff receipts. Renamed the callback, checked for collisions, and changed the launcher to check the kernel and memory-backed base image before launch. The Mac retains the single-use record in an owner-only witness directory outside temporary storage. The verifier checks the guest and host state. Database identity and timeline are supplied by the observing controller, which checks them separately against the database.
+5. The operator approved one monitored replacement. One-minute load was 6.66 with 41,066,140 KiB available. The dynamic service used 50% of one CPU, 512 MiB memory, zero swap, 48 tasks, 256 MiB temporary scratch and a 225-second deadline plus eight seconds for shutdown. Checks confirmed the work directory was owned by the effective account with mode 0700. Selected output follows.
+
+```text
+ActiveState=active
+RuntimeMaxUSec=3min 45s
+CPUQuotaPerSecUSec=500ms
+IPAddressAllow=127.0.0.0/8 ::1/128
+IPAddressDeny=::/0 0.0.0.0/0
+DynamicUser=yes
+preflight_passed 2.2.0
+primary timeline 1
+verified base backup and cluster identity
+synchronous streaming with TLS confirmed
+primary gateway exited, epoch 1
+RuntimeError: Handoff interrupted at prepare
+claimed
+failed prepare
+```
+
+No promotion request was sent. Both controllers logged EOF while closing. Confirmed the KVM unit, delegated scope and guest PID absent. A scoped diagnostic transfer timed out before launch. With SSH keepalives the next diagnostic reproduced a missing timezone in the minimal guest. Added UTC data, pinned the new image and rehearsed with a read-only PostgreSQL 18 peer in another delegated scope on the same Linux host. The initial comparison caught WAL movement after capture. Retained strict equality and added a checkpoint, preliminary reads and an insert versus flush check before sealing the target.
+
+```text
+SQLSTATE 22023 invalid value for parameter "TimeZone": "UTC"
+flush 0/30A8000 timeline 1 cluster e215cb72a9ca4536
+{'before': {'replay_lsn': '0/30A9C38', 'received_lsn': '0/30A9C38', 'receipts': 3, 'blockers': ['FENCE_UNCONFIRMED']}}
+```
+
+6. Same-host PostgreSQL 18 comparison with the corrected image and stable target passed. The independent verifier saw the guest before shutdown and confirmed absence afterwards. The standby lost its replication connection when the old VM exited. Both copies of the frozen state were compared before fencing and the surviving copy was checked again afterwards. This rehearsal stopped without a promotion command.
+
+```text
+independent verifier before 1798412084 True
+flush 0/30AC5B8 timeline 1 cluster dc61d4ba76b3bf1c
+{'before': {'replay_lsn': '0/30AC5B8', 'received_lsn': '0/30AC5B8', 'receipts': 3, 'blockers': ['FENCE_UNCONFIRMED']}}
+fence readback {'vm_identity': True, 'no_block_devices': True, 'paused': True, 'pidfd_exit': True, 'monitor_absent': True, 'port_closed': True}
+fence UTC 2026-12-27T22:54:45Z
+{'hypervisor_reaped': True}
+{'clean': True, 'cpu_usec': 3707218, 'peak': 569659392, 'oom': 0, 'load': 0.322265625}
+independent verifier after 1798412086 True
+{'after': {'replay_lsn': '0/30AC5B8', 'received_lsn': '0/30AC5B8', 'receipts': 3, 'blockers': []}}
+same host rehearsal, parity verified, no promotion
+{'stopped': True}
+{'clean': True, 'cpu_usec': 1201446, 'peak': 197062656, 'oom': 0, 'load': 0.322265625}
+```

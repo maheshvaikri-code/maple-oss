@@ -59,3 +59,13 @@ The witness compares the PostgreSQL system identifier, timeline, durable setting
 ## Interrupted exercise
 
 Keep admissions closed. A missing completion record can mean the action occurred before the witness flushed its record. Even reopening can have partially succeeded. Isolate both sides, inspect the live timeline and reconcile receipts before any further action. Preserve the original claim in its trusted directory. Never retry a spent ID or restore an old writer over a newer timeline. Require a fresh decision and a new replica from the verified survivor. See [withdrawal](releases/studio-multisite.md) and [ADR 242](adr/242-studio-multisite.md).
+
+## Physical preflight checklist
+
+The local command above never starts the physical lab. For a separately authorized site run, follow the [site plan](plans/pool-site.md) and apply these checks before the monitored window.
+
+1. Verify the guest kernel and the exact memory-backed boot image. Check PostgreSQL can set its session timezone to UTC. A minimal OS can boot and replicate while lacking named timezones.
+2. Verify the private scratch mount, effective write access and mode 0700 working directory under the dynamic service identity. Keep the database on loopback. Use explicit host keys and verified TLS through the private tunnels.
+3. Before freezing, verify the dependent durable receipts and close application logins. After gateway withdrawal, force a checkpoint in the lab, read the frozen state and confirm insert and flush positions agree. Abort if the WAL position changes after capture. Do not move the target forward during an attempted handoff.
+4. Keep the claim in a durable private directory outside the disposable machines. Match the approved exercise to a unique VM, standby, code archive and controller. Pause and stop only that VM after independent checks of its scope, monitor peer, guest identity and absence of block devices. Verify process exit, launcher reaping, scope withdrawal and loss of the guest-only storage.
+5. Require exact standby receipt, replay, cluster and pool parity again before promotion. After promotion verify the new timeline, policy and credential state, revoked login rejection and continuing exclusion of the original writer. Reconcile the old run, task and idempotency keys before concluding recovery.
