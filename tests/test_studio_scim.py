@@ -197,6 +197,11 @@ def test_filters_and_paging(setup: Setup) -> None:
         assert empty["totalResults"] == 2 and empty["Resources"] == []
         for query in (
             "count=1&count=2",
+            "count=1&count=",
+            "filter=",
+            "count=",
+            "startIndex=",
+            "unknown=",
             "startIndex=abc",
             "filter=bad",
             "sortBy=id",

@@ -211,3 +211,29 @@ def test_provisioning_tls(
             assert send("GET", path, {}, server.token)[1]["userName"] == "blair"
             assert send("DELETE", path, {}, server.token) == (204, {})
             assert send("GET", path, {}, server.token)[0] == 404
+
+
+def test_provisioning_never_prints_bearer_to_pipe(directory: Directory) -> None:
+    from tools.studio_directory import main
+
+    argv = [
+        "studio_directory",
+        "--tenant",
+        directory.tenant,
+        "--directory",
+        str(directory.path),
+        "scim",
+        "--org",
+        "test",
+        "--certificate",
+        "not-used",
+        "--key-file",
+        "not-used",
+    ]
+    with patch("sys.argv", argv), patch("sys.stdout.isatty", return_value=False), patch(
+        "tools.studio_directory.Provisioner"
+    ) as start:
+        with pytest.raises(SystemExit) as result:
+            main()
+        assert result.value.code == 2
+        start.assert_not_called()

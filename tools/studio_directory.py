@@ -9,6 +9,7 @@ import re
 import secrets
 import ssl
 import stat
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -168,6 +169,7 @@ def main() -> None:
                 "admin",
                 admin.role,
             )
+            print("Administrator enrolled. Use a fresh code to sign in.", flush=True)
             return
         if args.action == "serve":
             with StudioServer(
@@ -176,6 +178,10 @@ def main() -> None:
                 print(host.origin, "Directory administration", flush=True)
                 host.serve_forever()
         else:
+            if not sys.stdout.isatty():
+                parser.error(
+                    "Start provisioning from a private terminal without redirection."
+                )
             with Provisioner(
                 directory, args.org, args.certificate, args.key_file
             ) as listener:
