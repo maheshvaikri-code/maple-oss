@@ -118,6 +118,10 @@ dialog[open]:has(.directory-form) {
 .directory-admin {
   text-transform: none;
 }
+.directory-row bdi,
+.directory-review bdi {
+  white-space: pre-wrap;
+}
 .directory-request {
   align-items: start;
 }

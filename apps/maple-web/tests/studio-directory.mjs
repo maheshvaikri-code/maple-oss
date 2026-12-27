@@ -132,7 +132,8 @@ try {
   await row("Observers").waitFor();
   await nav("Users");
   await button(row("taylor"), "Assign access").click();
-  await dialog.locator("[name=operator]").fill("observer");
+  const loginName = shared ? "ops  team" : "observer";
+  await dialog.locator("[name=operator]").fill(loginName);
   await dialog
     .locator("[name=role]")
     .selectOption({ label: "Observers · read" });
@@ -147,7 +148,10 @@ try {
     await q.getByText("admin:administrator", { exact: true }).waitFor();
     await button(q, "Approve").press("Enter");
     const confirm = q.getByRole("dialog");
-    await confirm.getByText("observer", { exact: true }).waitFor();
+    for (const container of [q.locator(".directory-request"), confirm]) {
+      const login = container.getByText(loginName, { exact: true });
+      assert.equal(await login.innerText(), loginName);
+    }
     if (shots) await q.screenshot({ path: shots + "/confirm.png" });
     await q.evaluate(() => (document.documentElement.style.zoom = "2"));
     assert.ok(
