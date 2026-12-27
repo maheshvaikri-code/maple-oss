@@ -341,3 +341,18 @@ def test_discovery_requires_listener_bearer(
                 config[name]["supported"]
                 for name in ("bulk", "sort", "changePassword", "etag")
             )
+
+
+def test_absent_query_needs_no_strict_parsing(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools import _studio_scim as scim
+
+    # Some Python versions treat the empty string as a malformed field.
+    def reject_empty(query: str, **kwargs: Any) -> None:
+        assert query, "no query fields were supplied"
+
+    monkeypatch.setattr(scim, "parse_qsl", reject_empty)
+    _, client, _ = setup
+    for path in (USERS, GROUPS, "/scim/v2/Schemas", "/scim/v2/ResourceTypes"):
+        assert client.handle("GET", path, {})[0] == 200

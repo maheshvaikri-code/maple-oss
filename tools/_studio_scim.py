@@ -30,12 +30,16 @@ def _error(status: int, detail: str, reason: str = "") -> _Result:
 
 
 def _page(query: str, resources: list[_Object], name: str | None = None) -> _Result:
-    pairs = parse_qsl(
-        query,
-        keep_blank_values=True,
-        strict_parsing=True,
-        errors="strict",
-        max_num_fields=3,
+    pairs = (
+        parse_qsl(
+            query,
+            keep_blank_values=True,
+            strict_parsing=True,
+            errors="strict",
+            max_num_fields=3,
+        )
+        if query
+        else []
     )
     params = dict(pairs)
     if len(params) != len(pairs) or params.keys() - {"filter", "startIndex", "count"}:
