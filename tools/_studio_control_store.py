@@ -8,6 +8,7 @@ import re
 import secrets
 import sqlite3
 import stat
+import sys
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -121,7 +122,7 @@ def _history(
         if outbox
         else "SELECT at,cluster,code,status FROM events ORDER BY rowid DESC LIMIT 201"
     )
-    result = []
+    result: list[dict] = []
     for row in db.execute(query):
         code, status = row["code"], row["status"]
         if (
@@ -263,7 +264,7 @@ class Store:
             with closing(
                 sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True)
             ) as db, db:
-                if hasattr(db, "setlimit"):
+                if sys.version_info >= (3, 11):
                     db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 16384)
                 db.row_factory = sqlite3.Row
                 db.execute("PRAGMA trusted_schema=OFF")
