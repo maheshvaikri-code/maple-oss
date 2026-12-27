@@ -1,5 +1,6 @@
 """Fail closed on incomplete application evidence in the private failover lab."""
 
+import os
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -12,7 +13,6 @@ from tools import durable_failover_drill as drill
 def test_candidate_receipt_mismatch_prevents_promotion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    tmp_path.chmod(0o700)
     source, candidate = Mock(spec=Database), Mock(spec=Database)
     target = drill._Watermark(1, 1, 100)
     run_id = "29becf93-7d96-4579-a17a-804ec9d69afd"
@@ -22,7 +22,8 @@ def test_candidate_receipt_mismatch_prevents_promotion(
         tmp_path, "a" * 32, drill._position(target), (run_id,)
     )
     monkeypatch.setattr(drill, "_streaming_pair", Mock(return_value=target))
-    monkeypatch.setattr(drill._Lab, "fence", Mock())
+    fence = Mock()
+    monkeypatch.setattr(drill._Lab, "fence", fence)
     monkeypatch.setattr(drill._Lab, "held", Mock(return_value=True))
     promote, replay = Mock(), Mock()
     monkeypatch.setattr(drill._Lab, "promote", promote)
@@ -35,6 +36,19 @@ def test_candidate_receipt_mismatch_prevents_promotion(
             raise RuntimeError("receipt mismatch")
 
     monkeypatch.setattr(drill, "_reconcile", reconcile)
+    if os.name != "posix":
+        with pytest.raises(DurableError, match="UNSAFE_AUTHORITY"):
+            controller.run(controller.token, pair)
+        assert not list(tmp_path.iterdir())
+        fence.assert_not_called()
+        replay.assert_not_called()
+        # The controller refused before replay. Exercise the adapter independently.
+        with pytest.raises(RuntimeError, match="receipt mismatch"):
+            pair.replay()
+        promote.assert_not_called()
+        return
+
+    tmp_path.chmod(0o700)
     with pytest.raises(RuntimeError, match="receipt mismatch"):
         controller.run(controller.token, pair)
     promote.assert_not_called()

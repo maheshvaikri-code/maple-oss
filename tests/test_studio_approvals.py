@@ -1,5 +1,6 @@
 """Shared directory policy with in-process transactions."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
@@ -14,8 +15,15 @@ class Shared(Directory):
 
 
 @pytest.fixture
-def directory(tmp_path: Path) -> tuple[Shared, dict]:
-    d = Shared(tmp_path / "accounts", "lab", create=True)
+def directory(tmp_path: Path) -> tuple[Shared, dict] | None:
+    path = tmp_path / "accounts"
+    if os.name != "posix":
+        with pytest.raises(ValueError, match="requires POSIX permissions"):
+            Shared(path, "lab", create=True)
+        assert not list(tmp_path.iterdir())
+        return None
+    tmp_path.chmod(0o700)
+    d = Shared(path, "lab", create=True)
     org = d.change("admin:alice", 0, dict(op="organization", name="A", workspace="A"))
     user = d.change(
         "admin:alice", 1, dict(op="user", org=org, username="synthetic", active=True)
@@ -26,7 +34,9 @@ def directory(tmp_path: Path) -> tuple[Shared, dict]:
     return d, dict(op="assign", id=user, role=role, operator="writer")
 
 
-def test_approval(directory: tuple[Shared, dict]) -> None:
+def test_approval(directory: tuple[Shared, dict] | None) -> None:
+    if directory is None:
+        return
     d, cmd = directory
     for actor in ["admin", "scim", "admin:", "operator"]:
         with pytest.raises(ValueError):
@@ -59,7 +69,9 @@ def test_approval(directory: tuple[Shared, dict]) -> None:
     assert d.snapshot()["audit"][0]["actor"] == "admin:bob"
 
 
-def test_reject_expire_and_stale(directory: tuple[Shared, dict]) -> None:
+def test_reject_expire_and_stale(directory: tuple[Shared, dict] | None) -> None:
+    if directory is None:
+        return
     d, cmd = directory
     ticket = d.change("admin:alice", 3, cmd)
     d.change("admin:bob", 3, dict(op="reject", id=ticket))
@@ -78,7 +90,9 @@ def test_reject_expire_and_stale(directory: tuple[Shared, dict]) -> None:
     assert not d.snapshot()["approvals"]
 
 
-def test_retention(directory: tuple[Shared, dict]) -> None:
+def test_retention(directory: tuple[Shared, dict] | None) -> None:
+    if directory is None:
+        return
     d, cmd = directory
     ticket = d.change("admin:alice", 3, cmd)
     d.change("admin:bob", 3, dict(op="approve", id=ticket))
