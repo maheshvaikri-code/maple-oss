@@ -9,3 +9,7 @@ Use an unprivileged trusted POSIX account, private archive parent, independently
 ## Withdrawal
 
 Stop the drill and verify worker and server exit. Inspect any retained lab directory before cleanup. Never start its original database timeline. Return to c6c73cf for prior behavior. The exercise requires no migration or rollback of an existing database. The monitored trial used disposable Linux worker processes with a Mac supervisor. Another KVM job requires a fresh monitoring window.
+
+## Decision
+
+The [scope reviewer](../reviews/studio-recovery-scope.md) cleared 33e256f for private synthetic use. The tested archive was also used for the monitored trial. Subsequent commits contain evidence and process records only. Public release, production promotion and a full-site outage exercise require separate decisions.
