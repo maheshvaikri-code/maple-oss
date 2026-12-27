@@ -1,0 +1,218 @@
+.ops-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.85fr) minmax(20rem, 1fr);
+  font-size: 0.9rem;
+  --ops-x: clamp(1rem, 2cqi, 1.35rem);
+}
+.ops-grid > *,
+.ops-grid .head > *,
+.ops-row > *,
+.ops-trigger > * {
+  min-width: 0;
+}
+.ops-panel {
+  container-type: inline-size;
+}
+.ops-panel .head {
+  padding: 1rem var(--ops-x);
+  gap: 0.5rem 1rem;
+}
+.ops-panel dl,
+.ops-panel dd,
+.ops-panel ol {
+  margin: 0;
+}
+.ops-panel small,
+.ops-panel dt {
+  color: var(--sub);
+  font-size: 0.825rem;
+}
+.ops-row,
+.ops-trigger,
+.ops-table {
+  border-top: 1px solid var(--line);
+}
+.ops-row,
+.ops-panel .ops-trigger {
+  padding: 0.875rem var(--ops-x);
+}
+.ops-incident {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+.ops-incident .chip {
+  flex: none;
+}
+.ops-incident small {
+  margin-top: 0.375rem;
+}
+.ops-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.ops-counts .ops-line + .ops-line {
+  margin-top: 0.5rem;
+}
+.ops-panel dd,
+.ops-ok,
+.ops-bad {
+  font-weight: 640;
+}
+.ops-ok {
+  color: var(--accent);
+}
+.ops-bad {
+  color: var(--danger);
+}
+.ops-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  table-layout: fixed;
+}
+.ops-table th,
+.ops-table td {
+  padding-block: 0.55rem;
+}
+.ops-table thead th {
+  font-size: 0.825rem;
+  color: var(--sub);
+}
+.ops-table th:first-child {
+  text-align: left;
+  padding-left: var(--ops-x);
+}
+.ops-table tr > :last-child {
+  padding-right: var(--ops-x);
+}
+.ops-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+.ops-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+.ops-values dd {
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+.ops-meter {
+  display: block;
+  width: 100%;
+  height: 1rem;
+  margin: 0.375rem 0;
+}
+.ops-meter::-webkit-meter-bar {
+  background: var(--line);
+  border: none;
+}
+.ops-meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+.ops-meter::-moz-meter-bar {
+  background: var(--accent);
+}
+.ops-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.ops-filters button {
+  font-size: 0.825rem;
+  padding: 0.375rem 0.75rem;
+}
+.ops-filters [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: currentColor;
+}
+.ops-panel .ops-trigger {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(0, 1fr) auto auto;
+  justify-items: start;
+  gap: 0.25rem 0.875rem;
+  width: 100%;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  text-align: left;
+}
+.ops-trigger::before {
+  content: "";
+  width: 0.44rem;
+  height: 0.44rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.ops-trigger[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.ops-trigger[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+.ops-trigger:focus-visible {
+  outline-offset: -4px;
+}
+.ops-spans {
+  background: var(--bg);
+  list-style: none;
+  padding: 0;
+}
+.ops-span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  gap: 0.5rem;
+}
+.ops-result {
+  text-align: right;
+}
+@container (max-width: 29rem) {
+  .ops-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops-incident {
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  .ops-panel .ops-trigger {
+    grid-template-columns: 0.5rem minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+  .ops-trigger code {
+    grid-column: 2 / -1;
+  }
+  .ops-trigger small {
+    grid-column: 2;
+  }
+  .ops-span {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ops-span > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 54rem) {
+  .ops-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ops-rail,
+  .ops-feed {
+    display: contents;
+  }
+  /* Keep reachability visible above the potentially long trace list. */
+  .ops-feed > :first-child {
+    order: -2;
+  }
+  .ops-rail > :nth-child(2) {
+    order: -1;
+  }
+}
