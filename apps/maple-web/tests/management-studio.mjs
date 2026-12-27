@@ -1,4 +1,5 @@
 // Requires local PostgreSQL 17 binaries, MAPLE durable extra and Chrome.
+import { fitWindow } from "./design-capture.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -26,6 +27,7 @@ async function capture(p, name) {
     document.documentElement.clientWidth,
   ]);
   assert.ok(size[0] <= size[1] + 1, name + " overflow " + size);
+  if (shots) await fitWindow(p);
   if (shots)
     await p.screenshot({
       path: shots + "/" + name + ".png",
