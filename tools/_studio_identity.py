@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 import stat
 import sys
 from getpass import getpass
 from pathlib import Path
 from secrets import token_bytes
+from threading import Lock
 from typing import Any
 
 from maple._http_contract import decode_object
 from tools._studio_auth import Attempts, LocalCredentials, Sessions, create_local
 from tools._studio_data import StudioData
+from tools._studio_directory import Directory
 from tools._studio_oidc import OIDC
 
 
@@ -56,14 +60,49 @@ def enroll(
         os.fsync(fd)
 
 
+class Admin:
+    """Administrative projection with no database credentials or policy actions."""
+
+    role = "administrator"
+    _workspace = "Directory"
+
+    def __init__(self, directory: Directory) -> None:
+        self.directory = directory
+        self._tenant = directory.tenant
+
+    def snapshot(self) -> dict[str, Any]:
+        return dict(
+            self.directory.snapshot(), role=self.role, workspace=self._workspace
+        )
+
+
 class Identity:
     """One process, one principal. Subcomponents synchronize all mutable state."""
 
-    def __init__(self, data: StudioData, config: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        data: StudioData | Admin,
+        config: dict[str, Any],
+        *,
+        directory: Directory | None = None,
+    ) -> None:
+        self._lock = Lock()
+        self._sid = ""
+        self.directory = directory
+        self.member = ""
+        if directory is not None:
+            if isinstance(data, Admin) or directory.tenant != data._tenant:
+                raise ValueError("Invalid directory scope")
+            config = config.copy()
+            self.member = config.pop("member", "")
+            if not isinstance(self.member, str) or not re.fullmatch(
+                "[0-9a-f]{32}", self.member
+            ):
+                raise ValueError("Managed profile requires a directory member")
         pins = dict(
             tenant=data._tenant,
             workspace=data._workspace,
-            operator=data._operator.user,
+            operator="admin" if isinstance(data, Admin) else data._operator.user,
             role=data.role,
         )
         if (
@@ -105,12 +144,64 @@ class Identity:
             ok = self.provider.finish(origin, **body)
         else:
             raise ValueError
-        if not ok:
-            return 403, {}
-        return 200, {"token": self.sessions.issue()}
+        with self._lock:
+            data = self.source
+            if isinstance(data, Admin):
+                data.directory.event("admin", "login" if ok else "denied", "admin")
+            elif self.directory:
+                if ok:
+                    try:
+                        self._close()
+                        self._sid = self.directory.open_session(
+                            self.member, data._workspace, data._operator.user, data.role
+                        )
+                    except ValueError:
+                        ok = False
+                if not ok:
+                    self.directory.event("operator", "denied", self.member)
+            if not ok:
+                return 403, {}
+            return 200, {"token": self.sessions.issue()}
+
+    def _close(self) -> None:
+        if self.directory and self._sid:
+            self.directory.close_session(self._sid)
+            self._sid = ""
+
+    def shutdown(self) -> None:
+        with self._lock:
+            try:
+                self._close()
+            except ValueError:
+                logging.getLogger(__name__).warning(
+                    "Studio stopped without directory cleanup"
+                )
+
+    def authorize(self, token: str, *, touch: bool, logout: bool) -> str:
+        """Serialize local credential rotation with the shared session lookup."""
+        with self._lock:
+            if not self.sessions.valid(token, touch=touch):
+                return ""
+            try:
+                access = (
+                    self.directory.check(self._sid, touch=touch)
+                    if self.directory
+                    else self.source.role
+                )
+                if logout:
+                    self.sessions.revoke(token)
+                    self._close()
+                    if isinstance(self.source, Admin):
+                        self.source.directory.event("admin", "logout", "admin")
+                return access
+            except ValueError:
+                self.sessions.revoke(token)
+                return ""
 
 
-def load_identity(path: Path, data: StudioData) -> Identity:
+def load_identity(
+    path: Path, data: StudioData | Admin, *, directory: Directory | None = None
+) -> Identity:
     """Read the same descriptor we inspect. Reject links, FIFOs and shared files."""
     if os.name != "posix":
         raise ValueError("Protected identity files require a POSIX host")
@@ -127,4 +218,4 @@ def load_identity(path: Path, data: StudioData) -> Identity:
         raw = stream.read(65537)
     if len(raw) > 65536:
         raise ValueError("Oversized identity file")
-    return Identity(data, decode_object(raw, max_depth=3))
+    return Identity(data, decode_object(raw, max_depth=3), directory=directory)

@@ -243,3 +243,17 @@ def test_reviewers_and_membership(path: Path) -> None:
     change(directory, "assign", id=user, operator="other", role=role)
     with pytest.raises(ValueError):
         directory.check(session)
+
+
+def test_security_history_records_effect(path: Path) -> None:
+    directory, _, user, role = seed(path)
+    change(directory, "active", id=user, active=False)
+    change(directory, "active", id=user, active=True)
+    change(directory, "access", id=role, access="read")
+    change(directory, "assign", id=user, role="", operator="")
+    assert [e["action"] for e in directory.snapshot()["audit"][:4]] == [
+        "unassign",
+        "access_read",
+        "reactivate",
+        "suspend",
+    ]

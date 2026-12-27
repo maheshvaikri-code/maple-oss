@@ -16,10 +16,13 @@ from typing import Any
 from maple._http_contract import decode_object, json_length
 from maple.durable import Database, DurableError
 from tools._studio_data import StudioData
-from tools._studio_identity import Identity, enroll, load_identity
+from tools._studio_directory import Conflict, Directory
+from tools._studio_identity import Admin, Identity, enroll, load_identity
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
+    "/directory.js": ("directory.js", "text/javascript"),
+    "/directory.css": ("directory.css", "text/css"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
 }
@@ -43,7 +46,11 @@ def _browser_safe(value: object) -> bool:
 class StudioServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, data: StudioData, *, identity: Identity | None = None) -> None:
+    def __init__(
+        self, data: StudioData | Admin, *, identity: Identity | None = None
+    ) -> None:
+        if isinstance(data, Admin) and identity is None:
+            raise ValueError("Directory administration requires MFA")
         if identity is not None and identity.source is not data:
             raise ValueError("Identity bound to a different operator")
         self.identity = identity
@@ -52,6 +59,11 @@ class StudioServer(ThreadingHTTPServer):
         self.slots = BoundedSemaphore(12)
         super().__init__(("127.0.0.1", 0), _Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
+
+    def server_close(self) -> None:
+        super().server_close()
+        if self.identity:
+            self.identity.shutdown()
 
     def verify_request(
         self, request: socket | tuple[bytes, socket], client_address: tuple[str, int]
@@ -70,6 +82,7 @@ class StudioServer(ThreadingHTTPServer):
 class _Handler(BaseHTTPRequestHandler):
     server: StudioServer
     timeout = 5
+    access = ""
 
     def log_message(self, format: str, *args: object) -> None:
         return
@@ -162,7 +175,10 @@ class _Handler(BaseHTTPRequestHandler):
             restricted = {"/api/decide": "reviewer", "/api/propose": "author"}
             if (
                 self.path in restricted
-                and self.server.data.role != restricted[self.path]
+                and (
+                    self.server.data.role != restricted[self.path]
+                    or self.access != restricted[self.path]
+                )
                 and identity
             ):
                 self._send(403, b"{}")
@@ -172,6 +188,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(422, b"{}")
                 return
             result = json.dumps(payload, allow_nan=False).encode()
+        except Conflict:
+            self._send(409, b"{}")
         except ValueError:
             self._send(400, b"{}")
         except DurableError as error:
@@ -197,18 +215,33 @@ class _Handler(BaseHTTPRequestHandler):
             )
         if self.path.startswith("/auth/") and body:
             return False
-        if not identity.sessions.valid(
-            token, touch=not preflight and self.path == "/auth/activity"
-        ):
-            return False
-        if not preflight and self.path == "/auth/logout":
-            identity.sessions.revoke(token)
-        return True
+        if preflight:
+            return identity.sessions.valid(token, touch=False)
+        self.access = identity.authorize(
+            token,
+            touch=self.path == "/auth/activity",
+            logout=self.path == "/auth/logout",
+        )
+        return bool(self.access)
 
     def _action(self, body: dict[str, Any]) -> object:
         source = self.server.data
         if self.path == "/api/snapshot" and not body:
-            return source.snapshot()
+            result = source.snapshot()
+            if self.access == "read":
+                result["role"] = "reader"
+            return result
+        if isinstance(source, Admin):
+            if (
+                self.path == "/api/directory"
+                and set(body) == {"version", "command"}
+                and isinstance(body["command"], dict)
+            ):
+                target = source.directory.change(
+                    "admin", body["version"], body["command"]
+                )
+                return {"id": target}
+            raise ValueError
         if (
             self.path == "/api/propose"
             and set(body) == {"draft"}
@@ -238,6 +271,7 @@ def main() -> None:
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--role", choices=("author", "reviewer"), required=True)
+    parser.add_argument("--directory", type=Path)
     methods = parser.add_mutually_exclusive_group()
     methods.add_argument("--identity", type=Path)
     methods.add_argument("--enroll-local", type=Path)
@@ -245,6 +279,8 @@ def main() -> None:
     args = parser.parse_args()
     if (args.username is None) != (args.enroll_local is None):
         parser.error("--username and --enroll-local must be used together")
+    if args.directory and not args.identity:
+        parser.error("--directory requires a managed --identity profile")
     if args.enroll_local:
         try:
             enroll(
@@ -285,7 +321,12 @@ def main() -> None:
             workspace=args.workspace,
             role=args.role,
         )
-        identity = load_identity(args.identity, data) if args.identity else None
+        directory = Directory(args.directory, args.tenant) if args.directory else None
+        identity = (
+            load_identity(args.identity, data, directory=directory)
+            if args.identity
+            else None
+        )
         data.snapshot()
     except (KeyError, ValueError, DurableError, OSError):
         parser.error("Check identity file, scope, reader connections and privileges.")

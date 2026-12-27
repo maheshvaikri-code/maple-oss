@@ -363,7 +363,14 @@ class Directory:
                 db.execute(
                     "UPDATE state SET version=version+1 WHERE tenant=?", (self.tenant,)
                 )
-            _audit(db, actor, op, target)
+            action = op
+            if op == "active":
+                action = "reactivate" if command["active"] else "suspend"
+            elif op == "assign" and not command["role"]:
+                action = "unassign"
+            elif op == "access":
+                action = "access_" + command["access"]
+            _audit(db, actor, action, target)
             return target
 
     def open_session(self, user: str, workspace: str, operator: str, role: str) -> str:
