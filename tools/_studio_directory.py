@@ -7,6 +7,7 @@ fit PostgreSQL's 63-byte identifier limit. Retired names stay reserved.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -56,6 +57,9 @@ CREATE TABLE sessions (
     closed INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX live ON sessions(user) WHERE closed=0;
 CREATE INDEX deadline ON sessions(expires) WHERE closed=0;
+CREATE TABLE approvals (
+    id TEXT PRIMARY KEY, actor TEXT NOT NULL, expires INTEGER NOT NULL,
+    command TEXT NOT NULL);
 CREATE TABLE audit (
     at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
     target TEXT NOT NULL);
@@ -253,6 +257,8 @@ def _edit(db: sqlite3.Connection, op: str, c: dict) -> str:
 class Directory:
     """Thread-safe via a separate connection and transaction per operation."""
 
+    shared = False
+
     def __init__(self, path: Path, tenant: str, *, create: bool = False) -> None:
         if os.name != "posix":
             raise ValueError("Private directory requires POSIX permissions")
@@ -334,7 +340,17 @@ class Directory:
                 groups[team_id].append(user_id)
             for team in teams:
                 team.update(retired=bool(team["retired"]), members=groups[team["id"]])
+            extra = {}
+            if self.shared:
+                extra["approvals"] = [
+                    dict(id=i, actor=a, expires=e, command=json.loads(c))
+                    for i, a, e, c in db.execute(
+                        "SELECT id,actor,expires,command FROM approvals WHERE expires>? ORDER BY rowid",
+                        (int(time.time()),),
+                    )
+                ]
             return dict(
+                **extra,
                 tenant=self.tenant,
                 version=version,
                 organizations=rows("SELECT id,name,workspace FROM organizations"),
@@ -354,10 +370,64 @@ class Directory:
 
     def change(self, actor: str, version: int, command: dict) -> str:
         """Apply one validated, version-checked change and return its target."""
-        op = _validate(actor, command)
+        named = self.shared and re.fullmatch(
+            r"admin:[a-z0-9][a-z0-9_.@-]{0,127}", actor
+        )
+        if self.shared and actor != "scim" and not named:
+            raise ValueError("Named administrator required")
+        decision = (
+            named
+            and isinstance(command, dict)
+            and command.get("op") in ("approve", "reject")
+        )
+        if decision:
+            if set(command) != {"op", "id"}:
+                raise ValueError("Invalid decision")
+            _text(command["id"])
+            op = command["op"]
+        else:
+            op = _validate("admin" if named else actor, command)
         with self._transaction(write=True) as (db, current):
             if type(version) is not int or version != current:
                 raise Conflict("Directory changed, refresh and retry")
+            if self.shared:
+                now = int(time.time())
+                db.execute("DELETE FROM approvals WHERE expires<=?", (now,))
+                if decision:
+                    ticket = _text(command["id"])
+                    row = db.execute(
+                        "SELECT actor,command FROM approvals WHERE id=?", (ticket,)
+                    ).fetchone()
+                    if not row:
+                        raise Conflict("Request unavailable")
+                    if row[0] == actor:
+                        raise ValueError("Independent administrator required")
+                    db.execute("DELETE FROM approvals WHERE id=?", (ticket,))
+                    _audit(db, actor, op, ticket)
+                    if op == "reject":
+                        return ticket
+                    command = json.loads(row[1])
+                    op = _validate("admin", command)
+                elif op == "access" or (op == "assign" and command["role"]):
+                    # Validate the exact edit against current constraints without granting it.
+                    db.execute("SAVEPOINT preview")
+                    _edit(db, op, command)
+                    db.execute("ROLLBACK TO preview")
+                    db.execute("RELEASE preview")
+                    if (
+                        db.execute("SELECT count(*) FROM approvals").fetchone()[0]
+                        >= 100
+                    ):
+                        raise Conflict("Approval queue full")
+                    ticket = uuid4().hex
+                    db.execute(
+                        "INSERT INTO approvals VALUES (?,?,?,?)",
+                        (ticket, actor, now + 900, json.dumps(command)),
+                    )
+                    _audit(db, actor, "request_" + op, ticket)
+                    return ticket
+                if op != "revoke":
+                    db.execute("DELETE FROM approvals")
             target = _edit(db, op, command)
             if op != "revoke":
                 db.execute(
@@ -431,7 +501,13 @@ class Directory:
         with self._transaction(write=True) as (db, _):
             if not (
                 (
-                    actor == "admin"
+                    (
+                        actor == "admin"
+                        if not self.shared
+                        else bool(
+                            re.fullmatch(r"admin:[a-z0-9][a-z0-9_.@-]{0,127}", actor)
+                        )
+                    )
                     and target == "admin"
                     and action in ("denied", "login", "logout")
                 )
@@ -445,3 +521,28 @@ class Directory:
             ):
                 raise ValueError("Invalid audit event")
             _audit(db, actor, action, target)
+
+    def prune(self, days: int) -> tuple[int, int, int]:
+        """Remove retired records and expired sessions under the configured policy."""
+        if not self.shared or type(days) is not int or not 1 <= days <= 3650:
+            raise ValueError("Expected a shared retention period of 1–3650 days")
+        cutoff = int(time.time()) - days * 86400
+        with self._transaction(write=True) as (db, _):
+            sessions = db.execute(
+                "DELETE FROM sessions WHERE expires<=?", (cutoff,)
+            ).rowcount
+            retired = " WHERE retired AND id IN (SELECT target FROM audit WHERE action='retire' AND at<=?)"
+            users = db.execute(
+                "DELETE FROM users"
+                + retired
+                + " AND id NOT IN (SELECT user FROM sessions)",
+                (cutoff,),
+            ).rowcount
+            teams = db.execute("DELETE FROM teams" + retired, (cutoff,)).rowcount
+            db.execute("DELETE FROM approvals WHERE expires<=?", (int(time.time()),))
+            if users or teams:
+                db.execute("UPDATE state SET version=version+1")
+                db.execute("DELETE FROM approvals")
+            if users or teams or sessions:
+                _audit(db, "maintenance", "prune", "directory")
+            return users, teams, sessions
