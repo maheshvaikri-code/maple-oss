@@ -926,6 +926,8 @@ For a password and authenticator demo, run `python -m tests.studio_lab --local`.
 
 [Studio Control Center](docs/studio-control.md) compares up to eight configured reporting clusters in a single workspace. Review sampled availability, error budgets, cost snapshots and durable incident history. In the native lab, have the author request a temporary pause on warning reminders and a separate reviewer approve it. Critical notifications stay active. The private preview uses a local SQLite journal and downloadable JSON outbox.
 
+[Runtime orchestration](docs/studio-orchestration.md) exercises tenant quotas, automatic slot placement, worker quarantine and scheduler takeover in a private synthetic batch. Run `python -m tools.studio_orchestration --help` from this checkout. Local host labels simulate placement.
+
 [Distributed Studio operations](docs/studio-distributed.md) adds an unattended reporting CLI, scoped telemetry ingestion, private HTTPS webhook and chat receivers, human-reviewed notification retries and witnessed journal recovery. Run `python -m tools.studio_fleet --help` for the five commands. In the native lab, open **Control Center → Notification delivery** as author and reviewer to practice a failed delivery handoff. The synthetic lab does not contact a messaging provider.
 
 [Light preview](docs/qa/studio-light.png) · [Dark preview](docs/qa/studio-dark.png) · [Browser verification](docs/qa/management-studio.md) · [Design workflow](DESIGN.md)

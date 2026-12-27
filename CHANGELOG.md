@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Runtime orchestration
+
+- Added a private [synthetic pool controller](docs/studio-orchestration.md) with host and tenant limits, skill matching, drain, bounded retry and durable leadership fencing.
+- Added isolated task processes and independent result checks. Existing Studio permissions and durable worker contracts remain unchanged.
+
 ### Distributed Studio operations
 
 - Added [background collection and ingestion](docs/studio-distributed.md) through dedicated reporting roles and bounded aggregate streams. Managed Studio can consume those observations without resampling.
