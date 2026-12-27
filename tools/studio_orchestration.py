@@ -9,10 +9,11 @@ import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from time import sleep
 from typing import Callable
 
 from maple._http_contract import decode_object
-from tools._studio_leases import Ledger
+from tools._studio_leases import Busy, Ledger
 from tools._studio_placement import advance, initial
 from tools._studio_slot import run_slot
 
@@ -50,21 +51,39 @@ def supervise(
     jobs: list[dict],
     healthy: list[str],
     execute: _Executor = _local,
+    *,
+    standby: bool = False,
 ) -> dict[str, int]:
     """Reserve each wave before invoking trusted, time-bounded executors."""
     requested = initial(policy, jobs)
-    revision, saved = ledger.read()
-    state = requested if saved is None else saved
-    # Missing results mean the prior controller lost its in-flight wave.
-    wave = advance(state, healthy, {})
-    if saved is not None:
-        original = [
-            {k: j[k] for k in ("id", "tenant", "skill", "value")} for j in saved["jobs"]
-        ]
-        if saved["policy"] != policy or original != jobs:
-            raise ValueError("Batch does not match this ledger")
     owner = secrets.token_hex(16)
-    epoch = ledger.acquire(owner, _TTL)
+    waits = 65 if standby else 0
+    while True:
+        revision, saved = ledger.read()
+        state = requested if saved is None else saved
+        # Missing results mean the prior controller lost its in-flight wave.
+        wave = advance(state, healthy, {})
+        if saved is not None:
+            original = [
+                {k: j[k] for k in ("id", "tenant", "skill", "value")}
+                for j in saved["jobs"]
+            ]
+            if saved["policy"] != policy or original != jobs:
+                raise ValueError("Batch does not match this ledger")
+        if standby:
+            if saved is None:
+                raise ValueError("Expected an existing reservation")
+            report = _summary(saved, revision)
+            if not report["running"]:
+                return report
+        try:
+            epoch = ledger.acquire(owner, _TTL)
+            break
+        except Busy:
+            if not waits:
+                raise
+            waits -= 1
+            sleep(1)
     with ThreadPoolExecutor(max_workers=16) as pool:
         while True:
             revision = ledger.write(owner, epoch, revision, wave)
@@ -93,9 +112,14 @@ def main(argv: list[str] | None = None, data: bytes | None = None) -> int:
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
-        "--status", action="store_true", help="Show counts from an existing batch"
+        "--standby",
+        action="store_true",
+        help="Follow an existing local reservation and take over on expiry",
     )
     mode.add_argument(
+        "--status", action="store_true", help="Show counts from an existing batch"
+    )
+    parser.add_argument(
         "--drain",
         action="append",
         default=[],
@@ -104,8 +128,12 @@ def main(argv: list[str] | None = None, data: bytes | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
+        if (args.status or args.standby) and (
+            not args.ledger.is_file() or not args.ledger.stat().st_size
+        ):
+            raise ValueError
         if args.status:
-            if not args.ledger.is_file() or not args.ledger.stat().st_size:
+            if args.drain:
                 raise ValueError
             revision, state = Ledger(args.ledger).read()
             if state is None:
@@ -132,6 +160,7 @@ def main(argv: list[str] | None = None, data: bytes | None = None) -> int:
                 policy,
                 jobs,
                 sorted(hosts.keys() - set(args.drain)),
+                standby=args.standby,
             )
         print(json.dumps(report, sort_keys=True))
         return int(not args.status and bool(report["queued"] or report["failed"]))

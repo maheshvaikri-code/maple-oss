@@ -121,3 +121,56 @@ def test_pending_executor_fenced_after_takeover(
     with pytest.raises(RuntimeError):
         supervise(ledger, policy, jobs, list(hosts), delayed)
     assert sorted(calls) == list(range(16))
+
+
+def test_standby_takes_over_only_unfinished_wave(
+    ledger: Ledger, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools import studio_orchestration as controller
+    from tools._studio_placement import advance, initial
+
+    now = [leases.time_ns() // 10**9 + 1]
+    monkeypatch.setattr(leases, "time_ns", lambda: now[0] * 10**9)
+
+    def wait(seconds: float) -> None:
+        assert seconds == 1
+        now[0] += 1
+
+    monkeypatch.setattr(controller, "sleep", wait)
+    leader = "a" * 32
+    epoch = ledger.acquire(leader, 2)
+    ledger.write(leader, epoch, 0, advance(initial(POLICY, [JOB]), HOSTS, {}))
+    start = now[0]
+    report = supervise(ledger, POLICY, [JOB], HOSTS, standby=True)
+    assert now[0] == start + 2
+    assert report["quarantined"] == report["done"] == 1
+    assert supervise(ledger, POLICY, [JOB], HOSTS, standby=True) == report
+    assert now[0] == start + 2
+
+
+def test_standby_timeout(ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tools import studio_orchestration as controller
+    from tools._studio_placement import advance, initial
+
+    leader = "b" * 32
+    epoch = ledger.acquire(leader, 60)
+    ledger.write(leader, epoch, 0, advance(initial(POLICY, [JOB]), HOSTS, {}))
+    waits: list[float] = []
+    monkeypatch.setattr(controller, "sleep", waits.append)
+    with pytest.raises(RuntimeError):
+        supervise(ledger, POLICY, [JOB], HOSTS, standby=True)
+    assert len(waits) == 65 and ledger.read()[0] == 1
+
+
+def test_status_refuses_unrelated_empty_schema(tmp_path: Path) -> None:
+    import sqlite3
+
+    tmp_path.chmod(0o700)
+    path = tmp_path / "unrelated.db"
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA user_version=3")
+    db.close()
+    path.chmod(0o600)
+    before = path.read_bytes()
+    assert main([str(path), "--status"], b"") == 2
+    assert path.read_bytes() == before

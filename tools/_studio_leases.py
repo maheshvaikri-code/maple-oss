@@ -89,6 +89,10 @@ def _decode(data: bytes) -> dict:
     return state
 
 
+class Busy(RuntimeError):
+    """A different controller currently holds the lease."""
+
+
 class Ledger:
     """Thread-safe through separate SQLite transactions on one trusted local disk."""
 
@@ -137,7 +141,7 @@ class Ledger:
                 schema = [
                     r[0] for r in db.execute("SELECT sql FROM sqlite_master LIMIT 2")
                 ]
-                if not schema and initialize:
+                if not schema and initialize and not self._file.st_size:
                     db.execute(_SCHEMA)
                     db.execute("INSERT INTO ledger VALUES(1,0,'',0,0,0,NULL)")
                 elif schema != [_SCHEMA]:
@@ -180,7 +184,7 @@ class Ledger:
                     (owner, epoch, now + ttl * _SECOND),
                 )
                 return epoch
-        raise RuntimeError("Ledger busy")
+        raise Busy("Ledger busy")
 
     def read(self) -> tuple[int, dict | None]:
         """Return the committed revision and a detached snapshot."""
