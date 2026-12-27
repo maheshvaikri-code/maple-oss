@@ -101,3 +101,12 @@ same host rehearsal, parity verified, no promotion
 {'stopped': True}
 {'clean': True, 'cpu_usec': 1201446, 'peak': 197062656, 'oom': 0, 'load': 0.322265625}
 ```
+
+7. The independent reviewer checked the revised private controller and same-host results. No open code blocker for supervised disposable use. All 235 Python files in the installed lab wheel and 82 tool sources matched the tested archive. The pinned site kit and verifier hashes matched. Checked the spent replacement ID using inert callbacks. This test ran on the Mac and left the original record intact.
+
+```text
+Witness unavailable or approval already used
+Recorded failed claim unchanged. Callbacks: 0
+```
+
+The site verifier and launcher use distinct processes and scopes under the same trusted account. This proves exclusion of the specific disposable process under those assumptions. It offers no protection against a compromised hypervisor, account or controller.
