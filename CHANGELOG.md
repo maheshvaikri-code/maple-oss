@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Cross-platform fixes
+
+- Enforced the HTTP request deadline during partial body reads, including when socket shutdown leaves a Windows reader waiting.
+- Fixed SCIM listings without query parameters on Python 3.10.
+- Refused private Studio credentials and resident pipes before accessing unsupported operating system facilities.
+
 ### Resident agent pools
 
 - Added [resident MAPLE workers](docs/studio-lifecycle.md), durable batch submission, bounded replacement, controller takeover and stale result rejection for private synthetic jobs.

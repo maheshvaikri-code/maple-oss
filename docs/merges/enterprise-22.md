@@ -23,3 +23,20 @@ The owner approved “Yes, verify Windows refusal and retain full POSIX coverage
 Source integration only. No release, deployment, production workload, new remote trial or claim of complete physical resilience. If withdrawal is needed, prepare and review a revert against the baseline, preserving later independent work and retained state.
 
 Unanimous for 0fae8e0. Zero open major findings, blockers, vetoes or waivers. The council records and this verdict add documentation only. Require successful hosted verification including native Windows on the final PR head.
+
+## Hosted follow-up
+
+[Initial matrix results](https://github.com/maheshvaikri-code/maple-oss/actions/runs/52168943676) blocked integration. Python 3.10 rejected SCIM listings without query fields. Linux and macOS reporting tests lacked PostgreSQL tools. Windows exposed unsupported private directory and authority assumptions and a blocked request reader. Applied the following changes without disabling jobs or extending deadlines.
+
+- Pass only supplied fields to the strict query parser.
+- Make the PostgreSQL 17 executables and existing durable extra available in the applicable test jobs.
+- Verify Windows refusal before approval storage and failover. Exercise candidate receipt mismatch independently of the unsupported controller.
+- Limit each body read to the remaining ingress budget. Reproduce an interrupted writer with a reader still waiting.
+
+Ran pytest with the harness drill, private PostgreSQL 17 and local NATS against the 97c3ed8 archive. The seven skips cover driver availability and transport capabilities.
+
+~~~text
+6153 passed, 7 skipped, 5 subtests passed in 320.14s (0:05:20)
+~~~
+
+All five council members independently approved through 97c3ed8. No open blockers, major findings, vetoes or waivers. The final documentation commit updates these records and the changelog. Require green hosted checks on that exact head.

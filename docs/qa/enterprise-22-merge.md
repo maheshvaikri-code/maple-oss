@@ -73,3 +73,24 @@ Windows path refused before inspection
 ~~~
 
 The earlier full regression applies to the baseline. Native Windows CI and the full revised suite were outside this focused local pass.
+
+## PR 33 follow-up • c718c50 through 97c3ed8
+
+**PASS for the focused QA review of 97c3ed885897f11e12b1796f3fa6ac65fd53940f.** Native matrix results for this revision remain pending in this review. I matched the earlier job failures to the changes and ran focused checks under macOS and Python 3.12. The range passed `git diff --check`.
+
+| Earlier job | Observed failure | Check on the revision |
+|---|---|---|
+| 161319787069 Windows | Partial body retained a worker, unsafe authority rejected failover, three approval setup errors | Both socket shutdown variants passed. POSIX receipt mismatch and approval tests passed. Reviewed Windows refusal assertions for no writes, fencing or promotion. |
+| 161319787079 Linux 3.10 | Four SCIM failures on user, paging and discovery responses | Ran the SCIM module with the new absent-query regression. Nonempty queries retain strict parsing. |
+| 161319787066 Linux 3.12 | Reporting process could not find initdb | Ran workflow checks and the reporting process with PostgreSQL 17 and pg8000 available locally. |
+
+~~~text
+$ ../maple-oss/.venv/bin/python -B -m pytest -p no:cacheprovider -q -o addopts= -rs tests/autonomy/test_listener_resilience.py tests/durable/test_assurance_failover.py tests/test_{gate_workflows,studio_approvals,studio_scim}.py
+32 passed in 1.71s
+$ initdb --version
+initdb (PostgreSQL) 17.12
+$ ../maple-oss/.venv/bin/python -B -m pytest -p no:cacheprovider -q -o addopts= -rs tests/test_studio_fleet.py::test_reporting_processes
+1 passed in 6.02s
+~~~
+
+Both invocations warned about the unset asyncio fixture loop scope. For reporting I supplied the local PostgreSQL binaries on PATH and the durable environment's site-packages on PYTHONPATH. Hosted installation, native Windows and Linux execution, and a full suite rerun were outside this pass.

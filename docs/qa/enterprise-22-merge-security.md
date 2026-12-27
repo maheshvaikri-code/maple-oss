@@ -43,3 +43,19 @@ I reran the outgoing secret scan with the full 50ec8d7 base and Python 3.12 pyte
 Secret scan clean across 5 commit(s).
 54 passed in 2.85s
 ```
+
+## PR 33 security review of c718c50..97c3ed8
+
+**PASS for source merge subject to required hosted checks and council approval.** Reviewed all four commits. The supplied pre-fix job logs show Windows 161319787069 failing partial body expiry, authority refusal and private directory setup, Linux 3.10 job 161319787079 failing four SCIM cases, and Linux 3.12 job 161319787066 missing initdb.
+
+The listener caps each read at 64 KiB and limits the socket timeout to the remaining absolute deadline or shorter idle timeout. It restores the timeout and checks expiry again before accepting input. Only empty SCIM queries bypass strict parsing. Nonempty fields retain count, encoding, duplicate and name validation. Windows tests require refusal without disk writes, and failover still checks receipt mismatch before promotion. POSIX approval and reconciliation checks remain. CI installs PostgreSQL 17 using fixed package names and runner-controlled paths and enables the existing durable extra. Linux setup requires elevated package installation on the disposable runner. No new publication trigger, user-controlled shell interpolation or dependency declaration.
+
+I ran the outgoing scanner with the full c718c50 base, Python 3.12 pytest with cache disabled and empty addopts on all five modified test modules, and Bandit at medium or higher on both changed Python implementation files. Pytest warned about unset asyncio fixture loop scope.
+
+```text
+Secret scan clean across 4 commit(s).
+32 passed in 1.70s
+Bandit medium/high exit 0
+```
+
+These local results exclude native Windows, Linux 3.10 and hosted package provisioning. Require fresh matrix results for those environments. The original deployment and publication exclusions remain.

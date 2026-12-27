@@ -38,3 +38,14 @@ I compared test functions by file and name in the six changed modules using Pyth
 ~~~
 
 I checked the other eleven original functions against the diff. Their POSIX assertions remain intact. Windows paths check refusal, including unchanged existing queue and ledger bytes, absent new files and no worker launch. All 14 original dispatch tests retain identical function trees under the POSIX branch. `git diff --check 50ec8d7..0fae8e0` exited 0. This is a scope review only. Native Windows and POSIX execution remain subject to QA and required CI checks.
+
+## PR 33 follow-up · c718c50..97c3ed8
+
+**PASS through 97c3ed8 for source integration.** The six files between the prior vote and c718c50 contain council records only. I compared the next four commits with the [hosted failures](../merges/enterprise-22.md) and found no scope expansion.
+
+- SCIM accepts an absent query on four listing routes. Supplied queries retain strict parsing and the three-field limit.
+- CI provisions PostgreSQL 17 and the existing durable extra on Linux and macOS jobs using Python 3.11 or newer. The matrix, exclusions and pytest invocation remain unchanged.
+- The approvals and failover tests retain the POSIX assertions. Windows checks refusal before storage or fencing and separately verifies that mismatched receipts prevent promotion.
+- Partial body reads use the remaining [ingress budget](../briefs/resilience.md). The added test covers shutdown that interrupts only the writer. The original interruption case and timeout remain in place.
+
+`git diff --check c718c50..97c3ed8` exited 0. I reviewed the recorded archive result of 6,153 passes, seven skips and five passing subtests. I did not rerun tests. Hosted verification on the final head, including native Windows, remains required.

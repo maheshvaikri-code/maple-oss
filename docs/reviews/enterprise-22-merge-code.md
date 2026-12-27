@@ -55,3 +55,28 @@ tools._studio_leases refused both cases
 tools._studio_directory refused both cases
 Expected absolute private worker directory
 ```
+
+## PR 33 follow-up at 97c3ed8
+
+**G4 pass for c718c50..97c3ed8.** No open blocker or major finding in this delta. I compared the changes to the original Windows job 161319787069 and Linux jobs 161319787079 and 161319787066.
+
+- The listener now limits each buffered read to the remaining ingress time, restores the socket timeout in a finally block and rechecks admission before dispatch. The original partial-body test remains alongside the case where shutdown only affects the writer.
+- The failover and approvals tests exercise platform refusal before writes. The failover adapter still checks the mismatched receipt independently. POSIX retains the original approval and promotion assertions.
+- SCIM bypasses strict parsing only when the query is empty. The PostgreSQL provisioning condition matches the reporting test's existing POSIX and Python 3.11+ scope. The matrix and pytest command remain intact.
+
+Local macOS execution on Python 3.12 included a disposable PostgreSQL reporting run. Both pytest invocations warned about the unset asyncio fixture loop scope. I also ran the failover test and approvals fixture with module-local platform flags set to simulate Windows. Native Windows and Linux results for the revised commit remain with CI.
+
+```console
+$ git diff --check c718c50..97c3ed8 && echo DIFF_OK
+DIFF_OK
+$ ../maple-oss/.venv/bin/python -m pytest -o addopts= -q tests/autonomy/test_listener_resilience.py tests/durable/test_assurance_failover.py tests/test_{gate_workflows,studio_approvals,studio_scim}.py -rs
+32 passed in 1.81s
+$ PATH=/tmp/maple-durable-1223/pg/bin:$PATH /tmp/maple-durable-1223/env/bin/python -m pytest -q -o addopts= tests/test_studio_fleet.py::test_reporting_processes -rs
+1 passed in 5.21s
+```
+
+Simulation output
+
+```text
+Non-POSIX failover and approval refusal passed
+```

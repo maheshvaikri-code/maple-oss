@@ -43,3 +43,17 @@ I ran the two platform simulations selected by `-k 'non_posix or windows'` acros
 ..                                                                       [100%]
 2 passed, 54 deselected in 0.12s
 ```
+
+## PR 33 incremental vote for c718c50..97c3ed8
+
+**PASS for public source merge at 97c3ed8 under the existing synthetic-data restriction.** SCIM treats an absent query as zero parameters and retains strict checks for supplied filters. The listener bounds body reads by the ingress deadline without adding payload logging. Non-POSIX approval and failover tests assert refusal without writing files. CI prepares PostgreSQL 17 and the existing durable extra on eligible runners. The install step sends no directory data to package repositories and adds no credential output or evidence uploads. No new personal fields, retention changes or runtime recipients were identified.
+
+I ran all five changed test modules locally on macOS with the disposable PostgreSQL tools on PATH and scanned Git objects from the full c718c50 base SHA. After the pytest-asyncio fixture scope warning, the results were
+
+```text
+................................                                         [100%]
+32 passed in 1.68s
+Secret scan clean across 4 commit(s).
+```
+
+Hosted provisioning and native Windows execution remain outside this local review.
