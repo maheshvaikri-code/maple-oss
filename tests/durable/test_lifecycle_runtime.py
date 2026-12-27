@@ -6,6 +6,7 @@ import secrets
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
+from pathlib import Path
 from threading import Event
 from time import monotonic, sleep
 from uuid import uuid4
@@ -69,6 +70,7 @@ def test_reuse_and_resume(pool: tuple[Life, str]) -> None:
         stats = service.result(timeout=5)
         assert stats["starts"] == 1 and stats["restarts"] == 0
         assert stats["active"] == 0
+        assert not life.report()["live"]
 
 
 def test_revoked_controller_cannot_resume(pool: tuple[Life, str]) -> None:
@@ -94,3 +96,27 @@ def test_revoked_controller_cannot_resume(pool: tuple[Life, str]) -> None:
         resumed = group.submit(serve, life, fresh, None, Event(), 2)
         wait_for(life, "done", 3)
         assert resumed.result(timeout=5)["starts"] == 1
+
+
+def test_credential_files(tmp_path: Path) -> None:
+    import os
+
+    from tools.studio_lifecycle import _token
+
+    path = tmp_path / "pool"
+    tmp_path.chmod(0o700)
+    token = _token(path, create=True)
+    assert (
+        _token(path) == token
+        and len(token) == 64
+        and path.stat().st_mode & 0o777 == 0o600
+    )
+    with pytest.raises(FileExistsError):
+        _token(path, create=True)
+    path.chmod(0o644)
+    with pytest.raises(ValueError):
+        _token(path)
+    path.chmod(0o600)
+    os.link(path, tmp_path / "link")
+    with pytest.raises(ValueError):
+        _token(path)

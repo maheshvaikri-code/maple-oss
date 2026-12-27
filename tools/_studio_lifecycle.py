@@ -318,6 +318,26 @@ class Life:
             raise Paused("Lifecycle admission paused")
         raise RuntimeError("Expired lease or stale controller")
 
+    def renew(self, owner: str, epoch: int, ttl: int) -> None:
+        """An expired controller cannot renew into a different epoch."""
+        if type(ttl) is not int or not 1 <= ttl <= 60:
+            raise ValueError("Expected 1–60 seconds")
+        with self._leader(owner, epoch, admit=False) as (cur, state):
+            cur.execute(
+                "UPDATE maple_lifecycle.ledger SET expires=%s WHERE id",
+                (state.now + timedelta(seconds=ttl),),
+            )
+
+    def release(self, owner: str, epoch: int) -> None:
+        """Yield only a drained, live lease. Crashes must go through expiry."""
+        with self._leader(owner, epoch, admit=False) as (cur, _):
+            cur.execute(
+                "SELECT 1 FROM maple_lifecycle.jobs WHERE status='running' LIMIT 1"
+            )
+            if cur.fetchone():
+                raise RuntimeError("Finish outstanding reservations before withdrawal")
+            cur.execute("UPDATE maple_lifecycle.ledger SET expires=clock WHERE id")
+
     def claim(self, owner: str, epoch: int) -> dict | None:
         """Reserve the earliest eligible job. Attempt is a monotonic reservation number."""
         with self._leader(owner, epoch, admit=True) as (cur, state):

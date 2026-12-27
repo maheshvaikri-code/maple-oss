@@ -38,7 +38,7 @@ def serve(
     pool = Residents(hosts, directory)
 
     def dispatch(term: int, task: dict) -> None:
-        if stop.is_set():
+        if stop.is_set() or monotonic() >= deadline:
             life.defer(owner, term, task)
             return
         try:
@@ -51,16 +51,14 @@ def serve(
 
     with pool, ThreadPoolExecutor(max_workers=len(hosts)) as group:
         while monotonic() < deadline and not stop.is_set():
-            try:
-                current = life.acquire(owner, token, pool.binding, _TTL)
-            except Busy:
-                if epoch is not None:
-                    raise
-                stop.wait(0.25)
-                continue
-            if epoch is not None and current != epoch:
-                raise RuntimeError("Lost pool lease")
-            epoch = current
+            if epoch is None:
+                try:
+                    epoch = life.acquire(owner, token, pool.binding, _TTL)
+                except Busy:
+                    stop.wait(0.25)
+                    continue
+            else:
+                life.renew(owner, epoch, _TTL)
             wave = []
             for _ in hosts:
                 if stop.is_set() or monotonic() >= deadline:
@@ -79,6 +77,8 @@ def serve(
                     future.result()
             else:
                 stop.wait(0.25)
+    if epoch is not None:
+        life.release(owner, epoch)
     return pool.stats()
 
 

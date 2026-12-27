@@ -300,3 +300,25 @@ def test_busy_peer_preserves_expired_vote(db: Database, life: Life) -> None:
     with db._transaction() as cur:
         cur.execute("SELECT version,pending FROM maple_lifecycle.ledger")
         assert tuple(cur.fetchone()) == (2, None)
+
+
+def test_release_requires_empty_owned_wave(life: Life) -> None:
+    epoch = life.acquire(A, TOKEN, "local", 60)
+    life.submit("one", [JOB])
+    task = life.claim(A, epoch)
+    assert task
+    with pytest.raises(RuntimeError):
+        life.release(A, epoch)
+    with pytest.raises(RuntimeError):
+        life.release(B, epoch)
+    life.finish(A, epoch, task, True)
+    life.release(A, epoch)
+    assert not life.report()["live"]
+    with pytest.raises(RuntimeError):
+        life.renew(A, epoch, 20)
+    next_epoch = life.acquire(B, TOKEN, "local", 60)
+    assert next_epoch == epoch + 1
+    with pytest.raises(RuntimeError):
+        life.release(A, epoch)
+    life.renew(B, next_epoch, 20)
+    assert life.report()["live"]
