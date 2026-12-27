@@ -1,0 +1,5 @@
+# 239 • Shared scheduling and managed admission
+
+Accepted for disposable trials. Use the existing Database transaction wrapper and PostgreSQL row locks for one scoped scheduler per private database. Standbys use physical replication. SQLite on shared storage lacks an independent database authority. Building a consensus service adds a new deployment. Invalidate this choice for multi-tenant service or automatic database promotion.
+
+G1 security co-sign for synthetic work only. A dedicated trusted database login and protected schema are mandatory. Studio connects server-side in the private lab. Its role checks remain mandatory and the browser cannot select scope. A pause stops fresh admission, never kills work. On control or database failure stop dispatch. In-flight tasks remain repeatable. Two distinct managed members authorize admission changes. Worker authentication relies on operator-pinned SSH, never a host supplied by a job. No listener or credentials in task frames. A compromised controller or database owner is outside the trust boundary. No exception granted.
