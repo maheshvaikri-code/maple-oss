@@ -255,7 +255,7 @@ def main() -> None:
             )
         except (KeyError, ValueError, OSError, EOFError):
             parser.error(
-                "Enrollment failed. Check terminal, operator, new file path and factors."
+                "Enrollment failed. Check terminal, operator, path and factors."
             )
         print("Enrolled. Sign in with the next authenticator code.")
         return

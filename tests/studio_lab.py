@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import secrets
 import tempfile
 from contextlib import ExitStack, closing
 from dataclasses import replace
@@ -109,9 +111,20 @@ def prepare(owner: Database, stack: ExitStack) -> Database:
 
 
 def main() -> None:
+    from tools._studio_auth import create_local
     from tools._studio_data import StudioData
+    from tools._studio_identity import Identity
     from tools.management_studio import StudioServer
 
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--local",
+        action="store_true",
+        help="Disposable password and authenticator enrollment",
+    )
+    modes.add_argument("--identity-test", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
         _command(
@@ -144,12 +157,44 @@ def main() -> None:
                 runtime=runtime,
             )
             source.snapshot()
-            server = stack.enter_context(StudioServer(source))
+            identity = None
+            issuer = None
+            info: dict[str, str] = {}
+            if args.identity_test and role == "reviewer":
+                from tests.studio_issuer import start
+
+                issuer = start(Path(tmp), stack)
+                identity = issuer.identity(source)
+                info = dict(pin=issuer.pin, provider=issuer.url)
+            elif args.local or args.identity_test:
+                password = secrets.token_urlsafe(20)
+                settings = create_local(role, password, secrets.token_bytes(20))
+                identity = Identity(
+                    source,
+                    dict(
+                        mode="local",
+                        tenant=TENANT,
+                        workspace=WORKSPACE,
+                        operator=role,
+                        role=role,
+                        settings=settings,
+                    ),
+                )
+                info = dict(
+                    username=role, password=password, setup_key=settings["secret"]
+                )
+            server = stack.enter_context(StudioServer(source, identity=identity))
+            if issuer:
+                issuer.redirect = server.origin + "/auth/callback"
             thread = Thread(target=server.serve_forever)
             thread.start()
             stack.callback(thread.join)
             stack.callback(server.shutdown)
-            endpoints[role] = [server.origin, server.token]
+            endpoints[role] = (
+                dict(url=server.origin, **info)
+                if identity
+                else [server.origin, server.token]
+            )
         print(json.dumps(endpoints), flush=True)
         input()
 

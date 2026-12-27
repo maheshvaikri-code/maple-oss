@@ -1,4 +1,5 @@
 :root {
+  background: var(--bg);
   color-scheme: light;
   --paper: #fff;
   --bg: #f4f6f9;
@@ -156,10 +157,16 @@ label {
   font-size: 0.9rem;
   font-weight: 600;
 }
+body:has(#login:not([hidden])) {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding-block: 1rem;
+}
 #login {
   width: min(92%, 420px);
   --inset: clamp(1rem, 5vw, 2rem);
-  margin: clamp(1rem, 8vh, 6rem) auto;
+  margin: 0 auto;
   padding: var(--inset);
   background: var(--paper);
   border-radius: 16px;

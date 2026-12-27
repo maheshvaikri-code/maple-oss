@@ -53,3 +53,4 @@ jobs:
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           node apps/maple-web/tests/management-studio.mjs
+          node apps/maple-web/tests/studio-identity.mjs
