@@ -69,6 +69,7 @@ export async function walkOperations(p, shots) {
   await button(p, "Access policy").click();
   await p.getByText("/v1/jobs", {exact: true}).waitFor();
   await button(p, "Discard").click();
+  await button(p, "Discard draft").click();
   await button(p, "Overview").click();
   await p.getByRole("heading", {name:"Overview", exact:true}).waitFor();
   console.log("Operations passed with authenticated live sources, scope, trace parents, filtering, stale data, retry, keyboard, themes and zoom.");
