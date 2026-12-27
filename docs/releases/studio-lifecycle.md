@@ -13,3 +13,7 @@ Pause with independent review and verify drainage. Stop every controller and sta
 ## Readiness limits
 
 The [site drill](../qa/studio-lifecycle-site.md) used an earlier development snapshot and kept the Mac authority online. Independent database and gateway loss, the complete service on separate machines, OS credential rotation, untrusted agent isolation, sustained capacity, assistive technology testing and the deferred 24-hour soak remain outside this qualification. Refresh dependency advisories and repeat full verification on any future release commit before publication.
+
+## Decision
+
+[Independent scope review](../reviews/studio-lifecycle-scope.md) approved G6 entry. Accepted 869b69a for private synthetic checkout use only. The [final regression](../qa/studio-lifecycle.md) ran against that archive. Later commits contain gate records only. No release artifact or production approval.
