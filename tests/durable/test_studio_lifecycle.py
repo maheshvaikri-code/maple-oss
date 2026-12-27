@@ -322,3 +322,26 @@ def test_release_requires_empty_owned_wave(life: Life) -> None:
         life.release(A, epoch)
     life.renew(B, next_epoch, 20)
     assert life.report()["live"]
+
+
+def test_retry_reaches_third_host_and_new_jobs_share_capacity(db: Database) -> None:
+    life = Life(db, "a", "lab")
+    life.install(dict(POLICY, quotas={"a": 1}, attempts=3), "local", TOKEN)
+    epoch = life.acquire(A, TOKEN, "local", 60)
+    life.submit("single", [JOB])
+    chosen = []
+    for _ in range(3):
+        task = life.claim(A, epoch)
+        assert task
+        chosen.append(task["host"])
+        life.finish(A, epoch, task, task["host"] == "west")
+    assert chosen == ["east", "north", "west"]
+    assert life.report()["done"] == 1
+    life.submit("later", [dict(JOB, id=f"x{i}") for i in range(3)])
+    chosen = []
+    for _ in range(3):
+        task = life.claim(A, epoch)
+        assert task
+        chosen.append(task["host"])
+        life.finish(A, epoch, task, True)
+    assert set(chosen) == set(POLICY["hosts"])

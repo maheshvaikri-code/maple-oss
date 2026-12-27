@@ -359,9 +359,13 @@ class Life:
             if not row:
                 return None
             seq, batch, job, skill, value, previous, attempt = row
-            host = min(
-                (k for k in free if free[k] == skill), key=lambda k: (k == previous, k)
-            )
+            candidates = sorted(k for k in free if free[k] == skill)
+            # Spread first attempts even with a quota of one. Walk forward on
+            # failure so two bad workers cannot monopolize all three attempts.
+            if previous is None:
+                host = candidates[(seq - 1) % len(candidates)]
+            else:
+                host = next((k for k in candidates if k > previous), candidates[0])
             cur.execute(
                 "UPDATE maple_lifecycle.jobs SET status='running',host=%s,attempt=attempt+1 WHERE seq=%s",
                 (host, seq),
