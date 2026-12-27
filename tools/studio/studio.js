@@ -567,7 +567,7 @@ function modal(title, body, buttons = "") {
     btn("Close", "close") +
     "</div>" +
     body +
-    '<p class="error" role="alert"></p>' +
+    '<p class="error" id="dialogError" role="alert"></p>' +
     (buttons ? actions(buttons) : "");
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -653,7 +653,7 @@ function editor(key, index) {
       return (
         "<label>" +
         v +
-        '<input required name="' +
+        '<input required aria-describedby="dialogError" name="' +
         k +
         '" value="' +
         escape(val) +

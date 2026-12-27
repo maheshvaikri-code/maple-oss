@@ -1,7 +1,7 @@
 // Run from any directory. MAPLE_CORE_SHOTS optionally retains synthetic captures.
+import { captureViews } from "./design-capture.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 import { chromium } from "playwright";
 
 const root = new URL("../../../", import.meta.url);
@@ -75,11 +75,7 @@ try {
           document.documentElement.style.zoom = z;
         }, zoom);
         const label = [name.split(".")[0], colorScheme, width, zoom].join("-");
-        if (shots)
-          await page.screenshot({
-            path: join(shots, label + ".png"),
-            fullPage: true,
-          });
+        if (shots) await captureViews(page, shots, label);
         const state = await page.evaluate(() => ({
           overflow: document.documentElement.scrollWidth - innerWidth,
           dark:

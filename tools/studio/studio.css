@@ -93,7 +93,8 @@ select {
   border: 1px solid var(--line);
   background: var(--paper);
   border-radius: 8px;
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0.5rem 0.83rem;
 }
 button {
@@ -148,6 +149,7 @@ select {
   width: 100%;
   min-width: 0;
   margin-top: 0.3rem;
+  border-color: var(--sub);
 }
 label {
   display: block;
@@ -459,7 +461,6 @@ main {
   border-color: transparent;
   color: var(--accent);
   padding: 0.3rem;
-  min-height: 32px;
 }
 .topology {
   position: relative;

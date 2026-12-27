@@ -1,4 +1,5 @@
 // Run after npm run extension. MAPLE_DESIGN_WEB_DIR retains local screenshots.
+import { captureViews } from "./design-capture.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
@@ -48,7 +49,7 @@ async function inspect(page, name) {
       if (state.clipped.length) issues.push(label + " clipped " + state.clipped);
       if (state.motion) issues.push(label + " unexpected motion");
       assert.equal(state.zoom, zoom);
-      if (shots) await page.screenshot({ path: join(shots, label + ".png"), fullPage: true });
+      if (shots) await captureViews(page, shots, label);
     }
   }
   assert.equal(colors.size, 2, name + " theme change");

@@ -10,7 +10,7 @@ const shots = process.env.MAPLE_STUDIO_SHOTS;
 if (shots) await mkdir(shots, { recursive: true });
 const browser = await chromium.launch({
   channel: "chrome",
-  args: ["--disable-gpu"],
+  args: ["--disable-gpu", "--disable-partial-raster"],
 });
 const lab = spawn(process.env.PYTHON || "python", ["-m", "tests.studio_lab"], {
   cwd: root,
@@ -45,7 +45,7 @@ try {
   async function open(role) {
     const [url, token] = endpoints[role];
     const page = await browser.newPage({
-      viewport: { width: 1440, height: 980 },
+      viewport: { width: 1440, height: 1220 },
       reducedMotion: "reduce",
     });
     page.setDefaultTimeout(5500);
@@ -80,14 +80,14 @@ try {
   }
   const p = await open("author");
   await p.getByText("Atlas", { exact: true }).first().waitFor();
-  for (const theme of ["light", "dark"]) {
-    await p.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await p.waitForFunction(
-      (expected) => document.documentElement.dataset.theme === expected,
-      theme,
-    );
-    for (const width of [1280, 1440, 390]) {
-      await p.setViewportSize({ width, height: width > 800 ? 1240 : 940 });
+  for (const width of [1440, 1280, 390]) {
+    await p.setViewportSize({ width, height: width > 800 ? 1220 : 844 });
+    for (const theme of ["light", "dark"]) {
+      await p.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await p.waitForFunction(
+        (expected) => document.documentElement.dataset.theme === expected,
+        theme,
+      );
       await capture(p, theme + "-" + width);
       assert.equal(
         await p.evaluate(() => document.documentElement.dataset.theme),
@@ -95,6 +95,54 @@ try {
       );
       assert.equal(await p.evaluate(() => document.getAnimations().length), 0);
       if (width === 1440) {
+        const ratios = await p.evaluate(() => {
+          const style = getComputedStyle(document.documentElement);
+          function lum(name) {
+            const hex = style
+              .getPropertyValue("--" + name)
+              .trim()
+              .slice(1);
+            const rgb =
+              hex.length === 3 ? [...hex].map((c) => c + c) : hex.match(/../g);
+            return rgb.reduce((sum, component, i) => {
+              const v = parseInt(component, 16) / 255;
+              return (
+                sum +
+                [0.2126, 0.7152, 0.0722][i] *
+                  (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+              );
+            }, 0);
+          }
+          return [
+            "ink paper",
+            "sub bg",
+            "accent tint",
+            "warn warm",
+            "danger red",
+            "blue sky",
+          ].map((pair) => {
+            const [a, b] = pair.split(" ").map(lum);
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          });
+        });
+        assert.ok(
+          ratios.every((v) => v >= 4.5),
+          theme + " contrast " + ratios,
+        );
+        assert.equal(await p.getByRole("button", { name: /^$/ }).count(), 0);
+        assert.equal(
+          await p.getByRole("navigation", { name: "Studio" }).count(),
+          1,
+        );
+        assert.equal(
+          await p
+            .locator("button:visible")
+            .evaluateAll((els) =>
+              els.every((e) => e.offsetHeight >= 44 && e.offsetWidth >= 44),
+            ),
+          true,
+          "touch targets",
+        );
         const group = p.locator(".metrics");
         const before = await group.screenshot();
         await button(p, "Agents").click();
@@ -141,8 +189,17 @@ try {
   assert.equal(JSON.parse(contents).nodes.east.allowed, 16);
   await button(p, "Access policy").click();
   await capture(p, "policy");
-  await button(p, "Add grant").click();
+  await button(p, "Add grant").focus();
+  await p.keyboard.press("Enter");
+  await p.getByRole("dialog", { name: "Add grant" }).waitFor();
+  await p.keyboard.press("Tab");
+  assert.ok(
+    await p.evaluate(() => document.activeElement.closest("dialog") !== null),
+  );
   await p.keyboard.press("Escape");
+  assert.ok(
+    await button(p, "Add grant").evaluate((e) => document.activeElement === e),
+  );
   await button(p, "Add rule").click();
   await p.getByLabel("Role", { exact: true }).fill("reader");
   await p.getByLabel("Path, e.g. /healthz").fill("/v1/jobs");
