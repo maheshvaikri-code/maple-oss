@@ -14,6 +14,7 @@ from typing import Callable
 
 from maple._http_contract import decode_object
 from tools._studio_leases import Busy, Ledger
+from tools._studio_pg_scheduler import Paused, PgLedger
 from tools._studio_placement import advance, initial
 from tools._studio_slot import run_slot
 
@@ -36,17 +37,30 @@ def _summary(state: dict, revision: int) -> dict[str, int]:
 
 
 def _dispatch(
-    execute: _Executor, job: dict, ledger: Ledger, owner: str, epoch: int, revision: int
-) -> bool:
-    ledger.authorize(owner, epoch, revision)
+    execute: _Executor,
+    job: dict,
+    ledger: Ledger | PgLedger,
+    owner: str,
+    epoch: int,
+    revision: int,
+) -> bool | None:
+    try:
+        ledger.authorize(owner, epoch, revision)
+    except Paused:
+        return None
     try:
         return execute(job["host"], job["skill"], job["value"]) is True
     except OSError:
         return False
 
 
+def _defer(job: dict) -> None:
+    # Only a reservation that never crossed admission can regain its attempt.
+    job.update(status="queued", host=None, attempt=job["attempt"] - 1)
+
+
 def supervise(
-    ledger: Ledger,
+    ledger: Ledger | PgLedger,
     policy: dict,
     jobs: list[dict],
     healthy: list[str],
@@ -86,7 +100,15 @@ def supervise(
             sleep(1)
     with ThreadPoolExecutor(max_workers=16) as pool:
         while True:
-            revision = ledger.write(owner, epoch, revision, wave)
+            try:
+                revision = ledger.write(owner, epoch, revision, wave)
+            except Paused:
+                # Settle completed work even if the next reservation was refused.
+                for job in wave["jobs"]:
+                    if job["status"] == "running":
+                        _defer(job)
+                revision = ledger.write(owner, epoch, revision, wave)
+                return _summary(wave, revision)
             active = [j for j in wave["jobs"] if j["status"] == "running"]
             if not active:
                 return _summary(wave, revision)
@@ -96,10 +118,18 @@ def supervise(
                 )
                 for j in active
             }
-            results = {key: f.result() for key, f in futures.items()}
+            results = {}
+            for job in active:
+                outcome = futures[job["id"]].result()
+                if outcome is None:
+                    _defer(job)
+                else:
+                    results[job["id"]] = outcome
             if ledger.acquire(owner, _TTL) != epoch:
                 raise RuntimeError("Lost controller lease")
-            wave = advance(wave, healthy, results)
+            wave = advance(
+                wave, healthy if len(results) == len(active) else [], results
+            )
 
 
 def main(argv: list[str] | None = None, data: bytes | None = None) -> int:
