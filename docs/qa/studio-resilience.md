@@ -54,3 +54,17 @@ Success: no issues found in 13 source files
 0
 CHECKS_OK
 ~~~
+
+## Full suite
+
+Clean archive of 97fe36a with private PostgreSQL 17, NATS and the harness drill enabled. The additional test assertions at 2867984 passed in the subsequent focused run above. No runtime changes followed.
+
+~~~text
+=========================== short test summary info ============================
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+5825 passed, 7 skipped, 5 subtests passed in 311.96s (0:05:11)
+~~~
