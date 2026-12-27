@@ -926,6 +926,8 @@ For a password and authenticator demo, run `python -m tests.studio_lab --local`.
 
 [Studio Control Center](docs/studio-control.md) compares up to eight configured reporting clusters in a single workspace. Review sampled availability, error budgets, cost snapshots and durable incident history. In the native lab, have the author request a temporary pause on warning reminders and a separate reviewer approve it. Critical notifications stay active. The private preview uses a local SQLite journal and downloadable JSON outbox.
 
+[Resident agent pools](docs/studio-lifecycle.md) reuse MAPLE workers across batches. A standby can recover abandoned jobs. Studio lets two operators review pauses, resumptions, controller credential changes and recent decisions. The private lab supports repeatable synthetic tasks.
+
 [Distributed scheduling](docs/studio-scheduler.md) adds PostgreSQL leases, MAPLE agent execution, pinned SSH workers and two-person admission controls in Studio. Exercise the private failover drill with `python -m tools.studio_scheduler_drill`.
 
 [Runtime orchestration](docs/studio-orchestration.md) exercises tenant quotas, automatic slot placement, worker quarantine and scheduler takeover in a private synthetic batch. Run `python -m tools.studio_orchestration --help` from this checkout. Local host labels simulate placement.

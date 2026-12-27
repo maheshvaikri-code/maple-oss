@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Resident agent pools
+
+- Added [resident MAPLE workers](docs/studio-lifecycle.md), durable batch submission, bounded replacement, controller takeover and stale result rejection for private synthetic jobs.
+- Added two-person pause, resume, credential rotation and revocation in Studio with retained administrative history.
+- Fixed retry placement so a third compatible worker can receive work after two failures.
+
 ### Distributed scheduling
 
 - Added [shared PostgreSQL reservations](docs/studio-scheduler.md), stale launch fencing and a synchronous replication drill for disposable databases.
