@@ -13,3 +13,7 @@ Stop admission and both controller processes. Verify withdrawal of worker sessio
 ## Open work
 
 Independent physical controller and database recovery, production host isolation, credential lifecycle, durable decision history, human accessibility review and the deferred 24-hour soak require separate qualification. Remote clients ran fixed Python computations. MAPLE agents and the scheduler remained on the Mac during the physical handoff.
+
+## Decision
+
+[Independent scope review](../reviews/studio-scheduler-scope.md) approved private synthetic checkout use only. Accepted 3136005 with the documented limitations. No publication or production authorization.
