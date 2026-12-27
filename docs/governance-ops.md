@@ -85,7 +85,10 @@ governance propose draft.json
 Keep the returned change ID. A proposal has no effect on admission until a
 different reviewer approves it. For changed responsibilities replace all
 affected grants in one proposal. To propose removal across all clients use
-`governance offboard monitor`. Remove external issuer bindings and revoke
+`governance offboard monitor`. Command arguments can appear in process listings and shell history. Use
+the offboard shortcut only with non-sensitive aliases. For sensitive IDs,
+remove the affected grants in a protected JSON draft and submit the file
+through diff and propose. Remove external issuer bindings and revoke
 tokens at the provider separately. Remove expired grants through the same
 review process. Expired grants already fail live evaluation.
 
