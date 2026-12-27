@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Added — Native Studio identity
+
+- Store one tenant per dedicated PostgreSQL database. Register and revoke named administrators, issue temporary containment access and require independent approval for grants.
+- Export verifiable audit records, rotate the directory key and clear access during isolated recovery. Exercise the [five-profile lab and failover drill](docs/studio-resilience.md) with synthetic data.
+
 ### Added — Shared Studio identity
 
 - Coordinate operator access and revocation through a bounded, authenticated PostgreSQL directory. Require a second administrator to confirm grants and access changes.

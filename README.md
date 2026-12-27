@@ -920,6 +920,8 @@ For a password and authenticator demo, run `python -m tests.studio_lab --local`.
 
 [Shared identity and access reviews](docs/studio-hardening.md) add PostgreSQL coordination, independent approvals, named administrators, SCIM discovery, retention and checkpoint recovery. Run `python -m tests.studio_lab --shared` for the synthetic four-profile lab.
 
+[Native Studio identity](docs/studio-resilience.md) adds relational PostgreSQL storage, administrator revocation, temporary emergency controls, audit export, key rotation and a disposable promotion and restore drill. Run `python -m tests.studio_lab --native` for five synthetic profiles.
+
 [Light preview](docs/qa/studio-light.png) · [Dark preview](docs/qa/studio-dark.png) · [Browser verification](docs/qa/management-studio.md) · [Design workflow](DESIGN.md)
 
 [Governance operations](docs/governance-ops.md) adds an internal terminal console for policy drafts, independent approval, identity offboarding and automated drift checks. See the [three-host client measurements](docs/qa/governance-ops-site.md).
