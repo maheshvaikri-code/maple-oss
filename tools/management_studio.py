@@ -16,12 +16,15 @@ from typing import Any
 from maple._http_contract import decode_object, json_length
 from maple.durable import Database, DurableError
 from maple.observe import Ledger
+from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
 from tools._studio_identity import Admin, Identity, enroll, load_identity
 
 _ASSETS = {
     "/": ("index.html", "text/html"),
+    "/control.js": ("control.js", "text/javascript"),
+    "/control.css": ("control.css", "text/css"),
     "/operations.js": ("operations.js", "text/javascript"),
     "/operations.css": ("operations.css", "text/css"),
     "/directory.js": ("directory.js", "text/javascript"),
@@ -50,12 +53,19 @@ class StudioServer(ThreadingHTTPServer):
     daemon_threads = False
 
     def __init__(
-        self, data: StudioData | Admin, *, identity: Identity | None = None
+        self,
+        data: StudioData | Admin,
+        *,
+        identity: Identity | None = None,
+        control: Control | None = None,
     ) -> None:
         if isinstance(data, Admin) and identity is None:
             raise ValueError("Directory administration requires MFA")
         if identity is not None and identity.source is not data:
             raise ValueError("Identity bound to a different operator")
+        if control is not None and control.identity is not identity:
+            raise ValueError("Fleet bound to a different identity")
+        self.control = control
         self.identity = identity
         self.data = data
         self.token = secrets.token_urlsafe(32) if identity is None else ""
@@ -188,6 +198,12 @@ class _Handler(BaseHTTPRequestHandler):
             ):
                 self._send(403, b"{}")
                 return
+            if self.path == "/api/control" and body:
+                op = body.get("op")
+                required = "author" if op == "request" else "reviewer"
+                if self.access != required or self.server.data.role != required:
+                    self._send(403, b"{}")
+                    return
             payload = self._action(body)
             if not _browser_safe(payload):
                 self._send(422, b"{}")
@@ -237,7 +253,32 @@ class _Handler(BaseHTTPRequestHandler):
             result = source.snapshot()
             if self.access == "read":
                 result["role"] = "reader"
+            if self.server.control:
+                result["control"] = True
             return result
+        if self.path == "/api/control" and not isinstance(source, Admin):
+            control = self.server.control
+            if not control:
+                raise ValueError
+            if body:
+                op = body.get("op")
+                if not (
+                    (op == "request" and set(body) == {"op"})
+                    or (
+                        op in ("approve", "reject")
+                        and set(body) == {"op", "id"}
+                        and isinstance(body["id"], str)
+                    )
+                ):
+                    raise ValueError
+            control.collect(source.operations())
+            if body:
+                # Recheck managed authority after potentially slow reporting reads.
+                if not self._authorize(self.headers["Authorization"], body):
+                    raise ValueError
+                control.decide(self.access, body)
+                return {"recorded": True}
+            return control.report(self.access)
         if (
             self.path == "/api/operations"
             and not body
@@ -299,8 +340,24 @@ def main() -> None:
     methods = parser.add_mutually_exclusive_group()
     methods.add_argument("--identity", type=Path)
     methods.add_argument("--enroll-local", type=Path)
+    parser.add_argument(
+        "--control-journal", type=Path, help="Private local fleet journal"
+    )
+    parser.add_argument("--cluster", help="Local reporting cluster")
+    parser.add_argument(
+        "--control-rules", help="JSON map of cluster names to thresholds"
+    )
     parser.add_argument("--username")
     args = parser.parse_args()
+    fleet = (args.control_journal, args.cluster, args.control_rules)
+    if any(value is not None for value in fleet) and not (
+        all(fleet)
+        and args.identity
+        and (args.directory or args.shared_directory or args.native_directory)
+    ):
+        parser.error(
+            "Control Center requires a managed identity, journal, cluster and rules"
+        )
     if (args.observe_ledger is None) != (args.observe_workspace is None) or (
         args.observe_ledger
         and (
@@ -378,9 +435,12 @@ def main() -> None:
             else None
         )
         data.snapshot()
+        control = (
+            Control(*fleet, identity) if identity and args.control_journal else None
+        )
     except (KeyError, ValueError, DurableError, OSError):
         parser.error("Check identity file, scope, reader connections and privileges.")
-    with StudioServer(data, identity=identity) as host:
+    with StudioServer(data, identity=identity, control=control) as host:
         if identity:
             print(host.origin, identity.mode, flush=True)
         else:

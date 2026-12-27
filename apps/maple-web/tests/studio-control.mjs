@@ -1,0 +1,85 @@
+// Run against two separate managed accounts in the disposable native Studio lab.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fitWindow } from "./design-capture.mjs";
+
+const button = (p, name) => p.getByRole("button", { name, exact: true });
+const path = "**/api/control";
+const sample = (p) => p.waitForResponse((r) => r.url().endsWith("/api/control") && r.request().postData() === "{}");
+
+async function visit(p) {
+  const result = sample(p);
+  await button(p, "Control Center").press("Enter");
+  const reply = await result;
+  assert.equal(reply.status(), 200);
+  await p.getByRole("heading", {name:"Cluster comparison"}).waitFor();
+  return reply.json();
+}
+
+async function confirm(p, name) {
+  await button(p, name).press("Enter");
+  const dialog = p.getByRole("dialog");
+  await dialog.waitFor();
+  const result = sample(p);
+  await button(dialog, "Confirm").press("Enter");
+  assert.equal((await result).status(), 200);
+}
+
+export async function walkControl(a, r, shots) {
+  const initial = await visit(a);
+  assert.deepEqual(initial.clusters.map(c => c.name), ["east", "west"]);
+  const [east, west] = initial.clusters;
+  assert.equal(east.latest.tokens, "6120");
+  assert.equal(west.latest.active, 4);
+  assert.equal(west.latest.tokens, null);
+  assert.equal(east.metrics.availability_bp, 10000);
+  assert.ok(east.metrics.missing > 0);
+  assert.ok(!/test-only-secret|supplier-screening-01/.test(JSON.stringify(initial)));
+  assert.ok(await a.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches));
+  for (const colorScheme of ["light", "dark"]) {
+    await a.emulateMedia({colorScheme});
+    await a.waitForFunction(t => document.documentElement.dataset.theme === t, colorScheme);
+    for (const [width, zoom] of [[1440,1],[1280,1],[390,1],[1280,2]]) {
+      await a.setViewportSize({width,height:1024});
+      await a.evaluate(z => {document.documentElement.style.zoom = z; window.scrollTo(0,0);}, zoom);
+      assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (shots) {
+        await fitWindow(a);
+        await a.screenshot({path: shots + "/control-" + colorScheme + "-" + width + "-" + zoom + ".png"});
+      }
+    }
+  }
+  await a.evaluate(() => document.documentElement.style.zoom = "1");
+  await a.setViewportSize({width:1440,height:1024});
+  const pause = button(a, "Request pause");
+  await pause.press("Enter");
+  await a.keyboard.press("Escape");
+  await a.getByRole("dialog").waitFor({state:"hidden"});
+  assert.ok(await pause.evaluate(el => el === document.activeElement));
+  await a.route(path, req => req.fulfill({status:503,json:{}}), {times:1});
+  await button(a, "Refresh").click();
+  await a.getByText(/previous sample is shown/).waitFor();
+  await button(a, "Retry").click();
+  await a.getByText(/previous sample is shown/).waitFor({state:"hidden"});
+  await confirm(a,"Request pause");
+  await a.getByText(/Pending review/).waitFor();
+  const review = await visit(r);
+  assert.equal(review.role, "reviewer");
+  assert.ok(review.clusters[0].pending.id);
+  await confirm(r,"Approve");
+  await r.getByText(/Warning reminders paused until/).waitFor();
+  await button(a,"Refresh").click();
+  await a.getByText(/Warning reminders paused until/).waitFor();
+  const download = a.waitForEvent("download");
+  await button(a,"Download JSON").click();
+  const file = await download;
+  assert.equal(file.suggestedFilename(),"maple-notifications.json");
+  const entries = JSON.parse(await readFile(await file.path(),"utf8"));
+  assert.ok(entries.some(row => row.code === "observe.errors" && row.cluster === "east"));
+  assert.equal(new Set(entries.map(row => row.id)).size,entries.length);
+  for (const p of [a,r]) {
+    await button(p,"Overview").click();
+    await p.getByRole("heading",{name:"Overview",exact:true}).waitFor();
+  }
+  console.log("Control Center passed with two clusters, scoped history, keyboard, retry, dual approval, export, themes and zoom.");
+}

@@ -1,7 +1,9 @@
+import { renderControl } from "./control.js";
 import { renderDirectory } from "./directory.js";
 import { renderOperations, resetOperations } from "./operations.js";
 const $ = (selector) => document.querySelector(selector);
 const icons = {
+  "Control Center": "M3 3h7v7H3z M14 3h7v7h-7z M6 10v5h12v-5 M12 15v6",
   Operations: "M2 12h5l3-8 4 16 3-8h5",
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Agents: "M9 2h6v6H9z M2 16h6v6H2z M16 16h6v6h-6z M12 8v4 M5 16v-4h14v4",
@@ -137,6 +139,7 @@ const pages = [
   "Agents",
   "Workflows",
   "Operations",
+  "Control Center",
   "Access policy",
   "Review inbox",
   "Audit",
@@ -183,6 +186,23 @@ function failed(error) {
     "Studio could not confirm the result. Check the connection and refresh before retrying."
   );
 }
+function monitoring() {
+  return view === "Operations" || view === "Control Center";
+}
+
+async function sendControl(body) {
+  if (loading || busy || view !== "Control Center") return;
+  busy = true;
+  try {
+    await api("control", body);
+    await refresh(false, "Decision recorded.");
+  } catch {
+    if (session) message("Could not confirm the change. Refresh and check incident activity before trying again.", false, true);
+  } finally {
+    busy = false;
+  }
+}
+
 async function refresh(auto = false, success = "") {
   if (
     loading ||
@@ -193,25 +213,27 @@ async function refresh(auto = false, success = "") {
   $("#refresh").disabled = true;
   if (data && !auto) message("Refreshing workspace…");
   try {
-    if (view === "Operations") {
-      const root = $("#operations");
+    if (monitoring()) {
+      const control = view === "Control Center";
+      const root = control ? $("#control") : $("#operations");
       root.setAttribute("aria-busy", "true");
       try {
-        const sample = await api("operations");
+        const sample = await api(control ? "control" : "operations");
         if (!session || !root.isConnected) return;
-        renderOperations(root, sample);
+        if (control) renderControl(root, sample, sendControl);
+        else renderOperations(root, sample);
         $("#stamp").textContent = "Sampled " + new Date(sample.at).toLocaleTimeString();
-        message();
+        message(success, !!success);
       } catch {
         if (!session || !root.isConnected) return;
-        if (!root.querySelector(".ops-grid")) {
+        if (!root.querySelector(".ops-grid, .control-view")) {
           root.replaceChildren();
           $("#stamp").textContent = "No sample";
         }
         message(
           root.childElementCount
-            ? "Operations refresh failed. The previous sample is shown."
-            : "Operations are unavailable. Check the connection and retry.",
+            ? view + " refresh failed. The previous sample is shown."
+            : "Could not load " + view + ". Check the connection and retry.",
           false,
           true,
         );
@@ -267,7 +289,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return busy || dialog.open || (draft && view !== "Operations") || document.hidden;
+  return busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -710,6 +732,7 @@ function render() {
   $("#initial").textContent = data.role[0].toUpperCase();
   $("#section").textContent = view;
   $("nav").innerHTML = pages
+    .filter(name => name !== "Control Center" || data.control)
     .map(
       (name, i) =>
         (i === 0 ? "<h2>Monitor</h2>" : name === "Access policy" ? "<h2>Governance</h2>" : "") +
@@ -729,6 +752,10 @@ function render() {
     )
     .join("");
   const views = {
+    "Control Center": [
+      "Cluster health, availability targets and notifications",
+      () => '<div id="control"><p role="status">Reading cluster history…</p></div>',
+    ],
     Operations: [
       "Workspace health and incident investigation",
       () => '<div id="operations" aria-live="off"><p role="status">Reading monitoring sources…</p></div>',
@@ -819,7 +846,7 @@ function render() {
     "</h1><p>" +
     subtitle +
     "</p></div>" +
-    (view === "Operations" ? "" : chip("Policy v" + data.version, "blue")) +
+    (monitoring() ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
     content();
   if (focused)
@@ -1051,13 +1078,13 @@ function exportReport() {
 }
 async function act(action) {
   if (pages.includes(action)) {
-    const leavingOperations = view === "Operations";
+    const leavingOperations = monitoring();
     view = action;
     window.scrollTo(0, 0);
     if (!stale) message();
     render();
     main.focus({ preventScroll: true });
-    if (view === "Operations") {
+    if (monitoring()) {
       $("#stamp").textContent = "Sampling…";
       await refresh();
     } else if (leavingOperations) {

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { fitWindow } from "./design-capture.mjs";
+import { walkControl } from "./studio-control.mjs";
 import { walkOperations } from "./studio-operations.mjs";
 import { totp } from "./studio-totp.mjs";
 
@@ -78,7 +79,10 @@ try {
   const a = await open("author");
   const r = await open("reviewer");
   const p = await open("administrator");
-  if (native) await walkOperations(a, shots);
+  if (native) {
+    await walkControl(a, r, shots);
+    await walkOperations(a, shots);
+  }
   const nav = (name) => button(p.locator("nav"), name).click();
   const row = (text) =>
     p.locator(".directory-row").filter({ hasText: text }).first();

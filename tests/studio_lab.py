@@ -180,6 +180,27 @@ def _observations(path: Path) -> Ledger:
     return ledger
 
 
+def _cluster(data: Path, stack: ExitStack) -> Database:
+    _command(
+        "initdb",
+        "-D",
+        str(data),
+        "-U",
+        "owner",
+        "--auth-local=trust",
+        "--auth-host=reject",
+        "-E",
+        "UTF8",
+        "-c",
+        "listen_addresses=",
+        "-c",
+        "unix_socket_directories=.",
+        "-c",
+        "port=5432",
+    )
+    return stack.enter_context(_server(data))
+
+
 def main() -> None:
     from tools._studio_auth import create_local
     from tools._studio_data import StudioData
@@ -211,29 +232,13 @@ def main() -> None:
         help="Relational directory with emergency containment",
     )
     args = parser.parse_args()
+    from tools._studio_control import Control
     from tools._studio_custody import Custody
     from tools._studio_native import NativeDirectory
 
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
-        _command(
-            "initdb",
-            "-D",
-            str(data),
-            "-U",
-            "owner",
-            "--auth-local=trust",
-            "--auth-host=reject",
-            "-E",
-            "UTF8",
-            "-c",
-            "listen_addresses=",
-            "-c",
-            "unix_socket_directories=.",
-            "-c",
-            "port=5432",
-        )
-        owner = stack.enter_context(_server(data))
+        owner = _cluster(data, stack)
         runtime = prepare(owner, stack)
         ledger = _observations(Path(tmp) / "observe.db") if args.native else None
         endpoints: dict[str, Any] = {}
@@ -360,7 +365,35 @@ def main() -> None:
                     issuer = start(Path(tmp), stack)
                     identity = issuer.identity(source, directory=managed, member=user)
                     info = dict(pin=issuer.pin, provider=issuer.url)
-            server = stack.enter_context(StudioServer(source, identity=identity))
+            control = None
+            if args.native and identity and isinstance(source, StudioData):
+                journal = Path(tmp) / "fleet.db"
+                thresholds = dict(
+                    queue=3, errors=1, capacity=80, slo_bp=9990, sla_bp=9900
+                )
+                rules = json.dumps(
+                    dict(east=thresholds, west=dict(thresholds, queue=5, errors=2))
+                )
+                control = Control(journal, "east", rules, identity)
+                if role == "author":
+                    # A real second runtime supplies a single peer observation.
+                    with ExitStack() as peer:
+                        west = _cluster(Path(tmp) / "west", peer)
+                        remote = StudioData(
+                            tenant=TENANT,
+                            workspace=WORKSPACE,
+                            role=role,
+                            operator=replace(west, user=role),
+                            reporting=replace(west, user="reporter"),
+                            runtime=prepare(west, peer),
+                        )
+                        peer.callback(remote.close)
+                        Control(journal, "west", rules, identity).collect(
+                            remote.operations()
+                        )
+            server = stack.enter_context(
+                StudioServer(source, identity=identity, control=control)
+            )
             if issuer:
                 issuer.redirect = server.origin + "/auth/callback"
             thread = Thread(target=server.serve_forever)
