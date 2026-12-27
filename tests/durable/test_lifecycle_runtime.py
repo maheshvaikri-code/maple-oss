@@ -98,6 +98,23 @@ def test_revoked_controller_cannot_resume(pool: tuple[Life, str]) -> None:
         assert resumed.result(timeout=5)["starts"] == 1
 
 
+def _assert_refused(path: Path) -> None:
+    from tools.studio_lifecycle import _token
+
+    for create in (True, False):
+        with pytest.raises(ValueError, match="requires POSIX"):
+            _token(path, create=create)
+        assert not path.exists()
+
+
+def test_non_posix_credential_refusal(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    with patch("tools._studio_control_store.os") as platform:
+        platform.name = "nt"
+        _assert_refused(tmp_path / "pool")
+
+
 def test_credential_files(tmp_path: Path) -> None:
     import os
 
@@ -105,6 +122,8 @@ def test_credential_files(tmp_path: Path) -> None:
 
     path = tmp_path / "pool"
     tmp_path.chmod(0o700)
+    if os.name != "posix":
+        return _assert_refused(path)
     token = _token(path, create=True)
     assert (
         _token(path) == token

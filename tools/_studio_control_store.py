@@ -43,6 +43,8 @@ _SCHEMA = (
 
 
 def _private(path: Path, *, directory: bool = False) -> None:
+    if os.name != "posix":
+        raise ValueError("Private Studio storage requires POSIX permissions")
     info = path.lstat()
     expected = stat.S_IFDIR | 0o700 if directory else stat.S_IFREG | 0o600
     if (
