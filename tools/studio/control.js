@@ -128,7 +128,7 @@ function reminders(cluster, { role, at, send }) {
   row.dataset.control = "reminders";
   function action(label, body) {
     return button(label, ({ currentTarget }) => {
-      if (!row.querySelector("[aria-disabled]")) confirmPause(currentTarget, name, body, send);
+      if (!row.closest('[aria-busy="true"]') && !row.querySelector("[aria-disabled]")) confirmPause(currentTarget, name, body, send);
     });
   }
   if (muted_until > at) {

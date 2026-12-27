@@ -20,9 +20,15 @@ async function confirm(p, name) {
   await button(p, name).press("Enter");
   const dialog = p.getByRole("dialog");
   await dialog.waitFor();
+  const command = p.waitForResponse(r => r.url().endsWith("/api/control") && r.request().postData() !== "{}");
   const result = sample(p);
   await button(dialog, "Confirm").press("Enter");
-  assert.equal((await result).status(), 200);
+  assert.equal((await command).status(), 200);
+  const updated = await result;
+  assert.equal(updated.status(), 200);
+  const local = (await updated.json()).clusters[0];
+  if (name === "Request pause") assert.ok(local.pending);
+  else assert.ok(local.muted_until > 0);
 }
 
 export async function walkControl(a, r, shots) {
@@ -59,7 +65,10 @@ export async function walkControl(a, r, shots) {
   await a.route(path, req => req.fulfill({status:503,json:{}}), {times:1});
   await button(a, "Refresh").click();
   await a.getByText(/previous sample is shown/).waitFor();
+  const retry = sample(a);
   await button(a, "Retry").click();
+  assert.equal((await retry).status(), 200);
+  await a.locator("#control[aria-busy]").waitFor({state:"hidden"});
   await a.getByText(/previous sample is shown/).waitFor({state:"hidden"});
   await confirm(a,"Request pause");
   await a.getByText(/Pending review/).waitFor();

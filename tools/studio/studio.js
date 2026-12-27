@@ -195,7 +195,7 @@ async function sendControl(body) {
   busy = true;
   try {
     await api("control", body);
-    await refresh(false, "Decision recorded.");
+    await refresh(false, body.op === "request" ? "Request recorded." : "Decision recorded.");
   } catch {
     if (session) message("Could not confirm the change. Refresh and check incident activity before trying again.", false, true);
   } finally {

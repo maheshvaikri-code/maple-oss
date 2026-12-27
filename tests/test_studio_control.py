@@ -95,3 +95,27 @@ def test_control_boundary(tmp_path: Path, readonly: bool) -> None:
             change(directory, "active", id=member, active=False)
             assert call(host, url, {}, token)[0] == 403
             assert call(host, url, {"op": "request"}, token)[0] == 403
+
+
+def test_fleet_requires_complete_managed_configuration(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tools.management_studio import main
+
+    args = [
+        "studio",
+        "--tenant",
+        "northstar",
+        "--workspace",
+        "procurement",
+        "--role",
+        "author",
+        "--control-journal",
+        "fleet.db",
+    ]
+    for extra in [[], ["--cluster", "east", "--control-rules", RULE_MAP]]:
+        monkeypatch.setattr("sys.argv", args + extra)
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+        assert "Control Center requires" in capsys.readouterr().err
