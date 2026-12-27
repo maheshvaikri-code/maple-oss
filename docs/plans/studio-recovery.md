@@ -1,0 +1,8 @@
+# Phase 23 contracts
+
+Graphify unavailable. Reviewed the scheduler drill, resident implementation and lifecycle tables directly. Baseline c6c73cf.
+
+A. tools/_studio_replica.py and tests/durable/test_studio_replica.py. Provide context manager replica() yielding an object with .primary and .standby Database handles (Life installed by caller after entry) and .promote() -> Database. Caller quiesces gateway activity first. Promote once only, verify synchronous replication, WAL replay and parity for all five lifecycle tables, old writer stopped, unreachable and storage moved off the original path before promotion. Refuse mismatch or uncertain shutdown. Only generated private temp roots. Exercise real PG17 and negative cases.
+B. tools/studio_artifact.py and tests/test_studio_artifact.py. CLI build REVISION ARCHIVE and verify ARCHIVE SHA256 REVISION DESTINATION. Full lowercase commit ID, deterministic Git source archive, no dependencies. Verify identity, reject unsafe paths, links and modifications and extract only into a new private destination. Document CLI in module. Test without repo-specific git history in test environment.
+C. README.md only. Full feature inventory and workflow documentation per user. Phase 23 entry links docs/studio-recovery.md, command python -m tools.studio_recovery_drill, state qualification limits. Preserve user README edits applied by parent.
+D. Integrate spawned gateway and restricted worker with existing MAPLE agents, independent and combined drills, site rehearsal and exact-archive QA. Site harness remains private. Review and qualify private checkout only.
