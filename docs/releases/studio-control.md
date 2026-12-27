@@ -13,3 +13,7 @@ Inspect pending decisions and save approved evidence before stopping all partici
 ## Broader use
 
 Site validation would need independent operator identity assurance, storage protection, lifecycle procedures for archives and exports, clock monitoring, human accessibility validation and real endpoint qualification. The samples cannot attest end-to-end contractual service availability. Remote sites, external notification delivery, workload remediation and the 24-hour soak remain outside this qualification.
+
+## Decision
+
+[Project review](../reviews/studio-control-scope.md) approved all six criteria for private synthetic use. Local qualification accepted on the [recorded build](../qa/studio-control.md) through 8269020. No release tag, registry publication, hosted merge or production approval.
