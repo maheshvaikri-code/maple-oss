@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Added — Management Studio identity
+
+- Choose local password and authenticator sign-in or single sign-on through a pinned OIDC provider that asserts MFA. Studio keeps the development key mode as the default.
+- Bind one identity to the operator, tenant, workspace and role. Enterprise sessions expire after 15 minutes idle or eight hours total. A new login or logout invalidates the old session.
+- Try the [disposable two-role lab](docs/studio-identity.md) with `python -m tests.studio_lab --local`. The browser gate also exercises a local HTTPS identity fixture.
+
 ### Added — Enterprise Management Studio
 
 - Inspect agent registrations, workflow stages and aggregate decisions for a configured tenant and workspace. Download redacted node totals.

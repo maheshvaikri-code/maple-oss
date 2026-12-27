@@ -19,6 +19,10 @@ flowchart LR
 
 [Light preview](qa/studio-light.png) · [Dark preview](qa/studio-dark.png) · [Verification record](qa/management-studio.md)
 
+## Choose a sign-in method
+
+The commands below use development session keys. For username, password and authenticator access run `python -m tests.studio_lab --local`. The [identity guide](studio-identity.md) covers enrollment, MFA, OIDC sign-in and session revocation.
+
 ## Try the disposable lab
 
 From a checkout, use Python 3.12 with the durable and security extras and
