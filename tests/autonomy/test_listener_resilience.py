@@ -67,14 +67,25 @@ def test_worker_start_failure_releases_slot(monkeypatch: pytest.MonkeyPatch) -> 
             assert response.status == 200
 
 
-def test_deadline_interrupts_partial_body(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("interrupt_reader", [True, False])
+def test_deadline_interrupts_partial_body(
+    monkeypatch: pytest.MonkeyPatch, interrupt_reader: bool
+) -> None:
+    if not interrupt_reader:
+        # A duplicate socket's shutdown may not wake the reader on Windows.
+        shutdown = socket.socket.shutdown
+
+        def shutdown_writer(sock: socket.socket, how: int) -> None:
+            shutdown(sock, socket.SHUT_WR if how == socket.SHUT_RDWR else how)
+
+        monkeypatch.setattr(socket.socket, "shutdown", shutdown_writer)
     monkeypatch.setattr(_MAPLEHTTPServer, "ingress_seconds", 0.2)
     stream = EventStream()
     reading = threading.Event()
     read = _RequestHandler._read_body_bytes
 
     def read_slowly(handler: _RequestHandler) -> bytes:
-        # A longer idle timeout isolates the absolute deadline sweep.
+        # A longer idle timeout isolates the absolute ingress deadline.
         handler.connection.settimeout(5)
         reading.set()
         return read(handler)

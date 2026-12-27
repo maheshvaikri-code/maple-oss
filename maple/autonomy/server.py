@@ -80,6 +80,7 @@ _MAX_PATH_BYTES = 4_096
 _MAX_WORKFLOWS = 64
 _DEFAULT_MAX_BODY_BYTES = 1 * 1024 * 1024
 _DEFAULT_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+_BODY_READ_CHUNK_BYTES = 64 * 1024
 _MAX_EARLY_BODY_DISCARD_BYTES = 64 * 1024
 _DEFAULT_CLIENT_TIMEOUT_SECONDS = 10.0
 _MAX_EVENT_READ_LIMIT = 1_000
@@ -1899,6 +1900,10 @@ class _MAPLEHTTPServer(ThreadingHTTPServer):
         if not isinstance(sys.exc_info()[1], OSError):
             super().handle_error(request, client_address)
 
+    def ingress_deadline(self) -> Optional[float]:
+        with self._condition:
+            return self._workers[threading.current_thread()][1]
+
     def accept_input(self) -> None:
         with self._condition:
             worker = threading.current_thread()
@@ -3212,14 +3217,32 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 ),
             )
             raise _ResponseWritten()
+        # Shutdown on a duplicate socket may not wake a Windows reader.
+        # Bound each raw read so trickling data cannot reset the deadline.
+        deadline = self.server.ingress_deadline()
+        previous = self.connection.gettimeout()
+        payload = bytearray()
+        self.close_connection = True
         try:
-            payload = self.rfile.read(length)
+            while len(payload) < length:
+                if deadline is not None:
+                    remaining = deadline - time.perf_counter()
+                    if remaining <= 0:
+                        raise _ResponseWritten()
+                    if previous is not None:
+                        remaining = min(remaining, previous)
+                    self.connection.settimeout(remaining)
+                size = min(length - len(payload), _BODY_READ_CHUNK_BYTES)
+                chunk = self.rfile.read1(size)
+                if not chunk:
+                    raise ValueError("request body is truncated")
+                payload.extend(chunk)
         except TimeoutError as exc:
             raise _ResponseWritten() from exc
-        if len(payload) != length:
-            raise ValueError("request body is truncated")
+        finally:
+            self.connection.settimeout(previous)
         self.server.accept_input()
-        return payload
+        return bytes(payload)
 
     def _read_body(self) -> Dict[str, Any]:
         return decode_object(self._read_body_bytes())
