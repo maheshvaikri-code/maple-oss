@@ -1,0 +1,116 @@
+.directory ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.directory .head label {
+  width: min(100%, 24rem);
+}
+.directory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)) minmax(
+      0,
+      1.3fr
+    );
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.directory-row > * {
+  min-width: 0;
+}
+.directory-row > :last-child {
+  grid-column-end: -1;
+}
+.directory-row .actions {
+  justify-content: end;
+  gap: 0.5rem;
+}
+.directory-row .chip {
+  justify-self: start;
+}
+.directory-id {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+.directory-id code {
+  font-size: 0.78rem;
+  color: var(--sub);
+  font-weight: 400;
+  user-select: all;
+}
+.directory-row:has(.chip) {
+  grid-template-columns: minmax(0, 2fr) auto repeat(2, minmax(0, 1fr));
+}
+.directory-row:has(.chip) .actions {
+  grid-column: 1 / -1;
+}
+.directory-row .actions:empty {
+  display: none;
+}
+.directory-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.directory-form fieldset > label {
+  margin-top: 1rem;
+}
+.directory-form input,
+.directory-form select,
+#directoryOrg {
+  font-weight: 400;
+  font-size: 1rem;
+  caret-color: var(--accent);
+}
+.directory-form .directory-check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.75rem;
+}
+.directory-form .directory-members label {
+  margin: 0;
+}
+.directory-form legend {
+  margin-top: 1rem;
+  padding: 0;
+  font-weight: 600;
+}
+.directory-form input[type="checkbox"] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.directory-form p:empty {
+  margin: 0;
+}
+dialog[open]:has(.directory-form) {
+  animation: none;
+}
+@container (max-width: 1060px) {
+  .directory-row,
+  .directory-row:has(.chip) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .directory-row .actions {
+    justify-content: start;
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 520px) {
+  .directory-row,
+  .directory-row:has(.chip) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+  }
+  .directory-row .actions {
+    margin-top: 0.25rem;
+  }
+}

@@ -113,7 +113,8 @@ def prepare(owner: Database, stack: ExitStack) -> Database:
 def main() -> None:
     from tools._studio_auth import create_local
     from tools._studio_data import StudioData
-    from tools._studio_identity import Identity
+    from tools._studio_directory import Directory
+    from tools._studio_identity import Admin, Identity
     from tools.management_studio import StudioServer
 
     parser = argparse.ArgumentParser()
@@ -124,6 +125,11 @@ def main() -> None:
         help="Disposable password and authenticator enrollment",
     )
     modes.add_argument("--identity-test", action="store_true", help=argparse.SUPPRESS)
+    modes.add_argument(
+        "--directory",
+        action="store_true",
+        help="Private tenant directory and three MFA profiles",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
@@ -147,39 +153,77 @@ def main() -> None:
         owner = stack.enter_context(_server(data))
         runtime = prepare(owner, stack)
         endpoints: dict[str, Any] = {}
-        for role in ("author", "reviewer"):
-            source = StudioData(
-                tenant=TENANT,
-                workspace=WORKSPACE,
-                role=role,
-                operator=replace(owner, user=role),
-                reporting=replace(owner, user="reporter"),
-                runtime=runtime,
+        directory = None
+        org = ""
+        if args.directory:
+            directory = Directory(Path(tmp) / "accounts.db", TENANT, create=True)
+            org = directory.change(
+                "admin",
+                0,
+                dict(op="organization", name="Procurement", workspace=WORKSPACE),
             )
+        roles = ["author", "reviewer"]
+        if directory:
+            roles.append("administrator")
+        for role in roles:
+            source: StudioData | Admin
+            if directory and role == "administrator":
+                source = Admin(directory)
+            else:
+                source = StudioData(
+                    tenant=TENANT,
+                    workspace=WORKSPACE,
+                    role=role,
+                    operator=replace(owner, user=role),
+                    reporting=replace(owner, user="reporter"),
+                    runtime=runtime,
+                )
             source.snapshot()
             identity = None
             issuer = None
             info: dict[str, str] = {}
-            if args.identity_test and role == "reviewer":
+            if (
+                args.identity_test
+                and role == "reviewer"
+                and isinstance(source, StudioData)
+            ):
                 from tests.studio_issuer import start
 
                 issuer = start(Path(tmp), stack)
                 identity = issuer.identity(source)
                 info = dict(pin=issuer.pin, provider=issuer.url)
-            elif args.local or args.identity_test:
+            elif args.local or args.identity_test or directory:
                 password = secrets.token_urlsafe(20)
                 settings = create_local(role, password, secrets.token_bytes(20))
-                identity = Identity(
-                    source,
-                    dict(
-                        mode="local",
-                        tenant=TENANT,
-                        workspace=WORKSPACE,
-                        operator=role,
-                        role=role,
-                        settings=settings,
-                    ),
+                config: dict[str, Any] = dict(
+                    mode="local",
+                    tenant=TENANT,
+                    workspace=source._workspace,
+                    operator="admin" if isinstance(source, Admin) else role,
+                    role=role,
+                    settings=settings,
                 )
+                managed = None
+                if directory and not isinstance(source, Admin):
+                    version = directory.snapshot()["version"]
+                    user = directory.change(
+                        "admin",
+                        version,
+                        dict(op="user", org=org, username=role, active=True),
+                    )
+                    grant = directory.change(
+                        "admin",
+                        version + 1,
+                        dict(op="role", org=org, name=role.title(), access=role),
+                    )
+                    directory.change(
+                        "admin",
+                        version + 2,
+                        dict(op="assign", id=user, operator=role, role=grant),
+                    )
+                    config["member"] = user
+                    managed = Directory(directory.path, TENANT)
+                identity = Identity(source, config, directory=managed)
                 info = dict(
                     username=role, password=password, setup_key=settings["secret"]
                 )

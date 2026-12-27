@@ -1,3 +1,4 @@
+import { renderDirectory } from "./directory.js";
 const $ = (selector) => document.querySelector(selector);
 const icons = {
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -635,6 +636,31 @@ function access() {
   );
 }
 function render() {
+  if (data.role === "administrator") {
+    const version = data.version;
+    renderDirectory(data, async (command) => {
+      if (busy || loading || stale)
+        throw Error("Refresh the directory before submitting a change.");
+      busy = true;
+      $("#refresh").disabled = true;
+      try {
+        await api("directory", { version, command });
+        await refresh(false, "Directory updated.");
+      } catch (error) {
+        throw Error(
+          {
+            400: "Check the selected organization, member and field values.",
+            409: "This name is taken or the directory changed. Close this form and refresh before trying again.",
+          }[error.message] ||
+            "Could not confirm the change. Refresh before trying again.",
+        );
+      } finally {
+        busy = false;
+        $("#refresh").disabled = false;
+      }
+    });
+    return;
+  }
   const focused = document.activeElement?.dataset?.action;
   $("#workspace").textContent = data.workspace;
   $("#role").textContent = data.role;
@@ -691,7 +717,9 @@ function render() {
         " · " +
         (data.role === "author"
           ? "Changes require independent approval"
-          : "Reviewer access"),
+          : data.role === "reader"
+            ? "Read only"
+            : "Reviewer access"),
       access,
     ],
     "Review inbox": [

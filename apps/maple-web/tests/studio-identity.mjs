@@ -1,12 +1,11 @@
 // Local PostgreSQL, Chrome and a disposable HTTPS issuer. No site credentials.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { setTimeout as delay } from "node:timers/promises";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { totp } from "./studio-totp.mjs";
 import { fitWindow } from "./design-capture.mjs";
 
 const shots = process.env.MAPLE_IDENTITY_SHOTS;
@@ -21,21 +20,6 @@ const lab = spawn(
 );
 const done = once(lab, "exit");
 const button = (p, name) => p.getByRole("button", { name, exact: true });
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-async function totp(secret) {
-  const remaining = 30000 - (Date.now() % 30000);
-  if (remaining < 3000) await delay(remaining + 30);
-  const bits = Array.from(secret, (c) =>
-    alphabet.indexOf(c).toString(2).padStart(5, "0"),
-  ).join("");
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const moving = Buffer.alloc(8);
-  moving.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const digest = createHmac("sha1", key).update(moving).digest();
-  return String(
-    (digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1000000,
-  ).padStart(6, "0");
-}
 let browser;
 try {
   const [line] = await Promise.race([

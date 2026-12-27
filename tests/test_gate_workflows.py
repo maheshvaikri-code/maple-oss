@@ -23,6 +23,7 @@ def test_evidence_required_on_main(profile: str) -> None:
     assert steps[0]["with"]["persist-credentials"] == "false"
     commands = "\n".join(step.get("run", "") for step in steps)
     if profile == "applications":
+        assert "node apps/maple-web/tests/studio-directory.mjs" in commands
         assert "node apps/maple-web/tests/studio-identity.mjs" in commands
         assert "node apps/maple-web/tests/management-studio.mjs" in commands
         assert "bash tools/check_applications.sh" in commands
