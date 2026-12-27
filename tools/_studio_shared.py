@@ -142,10 +142,15 @@ class SharedDirectory(Directory):
                     yield cur, b""
                     return
                 cur.execute(
-                    "SELECT image,tag FROM public.maple_studio_directory_v1 "
-                    "WHERE tenant=%s AND octet_length(image) BETWEEN 1 AND %s "
-                    "AND octet_length(tag)=32 "
-                    + ("FOR UPDATE" if write else "FOR SHARE"),
+                    (
+                        "SELECT image,tag FROM public.maple_studio_directory_v1 "
+                        "WHERE tenant=%s AND octet_length(image) BETWEEN 1 AND %s "
+                        "AND octet_length(tag)=32 FOR UPDATE"
+                        if write
+                        else "SELECT image,tag FROM public.maple_studio_directory_v1 "
+                        "WHERE tenant=%s AND octet_length(image) BETWEEN 1 AND %s "
+                        "AND octet_length(tag)=32 FOR SHARE"
+                    ),
                     (self.tenant, _LIMIT),
                 )
                 row = cur.fetchone()

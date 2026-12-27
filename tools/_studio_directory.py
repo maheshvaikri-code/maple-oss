@@ -531,14 +531,17 @@ class Directory:
             sessions = db.execute(
                 "DELETE FROM sessions WHERE expires<=?", (cutoff,)
             ).rowcount
-            retired = " WHERE retired AND id IN (SELECT target FROM audit WHERE action='retire' AND at<=?)"
             users = db.execute(
-                "DELETE FROM users"
-                + retired
-                + " AND id NOT IN (SELECT user FROM sessions)",
+                """DELETE FROM users WHERE retired AND id IN
+                   (SELECT target FROM audit WHERE action='retire' AND at<=?)
+                   AND id NOT IN (SELECT user FROM sessions)""",
                 (cutoff,),
             ).rowcount
-            teams = db.execute("DELETE FROM teams" + retired, (cutoff,)).rowcount
+            teams = db.execute(
+                """DELETE FROM teams WHERE retired AND id IN
+                   (SELECT target FROM audit WHERE action='retire' AND at<=?)""",
+                (cutoff,),
+            ).rowcount
             db.execute("DELETE FROM approvals WHERE expires<=?", (int(time.time()),))
             if users or teams:
                 db.execute("UPDATE state SET version=version+1")
