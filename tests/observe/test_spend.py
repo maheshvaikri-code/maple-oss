@@ -267,3 +267,22 @@ def test_bad_configuration_creates_nothing(db: Path) -> None:
         with pytest.raises(ValueError):
             Budget(db, "tenant", period=period, limit_nusd=limit)
     assert not db.exists()
+
+
+def test_changed_hold_cannot_release_another_calls_funds(db: Path) -> None:
+    journal = budget(db)
+    assert journal.reserve(REQUEST, rates=CARD, maximum_nusd=20)
+    assert journal.reserve(NEXT, rates=CARD, maximum_nusd=80)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE reservations SET maximum=100 WHERE event_id='one'")
+    with pytest.raises(ValueError):
+        journal.settle(BILLED)
+    assert journal.snapshot()["held_nusd"] == 100
+    assert journal.snapshot()["available_nusd"] == 0
+
+
+def test_denied_request_cannot_be_admitted(db: Path) -> None:
+    journal = budget(db)
+    with pytest.raises(ValueError):
+        journal.reserve(replace(REQUEST, status="denied"), rates=CARD, maximum_nusd=10)
+    assert journal.snapshot()["pending"] == 0

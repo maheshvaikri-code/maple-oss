@@ -50,9 +50,13 @@ class _Totals(NamedTuple):
         return 0 if self.overages else limit - self.spent - self.held
 
 
-def _binding(event: Event, rates: RateCard) -> str:
+def _binding(event: Event, rates: RateCard, maximum: int) -> str:
     return json.dumps(
         (
+            maximum,
+            event.tenant,
+            event.producer,
+            event.event_id,
             event.trace_id,
             event.model,
             event.agent,
@@ -177,6 +181,7 @@ class Budget:
         _integer(maximum_nusd)
         if (
             not maximum_nusd
+            or event.status != "ok"
             or event.prompt_tokens is not None
             or event.rate_id
             or type(rates) is not RateCard
@@ -185,7 +190,7 @@ class Budget:
         key = (event.producer, event.event_id)
         claim = (
             maximum_nusd,
-            _binding(event, replace(rates)),
+            _binding(event, replace(rates), maximum_nusd),
             json.dumps(event.to_dict(), sort_keys=True),
         )
         with self._transaction(write=True) as (db, totals):
@@ -225,7 +230,6 @@ class Budget:
             event.cached_rate,
             event.reasoning_rate,
         )
-        binding = _binding(event, rates)
         key = (event.producer, event.event_id)
         result = json.dumps(event.to_dict(), sort_keys=True)
         with self._transaction(write=True) as (db, totals):
@@ -234,7 +238,7 @@ class Budget:
                 "WHERE producer=? AND event_id=?",
                 key,
             ).fetchone()
-            if not row or row[1] != binding:
+            if not row or row[1] != _binding(event, rates, row[0]):
                 raise ValueError("no matching reservation")
             maximum, _, previous = row
             if previous == result:
