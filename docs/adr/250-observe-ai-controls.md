@@ -1,0 +1,7 @@
+# 250 · Reserve before dispatch and require paired evidence
+
+Scope each spending file to a single tenant and accounting period. A trusted host chooses both the private POSIX path and the limit. Serialize admission through SQLite. A committed hold grants a single opportunity to call the provider. Lost acknowledgements and unknown effects consume capacity until trusted settlement. Never expire holds automatically. Replayed evidence cannot grant a second dispatch. Record overages honestly and stop new admissions after a breach. The host must bound provider usage independently. Do not claim transactional delivery to an external provider.
+
+Compare versioned runs against the same declared dataset and complete expected case set. Require unique event identities, distinct trace evidence and consistent tenant and model attribution. Reject gaps and per-case quality regressions. Use integer costs and basis points. Report aggregate outcomes only.
+
+CISO design review limits new trust to an owner-controlled local directory and authenticated host-supplied events. Head of Data review assigns metadata and retention to the operator for each period, with no automatic deletion. Head of AI review requires pinned cases, explicit thresholds, zero external charges for the fixture and no probabilistic judge. Existing telemetry remains independent of the admission journal. A crash between writes may require reconciliation. Roll back by stopping new admission, reconciling existing holds and withdrawing the opt-in controls. Preserve the files.
