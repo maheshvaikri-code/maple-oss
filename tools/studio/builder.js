@@ -48,6 +48,7 @@ export function mountBuilder(el, request, prepare) {
   let exported;
   const review = document.createElement("button");
   review.type = "button";
+  review.disabled = true;
   review.textContent = "Prepare for review";
   review.onclick = () => prepare(exported);
   save.after(review);

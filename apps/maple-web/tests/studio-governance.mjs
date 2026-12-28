@@ -41,10 +41,11 @@ try {
       for (const colorScheme of ["dark","light"]) {
         await page.emulateMedia({ colorScheme });
         await page.waitForFunction(t => document.documentElement.dataset.theme === t, colorScheme);
-        for (const width of [1440,1280,640,360]) {
+        for (const [width,zoom] of [[1440,1],[1280,1],[1280,2],[640,1],[360,1]]) {
+          await page.evaluate(z => document.documentElement.style.zoom = z, zoom);
           await page.setViewportSize({width,height:900});
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + width);
-          await page.screenshot({fullPage:true,path:process.env.MAPLE_STUDIO_SHOTS + "/" + [name,width,colorScheme].join("-") + ".png"});
+          await page.screenshot({path:process.env.MAPLE_STUDIO_SHOTS + "/" + [name,width,zoom,colorScheme].join("-") + ".png"});
         }
       }
       await page.setViewportSize({width:1280,height:900});
@@ -53,6 +54,8 @@ try {
       assert.equal((await post(route,{workspace:"other"})).status(),400);
     const { cases } = await (await post("campaign",{})).json();
     const { id } = cases.find(c => !c.passed);
+    const missing = await post("investigate",{id:"00000000-0000-0000-0000-000000000000"});
+    assert.equal(await missing.json(),null);
     await button("Timeline").press("Enter");
     await page.getByLabel("Run UUID").fill(id);
     await button("Investigate run").click();
@@ -87,6 +90,15 @@ try {
         if (action==="Revoke") assert.equal(after.operations[0].credential.kind,"missing");
         assert.equal((await post("lab-connect",payload)).status(),409);
       }
+      await button("Builder").click();
+      const review = button("Prepare for review");
+      assert.ok(await review.isDisabled());
+      await button("Validate workflow").press("Enter");
+      await review.click();
+      await page.getByLabel("Release version").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByLabel("Step 1", {exact:true}).fill("updated");
+      assert.ok(await review.isDisabled());
       await button("Routes").click();
       await page.locator(".routes").waitFor();
       await shots("routes");

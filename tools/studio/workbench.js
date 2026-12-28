@@ -547,7 +547,7 @@ function investigation(el, data, api) {
     }
     pending.textContent = run.workflow + " · " + run.events.length + " revisions" +
       (run.more ? " (latest 100)" : "") + " · " +
-      (!run.observed ? "Observe unavailable" : run.observed.events.length + " reported events" +
+      (!run.observed ? "Observe unavailable" : run.observed.events.length + (run.observed.events.length === 1 ? " reported event" : " reported events") +
         (run.observed.more ? " (latest 100)" : ""));
     if (run.case) result.append(line(run.case.name + (run.case.passed ? " · Passed" : " · Failed"),
       "Evaluation outcome · " + run.case.worker));
