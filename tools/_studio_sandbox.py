@@ -59,6 +59,10 @@ def sandbox(body: dict[str, Any]) -> dict[str, Any]:
     if body == {"op": "harness"}:
         return _suite()
     op = body.get("op")
+    if op == "evaluate":
+        return _evaluate(body)
+    if op == "bot":
+        return _bot(body)
     text = body.get("text")
     if not isinstance(text, str) or not 1 <= len(text) <= _MAX_TEXT:
         raise ValueError("Invalid sandbox text")
@@ -90,3 +94,55 @@ def sandbox(body: dict[str, Any]) -> dict[str, Any]:
     if budget is not None:
         summary.update(_simulate(graph, budget))
     return summary
+
+
+def _evaluate(body: dict[str, Any]) -> dict[str, Any]:
+    from maple.autonomy.evaluation import EvalCase, EvalObservation, EvaluationHarness
+
+    if set(body) != {"op", "expected", "observed", "tools", "actual"}:
+        raise ValueError
+    for field in ("expected", "observed", "tools", "actual"):
+        if not isinstance(body[field], str) or not 1 <= len(body[field]) <= 1024:
+            raise ValueError
+
+    def names(value: str) -> tuple[str, ...]:
+        import re
+
+        items = tuple(item.strip() for item in value.split(","))
+        if len(items) > 32 or any(
+            not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", item) for item in items
+        ):
+            raise ValueError
+        return items
+
+    case = EvalCase(
+        "studio", None, body["expected"], expected_tool_names=names(body["tools"])
+    )
+    observation = EvalObservation(body["observed"], names(body["actual"]))
+    report = EvaluationHarness(max_cases=1).run([case], lambda _: observation)
+    if report.is_err():
+        raise ValueError
+    result = report.unwrap().results[0]
+    return dict(
+        passed=result.passed,
+        score=result.score,
+        checks=[error["errorType"] for error in result.errors],
+    )
+
+
+def _bot(body: dict[str, Any]) -> dict[str, Any]:
+    if (
+        set(body) != {"op", "question"}
+        or not isinstance(body["question"], str)
+        or not 1 <= len(body["question"]) <= 512
+    ):
+        raise ValueError
+    try:
+        from importlib import import_module
+
+        Bot = import_module("maple_bot.engine").Bot
+    except ModuleNotFoundError as exc:
+        if exc.name != "maple_bot":
+            raise
+        return {"available": False}
+    return {"available": True, "answer": Bot.load([]).ask(body["question"])}

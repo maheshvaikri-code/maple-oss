@@ -57,9 +57,11 @@ export function mountWorkbench(root, data, api, initial = "Run history") {
     ["Run history", el => history(el, data, api)],
     ["Evals & Observe", el => scores(el, api)],
     ["Connect", el => catalog(el, api)],
+    ["Web report", webReport],
     ["Mailbox", el => address(el, api)],
     ["Recovery", el => recovery(el, data.workspace, api)],
   ]);
+  if (data.role === "author") views.set("Eval lab", el => experiments(el,api));
   if (data.role === "author")
     views.set("Graph lab", el => mountSandbox(el, body => api("sandbox", body)));
   function select(name) {
@@ -199,7 +201,7 @@ async function scores(el,api) {
     const rows = node("div");
     function show(dim) {
       rows.replaceChildren();
-      for (const b of tabs.children) b.setAttribute("aria-pressed",String(b.value === dim));
+      for (const b of tabs.querySelectorAll("button[value]")) b.setAttribute("aria-pressed",String(b.value === dim));
       const items = observe.evaluations[dim];
       if (!items.length) rows.append(status("No recorded " + dim + " events in this window."));
       for (const r of items) {
@@ -319,6 +321,105 @@ function recovery(el,workspace,api) {
       result.textContent = err.message === "400" ? "Check both workspace exports, file sizes (16 KiB maximum) and recorded digests." : "Comparison unavailable. No recovery decision was made.";
     } finally {
       fields.forEach(f => {f.disabled=false;});
+    }
+  };
+}
+
+function experiments(el,api) {
+  const box = panel("Evaluate a fixture","Compare synthetic output and ordered tool names using EvaluationHarness. No tool is invoked.");
+  const form = node("form",undefined,"pad");
+  const inputs = {};
+  for (const [key,title,value] of [
+    ["expected","Expected output","approved"],["observed","Observed output","approved"],
+    ["tools","Expected tools, in order","lookup, verify"],["actual","Observed tools, in order","lookup, verify"],
+  ]) {
+    const [label,input] = field(title);
+    input.value = value;
+    input.maxLength = 1024;
+    input.required = true;
+    inputs[key] = input;
+    form.append(label);
+  }
+  const run = button("Evaluate fixture");
+  run.type = "submit";
+  const result = status("");
+  form.append(run,result);
+  box.append(form);
+  form.oninput = () => {result.textContent = "";};
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const body = {op:"evaluate"};
+    for (const [k,input] of Object.entries(inputs)) body[k] = input.value;
+    const controls = [...form.elements];
+    controls.forEach(c => {c.disabled=true;});
+    result.textContent = "Checking fixture…";
+    try {
+      const report = await api("sandbox",body);
+      result.textContent = report.passed ? "Matched output and tool order." :
+        "Mismatch · " + report.checks.join(" · ").replaceAll("_"," ").toLowerCase();
+    } catch {
+      result.textContent = "Evaluation unavailable. Check the output and up to 32 comma-separated tool names.";
+    } finally {
+      controls.forEach(c => {c.disabled=false;});
+    }
+  };
+  const bot = panel("MAPLE Bot","Ask the optional local Bot about the built-in returns policy. Only the sample corpus is available.");
+  const area = node("div",undefined,"pad");
+  const [label,question] = field("Sample question");
+  question.value = "unused items";
+  question.maxLength = 512;
+  const answer = status("");
+  question.oninput = () => {answer.textContent="";};
+  const ask = button("Ask demo Bot",async () => {
+    ask.disabled = question.disabled = true;
+    answer.textContent = "Checking sample…";
+    try {
+      const reply = await api("sandbox",{op:"bot",question:question.value});
+      answer.textContent = reply.available ? reply.answer || "No matching passage." : "MAPLE Bot is not installed in the Studio environment.";
+    } catch {
+      answer.textContent = "Unable to check this question. Use up to 512 printable characters.";
+    } finally {
+      ask.disabled = question.disabled = false;
+    }
+  });
+  area.append(label,ask,answer);
+  bot.append(area);
+  el.className = "split";
+  el.append(box,bot);
+}
+
+// Read only the allowlisted summary fields. No file contents leave the page.
+function webReport(el) {
+  const box = panel("MAPLE Web report","Inspect an unverified maple-web-observe.json export locally. Counts come from the trace rows. No upload or ledger import.");
+  const [label,file] = field("Web Observe report","file");
+  label.className = "pad";
+  const result = status("Select a version 1 report up to 128 KiB.");
+  const rows = node("div");
+  box.append(label,result,rows);
+  el.append(box);
+  file.onchange = async () => {
+    rows.replaceChildren();
+    file.disabled = true;
+    try {
+      const f = file.files[0];
+      if (!f || f.size > 131072) throw Error();
+      const report = JSON.parse(await f.text());
+      if (report.producer !== "maple-web" || report.version !== 1 ||
+          !Array.isArray(report.traces) || report.traces.length > 50) throw Error();
+      const items = report.traces.map(t => {
+        if (!["comparison","summary","classification"].includes(t.workflow) ||
+            !["ok","miss","review","failed","cancelled","timeout"].includes(t.status) ||
+            !["pass","mismatch","unscored"].includes(t.grade) ||
+            !Number.isFinite(t.durationMs) || t.durationMs < 0 || t.durationMs > Number.MAX_SAFE_INTEGER) throw Error();
+        return line(t.workflow,t.status,node("span",t.grade),node("span",t.durationMs.toFixed(1) + " ms"));
+      });
+      const mismatches = report.traces.filter(t => t.grade === "mismatch").length;
+      result.textContent = items.length + (items.length === 1 ? " trace · " : " traces · ") + mismatches + (mismatches === 1 ? " mismatch" : " mismatches") + " · Unverified local report";
+      rows.replaceChildren(...items);
+    } catch {
+      result.textContent = "Invalid Web report. Select a version 1 export with up to 50 traces.";
+    } finally {
+      file.disabled = false;
     }
   };
 }

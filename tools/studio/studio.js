@@ -546,6 +546,8 @@ function finder() {
 }
 
 const benchSections = {
+  "Site assistants": "Eval lab",
+  "Browser agents": "Web report",
   "Agent and workflow evaluation": "Evals & Observe",
   "Connector catalog": "Connect",
   "Mailbox protocol": "Mailbox",

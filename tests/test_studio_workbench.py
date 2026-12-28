@@ -13,6 +13,7 @@ def test_mailbox_wire_address() -> None:
     result = mailbox({"address": "research#aroora.ai"})
     assert result["address"] == {"name": "research", "domain": "aroora.ai"}
     assert result["url"] == "research%23aroora.ai"
+    request: dict[str, object]
     for request in (
         {"address": []},
         {"address": "bad"},

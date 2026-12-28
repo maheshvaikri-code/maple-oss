@@ -108,3 +108,35 @@ def test_harness_offline_scenarios() -> None:
         "tool_error": "tool_error",
         "wrong_output": "evaluation_failed",
     }
+
+
+def test_author_checks_output_and_tool_sequence_without_echoing_content() -> None:
+    body = dict(
+        op="evaluate",
+        expected="canary",
+        observed="canary",
+        tools="lookup, verify",
+        actual="lookup,verify",
+    )
+    assert sandbox(body) == {"passed": True, "score": 1.0, "checks": []}
+    report = sandbox(dict(body, observed="private", actual="verify,lookup"))
+    assert not report["passed"]
+    assert set(report["checks"]) == {"EVAL_OUTPUT_MISMATCH", "EVAL_TRAJECTORY_MISMATCH"}
+    assert "canary" not in str(report) and "private" not in str(report)
+    for invalid in (
+        dict(body, actual=","),
+        dict(body, expected="a" * 1025),
+        dict(body, judge=True),
+    ):
+        with pytest.raises(ValueError):
+            sandbox(invalid)
+
+
+def test_bot_uses_only_demo_corpus() -> None:
+    with pytest.raises(ValueError):
+        sandbox(dict(op="bot", question="return", paths=["secret"]))
+    result = sandbox(dict(op="bot", question="unused items"))
+    if result["available"]:
+        assert "30 days" in result["answer"]
+    else:
+        assert result == {"available": False}

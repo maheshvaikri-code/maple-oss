@@ -46,6 +46,22 @@ try {
     if (role === "author") {
       assert.equal(await button("Review lab approval").count(), 0);
       assert.equal((await post("lab-review", {id:pending.id})).status(),403);
+      await button("Eval lab").click();
+      await button("Evaluate fixture").click();
+      await page.getByText("Matched output and tool order.").waitFor();
+      await page.getByLabel("Observed tools, in order").fill("verify, lookup");
+      await button("Evaluate fixture").click();
+      await page.getByText(/trajectory mismatch/).waitFor();
+      await button("Ask demo Bot").click();
+      await page.getByText(/30 days|Bot is not installed/).waitFor();
+      await button("Web report").click();
+      const report = page.getByLabel("Web Observe report");
+      const load = data => report.setInputFiles({name:"maple-web-observe.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+      const web = {producer:"maple-web",version:1,traces:[{workflow:"comparison",status:"ok",grade:"mismatch",durationMs:2}]};
+      await load(web);
+      await page.getByText(/1 trace · 1 mismatch/).waitFor();
+      await load({...web, traces:[{...web.traces[0],workflow:"<svg>"}]});
+      await page.getByText(/Invalid Web report/).waitFor();
       await button("Graph lab").click();
       await button("Validate graph").click();
       await page.getByText(/Valid graph/).first().waitFor();
