@@ -10,6 +10,8 @@ Studio lets a signed-in operator inspect a workspace and review policy changes. 
 
 [Studio 28](studio-governance.md) adds exact run correlation, skill and plugin inspection, hook readiness checks, distributed connector reports, conditional routes, parallel joins and review proposals. Only a disposable lab author can enable, disable, rotate or revoke a synthetic binding. Production connector administration and workflow deployment remain outside Studio.
 
+[Studio 29](studio-29.md) links incident recovery guidance to task evidence, adds historical Observe trends and checks extension owner, permission and release declarations. Its separate submissions lab executes approved synthetic graphs in memory. The regular Studio launcher cannot activate this queue.
+
 ## Inventory
 
 The tables contain 98 coverage entries across the checkout. Some describe roles, prerequisites or overlapping responsibilities. These are neither 98 distinct products nor 98 unresolved defects. Each row links to implementation evidence, describes the operator boundary and proposes follow-up work. The priorities apply to the next step in each row.
@@ -39,9 +41,9 @@ In the [disposable lab](management-studio.md), open the author workspace. Press 
 | P0 | Bind each session to a verified tenant, workspace, role and configured services. Retain separate administrator and emergency scope. | Prove cross-tenant denial, expiry, revocation, failed-source behavior and audit attribution with independent custodians. Never display unavailable data as healthy. |
 | P0 | Qualify the existing workflow queues for managed production review. Keep access-policy review separate. | Bind decisions to exact task, effect, actor and version. Reject stale, repeated and self-approved requests. Reconcile provider receipts before retries. |
 | P0 | Establish production operations for pools, credentials and recovery. | Show redacted health and restore evidence. Exercise rotation, rollback, fencing and loss of telemetry. Keep promotion outside the browser until independent controls, operating targets and sustained tests are approved. |
-| P1 | Extend paged history with a common run investigation view. | Find older runs with scoped pagination. Correlate agents, task attempts, graph nodes, approvals, traces, evaluations, token usage and cost. Distinguish unavailable, partial and zero values. |
-| P1 | Extend offline graph validation and simulation to governed submission. | Validate a versioned graph, preview guardrails, run a Harness scenario and submit a permitted immutable definition with an idempotency key. Verify cancellation and replay boundaries. |
-| P1 | Extend the bound manager view to distributed tool, skill and plugin inventory. | Show versions, owners, permissions, limits, approval requirements and redacted outcomes. Keep secrets out of the browser. Only enable writes after the P0 controls pass. |
+| P1 | Extend incident details with complete attempt history and runtime node receipts. | Find older runs with scoped pagination. Correlate agents, task attempts, graph nodes, approvals, traces, evaluations, token usage and cost. Distinguish unavailable, partial and zero values. |
+| P1 | Qualify the disposable submission flow for durable review with independent credential custody. | Validate a versioned graph, preview guardrails, run a Harness scenario and submit a permitted immutable definition with an idempotency key. Verify cancellation and replay boundaries. |
+| P1 | Verify host declarations against deployed permissions and actual plugin versions. | Show versions, owners, permissions, limits, approval requirements and redacted outcomes. Keep secrets out of the browser. Only enable writes after the P0 controls pass. |
 | P2 | Link Bot, Web, mailbox and external integration workspaces. | Preserve application boundaries and enforce independent authorization at each destination. Qualify accessibility, retention and failure handling for each integration. |
 
 These are proposed milestones. Existing [three-host evidence](qa/studio-multisite.md#final-three-host-handoff) covers one supervised synthetic handoff. Production and geographic resilience, independent custody, and the deferred 24-hour soak remain unqualified.

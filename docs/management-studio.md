@@ -1,6 +1,6 @@
 # MAPLE Management Studio
 
-See the [Workbench guide](studio-workbench.md) for history, evaluation, integration and recovery tools. See the [enterprise inventory and pending work](studio-capabilities.md) for the capability finder, theme toggle and agent-to-run investigation.
+See [Studio 29](studio-29.md) for incident investigation, historical trends, extension governance and the separate workflow review lab. See the [Workbench guide](studio-workbench.md) for history, evaluation, integration and recovery tools. See the [enterprise inventory and pending work](studio-capabilities.md) for the capability finder, theme toggle and agent-to-run investigation.
 
 Internal browser console for an operator managing one tenant and one
 workflow workspace. It uses real database reads and the existing
@@ -88,8 +88,8 @@ database against a compromised database login.
 | maple_policy.changes | id, author, base, approved, expires |
 | maple_v1.events (optional revision history) | run_id, revision, kind, occurred_at |
 | maple_v1.agents | workspace, agent_id, capabilities, expires_at |
-| maple_v1.runs | workspace, run_id, workflow, state, created_at |
-| maple_v1.tasks | run_id, name, stage, state, agent_id |
+| maple_v1.runs | workspace, run_id, workflow, state, created_at and optionally version for Incidents |
+| maple_v1.tasks | run_id, name, stage, state, agent_id and optionally generation for Incidents |
 
 Configure MAPLE_PG_DATABASE, MAPLE_PG_USER and the existing MAPLE_PG_SOCKET
 or verified TLS settings for the operator. Supply MAPLE_REPORT_USER and

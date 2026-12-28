@@ -264,6 +264,8 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+[**Studio 29**](docs/studio-29.md) connects workflow incidents with task generations, assigned agents, configured nodes and evaluation evidence. Explore historical quality, latency, token and cost trends. Check extension ownership, declared permissions and exact release approvals. The separate `python -m tests.studio_lab --submissions` exercise supports human review and synthetic offline execution. [Trends preview](docs/qa/studio-29-trends.png) · [Incidents preview](docs/qa/studio-29-incidents.png)
+
 [**Studio 28**](docs/studio-governance.md) brings run timelines, skill and plugin inspection, hook checks, distributed connector status, conditional routing and parallel joins to Management Studio. Authors can export workflow proposals for review. Real installations remain read-only for connector administration. [Routes preview](docs/qa/studio-28-routes.png) · [Distributed preview](docs/qa/studio-28-distributed.png)
 
 Try [**Studio 27**](docs/studio-evidence.md) with `python -m tests.studio_lab --workbench`. Compare adjacent Observe windows, inspect a bound Connect manager, review two-worker evaluation receipts and build an ordered graph for validation and JSON export. [Comparison preview](docs/qa/studio-27-comparison.png) · [Builder preview](docs/qa/studio-27-builder.png)
@@ -308,6 +310,7 @@ These checkout tools exercise repeatable arithmetic on approved capacity. Use a 
 | 26 | [Workbench](docs/studio-workbench.md) | Investigate durable queues, review isolated lab approvals, inspect Observe, test graphs and evaluations, search Connect contracts and verify supplied evidence. |
 | 27 | [Comparison, Campaign, Installed and Builder](docs/studio-evidence.md) | Compare scores and usage, verify replay counts and revisions, inspect read-only installation state and create linear workflow drafts. |
 | 28 | [Timeline, Extensions, Distributed and Routes](docs/studio-governance.md) | Correlate execution and evaluation records, inspect host bindings, rehearse synthetic connector changes and prepare scoped review proposals. |
+| 29 | [Incidents, Trends, extension governance and human review](docs/studio-29.md) | Investigate recovery options, compare historical coverage, check approved plugin versions and rehearse independently approved synthetic workflows. |
 
 ```mermaid
 flowchart TD
