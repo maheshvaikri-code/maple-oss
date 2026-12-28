@@ -54,6 +54,21 @@ Governance passed with scoped correlation, registries, lab lifecycle, routing an
 $ git diff --check ccc40b1..f40385f
 ```
 
+## Follow-up through da1050c
+
+Reviewed f40385f..da1050c. Revoked authority now returns HTTP 403 before the lab callback can run. The new history test checks that a run outside the workspace never reaches the Observe ledger. The proposal dialog alone receives the viewport bounds and internal scrolling. The browser suite checks focused button position even when capture is off. I inspected ten proposal screenshots across both themes, desktop, mobile, short landscape and 200% CSS zoom. The focused Prepare proposal button remained visible. The operator guide and changelog now cover this feature.
+
+The initial Python run skipped the two PostgreSQL cases until I enabled the disposable local database fixture. The complete run follows.
+
+```text
+$ MAPLE_TEST_POSTGRES=1 python -m pytest -o addopts= -q tests/test_management_studio.py tests/test_studio_history.py
+...............                                                          [100%]
+15 passed in 1.43s
+$ MAPLE_STUDIO_SHOTS=$(mktemp -d) node apps/maple-web/tests/studio-governance.mjs
+Governance passed with scoped correlation, registries, lab lifecycle, routing and verified proposals.
+$ git diff --check f40385f..da1050c
+```
+
 ## Verdict
 
-**G4 pass through f40385f.** Both findings resolved. Release documentation and changelog remain with the integration owner.
+**G4 pass through da1050c.** Both original findings resolved. No additional findings.
