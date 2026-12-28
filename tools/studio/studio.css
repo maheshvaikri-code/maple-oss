@@ -1042,3 +1042,11 @@ aside :focus-visible,
     flex: none;
   }
 }
+
+#workbench details pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 2px solid var(--line);
+  padding-inline-start: 1rem;
+  line-height: 1.55;
+}

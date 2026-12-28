@@ -174,7 +174,8 @@ async function post(path, body, authenticated = true) {
   });
   if (authenticated && response.status === 403 && (mode !== "key" || data)) {
     // A refused lab decision does not invalidate the separate Studio session.
-    if (mode === "key" && data?.labReview && path === "/api/lab-review" &&
+    if (mode === "key" && ((data?.labReview && path === "/api/lab-review") ||
+        (data?.labSubmissions && path === "/api/submissions")) &&
         (await response.json().catch(() => null))?.reviewRefused === true)
       throw Error("reviewRefused");
     clearStudio();

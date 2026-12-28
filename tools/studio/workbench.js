@@ -1,5 +1,8 @@
 // Each selection owns a detached-on-navigation result root. Late replies cannot
 // replace another queue or carry a confirmation into a different run.
+import { mountIncidents } from "./incidents.js";
+import { mountTrends } from "./trends.js";
+import { mountSubmissions } from "./submissions.js";
 import { mountRoutes } from "./routes.js";
 import { mountDistributed } from "./distributed.js";
 import { mountExtensions } from "./extensions.js";
@@ -62,7 +65,9 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   root.append(toolbar, outlet);
   const views = new Map([
     ["Run history", el => history(el, data, api, queue)],
-    ["Timeline", el => investigation(el, data, api)],
+    ["Incidents", (el, id) => mountIncidents(el, body => api("incidents", body), id)],
+    ["Timeline", el => investigation(el, data, api, id => select("Incidents", id))],
+    ["Trends", el => mountTrends(el, body => api("trends", body))],
     ["Evals & Observe", el => scores(el, api)],
     ["Comparison", el => mountComparison(el, () => api("comparison"))],
     ["Campaign", el => campaign(el, api)],
@@ -84,7 +89,7 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     toolbar.scrollLeft = selected.offsetLeft - (toolbar.clientWidth - selected.offsetWidth) / 2;
   }
   let selectedName;
-  function select(name) {
+  function select(name, id) {
     if (selectedName === name) return;
     selectedName = name;
     const content = node("div");
@@ -92,12 +97,14 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     for (const b of toolbar.children)
       b.setAttribute("aria-pressed", String(b.textContent === name));
     revealSelection();
-    views.get(name)(content);
+    views.get(name)(content, id);
   }
+  const submissions = data.labSubmissions ? body => api("submissions", body) : null;
+  if (submissions) views.set("Submissions", el => mountSubmissions(el, data, submissions));
   if (data.role === "author") {
     const request = body => api("sandbox", body);
     for (const [name, mount] of [["Builder", mountBuilder], ["Routes", mountRoutes]])
-      views.set(name, el => mount(el, request, text => proposal(el, text, request)));
+      views.set(name, el => mount(el, request, text => proposal(el, text, request, submissions)));
   }
   for (const name of views.keys())
     toolbar.append(button(name, () => select(name)));
@@ -503,7 +510,7 @@ async function campaign(el, api) {
   }
 }
 
-function investigation(el, data, api) {
+function investigation(el, data, api, inspect) {
   const box = panel("Run timeline", "Match durable revisions with reported Observe events by workflow and exact run UUID. Times are UTC.");
   const form = node("form", undefined, "pad");
   const [label, input] = field("Run UUID");
@@ -549,6 +556,7 @@ function investigation(el, data, api) {
       (run.more ? " (latest 100)" : "") + " · " +
       (!run.observed ? "Observe unavailable" : run.observed.events.length + (run.observed.events.length === 1 ? " reported event" : " reported events") +
         (run.observed.more ? " (latest 100)" : ""));
+    result.append(line(run.workflow,run.id,button("Open task details", () => inspect(run.id))));
     if (run.case) result.append(line(run.case.name + (run.case.passed ? " · Passed" : " · Failed"),
       "Evaluation outcome · " + run.case.worker));
     const rows = run.events.map(e => ({at:Date.parse(e.at), title:e.kind, detail:"Revision " + e.revision}));
@@ -565,7 +573,7 @@ function investigation(el, data, api) {
   };
 }
 
-function proposal(el, text, request) {
+function proposal(el, text, request, submissions) {
   const dialog = node("dialog");
   dialog.setAttribute("aria-labelledby","proposal-title");
   const title = node("h2","Prepare for review");
@@ -603,6 +611,25 @@ function proposal(el, text, request) {
         setTimeout(() => URL.revokeObjectURL(link.href),1000);
       });
       output.append(line("SHA-256",result.sha256,download));
+      if (submissions) {
+        const notice = status("Disposable lab only. Approval runs fixed offline handlers.");
+        const send = button("Submit to lab", async () => {
+          send.disabled = version.disabled = submit.disabled = true;
+          notice.textContent = "Submitting…";
+          try {
+            const saved = await submissions({op:"submit",text,version:manifest.version,sha256:result.sha256});
+            notice.textContent = saved.state === "pending" ? "Submitted for independent review." :
+              "Already recorded · " + saved.state;
+          } catch (error) {
+            notice.textContent = error.message === "409" ?
+              "Release conflict, changed policy or full queue. Check Submissions." :
+              "Submission unconfirmed. Check Submissions before trying again.";
+          } finally {
+            version.disabled = submit.disabled = false;
+          }
+        });
+        output.append(notice,send);
+      }
     } catch {
       pending.textContent = "Proposal unavailable. Check your release version and try again.";
     }
