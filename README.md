@@ -264,6 +264,8 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+Open [**Workbench**](docs/studio-workbench.md) for paged run history, workflow review, Evals and Observe, Connect, MAPLE Web report inspection, mailbox validation and recovery evidence. Authors can validate graphs, run Harness scenarios, evaluate synthetic output and tool order, and try an installed Bot against its sample corpus. Launch `python -m tests.studio_lab --workflow-review` for the isolated approval exercise. Workflow approval requires its own lab credential. Production workflow writes and uncertain effects stay blocked.
+
 [Enterprise capability inventory](docs/studio-capabilities.md) · [Light preview](docs/qa/studio-capabilities-light.png) · [Dark preview](docs/qa/studio-capabilities-dark.png)
 
 Use **Capabilities** to find a workspace view or identify a separate tool. Search **Agents** by ID or skill and choose **Assigned runs** to investigate recent tasks. In **Workflows**, filter by state, run ID, workflow, task or agent. Searches cover up to 100 registrations and 50 recent runs. **Switch theme** is available at sign-in and in the header.
@@ -298,6 +300,8 @@ These checkout tools exercise repeatable arithmetic on approved capacity. Use a 
 | 22 | [Resident pools](docs/studio-lifecycle.md) | Submit successive batches to reusable workers. A standby can reclaim abandoned work after lease expiry. Studio records reviewed pause, resume, credential rotation and revocation decisions. See [site results and limits](docs/qa/studio-lifecycle-site.md). |
 | 23 | [Resident pool recovery](docs/studio-recovery.md) | Use `python -m tools.studio_recovery_drill` to exercise gateway loss, writer loss and combined failure with disposable PostgreSQL 17. Check recovery against the same verified source revision. |
 | 24 | [Multi-site resilience](docs/studio-multisite.md) | Run `python -m tools.studio_multisite_drill` to rehearse two supervised PostgreSQL handoffs locally. Verify standby replay, old writer shutdown, credential continuity and rejection of stale results. [One supervised three-host trial](docs/qa/studio-multisite.md#final-three-host-handoff) recovered 12 resident jobs with one retry and reconciled three durable workflows. |
+| 25 | [Capability finder](docs/studio-capabilities.md) | Find workspace tools, inspect active registrations and filter assigned runs. |
+| 26 | [Workbench](docs/studio-workbench.md) | Investigate durable queues, review isolated lab approvals, inspect Observe, test graphs and evaluations, search Connect contracts and verify supplied evidence. |
 
 ```mermaid
 flowchart TD

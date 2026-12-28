@@ -2,6 +2,8 @@
 
 This inventory covers enterprise engineering phases 1–24 at `00bf9f0`. It describes what the checkout implements. Only a configured session and fresh measurements can tell you what is available or healthy at your site. The last column proposes work. **P0** is required before production administration, **P1** improves core operator work and **P2** covers later integrations.
 
+[Workbench](studio-workbench.md) is available to authenticated workspace sessions. Graph lab and Eval lab require author access. A reviewer can approve workflow revisions only in the standalone disposable workflow lab with an additional credential. Directory administrators do not inherit workspace tools.
+
 ## Choose a session
 
 The [workspace launcher](../tools/management_studio.py) binds one tenant, workspace and database operator to a process. Its only `--role` choices are `author` and `reviewer`. The [directory launcher](../tools/studio_directory.py) serves administration separately. There is no in-browser role switch. Use separate private profiles and the exact loopback URLs. Keep credentials and exports private.

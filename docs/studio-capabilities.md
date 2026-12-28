@@ -4,6 +4,8 @@ Studio lets a signed-in operator inspect a workspace and review policy changes. 
 
 [Light theme](qa/studio-capabilities-light.png) · [Dark theme](qa/studio-capabilities-dark.png) · [Run the lab](management-studio.md) · [Test results](qa/studio-capabilities.md)
 
+[Workbench](studio-workbench.md) now adds paged history, separate workflow queues, lab-only approval, evaluation breakdowns, offline tools and manifest comparison. The table priorities classify the original inventory. They are not a count of remaining defects.
+
 ## Inventory
 
 The tables contain 98 coverage entries across the checkout. Some describe roles, prerequisites or overlapping responsibilities. These are neither 98 distinct products nor 98 unresolved defects. Each row links to implementation evidence, describes the operator boundary and proposes follow-up work. The priorities apply to the next step in each row.
@@ -23,19 +25,19 @@ In the [disposable lab](management-studio.md), open the author workspace. Press 
 1. In **Capabilities**, search for “registry” and choose **Open Agents**. The 30 entries are a curated navigation guide to the larger inventory. **In Studio** opens a view. **Check setup** opens a view whose detail depends on configured sources. Other labels identify separate tools, other session types and lab exercises. Directory administrators remain in their own console.
 2. Search for “supplier” and filter by **Active**. Choose **Assigned runs** next to Atlas. The match uses the exact agent ID recorded on tasks. Lease status alone cannot establish worker readiness.
 3. Search for “reconcile”, select **succeeded**, then **View run**. Check the workflow ID, stage order and recorded assignments. **Clear filters** also removes the agent constraint. Filters stay in memory during refresh and navigation.
-4. Studio searches the first 100 registrations ordered by ID and up to 50 recent runs. A zero result only covers that snapshot. Check the timestamp, source health and any stale-data notice. Use the authorized runtime client for older receipts.
-5. In **Capabilities**, search for “Telegram”. Studio identifies Connect as a separate tool. No provider connection, token request or message send occurs.
+4. Studio searches the first 100 registrations ordered by ID and up to 50 recent runs. A zero result only covers that snapshot. Check the timestamp, source health and any stale-data notice. Use Workbench for older pages and the authorized runtime client for full receipts.
+5. In **Capabilities**, search for “Telegram”. Delivery requires the separate Connect tool. Search **Workbench → Connect** for the contract. No provider connection, token request or message send occurs.
 
 ## Proposed delivery order
 
 | Priority | Work to complete | Acceptance before enabling |
 | --- | --- | --- |
 | P0 | Bind each session to a verified tenant, workspace, role and configured services. Retain separate administrator and emergency scope. | Prove cross-tenant denial, expiry, revocation, failed-source behavior and audit attribution with independent custodians. Never display unavailable data as healthy. |
-| P0 | Give workflow approvals and uncertain external effects their own review queue. Keep access-policy review separate. | Bind decisions to exact task, effect, actor and version. Reject stale, repeated and self-approved requests. Reconcile provider receipts before retries. |
+| P0 | Qualify the existing workflow queues for managed production review. Keep access-policy review separate. | Bind decisions to exact task, effect, actor and version. Reject stale, repeated and self-approved requests. Reconcile provider receipts before retries. |
 | P0 | Establish production operations for pools, credentials and recovery. | Show redacted health and restore evidence. Exercise rotation, rollback, fencing and loss of telemetry. Keep promotion outside the browser until independent controls, operating targets and sustained tests are approved. |
-| P1 | Add server-side history and a common run investigation view. | Find older runs with scoped pagination. Correlate agents, task attempts, graph nodes, approvals, traces, evaluations, token usage and cost. Distinguish unavailable, partial and zero values. |
-| P1 | Bring authoring and execution into the workspace. | Validate a versioned graph, preview guardrails, run a Harness scenario and submit a permitted immutable definition with an idempotency key. Verify cancellation and replay boundaries. |
-| P1 | Expose tenant-scoped Connect, tool, skill and plugin inventory. | Show versions, owners, permissions, limits, approval requirements and redacted outcomes. Keep secrets out of the browser. Only enable writes after the P0 controls pass. |
+| P1 | Extend paged history with a common run investigation view. | Find older runs with scoped pagination. Correlate agents, task attempts, graph nodes, approvals, traces, evaluations, token usage and cost. Distinguish unavailable, partial and zero values. |
+| P1 | Extend offline graph validation and simulation to governed submission. | Validate a versioned graph, preview guardrails, run a Harness scenario and submit a permitted immutable definition with an idempotency key. Verify cancellation and replay boundaries. |
+| P1 | Extend the built-in Connect catalog with live tenant-scoped tool, skill and plugin inventory. | Show versions, owners, permissions, limits, approval requirements and redacted outcomes. Keep secrets out of the browser. Only enable writes after the P0 controls pass. |
 | P2 | Link Bot, Web, mailbox and external integration workspaces. | Preserve application boundaries and enforce independent authorization at each destination. Qualify accessibility, retention and failure handling for each integration. |
 
 These are proposed milestones. Existing [three-host evidence](qa/studio-multisite.md#final-three-host-handoff) covers one supervised synthetic handoff. Production and geographic resilience, independent custody, and the deferred 24-hour soak remain unqualified.

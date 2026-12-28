@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added the [Management Studio Workbench](docs/studio-workbench.md) with workspace history, approval and reconciliation queues, revision events, agent and workflow evaluation metrics, Connect contract search, graph validation, Harness tests, deterministic evaluations, Web report preview, optional Bot sample, mailbox checks and recovery manifest comparison. Workflow approval requires an opt-in disposable lab and a separate credential.
+
 - Studio now displays the MAPLE knot and lowercase wordmark on the charcoal sign-in header and navigation rail in both themes.
 
 ### Studio capability search
