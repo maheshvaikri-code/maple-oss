@@ -18,6 +18,7 @@ wheel=(dist/maple_oss-*.whl)
 [[ ${#wheel[@]} == 1 && -f "${wheel[0]}" ]]
 mkdir "$root/image"
 cp tests/installation/{Dockerfile,smoke.py} "$root/image/"
+cp tools/{connect_qualification.py,_connect_probe.py,_enterprise_delivery.py} "$root/image/"
 python -m pip download --only-binary=:all: -c tools/durable-ci.lock -d "$root/image/wheels" "${wheel[0]}"
 docker build --provenance=false --network=none --tag maple-core:local-ci "$root/image"
 timeout 60 docker run --rm --read-only --cap-drop=ALL --network=none \
@@ -25,6 +26,16 @@ timeout 60 docker run --rm --read-only --cap-drop=ALL --network=none \
   maple-core:local-ci > "$root/docker.json"
 cat "$root/docker.json"
 test -s "$root/docker.json"
+# The wheel supplies MAPLE. Only disposable synthetic snapshots need writes.
+printf '%s\n' '{"checks":9,"connectors":3,"passed":true}' > "$root/connect.expected"
+timeout 60 docker run --rm --pull=never --read-only --cap-drop=ALL --network=none \
+  --security-opt=no-new-privileges --memory=256m --pids-limit=32 --cpus=.5 \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=8m,mode=0700,uid=65532,gid=65532 \
+  --entrypoint=python maple-core:local-ci -I -B /opt/tools/connect_qualification.py \
+  > "$root/connect.json" 2> "$root/connect.err"
+test ! -s "$root/connect.err"
+cmp -s "$root/connect.expected" "$root/connect.json"
+cat "$root/connect.json"
 kind get clusters > "$root/clusters"
 if grep -Fxq "$cluster" "$root/clusters"; then exit 1; fi
 trap 'kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG"' EXIT
