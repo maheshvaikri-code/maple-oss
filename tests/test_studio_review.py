@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
@@ -51,6 +52,11 @@ def test_review_exact_bytes_and_binding() -> None:
 
 
 def test_observations_exact_workflow_and_run(tmp_path: Path) -> None:
+    if os.name != "posix":
+        with pytest.raises(ValueError, match="ledger requires POSIX private storage"):
+            Ledger(tmp_path / "observe.db", "tenant", capacity=110)
+        assert not list(tmp_path.iterdir())
+        return
     key = str(uuid4())
     ledger = Ledger(tmp_path / "observe.db", "tenant", capacity=110)
     event = Event(
