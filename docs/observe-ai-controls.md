@@ -36,6 +36,8 @@ sequenceDiagram
 
 ## Spending boundary
 
+The Python helpers remain private. The offline trial demonstrates integration without changing any provider adapter. Each budget file supports 100,000 reservations. Transactions check the history count and totals. Accessing an existing request also checks its stored fields and settlement against a checksum. These checks detect accidental damage. They cannot authenticate the database against a malicious writer or detect restoration of an older consistent copy. On a mismatch stop dispatch and reconcile against trusted records.
+
 Choose a dedicated file for each tenant and accounting period on local POSIX storage with working SQLite locks. All cooperating workers must use the same file. Use an owner-only directory and stable paths. Keep the telemetry ledger in a separate file. Never replace, rotate or delete a live budget, even while restarting workers. Reopening with a different tenant, period or limit must fail.
 
 Use one unique producer and event ID per request, bound to an opaque trace, workflow, agent and model. Estimate the maximum bill using the full input and permitted output, including reasoning and any billable retry. Rates and balances are integer nano-US dollars. A duplicate reservation does not authorize another call. On a timeout or lost acknowledgement, keep the hold. Obtain trusted usage for the original request before settling it. Fabricating a zero charge can free funds incorrectly. If a charge exceeds its reservation, retain the actual cost and stop further admissions for that period. Investigate the provider bound before starting a new accounting period.

@@ -286,3 +286,39 @@ def test_denied_request_cannot_be_admitted(db: Path) -> None:
     with pytest.raises(ValueError):
         journal.reserve(replace(REQUEST, status="denied"), rates=CARD, maximum_nusd=10)
     assert journal.snapshot()["pending"] == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "UPDATE reservations SET result=NULL WHERE result IS NOT NULL",
+        "DELETE FROM reservations WHERE result IS NOT NULL",
+        "UPDATE reservations SET request='changed' WHERE result IS NOT NULL",
+    ],
+)
+def test_damaged_settlement_cannot_be_replayed(db: Path, change: str) -> None:
+    journal = budget(db)
+    zero = usage(REQUEST, 0, 0, rates=CARD)
+    assert journal.reserve(REQUEST, rates=CARD, maximum_nusd=100)
+    assert journal.settle(zero)
+    assert journal.reserve(NEXT, rates=CARD, maximum_nusd=100)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute(change)
+    before = db.read_bytes()
+    with pytest.raises(ValueError):
+        journal.settle(zero)
+    with pytest.raises(ValueError):
+        journal.reserve(REQUEST, rates=CARD, maximum_nusd=100)
+    with pytest.raises(ValueError):
+        journal.reserve(replace(REQUEST, event_id="third"), rates=CARD, maximum_nusd=1)
+    assert db.read_bytes() == before
+
+
+def test_lost_settled_row_cannot_authorize_new_dispatch(db: Path) -> None:
+    journal = budget(db)
+    assert journal.reserve(REQUEST, rates=CARD, maximum_nusd=100)
+    assert journal.settle(usage(REQUEST, 0, 0, rates=CARD))
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("DELETE FROM reservations")
+    with pytest.raises(ValueError):
+        journal.reserve(REQUEST, rates=CARD, maximum_nusd=100)

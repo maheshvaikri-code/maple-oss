@@ -12,7 +12,7 @@ from contextlib import closing, contextmanager
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
-from typing import Dict, Iterator, NamedTuple, Tuple
+from typing import Dict, Iterator, NamedTuple, Optional, Tuple
 
 from maple._sqlite_schema import schema
 
@@ -34,7 +34,7 @@ _DDL = (
     """CREATE TABLE reservations (
         producer TEXT NOT NULL, event_id TEXT NOT NULL,
         maximum INTEGER NOT NULL CHECK(maximum>0),
-        binding TEXT NOT NULL, request TEXT NOT NULL, result TEXT,
+        binding TEXT NOT NULL, request TEXT NOT NULL, result TEXT, checksum TEXT NOT NULL,
         PRIMARY KEY(producer,event_id))""",
 )
 
@@ -163,9 +163,37 @@ class Budget:
                 totals = _Totals(row[3], int(row[4]), *row[5:8])
                 if row != self._metadata(totals):
                     raise ValueError("budget metadata mismatch")
+                count = db.execute("SELECT count(*) FROM reservations").fetchone()[0]
+                if count != totals.pending + totals.settled:
+                    raise ValueError("budget history incomplete")
                 yield db, totals
         except (OSError, sqlite3.Error) as exc:
             raise ValueError("budget storage unavailable") from exc
+
+    def _checksum(self, key: Tuple[str, str], record: Tuple[object, ...]) -> str:
+        data = json.dumps((self._scope, key, record))
+        return sha256(data.encode()).hexdigest()
+
+    def _lookup(
+        self, db: sqlite3.Connection, key: Tuple[str, str]
+    ) -> Optional[Tuple[int, str, str, Optional[str]]]:
+        row = db.execute(
+            "SELECT maximum,binding,request,result,checksum FROM reservations "
+            "WHERE producer=? AND event_id=?",
+            key,
+        ).fetchone()
+        if row is None:
+            return None
+        maximum, binding, request, result, checksum = row
+        if (
+            type(maximum) is not int
+            or type(binding) is not str
+            or type(request) is not str
+            or (result is not None and type(result) is not str)
+            or checksum != self._checksum(key, row[:4])
+        ):
+            raise ValueError("budget reservation mismatch")
+        return maximum, binding, request, result
 
     def _model(self, event: Event) -> Event:
         if type(event) is not Event:
@@ -194,12 +222,8 @@ class Budget:
             json.dumps(event.to_dict(), sort_keys=True),
         )
         with self._transaction(write=True) as (db, totals):
-            previous = db.execute(
-                "SELECT maximum,binding,request FROM reservations "
-                "WHERE producer=? AND event_id=?",
-                key,
-            ).fetchone()
-            if previous == claim:
+            previous = self._lookup(db, key)
+            if previous is not None and previous[:3] == claim:
                 return False
             if previous is not None:
                 raise ValueError("conflicting reservation")
@@ -208,7 +232,11 @@ class Budget:
                 or maximum_nusd > totals.available(self._scope[2])
             ):
                 raise ValueError("budget exhausted")
-            db.execute("INSERT INTO reservations VALUES(?,?,?,?,?,NULL)", key + claim)
+            record = (*claim, None)
+            db.execute(
+                "INSERT INTO reservations VALUES(?,?,?,?,?,?,?)",
+                (*key, *record, self._checksum(key, record)),
+            )
             self._save(
                 db,
                 totals._replace(
@@ -233,21 +261,17 @@ class Budget:
         key = (event.producer, event.event_id)
         result = json.dumps(event.to_dict(), sort_keys=True)
         with self._transaction(write=True) as (db, totals):
-            row = db.execute(
-                "SELECT maximum,binding,result FROM reservations "
-                "WHERE producer=? AND event_id=?",
-                key,
-            ).fetchone()
+            row = self._lookup(db, key)
             if not row or row[1] != _binding(event, rates, row[0]):
                 raise ValueError("no matching reservation")
-            maximum, _, previous = row
+            maximum, _, _, previous = row
             if previous == result:
                 return False
             if previous is not None:
                 raise ValueError("conflicting settlement")
             db.execute(
-                "UPDATE reservations SET result=? WHERE producer=? AND event_id=?",
-                (result, *key),
+                "UPDATE reservations SET result=?,checksum=? WHERE producer=? AND event_id=?",
+                (result, self._checksum(key, (*row[:3], result)), *key),
             )
             self._save(
                 db,
