@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch({ channel: "chrome" });
-async function profile(mode) {
+async function profile(mode, directory) {
 const lab = spawn(process.env.PYTHON || "python",
-  ["-m", "tests.studio_lab", mode], {
+  ["-m", "tests.studio_lab", mode, ...(directory ? ["--review-receipts", directory] : [])], {
     cwd: new URL("../../../", import.meta.url), stdio: ["pipe", "pipe", "inherit"],
   });
 const finished = once(lab, "exit");
@@ -130,6 +133,16 @@ try {
         const [item] = await rows();
         assert.equal(item.state,"approved");
         assert.equal(item.execution,"completed");
+        if (directory) {
+          const files = await readdir(directory);
+          assert.equal(files.length, 1);
+          const evidence = JSON.parse(await readFile(join(directory, files[0]), "utf8"));
+          assert.equal(evidence.sha256, item.sha256);
+          assert.equal(evidence.action, "approve");
+          assert.equal(evidence.role, "reviewer");
+          assert.deepEqual(Object.keys(evidence).sort(),
+            ["action","decided","policy","role","schema","scope","sha256"]);
+        }
         assert.deepEqual(item.nodes,["classify","review"]);
         assert.equal((await post("submissions",{op:"approve",sha256:item.sha256,key:endpoints.approvalKey})).status(),409);
         assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length),0);
@@ -149,6 +162,15 @@ import { walkOwnership } from "./studio-ownership.mjs";
 try {
   await profile("--workbench");
   await profile("--submissions");
+  if (process.argv.includes("--receipts")) {
+    const directory = await mkdtemp(join(tmpdir(), "maple-receipts-"));
+    try {
+      await profile("--submissions", directory);
+      console.log("Studio receipt matched the independently approved digest.");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
   console.log("Studio 29 passed with scoped incidents, trends, release pins and independent lab review.");
 } finally {
   await browser.close();

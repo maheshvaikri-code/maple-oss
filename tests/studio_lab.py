@@ -288,7 +288,33 @@ def main() -> None:
         action="store_true",
         help="Separate disposable two-role workflow review and synthetic execution",
     )
+    parser.add_argument(
+        "--review-receipts",
+        type=Path,
+        metavar="DIR",
+        help="Archive redacted decisions in a private POSIX directory (requires --submissions)",
+    )
     args = parser.parse_args()
+    if args.review_receipts is not None and not args.submissions:
+        parser.error("--review-receipts requires --submissions")
+    endpoints: dict[str, Any] = {}
+    submissions = None
+    if args.submissions:
+        from tests._studio_submissions import Submissions
+
+        endpoints["approvalKey"] = secrets.token_urlsafe(32)
+        try:
+            submissions = Submissions(
+                TENANT,
+                WORKSPACE,
+                endpoints["approvalKey"],
+                receipts=args.review_receipts,
+            )
+        except (ValueError, OSError):
+            parser.error(
+                "--review-receipts requires an existing owner-only POSIX directory (0700)"
+            )
+
     from tools._studio_control import Control
     from tools._studio_custody import Custody
     from tools._studio_dispatch import Queue
@@ -355,13 +381,6 @@ def main() -> None:
                     for case in campaign.report(TENANT, WORKSPACE)["cases"]
                 ]
             )
-        endpoints: dict[str, Any] = {}
-        submissions = None
-        if args.submissions:
-            from tests._studio_submissions import Submissions
-
-            endpoints["approvalKey"] = secrets.token_urlsafe(32)
-            submissions = Submissions(TENANT, WORKSPACE, endpoints["approvalKey"])
         directory: Directory | None = None
         org = ""
         actor = "admin"

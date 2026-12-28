@@ -1,14 +1,18 @@
 """Process-local lab only. Neither a durable queue nor a production executor."""
 
+from __future__ import annotations
+
 import json
 import secrets
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import Lock
 from typing import Any
 
 from maple.autonomy.graph import GraphDefinition
 from maple.autonomy.workflow import Workflow, WorkflowContext
 from maple.durable import DurableError
+from tests._studio_receipts import Receipts
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict
 from tools._studio_review import prepare_review
@@ -73,8 +77,13 @@ def _compile(text: str) -> Workflow:
 class Submissions:
     """One trusted disposable process owns the two role endpoints and key."""
 
-    def __init__(self, tenant: str, workspace: str, key: str):
+    def __init__(
+        self, tenant: str, workspace: str, key: str, *, receipts: Path | None = None
+    ) -> None:
         self._scope = (tenant, workspace)
+        self._receipts = (
+            Receipts(receipts, self._scope) if receipts is not None else None
+        )
         self._key = key
         self._remaining = 5
         self._lock = Lock()
@@ -123,7 +132,7 @@ class Submissions:
             if item["state"] != "pending":
                 raise Conflict()
             if op == "withdraw":
-                item.update(state="withdrawn", decided=_now())
+                self._decide(item, op, role, "withdrawn")
                 return {"recorded": True}
             key = body["key"]
             if not self._remaining:
@@ -138,11 +147,12 @@ class Submissions:
                 raise DurableError("FORBIDDEN")
             self._verify(item, policy)
             if op == "reject":
-                item.update(state="rejected", decided=_now())
+                self._decide(item, op, role, "rejected")
             else:
                 workflow = _compile(item["text"])
                 # Consume before dispatch. A failure cannot reopen the decision.
-                item.update(state="approved", decided=_now(), execution="failed")
+                self._decide(item, op, role, "approved")
+                item["execution"] = "failed"
                 try:
                     run = workflow.run({}).unwrap()
                     if run.status == "completed":
@@ -155,6 +165,19 @@ class Submissions:
                     # Never return exception text or retry a terminal decision.
                     return {"recorded": True}
             return {"recorded": True}
+
+    def _decide(self, item: dict[str, Any], action: str, role: str, state: str) -> None:
+        decided = _now()
+        if self._receipts is not None:
+            # Publication can succeed even if the directory sync fails. Never retry.
+            item.update(state="unresolved")
+            try:
+                self._receipts.record(
+                    item["sha256"], item["policy"], action, role, decided
+                )
+            except (OSError, ValueError, NotImplementedError) as exc:
+                raise Conflict() from exc
+        item.update(state=state, decided=decided)
 
     def _verify(self, item: dict[str, Any], policy: int) -> None:
         proposal = prepare_review(
