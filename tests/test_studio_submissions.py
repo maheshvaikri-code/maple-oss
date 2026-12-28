@@ -187,3 +187,40 @@ def test_failed_execution_consumes_approval(monkeypatch: pytest.MonkeyPatch) -> 
     assert report["items"][0]["execution"] == "failed"
     assert "hidden" not in str(report)
     run.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "variant", ["hybrid", "one-route", "duplicate-target", "unreachable"]
+)
+def test_only_editor_graph_shapes_are_admitted(variant: str) -> None:
+    import json
+
+    graph = json.loads(_TEXT)
+    routes = {"green": "go", "red": "stop"}
+    graph["state"] = {"choice": "string"}
+    nodes = graph["nodes"] = {
+        "check": {"writes": ["choice"], "select": "choice", "routes": routes},
+        "go": {"next": "__end__"},
+        "stop": {"next": "__end__"},
+    }
+    if variant == "hybrid":
+        nodes.update(
+            go={"fork": ["left", "right"], "join": "end"},
+            left={},
+            right={},
+            end={"next": "__end__"},
+        )
+    elif variant == "one-route":
+        del routes["red"]
+        del nodes["stop"]
+    elif variant == "duplicate-target":
+        routes["red"] = "go"
+        del nodes["stop"]
+    else:
+        nodes["hidden"] = {"next": "__end__"}
+    queue = Submissions("org", "west", "test-only")
+    author = _source("author")
+    body = _draft(json.dumps(graph))
+    with pytest.raises(ValueError):
+        queue.request(author, body)
+    assert queue.request(author, {})["items"] == []

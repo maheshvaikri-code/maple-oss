@@ -29,28 +29,45 @@ def _compile(text: str) -> Workflow:
         or len(nodes) > 64
     ):
         raise ValueError("Outside the synthetic profile")
-    outputs: dict[str, dict[str, str]] = {}
-    for name, node in nodes.items():
-        if "subgraph" in node:
-            raise ValueError("Nested workflows unavailable")
-        if "select" in node:
-            if node["writes"] != [node["select"]]:
-                raise ValueError("Only selector writes allowed")
-            outputs[name] = {node["select"]: next(iter(node["routes"]))}
-        elif node.get("writes"):
-            raise ValueError("Unexpected writes")
-        else:
-            outputs[name] = {}
-    if set(graph["state"]) != {key for values in outputs.values() for key in values}:
-        raise ValueError("Unexpected state")
+    # Compare the complete topology with a Builder chain or a single Routes
+    # decision. General GraphDefinition validation also accepts hybrid graphs.
+    entry = graph["entry"]
+    root = nodes[entry]
+    terminal = {"next": "__end__"}
+    state: dict[str, str] = {}
+    output: dict[str, str] = {}
+    expected: dict[str, dict[str, Any]] = {}
+    if "select" in root:
+        key, routes = root["select"], root["routes"]
+        targets = set(routes.values())
+        if not 2 <= len(routes) <= 62 or len(targets) != len(routes):
+            raise ValueError("Expected distinct destination nodes")
+        expected = {name: terminal for name in targets}
+        expected[entry] = dict(select=key, writes=[key], routes=routes)
+        state[key] = "string"
+        output[key] = next(iter(routes))
+    elif "fork" in root:
+        branches, join = root["fork"], root["join"]
+        if len(branches) < 2:
+            raise ValueError("Expected parallel branches")
+        expected = {name: {} for name in branches}
+        expected[entry] = dict(fork=branches, join=join)
+        expected[join] = terminal
+    else:
+        name = entry
+        while name != "__end__":
+            if name in expected or "next" not in nodes[name]:
+                raise ValueError("Expected direct steps")
+            target = nodes[name]["next"]
+            expected[name] = {"next": target}
+            name = target
+    if nodes != expected or graph["state"] != state:
+        raise ValueError("Use a Builder or Routes definition")
 
-    def handler(name: str) -> Any:
-        def synthetic(_: WorkflowContext) -> dict[str, str]:
-            return outputs[name].copy()
+    def synthetic(context: WorkflowContext) -> dict[str, str]:
+        return output.copy() if context.node_name == entry else {}
 
-        return synthetic
-
-    return definition.compile({name: handler(name) for name in nodes})
+    return definition.compile(dict.fromkeys(nodes, synthetic))
 
 
 class Submissions:
