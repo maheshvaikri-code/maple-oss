@@ -24,7 +24,37 @@ TENANT = "northstar"
 WORKSPACE = "procurement"
 
 
-def prepare(owner: Database, stack: ExitStack) -> Database:
+def _seed_review(db: Database, client: DurableClient) -> None:
+    with db._transaction() as cur:
+        cur.execute("CREATE ROLE workflow_reviewer LOGIN")
+    db.grant("workflow_reviewer", WORKSPACE, "approver")
+    for workflow, name, approval in [
+        ("purchase-release", "release", True),
+        ("supplier-notice", "notify", False),
+    ]:
+        plan = [[dict(name=name, policy="opaque", approval=approval)]]
+        db.define(WORKSPACE, workflow, "1", plan)
+        client.submit(workflow, workflow, "1", {}, plan)
+
+    def interrupted(*args: object) -> None:
+        raise RuntimeError("Synthetic uncertain outcome")
+
+    db.grant("runner", WORKSPACE, "worker", "supplier-notice@1")
+    with DurableWorker(
+        replace(db, user="runner"),
+        WORKSPACE,
+        "Elm",
+        "supplier-notice",
+        "1",
+        {"notify": interrupted},
+    ) as worker:
+        if not worker.run_once():
+            raise RuntimeError("Missing lab notice")
+
+
+def prepare(
+    owner: Database, stack: ExitStack, *, workflow_review: bool = False
+) -> Database:
     with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
         conn.autocommit = True
         cur.execute("CREATE DATABASE workflows")
@@ -62,7 +92,13 @@ def prepare(owner: Database, stack: ExitStack) -> Database:
         for _ in range(3 - i):
             if not worker.run_once():
                 raise RuntimeError("Missing lab work")
+    if workflow_review:
+        _seed_review(db, client)
     with db._transaction() as cur:
+        cur.execute(
+            "GRANT SELECT(revision,kind,occurred_at,run_id) "
+            "ON maple_v1.events TO observer"
+        )
         cur.execute("GRANT USAGE ON SCHEMA maple_v1 TO observer")
         cur.execute(
             "GRANT SELECT(workspace,agent_id,capabilities,expires_at) "
@@ -231,6 +267,11 @@ def main() -> None:
         action="store_true",
         help="Relational directory with emergency containment",
     )
+    modes.add_argument(
+        "--workflow-review",
+        action="store_true",
+        help="Disposable workflow reviewer with a separate approval key",
+    )
     args = parser.parse_args()
     from tools._studio_control import Control
     from tools._studio_custody import Custody
@@ -243,7 +284,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
         owner = _cluster(data, stack)
-        runtime = prepare(owner, stack)
+        runtime = prepare(owner, stack, workflow_review=args.workflow_review)
         ledger = _observations(Path(tmp) / "observe.db") if args.native else None
         endpoints: dict[str, Any] = {}
         directory: Directory | None = None
@@ -320,6 +361,12 @@ def main() -> None:
                     runtime=runtime,
                     ledger=ledger,
                 )
+                if args.workflow_review and role == "reviewer":
+                    from tests._studio_approval import LabReview
+
+                    key = secrets.token_urlsafe(32)
+                    endpoints["approvalKey"] = key
+                    setattr(source, "lab_review", LabReview(source, key))
             source.snapshot()
             identity = None
             issuer = None
