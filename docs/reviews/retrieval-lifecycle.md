@@ -63,3 +63,15 @@ $ python -m pytest -q --no-cov tests/autonomy/test_{corpus,corpus_recovery,scope
 ```
 
 No open findings. Proceed to G5.
+
+## Final decision · G4 pass at `b4cd3fc2`
+
+No new findings. The failure path writes fixed bytes directly to the standard error buffer. The optimized subprocess tests retain exact byte comparisons and add UTF-16. I also ran the invalid argument case on POSIX with `sys.stderr.reconfigure` forcing CRLF translation under each encoding. The output below shows encoding, exit code, stdout and stderr. Native Windows verification remains with CI.
+
+```text
+utf-8 1 b'' b'Retrieval lifecycle failed\n'
+utf-16 1 b'' b'Retrieval lifecycle failed\n'
+
+$ python -m pytest -q --no-cov tests/test_retrieval_lifecycle.py | tail -2
+============================== 9 passed in 1.31s ===============================
+```

@@ -49,3 +49,14 @@ read-only watermark change invalidates old copy; restored expiry 49/50/51 OK
 scoped search unavailable
 three-row index damage blocked search without modifying file
 ~~~
+
+## Windows newline regression recheck
+
+**PASS for local G5 at b4cd3fc248db4d31577a94e1326be9a3e478b309.** I repeated the focused command above twice on Darwin arm64. The updated subprocess tests check exact bytes under UTF-8 and UTF-16. In a separate probe I set os.name to nt and wrapped stderr in a TextIOWrapper configured to translate LF to CRLF. The prior print call reproduced CRLF with both encodings. The revised command returned 1 and emitted exactly one LF-terminated byte string in both cases. Native Windows execution remains a separate CI check.
+
+~~~text
+180 passed in 1.88s
+180 passed in 1.85s
+utf-8 CRLF control confirmed, simulated nt result: b'Retrieval lifecycle failed\n'
+utf-16 CRLF control confirmed, simulated nt result: b'Retrieval lifecycle failed\n'
+~~~

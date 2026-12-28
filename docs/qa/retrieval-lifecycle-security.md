@@ -1,10 +1,19 @@
 # Phase 40 · G5 security review
 
-[ROLE: Security Reviewer] Independent review of `9a7e01d3..dbc25c4c` against the lifecycle brief, implementation plan and ADR 252.
+[ROLE: Security Reviewer] Independent review of `9a7e01d3..b4cd3fc2` against the lifecycle brief, implementation plan and ADR 252.
 
-**Local sign-off for the synthetic trial at `dbc25c4c`.** The G4 index integrity blocker is resolved. Hold merge until the hosted dependency audit passes and any findings are dispositioned. No dependency or lockfile changes. I did not run a network audit locally.
+**Local sign-off for the synthetic trial at `b4cd3fc2`.** The G4 index integrity blocker is resolved. Hold merge until the hosted dependency audit passes and any findings are dispositioned. No dependency or lockfile changes. I did not run a network audit locally.
 
-## Index integrity recheck
+## Failure output recheck at `b4cd3fc2`
+
+Approved locally. The command writes fixed ASCII bytes with a single LF to stderr on refusal, without interpolating arguments or exception details. Optimized subprocess tests exercised UTF-8 and UTF-16 settings on POSIX. The unsupported-platform check simulated refusal before storage. Native Windows verification remains with hosted CI.
+
+```text
+python -m pytest -q --no-cov tests/test_retrieval_lifecycle.py
+============================== 9 passed in 1.40s ===============================
+```
+
+## Index integrity recheck at `dbc25c4c`
 
 My initial review of `ec16869b` missed that the row digest could remain correct while a damaged unique index prevented replacement of live content on deletion. The fix runs SQLite’s full integrity check inside the write transaction before accepting the digest or acting on rows. Only the single result `ok` permits access. All eight regression cases rejected the damaged file and verified unchanged bytes, including pinned recovery and deletion. A targeted credential pattern scan of the fix additions returned zero matches.
 

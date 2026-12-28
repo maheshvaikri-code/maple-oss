@@ -1,6 +1,6 @@
 # Phase 40 · Retrieval lifecycle to main
 
-Release Manager · 28 December 2026 · Class L · 9a7e01d3..dbc25c4c. Only verification and governance records follow the reviewed implementation. Owner authorization covers source push and merge after CI.
+Release Manager · 28 December 2026 · Class L · 9a7e01d3..b4cd3fc2. Only verification and governance records follow the reviewed implementation. Owner authorization covers source push and merge after CI.
 
 | Council member | Decision |
 | --- | --- |

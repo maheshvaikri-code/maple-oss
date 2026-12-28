@@ -22,7 +22,7 @@ The [initial review](../reviews/retrieval-lifecycle.md) found a physical index d
 
 ## Regression
 
-Final source candidate dbc25c4c. The full suite used disposable local PostgreSQL and NATS with harness drills enabled. The separate dependency environment exercised serialization with Protobuf and broker configuration without the NATS driver. Two transport exclusions correspond to transports without enforcement claims.
+Initial hosted candidate dbc25c4c. The full suite used disposable local PostgreSQL and NATS with harness drills enabled. The separate dependency environment exercised serialization with Protobuf and broker configuration without the NATS driver. Two transport exclusions correspond to transports without enforcement claims.
 
 ~~~text
 $ python -m pytest -o addopts= -q tests/autonomy tests/test_retrieval_lifecycle.py
@@ -48,4 +48,19 @@ All done! ✨ 🍰 ✨
 0
 Success: no issues found in 7 source files
 0
+~~~
+
+## Windows receipt correction
+
+The [first Windows run](https://github.com/maheshvaikri-code/maple-oss/actions/runs/52402106073/job/162093524114) correctly refused the POSIX-only command. Text-mode stderr added a carriage return, violating the byte contract in both command cases. The revised command writes the refusal as bytes. Both original assertions remain in place and now run under UTF-8 and UTF-16. The local full suite on b4cd3fc2 produced the following result.
+
+~~~text
+.......                                                                  [100%]
+=========================== short test summary info ============================
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+6619 passed, 7 skipped, 5 subtests passed in 399.52s (0:06:39)
 ~~~
