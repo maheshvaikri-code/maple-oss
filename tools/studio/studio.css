@@ -971,3 +971,60 @@ aside :focus-visible,
     justify-self: start;
   }
 }
+
+#workbench {
+  --ops-x: 1.35rem;
+}
+.bench-tools, .bench-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+.bench-tools {
+  margin-bottom: 1rem;
+}
+.bench-tools button[aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 700;
+}
+.bench-line {
+  padding: 1rem var(--ops-x);
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+}
+.bench-line > * {
+  min-width: 0;
+  flex: 1 1 8rem;
+}
+.bench-line > div:first-child {
+  flex: 2 1 14rem;
+}
+.bench-line > button {
+  flex: none;
+}
+.bench-line small {
+  display: block;
+  color: var(--sub);
+}
+#workbench label {
+  display: block;
+  margin-bottom: .75rem;
+}
+#workbench input, .sandbox textarea {
+  max-width: 100%;
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+}
+.sandbox textarea {
+  resize: vertical;
+  font: .875rem/1.5 ui-monospace, monospace;
+  padding: .7rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--paper);
+  color: var(--ink);
+}

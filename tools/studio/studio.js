@@ -1,9 +1,11 @@
+import { mountWorkbench } from "./workbench.js";
 import { capabilities } from "./capabilities.js";
 import { renderControl } from "./control.js";
 import { renderDirectory } from "./directory.js";
 import { renderOperations, resetOperations } from "./operations.js";
 const $ = (selector) => document.querySelector(selector);
 const icons = {
+  Workbench: "M3 4h18v16H3z M3 10h18 M10 10v10 M6 7h1 M10 7h1",
   Capabilities: "M3 4h18v16H3z M3 9h18 M9 9v11 M13 13h4 M13 16h3",
   "Control Center": "M3 3h7v7H3z M14 3h7v7h-7z M6 10v5h12v-5 M12 15v6",
   Operations: "M2 12h5l3-8 4 16 3-8h5",
@@ -147,6 +149,7 @@ const pages = [
   "Overview",
   "Agents",
   "Workflows",
+  "Workbench",
   "Operations",
   "Capabilities",
   "Control Center",
@@ -284,7 +287,11 @@ async function refresh(auto = false, success = "") {
     $("#refresh").disabled = false;
   }
 }
-$("#refresh").onclick = () => refresh();
+$("#refresh").onclick = () => {
+  if (view === "Workbench")
+    benchView = $("#workbench .bench-tools [aria-pressed=true]")?.textContent;
+  return refresh();
+};
 
 function resetIdleTimer() {
   clearTimeout(idleTimer);
@@ -303,7 +310,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -538,6 +545,14 @@ function finder() {
     '<p id="found" role="status"></p><div id="results"></div>';
 }
 
+const benchSections = {
+  "Agent and workflow evaluation": "Evals & Observe",
+  "Connector catalog": "Connect",
+  "Mailbox protocol": "Mailbox",
+  "Graph design": "Graph lab",
+  "Scenario testing": "Graph lab",
+  "Backup and restore": "Recovery",
+};
 function filterResults() {
   const { text, scope, agent } = filters[view];
   const term = text.trim().toLowerCase();
@@ -551,7 +566,7 @@ function filterResults() {
     count = found.length;
     html = panel("Capability map", "Access describes the entry point. Availability depends on configuration.",
       found.map(c => row(control(c.name, c.area), '<div class="explain">' + escape(c.description) + '</div>',
-        c.target ? btn((c.scope === "Check setup" ? "Check " : "Open ") + c.target, c.target, "link", "arrow", "feature:" + c.name) : control(c.scope)
+        c.target ? btn((c.scope === "Check setup" ? "Check " : "Open ") + c.target, benchSections[c.name] ? "bench:" + benchSections[c.name] : c.target, "link", "arrow", "feature:" + c.name) : control(c.scope)
       )).join("") || note("No matching capabilities. Change the filters."));
   } else if (view === "Agents") {
     total = data.agents.length;
@@ -830,6 +845,10 @@ function render() {
     )
     .join("");
   const views = {
+    Workbench: [
+      escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + " · Manual refresh",
+      () => '<div id="workbench"></div>',
+    ],
     "Control Center": [
       "Cluster health, availability targets and notifications",
       () => '<div id="control"><p role="status">Reading cluster history…</p></div>',
@@ -907,6 +926,7 @@ function render() {
     (monitoring() ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
     content();
+  if (view === "Workbench") mountWorkbench($("#workbench"), data, api, benchView);
   if (view in filters) {
     const query = $("#findText");
     const scope = $("#findScope");
@@ -1160,7 +1180,12 @@ function exportReport() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+let benchView;
 async function act(action) {
+  if (action.startsWith("bench:")) {
+    benchView = action.slice(6);
+    action = "Workbench";
+  } else if (pages.includes(action)) benchView = undefined;
   if (pages.includes(action)) {
     const leavingOperations = monitoring();
     view = action;
@@ -1174,7 +1199,7 @@ async function act(action) {
     } else if (leavingOperations) {
       resetOperations();
       $("#stamp").textContent = "Updated " + lastRead;
-      await refresh();
+      if (view !== "Workbench") await refresh();
     }
     return;
   }
