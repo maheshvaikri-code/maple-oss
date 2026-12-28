@@ -20,6 +20,8 @@ maple-observe --db "$db" --tenant demo report --format prometheus
 
 Open the HTML locally. The sample is synthetic. Keep it separate from live measurements. Regenerate reports to see updates. No script, account, browser extension or network access is required.
 
+See [shared spending and paired evaluations](observe-ai-controls.md) to check concurrent reservations and signed evidence for individual cases.
+
 ## Cost, quality and incident decisions
 
 A model event represents one reported usage record. Prompt includes cached input. Completion includes reasoning output. A rate card specifies four integer nano-US-dollar prices **per token**, in standard input, standard output, cached input and reasoning order. Multiply an exact dollar price per million tokens by 1,000 to obtain these units. Provide a new ID whenever a price or accounting policy changes. Record a zero rate only for a confirmed free category. Ingest trusted, normalized counts. Do not add a run total to separate calls from the same run. Keep different model versions under distinct IDs.
