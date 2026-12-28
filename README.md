@@ -264,6 +264,8 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+[**Operational checks**](docs/enterprise-verification.md) verify Studio session revocation, a cold PostgreSQL restore, concurrent workflow results and installed Core execution in Docker and local Kubernetes.
+
 [**Enterprise qualification**](docs/enterprise-30-45.md) covers local adoption checks and optional redacted review receipts. Studio keeps workflow execution in the disposable lab.
 
 [**Studio 29**](docs/studio-29.md) connects workflow incidents with task generations, assigned agents, configured nodes and evaluation evidence. Explore historical quality, latency, token and cost trends. Check extension ownership, declared permissions and exact release approvals. The separate `python -m tests.studio_lab --submissions` exercise supports human review and synthetic offline execution. [Trends preview](docs/qa/studio-29-trends.png) · [Incidents preview](docs/qa/studio-29-incidents.png)
