@@ -1072,9 +1072,7 @@ nothing — a `send()` that always succeeded can now fail, and a transport that
 accepted security configuration it ignored now refuses. The
 [changelog](CHANGELOG.md) carries the migration notes.
 
-Website source lives in `website/public_html/` and is not tracked by Git; see
-[website/README.md](website/README.md) for its status and the deployment
-checklist.
+The website concept is deferred. The entire local `website/` directory is ignored by Git.
 
 ## What was new in 2.1.0
 
