@@ -105,11 +105,11 @@ def prepare(
             "ON maple_v1.agents TO observer"
         )
         cur.execute(
-            "GRANT SELECT(workspace,run_id,workflow,state,created_at) "
+            "GRANT SELECT(workspace,run_id,workflow,version,state,created_at) "
             "ON maple_v1.runs TO observer"
         )
         cur.execute(
-            "GRANT SELECT(run_id,name,stage,state,agent_id) "
+            "GRANT SELECT(run_id,name,stage,state,agent_id,generation) "
             "ON maple_v1.tasks TO observer"
         )
     authority = PolicyAuthority(owner, tenant=TENANT)
