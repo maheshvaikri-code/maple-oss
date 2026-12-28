@@ -1,0 +1,5 @@
+# 248 · Separate receipts from execution authority
+
+Extend ADR 247 with an optional private lab receipt archive. The reviewer must pass all existing checks before a decision is recorded. Commit a redacted decision before execution. Archive failure blocks execution. The archive has no import, resume or dispatch route. Approval records authorize no future runs. A lost result remains unknown. A trusted local operator owns the private directory, archives and retires it after the exercise. No absolute tamper resistance against the host owner.
+
+CISO boundary review requires fail-closed scope checks and fixed offline handlers. Head of Data review limits retained records to versioned synthetic evidence, including digests, fixed roles, policy and timestamps. Head of AI review sets zero external spend, pinned synthetic samples and deterministic scoring. Prefer isolated drills over a new live control plane. Reject restoring grant state or contacting providers. Keep qualification fixtures temporary, with aggregate-only reports. Roll back by disabling the lab option and reverting the independent tooling. Do not delete evidence automatically.
