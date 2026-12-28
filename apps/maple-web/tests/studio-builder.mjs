@@ -19,6 +19,10 @@ export async function walkBuilder(page) {
   await button("Add step").press("Enter");
   assert.ok(await field("Step 3").evaluate(el => el === document.activeElement));
   await field("Step 3").fill("notify");
+  await page.getByRole("button", {name:"Builder", exact:true}).click();
+  assert.equal(await view.locator("ol input").count(), 3, "Reselecting Builder must preserve the draft");
+  await page.getByRole("button", {name:"Workbench", exact:true}).click();
+  assert.equal(await field("Step 3").inputValue(), "notify");
   await button("Move step 3 up").press("Space");
   assert.equal(await field("Step 2").inputValue(), "notify");
   await button("Remove step 3").press("Enter");

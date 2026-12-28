@@ -1190,6 +1190,7 @@ function exportReport() {
 }
 let benchView;
 async function act(action) {
+  if (action === "Workbench" && view === "Workbench") return;
   if (action.startsWith("bench:")) {
     benchView = action.slice(6);
     action = "Workbench";

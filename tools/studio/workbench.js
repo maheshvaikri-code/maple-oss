@@ -76,7 +76,10 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     const selected = toolbar.querySelector('[aria-pressed="true"]');
     toolbar.scrollLeft = selected.offsetLeft - (toolbar.clientWidth - selected.offsetWidth) / 2;
   }
+  let selectedName;
   function select(name) {
+    if (selectedName === name) return;
+    selectedName = name;
     const content = node("div");
     outlet.replaceChildren(content);
     for (const b of toolbar.children)
