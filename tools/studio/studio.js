@@ -696,8 +696,8 @@ function access() {
   const tools = (key, i) =>
     edit
       ? actions(
-          btn("Edit", "edit:" + key + ":" + i, "link"),
-          btn("Remove", "remove:" + key + ":" + i, "link"),
+          btn("Edit", "edit:" + key + ":" + i, "link", "", "edit:" + item.version + ":" + key + ":" + i),
+          btn("Remove", "remove:" + key + ":" + i, "link", "", "remove:" + item.version + ":" + key + ":" + i),
         )
       : "";
   const subjects = [...new Set(item.grants.map((g) => g.subject))];
@@ -759,7 +759,7 @@ function access() {
           "Remove all grants across clients in a draft.",
           '<div class="pad row">' +
             subjects
-              .map((s, i) => btn("Offboard " + s, "offboard:" + i))
+              .map((s, i) => btn("Offboard " + s, "offboard:" + i, "", "", "subject:" + s))
               .join("") +
             "</div>",
         )
@@ -873,7 +873,7 @@ function render() {
                       ? "good"
                       : "blue",
                 ),
-                btn("Inspect", "inspect:" + i),
+                btn("Inspect", "inspect:" + i, "", "", "change:" + c.id),
               ),
             )
             .join("") || note("No retained proposals."),
@@ -933,7 +933,8 @@ function render() {
   if (focused) {
     const container = inMain ? main : $("nav");
     const replacement = Array.from(container.querySelectorAll("[data-action]"))
-      .find(el => (el.dataset.focusKey || el.dataset.action) === focused);
+      .find(el => (el.dataset.focusKey || el.dataset.action) === focused &&
+        el.textContent === active.textContent);
     (replacement || main).focus({ preventScroll: true });
   }
 }
@@ -1218,6 +1219,8 @@ async function act(action) {
       const target = [...new Set(draft.grants.map((g) => g.subject))][key];
       draft.grants = draft.grants.filter((g) => g.subject !== target);
     }
+    // A removed row must never pass keyboard focus to its successor.
+    main.focus({ preventScroll: true });
     render();
     message("Draft updated. Review it before submitting.", true);
     return;

@@ -219,7 +219,11 @@ try {
   await p.getByLabel("Purpose").fill("ops");
   await button(p, "Save to draft").click();
   await p.getByText("/v1/jobs", { exact: true }).waitFor();
-  await button(p, "Offboard mira").click();
+  await button(p, "Offboard mira").press("Enter");
+  assert.equal(await p.evaluate(() => document.activeElement.id), "main");
+  await p.keyboard.press("Enter");
+  await button(p, "Offboard devon").waitFor();
+  await button(p, "Offboard rowan").waitFor();
   await button(p, "Review draft").click();
   await capture(p, "diff");
   await p.route(
