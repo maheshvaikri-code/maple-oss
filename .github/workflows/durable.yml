@@ -64,6 +64,15 @@ jobs:
             sudo apt-get install -y --no-install-recommends postgresql-17
           fi
 
+      - name: Verify access revocation, cold restore and concurrent workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          python -m tools._enterprise_access
+          python -m tools._enterprise_restore
+          python -m tools._enterprise_load
+
       - name: Verify standby promotion and worker isolation
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
@@ -105,7 +114,7 @@ jobs:
             tests/broker/test_secure_agent.py tests/broker/test_secure_agent_live.py \
             tests/broker/test_secure_rotation.py tests/broker/test_fleet_rotation.py \
             tests/state/test_database_integrity.py tests/test_sqlite_integrity.py \
-            tests/monitoring tests/test_durable_workflow.py -o addopts= -v --junitxml=durable.xml
+            tests/monitoring tests/test_durable_workflow.py tests/test_enterprise_restore.py -o addopts= -v --junitxml=durable.xml
           python tools/check_test_evidence.py durable durable.xml
 
       - name: Require all enterprise controls
@@ -131,3 +140,22 @@ jobs:
           print(f"tests={total} skipped={skipped}")
           if not total or skipped:
               raise SystemExit(1)
+
+  local-install:
+    name: Installed Core (Docker and local Kubernetes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Build and exercise the installed wheel in disposable containers
+        env:
+          MAPLE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          python -m pip wheel --no-deps --wheel-dir dist .
+          bash tests/installation/qualify.sh

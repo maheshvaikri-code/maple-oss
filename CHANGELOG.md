@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added [operational checks](docs/enterprise-verification.md) for independent Studio directory clients, PostgreSQL cold restore, concurrent workflows and a restricted local Kubernetes Job.
+
 - Added [local enterprise qualification](docs/enterprise-30-45.md) and optional private decision receipts to the synthetic Studio review lab. Restart never restores approval authority.
 
 - Management Studio uses labeled green, yellow, blue and red states in both themes and distinguishes directional changes from informational metrics. Routes enforces the runtime limit of eight parallel branches without discarding a larger conditional draft.

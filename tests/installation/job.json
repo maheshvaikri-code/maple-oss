@@ -1,0 +1,37 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {"name": "maple-installed", "namespace":"maple-test"},
+  "spec": {
+    "backoffLimit": 0,
+    "activeDeadlineSeconds": 90,
+    "template": {
+      "metadata": {"labels":{"app":"maple-installed"}},
+      "spec": {
+        "restartPolicy": "Never",
+        "automountServiceAccountToken": false,
+        "enableServiceLinks": false,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 65532,
+          "runAsGroup": 65532,
+          "seccompProfile": {"type":"RuntimeDefault"}
+        },
+        "containers": [{
+          "name": "core",
+          "image": "maple-core:local-ci",
+          "imagePullPolicy": "Never",
+          "securityContext": {
+            "allowPrivilegeEscalation": false,
+            "readOnlyRootFilesystem": true,
+            "capabilities": {"drop":["ALL"]}
+          },
+          "resources": {
+            "requests": {"cpu":"100m","memory":"64Mi"},
+            "limits": {"cpu":"500m","memory":"256Mi","ephemeral-storage":"32Mi"}
+          }
+        }]
+      }
+    }
+  }
+}

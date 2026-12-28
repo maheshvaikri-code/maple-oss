@@ -36,6 +36,8 @@ The receipt schema is `maple.studio.receipt/1`. A write or sync error leaves the
 
 The archive retains a digest of the scope, proposal digest, policy version, action, role and timestamp. Compare the proposal digest to the one shown in Studio. A receipt proves only what the lab recorded. The host owner can modify files. Digests can link repeated submissions. Protect them accordingly. An approval receipt cannot confirm execution or restore authority. Treat a lost response as unresolved until the operator reconciles it. Never auto-resubmit. Restart discards all drafts, sessions, keys and run results. The lab never reads back decisions. Omit the option for memory-only operation. The operator owns retention and disposal after the drill.
 
+See [operational verification](enterprise-verification.md) for the subsequent session, installation, backup and workload checks.
+
 ## Local qualification
 
 From the repository root in the development environment, run the checks once before repeating them. The runner does not accept workflow files, endpoint addresses, keys or provider settings.
