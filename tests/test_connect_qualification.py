@@ -152,3 +152,17 @@ def test_timeout_stops_and_reaps_worker(
     assert sig == signal.SIGKILL
     with pytest.raises(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX source qualification")
+def test_source_receipt_ignores_stdout_encoding() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.connect_qualification"],
+        cwd=Path(trial.__file__).resolve().parents[1],
+        env={**os.environ, "PYTHONIOENCODING": "utf-16"},
+        capture_output=True,
+        timeout=60,
+    )
+    assert result.returncode == 0
+    assert result.stdout == b'{"checks":9,"connectors":3,"passed":true}\n'
+    assert not result.stderr

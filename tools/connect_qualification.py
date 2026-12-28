@@ -76,7 +76,7 @@ def main() -> int:
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         print("Connect qualification failed", file=sys.stderr)
         return 1
-    print('{"checks":9,"connectors":3,"passed":true}')
+    sys.stdout.buffer.write(b'{"checks":9,"connectors":3,"passed":true}\n')
     return 0
 
 
