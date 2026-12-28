@@ -71,11 +71,17 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   if (data.role === "author") views.set("Eval lab", el => experiments(el,api));
   if (data.role === "author")
     views.set("Graph lab", el => mountSandbox(el, body => api("sandbox", body)));
+  function revealSelection() {
+    if (toolbar.scrollWidth <= toolbar.clientWidth) return;
+    const selected = toolbar.querySelector('[aria-pressed="true"]');
+    toolbar.scrollLeft = selected.offsetLeft - (toolbar.clientWidth - selected.offsetWidth) / 2;
+  }
   function select(name) {
     const content = node("div");
     outlet.replaceChildren(content);
     for (const b of toolbar.children)
       b.setAttribute("aria-pressed", String(b.textContent === name));
+    revealSelection();
     views.get(name)(content);
   }
   if (data.role === "author")
@@ -83,6 +89,11 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   for (const name of views.keys())
     toolbar.append(button(name, () => select(name)));
   select(views.has(initial) ? initial : "Run history");
+  const resize = new ResizeObserver(() => {
+    if (toolbar.isConnected) revealSelection();
+    else resize.disconnect();
+  });
+  resize.observe(toolbar);
 }
 
 function history(el, data, api, initial) {

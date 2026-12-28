@@ -1032,6 +1032,7 @@ aside :focus-visible,
 /* Keep the active tool and page content together on compact screens. */
 @container (max-width: 880px) {
   #workbench > .bench-tools {
+    position: relative;
     flex-wrap: nowrap;
     overflow-x: auto;
     padding: .35rem;

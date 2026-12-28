@@ -79,6 +79,12 @@ try {
           await page.emulateMedia({colorScheme:theme});
           await page.waitForFunction(t => document.documentElement.dataset.theme === t, theme);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),section);
+          await page.waitForFunction(() => {
+            const tab = document.querySelector("#workbench > .bench-tools [aria-pressed=true]");
+            const rect = tab.getBoundingClientRect();
+            const box = tab.parentElement.getBoundingClientRect();
+            return rect.left >= box.left-1 && rect.right <= box.right+1;
+          }, null, {timeout:1500});
           if (process.env.MAPLE_STUDIO_SHOTS && role === "author") {
             await page.evaluate(() => scrollTo(0,0));
             await page.screenshot({path:process.env.MAPLE_STUDIO_SHOTS + "/" + [section,width,zoom,theme].join("-") + ".png"});
