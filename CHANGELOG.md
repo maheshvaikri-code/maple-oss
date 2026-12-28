@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Studio now displays the MAPLE knot and lowercase wordmark on the charcoal sign-in header and navigation rail in both themes.
+
 ### Studio capability search
 
 - Added [enterprise coverage and priorities](docs/studio-capabilities.md), a session-aware capability finder, agent and run filters, and navigation from registrations to assigned runs.

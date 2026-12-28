@@ -256,8 +256,10 @@ aside {
   padding: 1.3rem 0.65rem;
 }
 .brand svg {
-  width: 29px;
-  height: 29px;
+  width: min(8.5rem, 100%);
+  height: auto;
+  aspect-ratio: 764 / 210;
+  min-width: 0;
 }
 .scope {
   margin: 0.9rem 0 1.7rem;
@@ -766,7 +768,7 @@ body:has(dialog[open]) {
     height: auto;
     padding: 0.6rem 3%;
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: min(8.5rem, 45%) 1fr;
     align-items: center;
   }
   .brand {

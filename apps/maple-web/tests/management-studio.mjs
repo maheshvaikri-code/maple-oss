@@ -36,6 +36,16 @@ async function capture(p, name) {
       fullPage: false,
     });
 }
+async function checkLogo(page) {
+  const logo = page.getByRole("img", { name: "MAPLE", exact: true });
+  await logo.waitFor();
+  const box = await logo.evaluate((svg) => {
+    const { width, height } = svg.querySelector("use").getBoundingClientRect();
+    return { width, height, viewport: svg.getBoundingClientRect().toJSON() };
+  });
+  assert.ok(box.width >= 90 && box.height >= 24, JSON.stringify(box));
+  assert.ok(Math.abs(box.viewport.width / box.viewport.height - 764 / 210) < 0.05);
+}
 try {
   const lines = createInterface({ input: lab.stdout });
   const first = await Promise.race([
@@ -66,6 +76,7 @@ try {
       if (r.url().endsWith("/api/snapshot")) reads++;
     });
     await page.goto(url);
+    await checkLogo(page);
     if (role === "author") {
       await page.clock.fastForward(31000);
       assert.equal(reads, 0, "login must remain idle until authenticated");
@@ -97,6 +108,11 @@ try {
         (expected) => document.documentElement.dataset.theme === expected,
         theme,
       );
+      await checkLogo(p);
+      const roleHeight = await p.locator("#role").evaluate(
+        (el) => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight),
+      );
+      assert.ok(roleHeight <= 1.1, "Author must fit on one line");
       await capture(p, theme + "-" + width);
       assert.equal(
         await p.evaluate(() => document.documentElement.dataset.theme),

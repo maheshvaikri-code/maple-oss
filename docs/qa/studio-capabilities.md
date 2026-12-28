@@ -40,3 +40,16 @@ Shared directory passed with PostgreSQL, two administrators, managed OIDC, acces
 Shared directory passed with PostgreSQL, two administrators, managed OIDC, access approval and revocation.
 Directory passed: three MFA profiles, PostgreSQL operators, user, role, team, revoke, suspend/reactivate, history, organization, themes, keyboard and zoom.
 ```
+
+## Logo kit follow-up
+
+Studio embeds the horizontal on-dark vector from the supplied MAPLE kit once and reuses it on two charcoal surfaces. Compared the SVG groups with the kit after normalizing whitespace between tags. Geometry and colors match. No external request, font, website checkout or content security policy change is needed.
+
+The first check exposed a generic 18px icon height. After correcting the aspect ratio, visual inspection at 390px found vertical wrapping of the account name. Reproduced it with an assertion before bounding the compact header column. Reviewed updated desktop captures and the corrected narrow header. The browser now checks accessible logo visibility, rendered size, aspect ratio and role wrapping.
+
+```text
+11 passed in 0.21s
+Studio passed: PostgreSQL, roles, offboarding, approval, audit export, retry, keyboard, themes, zoom and reflow.
+```
+
+All five browser runs passed again with the embedded artwork, including identity, native emergency access, shared directory and standalone directory. Independent review also verified the viewBox and all 17 group and path elements.
