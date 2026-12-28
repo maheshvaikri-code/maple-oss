@@ -76,3 +76,30 @@ SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
 SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
 6268 passed, 7 skipped, 5 subtests passed in 376.61s (0:06:16)
 ~~~
+
+## Final clean checkout
+
+After the scope review, all code and tests were verified together in a separate clean worktree at 679fe50. This supersedes the earlier split regression results. The worktree was clean before and after testing. The same PostgreSQL, NATS and pytest settings applied. All eight Chrome profiles exited successfully. Their output matched the browser matrix above byte for byte. The last commit after this run records evidence only.
+
+~~~text
+$ git status -sb
+## HEAD (no branch)
+$ git rev-parse --short HEAD
+679fe50
+$ python -m pytest -o addopts= -q -rs
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+6269 passed, 7 skipped, 5 subtests passed in 379.17s (0:06:19)
+~~~
+
+The 15-file Python check also passed in this worktree. Documentation validation checked relative paths outside fenced examples.
+
+~~~text
+README has all 5 required sections
+26 design references verified
+Secret scan clean across 18 commit(s).
+464 local Markdown link targets passed
+~~~
