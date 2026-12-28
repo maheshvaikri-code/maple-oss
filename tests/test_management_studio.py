@@ -171,3 +171,20 @@ def test_observe_configuration(
         main()
     assert exc.value.code == 2
     assert "matching --observe-workspace" in capsys.readouterr().err
+
+
+def test_lab_connect_requires_binding_opt_in_and_current_authority(
+    server: StudioServer,
+) -> None:
+    from maple.durable import DurableError
+    from tools._studio_data import StudioData
+
+    source = Mock(spec=StudioData, role="author", _distributed=Mock())
+    server.data = source
+    path = "/api/lab-connect"
+    assert request(server, path) == (403, b"{}")
+    source.lab_connect_change = Mock()
+    source._changes.return_value.current.side_effect = DurableError("FORBIDDEN")
+    assert request(server, path) == (403, b"{}")
+    source._changes.return_value.current.assert_called_once_with()
+    source.lab_connect_change.assert_not_called()

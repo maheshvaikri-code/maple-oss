@@ -17,7 +17,7 @@ import pytest
 from maple.durable import Database, DurableError
 from tests.studio_lab import TENANT, WORKSPACE, _cluster, prepare
 from tools._studio_data import StudioData
-from tools._studio_history import history, timeline
+from tools._studio_history import history, investigate, timeline
 
 
 def test_invalid_requests_never_open_a_database() -> None:
@@ -141,6 +141,12 @@ def test_scoped_history_and_timeline(
         assert set(event) == {"revision", "kind", "at"}
         assert event["kind"] == "completed"
         assert datetime.fromisoformat(event["at"]).tzinfo is not None
+    same = investigate(source, {"id": key})
+    assert same and same["events"] == result["events"] and same["observed"] is None
     monkeypatch.setattr(source, "_workspace", "elsewhere")
+    ledger = Mock()
+    monkeypatch.setattr(source, "_ledger", ledger)
+    assert investigate(source, {"id": key}) is None
+    assert not ledger.mock_calls
     assert history(source, first) == {"runs": [], "next": ""}
     assert timeline(source, {"id": key}) == {"events": [], "more": False}

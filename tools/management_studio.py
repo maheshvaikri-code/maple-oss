@@ -255,9 +255,7 @@ class _Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._send(400, b"{}")
         except DurableError as error:
-            if self.path == "/api/lab-connect" and not self._connect_enabled(
-                self.server.data
-            ):
+            if self.path == "/api/lab-connect" and error.code == "FORBIDDEN":
                 self._send(403, b"{}")
                 return
             if self.path == "/api/lab-review" and error.code == "FORBIDDEN":
