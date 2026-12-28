@@ -1,0 +1,5 @@
+# 249 · Isolate operational verification from product state
+
+Run each check as a private, independently executable module with an exit status. Use actual MAPLE components with bounded synthetic traffic. A new, empty database cluster provides stronger recovery evidence than reloading an in-memory snapshot. Never accept a database URI or archive from the caller. Only create and stop owned clusters on private sockets. The archive must contain no Studio drafts, grants or executions. Session drills may create ephemeral directory records for synthetic principals. Only measured counts and timings may leave the temporary directory. Do not treat local time to restore as a regional recovery guarantee.
+
+CISO design review restricts exercise authority to disposable resources, opaque output and no inherited target selection. Head of Data design review assigns temporary records to the invoking operator with lifetime bounded by the drill. No new model or provider. Host, packaged runtime and CI evidence remain separate. Rollback removes the private modules and CI invocation without migrating user data.
