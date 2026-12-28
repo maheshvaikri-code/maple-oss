@@ -1,4 +1,5 @@
 // Requires local PostgreSQL 17 binaries, MAPLE durable extra and Chrome.
+import { walkCapabilities } from "./studio-capabilities.mjs";
 import { fitWindow } from "./design-capture.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -35,6 +36,16 @@ async function capture(p, name) {
       fullPage: false,
     });
 }
+async function checkLogo(page) {
+  const logo = page.getByRole("img", { name: "MAPLE", exact: true });
+  await logo.waitFor();
+  const box = await logo.evaluate((svg) => {
+    const { width, height } = svg.querySelector("use").getBoundingClientRect();
+    return { width, height, viewport: svg.getBoundingClientRect().toJSON() };
+  });
+  assert.ok(box.width >= 90 && box.height >= 24, JSON.stringify(box));
+  assert.ok(Math.abs(box.viewport.width / box.viewport.height - 764 / 210) < 0.05);
+}
 try {
   const lines = createInterface({ input: lab.stdout });
   const first = await Promise.race([
@@ -65,9 +76,16 @@ try {
       if (r.url().endsWith("/api/snapshot")) reads++;
     });
     await page.goto(url);
+    await checkLogo(page);
     if (role === "author") {
       await page.clock.fastForward(31000);
       assert.equal(reads, 0, "login must remain idle until authenticated");
+    }
+    if (role === "reviewer") {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+      await button(page, "Switch theme").click();
+      assert.equal(await button(page, "Switch theme").getAttribute("aria-pressed"), "true");
     }
     await page.getByLabel("Session key").fill(token);
     await page.keyboard.press("Enter");
@@ -90,6 +108,11 @@ try {
         (expected) => document.documentElement.dataset.theme === expected,
         theme,
       );
+      await checkLogo(p);
+      const roleHeight = await p.locator("#role").evaluate(
+        (el) => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight),
+      );
+      assert.ok(roleHeight <= 1.1, "Author must fit on one line");
       await capture(p, theme + "-" + width);
       assert.equal(
         await p.evaluate(() => document.documentElement.dataset.theme),
@@ -119,6 +142,7 @@ try {
             "ink paper",
             "sub bg",
             "accent tint",
+            "ok ok-bg",
             "warn warm",
             "danger red",
             "blue sky",
@@ -172,6 +196,8 @@ try {
     colorScheme: "light",
     reducedMotion: "no-preference",
   });
+  await p.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await walkCapabilities(p, capture);
   await button(p, "Agents").focus();
   await p.keyboard.press("Enter");
   await p.getByRole("heading", { name: "Agents", exact: true }).waitFor();
@@ -209,7 +235,11 @@ try {
   await p.getByLabel("Purpose").fill("ops");
   await button(p, "Save to draft").click();
   await p.getByText("/v1/jobs", { exact: true }).waitFor();
-  await button(p, "Offboard mira").click();
+  await button(p, "Offboard mira").press("Enter");
+  assert.equal(await p.evaluate(() => document.activeElement.id), "main");
+  await p.keyboard.press("Enter");
+  await button(p, "Offboard devon").waitFor();
+  await button(p, "Offboard rowan").waitFor();
   await button(p, "Review draft").click();
   await capture(p, "diff");
   await p.route(
@@ -223,7 +253,9 @@ try {
   await button(p, "Submit proposal").click();
   await p.getByText("Proposal submitted", { exact: true }).waitFor();
   const r = await open("reviewer");
-  await button(r, "Review inbox").click();
+  await button(r, "Capabilities").click();
+  await r.getByText("Approve or reject pending policy changes.").waitFor();
+  await button(r, "Open Review inbox").click();
   await button(r, "Inspect").first().click();
   await capture(r, "review");
   await button(r, "Approve").click();

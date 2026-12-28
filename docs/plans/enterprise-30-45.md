@@ -1,0 +1,11 @@
+# Enterprise adoption implementation and acceptance
+
+Use private, testable Python tools and existing runtime components. Each drill exports exercise() returning a small JSON-safe dictionary of measured outcomes, raising on a failed invariant. Bound inputs, reject unknowns and test negative paths. No network, permanent runtime state, untrusted imports or external services. Use temporary synthetic data. No production enablement. Deliver incrementally.
+
+* 30–31. Parent wires optional redacted review receipts into the existing lab, tests restart, scope and failure. Verify role separation and session isolation. No persistent execution.
+* 32, 34–35. Lifecycle owner in tools/_enterprise_lifecycle.py and tests/test_enterprise_lifecycle.py builds a disposable version rollout with deterministic canary routing, rollback, due timers, pinned old work and verified backup restore. Exercise actual MAPLE workflows. Test duplicate claims, corruption and upgrade boundaries.
+* 36–38, 40. Quality owner in tools/_enterprise_quality.py and tests/test_enterprise_quality.py implements versioned prompts and datasets, scoped retrieval, offline provider routing with budget reservations, trace correlation, replay comparison and regression gates. Use real MAPLE evaluation or Observe components. Test leakage, drift and cost refusal.
+* 33, 39, 41–42. Delivery owner in tools/_enterprise_delivery.py and tests/test_enterprise_delivery.py verifies installation against installed metadata, certifies offline connector declarations against pinned capabilities, translates a strict subset of graph migration inputs into actual MAPLE definitions and verifies a reproducible evidence manifest. Test drift, unsupported semantics, malformed input. No cloud changes.
+* 43–45. Parent integrates the exercises into a reference acceptance runner with bounded repeated workload, latency distribution, throughput, failures and release blockers. Test failures, output redaction and bounds. Document usage, CI evidence, residual gates and rollback. Local measurements cannot establish competitor superiority, independent assurance, regional recovery or endurance.
+
+Each track delivers local engineering evidence. Keep production IAM, real canaries, Kubernetes deployment, independent compliance, comparative trials and full endurance separately tracked until verified.

@@ -1,0 +1,63 @@
+.builder {
+  align-items: start;
+}
+.builder .pad {
+  border-top: 1px solid var(--line);
+}
+.builder ol {
+  list-style: none;
+  margin: 1.25rem 0;
+  padding: 0;
+}
+.builder li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  position: relative;
+}
+.builder li + li {
+  margin-top: 1.25rem;
+}
+.builder li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 1rem;
+  top: 38px;
+  bottom: calc(-1.25rem - 6px);
+  border-left: 2px solid var(--accent);
+}
+#workbench .builder li label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: 0;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.builder li span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--tint);
+}
+#workbench .builder li input {
+  margin: 0;
+}
+.builder li .actions {
+  margin-left: auto;
+  gap: .375rem;
+}
+.builder li button:last-child,
+.builder [aria-invalid] {
+  color: var(--danger);
+}
+.builder button:disabled {
+  cursor: not-allowed;
+}
+.builder [role="status"] {
+  margin-top: 1rem;
+}

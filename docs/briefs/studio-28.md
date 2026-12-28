@@ -1,0 +1,3 @@
+# Management Studio 28
+
+Workspace operators should see real registered skills, hooks and plugin metadata, distributed Connect state and credential lifecycle without provider access. Authors should build conditional and parallel workflows and prepare exact versioned definitions for independent review. Operators should trace execution and evaluation outcomes by run identity. Verify missing data, replay, wrong scope, role isolation, stale drafts, keyboard, themes, zoom and reflow. Production writes, workflow deployment, credential disclosure, browser-selected handlers, external services, public API changes and uncertain-effect resolution remain excluded.

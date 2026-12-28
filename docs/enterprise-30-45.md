@@ -1,0 +1,74 @@
+# Local enterprise qualification
+
+Use these checks to decide which capabilities warrant a supervised pilot. Exercise only synthetic fixtures. This work does not approve a production installation, customer credentials, remote failover or an external provider.
+
+## Review evidence · 30–31
+
+In the existing [two-role lab](studio-29.md#synthetic-human-review), the launcher operator can opt in to final decision receipts on a trusted POSIX host. Use a dedicated empty directory outside the checkout on a local filesystem that supports private permissions, hard links and directory sync.
+
+~~~sh
+archive=$(mktemp -d)
+printf 'Receipt directory %s\n' "$archive"
+python -m tests.studio_lab --submissions --review-receipts "$archive"
+~~~
+
+Give author and reviewer separate sessions. Deliver the independent key to the reviewer only. Confirm the workflow digest through an independent channel. Keep the launcher's output private. Reject an unexpected policy, scope or digest. Never copy a secret into a draft.
+
+~~~mermaid
+sequenceDiagram
+    participant A as Author
+    participant L as Disposable lab
+    participant R as Reviewer
+    participant D as Private archive
+    A->>L: Submit scoped draft
+    R->>L: Inspect exact digest and decide
+    L->>L: Verify role, key, scope, policy and draft
+    L->>D: Persist redacted decision when enabled
+    alt Storage error
+        L-->>R: Block execution
+    else Approved
+        L->>L: Consume approval and invoke fixed handler
+        L-->>R: Return in-memory result
+    end
+~~~
+
+The receipt schema is `maple.studio.receipt/1`. A write or sync error leaves the draft unresolved. It cannot run or be decided again during this session. Check the directory before reconciling any uncertain outcome.
+
+The archive retains a digest of the scope, proposal digest, policy version, action, role and timestamp. Compare the proposal digest to the one shown in Studio. A receipt proves only what the lab recorded. The host owner can modify files. Digests can link repeated submissions. Protect them accordingly. An approval receipt cannot confirm execution or restore authority. Treat a lost response as unresolved until the operator reconciles it. Never auto-resubmit. Restart discards all drafts, sessions, keys and run results. The lab never reads back decisions. Omit the option for memory-only operation. The operator owns retention and disposal after the drill.
+
+## Local qualification
+
+From the repository root in the development environment, run the checks once before repeating them. The runner does not accept workflow files, endpoint addresses, keys or provider settings.
+
+~~~sh
+python -m tools.enterprise_acceptance
+python -m tools.enterprise_acceptance --iterations 20
+node apps/maple-web/tests/studio-operations29.mjs --receipts
+~~~
+
+The browser check additionally needs local PostgreSQL, Chrome and the pinned Web dependencies. It uses ephemeral role sessions. Keep the receipt directory out of backups intended for runtime restoration.
+
+| Phase | Local evidence | Remaining enterprise gate |
+| --- | --- | --- |
+| 30 | Final review receipt and in-memory dispatch | Persistent execution excluded by owner |
+| 31 | Role, tenant, workspace and independent key checks | Validate customer identity lifecycle, revocation and tenant boundaries |
+| 32 | Stable canary cohorts, promotion, rollback and version pins | Supervised fleet rollout |
+| 33 | Imported version and installed CLI metadata when available | Signed packages, container and Kubernetes install and upgrade trials |
+| 34 | Logical timers and serialized duplicate claims across version changes | Durable multi-worker timer and history compatibility trials |
+| 35 | Corruption checks and in-process checkpoint restore | Restore on a fresh host and measure regional recovery objectives |
+| 36 | Match model and evaluation traces and detect replay drift | Incident reconstruction across services |
+| 37 | Two prompt versions, four pinned cases and regression checks | Representative dataset, calibrated human labels and release thresholds |
+| 38 | Offline routes, abstention and simulated charge limits | Real provider accounting and shared budgets |
+| 39 | Validate three local lookup declarations without calling handlers | Partner certification and plugin isolation |
+| 40 | Tenant filtering before retrieval and negative control | Persistent index isolation, expiry and deletion |
+| 41 | Convert and execute a strict linear graph fixture | SDK parity and comparative migration corpus |
+| 42 | Recompute a canonical evidence manifest | Independent signing, supply-chain and compliance assessment |
+| 43 | Repeat local checks and measure elapsed wall time | Comparable environments and competitor workloads |
+| 44 | Synthetic author and reviewer journey with independent browser verification | Customer acceptance in a supervised pilot |
+| 45 | Bounded repetitions and explicit release blockers | Deferred 24-hour soak, operational sign-off and release approval |
+
+The installation result `source-only` means no installed distribution was found. Even `metadata-matched` checks only version and CLI entry point. A matching hash detects changes relative to a trusted reference. The local exercise recomputes its reference for each run, so retain the reported hash separately for comparisons between builds.
+
+The checkpoint verifier trusts the latest digest held in the same controller. It never saves Studio workflows. The synthetic prompt suite uses word counts as tokens. Charges in nano-US dollars are illustrative. Timing includes fixture setup and runs sequentially, without warmup. Interpret small samples as smoke checks only.
+
+A failed exercise stops the run. Isolate the first failed check using the corresponding test module before repeating it. Do not infer promotion from exit code zero. The report always keeps release readiness false.

@@ -90,6 +90,7 @@ def test_studio_assets_and_errors_never_expose_credentials(
     for path, expected in (
         ("/", 200),
         ("/studio.js", 200),
+        ("/capabilities.js", 200),
         ("/studio.css", 200),
         ("/../management_studio.py", 404),
         ("/api/snapshot", 404),
@@ -170,3 +171,20 @@ def test_observe_configuration(
         main()
     assert exc.value.code == 2
     assert "matching --observe-workspace" in capsys.readouterr().err
+
+
+def test_lab_connect_requires_binding_opt_in_and_current_authority(
+    server: StudioServer,
+) -> None:
+    from maple.durable import DurableError
+    from tools._studio_data import StudioData
+
+    source = Mock(spec=StudioData, role="author", _distributed=Mock())
+    server.data = source
+    path = "/api/lab-connect"
+    assert request(server, path) == (403, b"{}")
+    source.lab_connect_change = Mock()
+    source._changes.return_value.current.side_effect = DurableError("FORBIDDEN")
+    assert request(server, path) == (403, b"{}")
+    source._changes.return_value.current.assert_called_once_with()
+    source.lab_connect_change.assert_not_called()

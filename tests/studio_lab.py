@@ -24,7 +24,38 @@ TENANT = "northstar"
 WORKSPACE = "procurement"
 
 
-def prepare(owner: Database, stack: ExitStack) -> Database:
+def _seed_review(db: Database, client: DurableClient) -> None:
+    for workflow, name, approval in [
+        ("purchase-release", "release", True),
+        ("supplier-notice", "notify", False),
+    ]:
+        plan = [[dict(name=name, policy="opaque", approval=approval)]]
+        db.define(WORKSPACE, workflow, "1", plan)
+        client.submit(workflow, workflow, "1", {}, plan)
+
+    def interrupted(*args: object) -> None:
+        raise RuntimeError("Synthetic uncertain outcome")
+
+    db.grant("runner", WORKSPACE, "worker", "supplier-notice@1")
+    with DurableWorker(
+        replace(db, user="runner"),
+        WORKSPACE,
+        "Elm",
+        "supplier-notice",
+        "1",
+        {"notify": interrupted},
+    ) as worker:
+        if not worker.run_once():
+            raise RuntimeError("Missing lab notice")
+
+
+def prepare(
+    owner: Database,
+    stack: ExitStack,
+    *,
+    workflow_review: bool = False,
+    incidents: bool = False,
+) -> Database:
     with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
         conn.autocommit = True
         cur.execute("CREATE DATABASE workflows")
@@ -62,18 +93,28 @@ def prepare(owner: Database, stack: ExitStack) -> Database:
         for _ in range(3 - i):
             if not worker.run_once():
                 raise RuntimeError("Missing lab work")
+    if workflow_review:
+        with db._transaction() as cur:
+            cur.execute("CREATE ROLE workflow_reviewer LOGIN")
+        db.grant("workflow_reviewer", WORKSPACE, "approver")
+    if workflow_review or incidents:
+        _seed_review(db, client)
     with db._transaction() as cur:
+        cur.execute(
+            "GRANT SELECT(revision,kind,occurred_at,run_id) "
+            "ON maple_v1.events TO observer"
+        )
         cur.execute("GRANT USAGE ON SCHEMA maple_v1 TO observer")
         cur.execute(
             "GRANT SELECT(workspace,agent_id,capabilities,expires_at) "
             "ON maple_v1.agents TO observer"
         )
         cur.execute(
-            "GRANT SELECT(workspace,run_id,workflow,state,created_at) "
+            "GRANT SELECT(workspace,run_id,workflow,version,state,created_at) "
             "ON maple_v1.runs TO observer"
         )
         cur.execute(
-            "GRANT SELECT(run_id,name,stage,state,agent_id) "
+            "GRANT SELECT(run_id,name,stage,state,agent_id,generation) "
             "ON maple_v1.tasks TO observer"
         )
     authority = PolicyAuthority(owner, tenant=TENANT)
@@ -139,6 +180,7 @@ def _observations(path: Path) -> Ledger:
                     "ok",
                     agent,
                     duration_ms=24,
+                    score_bp=9500 - 100 * i,
                     workflow=workflow,
                 ),
                 usage(
@@ -231,7 +273,48 @@ def main() -> None:
         action="store_true",
         help="Relational directory with emergency containment",
     )
+    modes.add_argument(
+        "--workflow-review",
+        action="store_true",
+        help="Disposable workflow reviewer with a separate approval key",
+    )
+    modes.add_argument(
+        "--workbench",
+        action="store_true",
+        help="Local comparison, connector and evaluation evidence",
+    )
+    modes.add_argument(
+        "--submissions",
+        action="store_true",
+        help="Separate disposable two-role workflow review and synthetic execution",
+    )
+    parser.add_argument(
+        "--review-receipts",
+        type=Path,
+        metavar="DIR",
+        help="Archive redacted decisions in a private POSIX directory (requires --submissions)",
+    )
     args = parser.parse_args()
+    if args.review_receipts is not None and not args.submissions:
+        parser.error("--review-receipts requires --submissions")
+    endpoints: dict[str, Any] = {}
+    submissions = None
+    if args.submissions:
+        from tests._studio_submissions import Submissions
+
+        endpoints["approvalKey"] = secrets.token_urlsafe(32)
+        try:
+            submissions = Submissions(
+                TENANT,
+                WORKSPACE,
+                endpoints["approvalKey"],
+                receipts=args.review_receipts,
+            )
+        except (ValueError, OSError):
+            parser.error(
+                "--review-receipts requires an existing owner-only POSIX directory (0700)"
+            )
+
     from tools._studio_control import Control
     from tools._studio_custody import Custody
     from tools._studio_dispatch import Queue
@@ -243,9 +326,61 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
         owner = _cluster(data, stack)
-        runtime = prepare(owner, stack)
-        ledger = _observations(Path(tmp) / "observe.db") if args.native else None
-        endpoints: dict[str, Any] = {}
+        runtime = prepare(
+            owner, stack, workflow_review=args.workflow_review, incidents=args.workbench
+        )
+        ledger = (
+            _observations(Path(tmp) / "observe.db")
+            if args.native or args.workflow_review or args.workbench
+            else None
+        )
+        installed = None
+        extensions = None
+        distributed = None
+        campaign = None
+        if args.workbench and ledger is not None:
+            from tests._studio_campaign import seed_campaign
+            from tests._studio_connect_lab import lab_connect
+            from tools._studio_connect import lab_installation
+            from tools._studio_extensions import lab_extensions
+
+            extensions = lab_extensions(TENANT, WORKSPACE)
+            distributed = lab_connect(TENANT, WORKSPACE, Path(tmp))
+            installed = lab_installation(TENANT, WORKSPACE)
+            campaign = seed_campaign(
+                replace(owner, database=runtime.database), TENANT, WORKSPACE, Path(tmp)
+            )
+            # Independent synthetic baseline for the preceding Observe window.
+            ledger.append(
+                [
+                    replace(
+                        event,
+                        timestamp_ms=event.timestamp_ms - 1_200_000,
+                        event_id="prior-" + event.event_id,
+                        parent_id="prior-" + event.parent_id if event.parent_id else "",
+                        trace_id="prior-" + event.trace_id,
+                        score_bp=9800 if event.score_bp is not None else None,
+                    )
+                    for event in ledger.read()
+                ]
+            )
+            ledger.append(
+                [
+                    Event(
+                        TENANT,
+                        "campaign",
+                        case["id"],
+                        case["id"],
+                        int(time() * 1000),
+                        "workflow",
+                        "ok",
+                        case["worker"],
+                        workflow="evaluation",
+                        score_bp=10000 if case["passed"] else 0,
+                    )
+                    for case in campaign.report(TENANT, WORKSPACE)["cases"]
+                ]
+            )
         directory: Directory | None = None
         org = ""
         actor = "admin"
@@ -319,7 +454,34 @@ def main() -> None:
                     reporting=replace(owner, user="reporter"),
                     runtime=runtime,
                     ledger=ledger,
+                    installed=installed,
+                    extensions=extensions,
+                    distributed=distributed.binding if distributed else None,
                 )
+                if distributed is not None and role == "author":
+                    setattr(source, "lab_connect_change", distributed.change)
+                if submissions is not None:
+                    setattr(source, "lab_submissions", submissions.request)
+                if campaign is not None:
+                    setattr(
+                        source,
+                        "lab_nodes",
+                        {
+                            (
+                                WORKSPACE,
+                                "supplier-notice",
+                                "1",
+                                "notify",
+                            ): "notice-gateway"
+                        },
+                    )
+                    setattr(source, "lab_campaign", campaign)
+                if args.workflow_review and role == "reviewer":
+                    from tests._studio_approval import LabReview
+
+                    key = secrets.token_urlsafe(32)
+                    endpoints["approvalKey"] = key
+                    setattr(source, "lab_review", LabReview(source, key))
             source.snapshot()
             identity = None
             issuer = None

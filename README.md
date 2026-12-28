@@ -264,6 +264,20 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+[**Enterprise qualification**](docs/enterprise-30-45.md) covers local adoption checks and optional redacted review receipts. Studio keeps workflow execution in the disposable lab.
+
+[**Studio 29**](docs/studio-29.md) connects workflow incidents with task generations, assigned agents, configured nodes and evaluation evidence. Explore historical quality, latency, token and cost trends. Check extension ownership, declared permissions and exact release approvals. The separate `python -m tests.studio_lab --submissions` exercise supports human review and synthetic offline execution. [Trends preview](docs/qa/studio-29-trends.png) · [Incidents preview](docs/qa/studio-29-incidents.png)
+
+[**Studio 28**](docs/studio-governance.md) brings run timelines, skill and plugin inspection, hook checks, distributed connector status, conditional routing and parallel joins to Management Studio. Authors can export workflow proposals for review. Real installations remain read-only for connector administration. [Routes preview](docs/qa/studio-28-routes.png) · [Distributed preview](docs/qa/studio-28-distributed.png)
+
+Try [**Studio 27**](docs/studio-evidence.md) with `python -m tests.studio_lab --workbench`. Compare adjacent Observe windows, inspect a bound Connect manager, review two-worker evaluation receipts and build an ordered graph for validation and JSON export. [Comparison preview](docs/qa/studio-27-comparison.png) · [Builder preview](docs/qa/studio-27-builder.png)
+
+Open [**Workbench**](docs/studio-workbench.md) for paged run history, workflow review, Evals and Observe, Connect, MAPLE Web report inspection, mailbox validation and recovery evidence. Authors can validate graphs, run Harness scenarios, evaluate synthetic output and tool order, and try an installed Bot against its sample corpus. Launch `python -m tests.studio_lab --workflow-review` for the isolated approval exercise. Workflow approval requires its own lab credential. Production workflow writes and uncertain effects stay blocked.
+
+[Enterprise capability inventory](docs/studio-capabilities.md) · [Light preview](docs/qa/studio-capabilities-light.png) · [Dark preview](docs/qa/studio-capabilities-dark.png)
+
+Use **Capabilities** to find a workspace view or identify a separate tool. Search **Agents** by ID or skill and choose **Assigned runs** to investigate recent tasks. In **Workflows**, filter by state, run ID, workflow, task or agent. Searches cover up to 100 registrations and 50 recent runs. **Switch theme** is available at sign-in and in the header.
+
 [Management Studio](docs/management-studio.md) is an internal browser console for one tenant and workspace per operator process. Use synthetic records and a private terminal. Run `python -m tests.studio_lab` with the [lab prerequisites](#installation). Choose one of the optional modes below when starting a fresh lab.
 
 1. Open the author session. Inspect registered agents, workflow stages and aggregate decisions. Draft a policy change and compare it with the current version.
@@ -294,6 +308,11 @@ These checkout tools exercise repeatable arithmetic on approved capacity. Use a 
 | 22 | [Resident pools](docs/studio-lifecycle.md) | Submit successive batches to reusable workers. A standby can reclaim abandoned work after lease expiry. Studio records reviewed pause, resume, credential rotation and revocation decisions. See [site results and limits](docs/qa/studio-lifecycle-site.md). |
 | 23 | [Resident pool recovery](docs/studio-recovery.md) | Use `python -m tools.studio_recovery_drill` to exercise gateway loss, writer loss and combined failure with disposable PostgreSQL 17. Check recovery against the same verified source revision. |
 | 24 | [Multi-site resilience](docs/studio-multisite.md) | Run `python -m tools.studio_multisite_drill` to rehearse two supervised PostgreSQL handoffs locally. Verify standby replay, old writer shutdown, credential continuity and rejection of stale results. [One supervised three-host trial](docs/qa/studio-multisite.md#final-three-host-handoff) recovered 12 resident jobs with one retry and reconciled three durable workflows. |
+| 25 | [Capability finder](docs/studio-capabilities.md) | Find workspace tools, inspect active registrations and filter assigned runs. |
+| 26 | [Workbench](docs/studio-workbench.md) | Investigate durable queues, review isolated lab approvals, inspect Observe, test graphs and evaluations, search Connect contracts and verify supplied evidence. |
+| 27 | [Comparison, Campaign, Installed and Builder](docs/studio-evidence.md) | Compare scores and usage, verify replay counts and revisions, inspect read-only installation state and create linear workflow drafts. |
+| 28 | [Timeline, Extensions, Distributed and Routes](docs/studio-governance.md) | Correlate execution and evaluation records, inspect host bindings, rehearse synthetic connector changes and prepare scoped review proposals. |
+| 29 | [Incidents, Trends, extension governance and human review](docs/studio-29.md) | Investigate recovery options, compare historical coverage, check approved plugin versions and rehearse independently approved synthetic workflows. |
 
 ```mermaid
 flowchart TD
@@ -1072,9 +1091,7 @@ nothing — a `send()` that always succeeded can now fail, and a transport that
 accepted security configuration it ignored now refuses. The
 [changelog](CHANGELOG.md) carries the migration notes.
 
-Website source lives in `website/public_html/` and is not tracked by Git; see
-[website/README.md](website/README.md) for its status and the deployment
-checklist.
+The website concept is deferred. The entire local `website/` directory is ignored by Git.
 
 ## What was new in 2.1.0
 

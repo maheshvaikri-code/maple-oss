@@ -8,11 +8,8 @@ the open limitations in the release QA record.
 
 ### 1. Website
 
-- Current standing decision: keep the tracked website assets unchanged until a
-  separate copy, link, accessibility, and deployment review is authorized.
-- The repository-level website status is recorded in
-  [`website/README.md`](../../website/README.md); it is not a deployment
-  approval.
+- The website concept is deferred. Git ignores the entire local `website/` directory.
+- Resume only after a separate copy, link, accessibility and deployment review.
 - Confirm the website repository/path and intended domain.
 - Update current version, release notes, install instructions, and capability
   language to match MAPLE 2.0.0.

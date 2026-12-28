@@ -1,5 +1,7 @@
 # MAPLE Management Studio
 
+See [Studio 29](studio-29.md) for incident investigation, historical trends, extension governance and the separate workflow review lab. See the [Workbench guide](studio-workbench.md) for history, evaluation, integration and recovery tools. See the [enterprise inventory and pending work](studio-capabilities.md) for the capability finder, theme toggle and agent-to-run investigation.
+
 Internal browser console for an operator managing one tenant and one
 workflow workspace. It uses real database reads and the existing
 [governance approval workflow](governance-ops.md). No public service, browser
@@ -84,9 +86,10 @@ database against a compromised database login.
 | maple_policy.state | tenant, retention |
 | maple_policy.decisions | node, allowed, recorded |
 | maple_policy.changes | id, author, base, approved, expires |
+| maple_v1.events (optional revision history) | run_id, revision, kind, occurred_at |
 | maple_v1.agents | workspace, agent_id, capabilities, expires_at |
-| maple_v1.runs | workspace, run_id, workflow, state, created_at |
-| maple_v1.tasks | run_id, name, stage, state, agent_id |
+| maple_v1.runs | workspace, run_id, workflow, state, created_at and optionally version for Incidents |
+| maple_v1.tasks | run_id, name, stage, state, agent_id and optionally generation for Incidents |
 
 Configure MAPLE_PG_DATABASE, MAPLE_PG_USER and the existing MAPLE_PG_SOCKET
 or verified TLS settings for the operator. Supply MAPLE_REPORT_USER and
@@ -113,8 +116,8 @@ The topology shows registered capabilities and lease status. A current
 lease does not establish that an agent can complete work. Workflows show
 recorded execution stages and assigned agents. Stages appear as tasks
 materialize. These are execution records, not a speculative future graph.
-The view is bounded to 100 registrations, 50 runs and 100 unexpired
-proposals. Refresh after changes. Counts from separate reads can differ
+The snapshot is bounded to 100 registrations, 50 runs and 100 unexpired
+proposals. Workbench reads additional run pages and optional revision history. Refresh after changes. Counts from separate reads can differ
 when an operation commits during refresh.
 
 An audit download includes aggregate node decisions only, plus context

@@ -1,8 +1,13 @@
+import { tone } from "./states.js";
+import { mountWorkbench } from "./workbench.js";
+import { capabilities } from "./capabilities.js";
 import { renderControl } from "./control.js";
 import { renderDirectory } from "./directory.js";
 import { renderOperations, resetOperations } from "./operations.js";
 const $ = (selector) => document.querySelector(selector);
 const icons = {
+  Workbench: "M3 4h18v16H3z M3 10h18 M10 10v10 M6 7h1 M10 7h1",
+  Capabilities: "M3 4h18v16H3z M3 9h18 M9 9v11 M13 13h4 M13 16h3",
   "Control Center": "M3 3h7v7H3z M14 3h7v7h-7z M6 10v5h12v-5 M12 15v6",
   Operations: "M2 12h5l3-8 4 16 3-8h5",
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -36,11 +41,12 @@ const escape = (value) =>
         c
       ],
   );
-const btn = (label, action, cls = "", symbol = "") =>
+const btn = (label, action, cls = "", symbol = "", focusKey = action) =>
   '<button type="button" class="' +
   cls +
   '" data-action="' +
   escape(action) +
+  '" data-focus-key="' + escape(focusKey) +
   '">' +
   (symbol ? icon(symbol) : "") +
   escape(label) +
@@ -88,16 +94,22 @@ let session = "",
 const media = matchMedia("(prefers-color-scheme: dark)");
 function theme(dark) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("#theme").innerHTML = icon(dark ? "sun" : "moon");
+  for (const toggle of [$("#theme"), $("#loginTheme")]) {
+    toggle.innerHTML = icon(dark ? "sun" : "moon");
+    toggle.title = dark ? "Use light theme" : "Use dark theme";
+    toggle.setAttribute("aria-pressed", String(dark));
+  }
 }
 theme(media.matches);
 media.onchange = (e) => theme(e.matches);
-$("#theme").onclick = () =>
+$("#theme").onclick = $("#loginTheme").onclick = () => {
+  media.onchange = null;
   theme(document.documentElement.dataset.theme !== "dark");
+};
 $("#refresh").insertAdjacentHTML("afterbegin", icon("refresh"));
 $("#exit").innerHTML = icon("exit");
 const login = $("#login"),
-  submit = $("#login button"),
+  submit = $("#login button.primary"),
   hint = $("#loginHint"),
   loginError = $("#loginError");
 const bindingKey = "studio.binding";
@@ -138,7 +150,9 @@ const pages = [
   "Overview",
   "Agents",
   "Workflows",
+  "Workbench",
   "Operations",
+  "Capabilities",
   "Control Center",
   "Access policy",
   "Review inbox",
@@ -159,8 +173,14 @@ async function post(path, body, authenticated = true) {
     redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
-  if (authenticated && response.status === 403 && (mode !== "key" || data))
+  if (authenticated && response.status === 403 && (mode !== "key" || data)) {
+    // A refused lab decision does not invalidate the separate Studio session.
+    if (mode === "key" && ((data?.labReview && path === "/api/lab-review") ||
+        (data?.labSubmissions && path === "/api/submissions")) &&
+        (await response.json().catch(() => null))?.reviewRefused === true)
+      throw Error("reviewRefused");
     clearStudio();
+  }
   if (!response.ok) throw Error(String(response.status));
   return response.json();
 }
@@ -274,7 +294,11 @@ async function refresh(auto = false, success = "") {
     $("#refresh").disabled = false;
   }
 }
-$("#refresh").onclick = () => refresh();
+$("#refresh").onclick = () => {
+  if (view === "Workbench")
+    benchView = $("#workbench .bench-tools [aria-pressed=true]")?.textContent;
+  return refresh();
+};
 
 function resetIdleTimer() {
   clearTimeout(idleTimer);
@@ -293,7 +317,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -362,7 +386,7 @@ async function signIn(callback) {
         : mode === "local"
           ? "Sign-in failed. Check your username and password and enter a new code."
           : "Single sign-on failed. Start again in this tab.";
-    login.querySelector("input:enabled, button").focus();
+    login.querySelector("input:enabled, button.primary").focus();
   }
 }
 
@@ -430,7 +454,7 @@ async function initialize() {
     };
     submit.hidden = submit.disabled = false;
     if (callback) await signIn(callback);
-    else login.querySelector("input:enabled, button").focus();
+    else login.querySelector("input:enabled, button.primary").focus();
   } catch (error) {
     hint.textContent = "";
     loginError.textContent =
@@ -509,23 +533,94 @@ function decisions() {
     "</div>"
   );
 }
-function workflows(limit) {
+const filters = Object.fromEntries(
+  ["Capabilities", "Agents", "Workflows"].map(name => [name, { text: "", scope: "" }]),
+);
+function finder() {
+  const [hint, label, values] = {
+    Agents: ["Agent ID or capability", "Lease", ["Active", "Expired"]],
+    Workflows: ["Run ID, workflow, task or agent", "State", data.runs.map(r => r.state)],
+    Capabilities: ["Feature, product or task", "Access", capabilities(data).map(c => c.scope)],
+  }[view];
+  const options = new Set(values);
+  if (filters[view].scope) options.add(filters[view].scope);
+  return '<div class="finder" role="search"><label>Search ' + view.toLowerCase() +
+    '<input id="findText" type="search" autocomplete="off" maxlength="128" placeholder="' +
+    hint + '"></label><label>' + label + '<select id="findScope"><option value="">All</option>' +
+    [...options].map(value => '<option value="' + escape(value) + '">' + escape(value.replaceAll("_", " ")) + '</option>').join("") +
+    '</select></label><button id="clearFind" type="button">Clear filters</button></div>' +
+    '<p id="found" role="status"></p><div id="results"></div>';
+}
+
+const benchSections = {
+  "Site assistants": "Eval lab",
+  "Browser agents": "Web report",
+  "Agent and workflow evaluation": "Evals & Observe",
+  "Connector catalog": "Connect",
+  "Mailbox protocol": "Mailbox",
+  "Graph design": "Graph lab",
+  "Scenario testing": "Graph lab",
+  "Backup and restore": "Recovery",
+};
+function filterResults() {
+  const { text, scope, agent } = filters[view];
+  const term = text.trim().toLowerCase();
+  const contains = value => String(value).toLowerCase().includes(term);
+  const match = (state, fields) => (!scope || state === scope) && fields.some(contains);
+  let total, count, html;
+  if (view === "Capabilities") {
+    const catalog = capabilities(data);
+    const found = catalog.filter(c => match(c.scope, [c.name, c.area, c.description, c.target || ""]));
+    total = catalog.length;
+    count = found.length;
+    html = panel("Capability map", "Access describes the entry point. Availability depends on configuration.",
+      found.map(c => row(control(c.name, c.area), '<div class="explain">' + escape(c.description) + '</div>',
+        c.target ? btn((c.scope === "Check setup" ? "Check " : "Open ") + c.target, benchSections[c.name] ? "bench:" + benchSections[c.name] : c.target, "link", "arrow", "feature:" + c.name) : control(c.scope)
+      )).join("") || note("No matching capabilities. Change the filters."));
+  } else if (view === "Agents") {
+    total = data.agents.length;
+    count = 0;
+    html = panel("Registered agents", "Select an agent to see its assigned tasks in recent runs.",
+      data.agents.map((a, i) => {
+        const state = a.active ? "Active" : "Expired";
+        if (!match(state, [a.id, ...a.capabilities])) return "";
+        count++;
+        return row(control(a.id, "Agent"), chip(state, a.active ? "good" : "amber"),
+          '<div class="wide">' + a.capabilities.map(escape).join(", ") + '</div>',
+          btn("Assigned runs", "assigned:" + i, "link", "arrow", "agent:" + a.id));
+      }).join("") || note(total ? "No matching agents. Change the filters." : "No registered agents."));
+  } else {
+    total = data.runs.length;
+    const indices = new Set();
+    data.runs.forEach((r, i) => {
+      if (agent && !r.tasks.some(t => t.agent === agent)) return;
+      if (match(r.state, [r.id, r.workflow, ...r.tasks.flatMap(t => [t.name, t.agent || ""])])) indices.add(i);
+    });
+    count = indices.size;
+    html = workflows(undefined, total ? indices : null);
+  }
+  $("#found").textContent = count + " of " + total + " " + (view === "Workflows" ? "runs" : view.toLowerCase()) +
+    (agent ? " · Assigned to " + agent : "");
+  $("#results").innerHTML = html;
+}
+
+function workflows(limit, matches) {
   const rows = data.runs
     .slice(0, limit)
-    .map((r, i) =>
+    .map((r, i) => matches && !matches.has(i) ? "" :
       row(
         control(r.workflow, "Run " + r.id.slice(0, 8)),
         chip(
           r.state.replaceAll("_", " "),
-          r.state === "succeeded"
-            ? "good"
-            : r.state === "failed"
-              ? "amber"
-              : "blue",
+          tone(r.state),
         ),
         '<div><span class="track">' +
           r.tasks
-            .map((t) => '<i class="' + escape(t.state) + '"></i>')
+            .map((t) => {
+              const label = escape(t.name + " · " + t.state.replaceAll("_", " "));
+              return '<i role="img" aria-label="' + label + '" title="' + label +
+                '" class="' + escape(t.state) + '"></i>';
+            })
             .join("") +
           "</span><small>" +
           r.tasks.length +
@@ -535,14 +630,14 @@ function workflows(limit) {
           new Date(r.created).toLocaleTimeString(),
           new Date(r.created).toLocaleDateString(),
         ),
-        btn("View run", "run:" + i, "link"),
+        btn("View run", "run:" + i, "link", "", "run:" + r.id),
       ),
     )
     .join("");
   return panel(
     limit ? "Recent workflows" : "Workflow executions",
     "Newest runs first",
-    rows || note("No runs in this workspace."),
+    rows || note(matches ? "No matching runs. Change the filters." : "No runs in this workspace."),
     limit ? btn("All workflows", "Workflows", "link", "arrow") : "",
   );
 }
@@ -625,8 +720,8 @@ function access() {
   const tools = (key, i) =>
     edit
       ? actions(
-          btn("Edit", "edit:" + key + ":" + i, "link"),
-          btn("Remove", "remove:" + key + ":" + i, "link"),
+          btn("Edit", "edit:" + key + ":" + i, "link", "", "edit:" + item.version + ":" + key + ":" + i),
+          btn("Remove", "remove:" + key + ":" + i, "link", "", "remove:" + item.version + ":" + key + ":" + i),
         )
       : "";
   const subjects = [...new Set(item.grants.map((g) => g.subject))];
@@ -688,7 +783,7 @@ function access() {
           "Remove all grants across clients in a draft.",
           '<div class="pad row">' +
             subjects
-              .map((s, i) => btn("Offboard " + s, "offboard:" + i))
+              .map((s, i) => btn("Offboard " + s, "offboard:" + i, "", "", "subject:" + s))
               .join("") +
             "</div>",
         )
@@ -729,7 +824,10 @@ function render() {
     });
     return;
   }
-  const focused = document.activeElement?.dataset?.action;
+  const active = document.activeElement;
+  const focused = active?.dataset?.focusKey || active?.dataset?.action;
+  const inMain = main.contains(active);
+  const editing = ["findText", "findScope", "clearFind"].includes(active?.id);
   $("#workspace").textContent = data.workspace;
   $("#role").textContent = data.role;
   $("#tenant").textContent = data.tenant;
@@ -756,6 +854,10 @@ function render() {
     )
     .join("");
   const views = {
+    Workbench: [
+      escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + " · Manual refresh",
+      () => '<div id="workbench"></div>',
+    ],
     "Control Center": [
       "Cluster health, availability targets and notifications",
       () => '<div id="control"><p role="status">Reading cluster history…</p></div>',
@@ -765,29 +867,9 @@ function render() {
       () => '<div id="operations" aria-live="off"><p role="status">Reading monitoring sources…</p></div>',
     ],
     Overview: ["Live activity and access decisions", overview],
-    Agents: [
-      "Registrations and lease status",
-      () =>
-        panel(
-          "Registered agents",
-          "Capabilities advertised by this workspace",
-          data.agents
-            .map((a) =>
-              row(
-                control(a.id, "Agent"),
-                chip(
-                  a.active ? "Active" : "Expired",
-                  a.active ? "good" : "amber",
-                ),
-                '<div class="wide">' +
-                  a.capabilities.map(escape).join(", ") +
-                  "</div>",
-              ),
-            )
-            .join("") || note("No registered agents."),
-        ),
-    ],
-    Workflows: ["Inspect execution stages and dependencies", () => workflows()],
+    Agents: ["First 100 registrations by ID in this workspace", finder],
+    Workflows: ["Up to 50 recent runs, newest first", finder],
+    Capabilities: ["Find a Studio view or see where to use another MAPLE tool", finder],
     "Access policy": [
       "Version " +
         data.version +
@@ -813,13 +895,9 @@ function render() {
                 "Base v" + c.base,
                 chip(
                   c.status,
-                  c.status === "pending"
-                    ? "amber"
-                    : c.status === "approved"
-                      ? "good"
-                      : "blue",
+                  tone(c.status),
                 ),
-                btn("Inspect", "inspect:" + i),
+                btn("Inspect", "inspect:" + i, "", "", "change:" + c.id),
               ),
             )
             .join("") || note("No retained proposals."),
@@ -844,6 +922,7 @@ function render() {
     ],
   };
   const [subtitle, content] = views[view];
+  const queue = $("#workbench")?.dataset.queue;
   main.innerHTML =
     '<div class="title"><div><h1>' +
     view +
@@ -853,10 +932,37 @@ function render() {
     (monitoring() ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
     content();
-  if (focused)
-    Array.from(document.querySelectorAll("[data-action]"))
-      .find((el) => el.dataset.action === focused)
-      ?.focus({ preventScroll: true });
+  if (view === "Workbench") mountWorkbench($("#workbench"), data, api, benchView, queue);
+  if (view in filters) {
+    const query = $("#findText");
+    const scope = $("#findScope");
+    query.value = filters[view].text;
+    scope.value = filters[view].scope;
+    const update = () => {
+      filters[view] = { ...filters[view], text: query.value, scope: scope.value };
+      filterResults();
+    };
+    query.oninput = scope.onchange = update;
+    $("#clearFind").onclick = () => {
+      delete filters[view].agent;
+      query.value = scope.value = "";
+      update();
+      query.focus();
+    };
+    filterResults();
+    if (editing) {
+      const field = document.getElementById(active.id);
+      field.focus({ preventScroll: true });
+      if (field === query) field.setSelectionRange(active.selectionStart, active.selectionEnd);
+    }
+  }
+  if (focused) {
+    const container = inMain ? main : $("nav");
+    const replacement = Array.from(container.querySelectorAll("[data-action]"))
+      .find(el => (el.dataset.focusKey || el.dataset.action) === focused &&
+        el.textContent === active.textContent);
+    (replacement || main).focus({ preventScroll: true });
+  }
 }
 function modal(title, body, buttons = "") {
   dialog.innerHTML =
@@ -1080,7 +1186,13 @@ function exportReport() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+let benchView;
 async function act(action) {
+  if (action === "Workbench" && view === "Workbench") return;
+  if (action.startsWith("bench:")) {
+    benchView = action.slice(6);
+    action = "Workbench";
+  } else if (pages.includes(action)) benchView = undefined;
   if (pages.includes(action)) {
     const leavingOperations = monitoring();
     view = action;
@@ -1094,7 +1206,7 @@ async function act(action) {
     } else if (leavingOperations) {
       resetOperations();
       $("#stamp").textContent = "Updated " + lastRead;
-      await refresh();
+      if (view !== "Workbench") await refresh();
     }
     return;
   }
@@ -1102,6 +1214,10 @@ async function act(action) {
   if (verb === "retry") return refresh();
   if (verb === "close") return dialog.close();
   if (verb === "export") return exportReport();
+  if (verb === "assigned") {
+    filters.Workflows = { text: "", scope: "", agent: data.agents[key].id };
+    return act("Workflows");
+  }
   if (verb === "run") return runDetail(data.runs[key]);
   if (verb === "edit") {
     if (
@@ -1135,6 +1251,8 @@ async function act(action) {
       const target = [...new Set(draft.grants.map((g) => g.subject))][key];
       draft.grants = draft.grants.filter((g) => g.subject !== target);
     }
+    // A removed row must never pass keyboard focus to its successor.
+    main.focus({ preventScroll: true });
     render();
     message("Draft updated. Review it before submitting.", true);
     return;

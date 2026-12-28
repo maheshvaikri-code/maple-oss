@@ -6,7 +6,8 @@ import argparse
 import json
 import re
 from dataclasses import asdict
-from typing import Any
+from time import time
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from maple.durable import Database, DurableError
@@ -18,6 +19,11 @@ from maple.security.governance import Grant, Rule
 from tools import governance_console
 from tools._studio_monitor import Monitor
 from tools._studio_telemetry import telemetry
+
+if TYPE_CHECKING:
+    from tools._studio_connect import Installed
+    from tools._studio_distributed_connect import Distributed
+    from tools._studio_extensions import Extensions
 
 
 def _parse(draft: dict[str, Any]) -> Snapshot:
@@ -57,6 +63,9 @@ class StudioData:
         runtime: Database,
         role: str,
         ledger: Ledger | None = None,
+        installed: Installed | None = None,
+        extensions: Extensions | None = None,
+        distributed: Distributed | None = None,
     ) -> None:
         if role not in ("author", "reviewer") or not re.fullmatch(
             "[A-Za-z0-9_-]{1,100}", workspace
@@ -77,6 +86,10 @@ class StudioData:
         self._runtime = runtime
         if ledger is not None and ledger.tenant != tenant:
             raise ValueError("Observe tenant mismatch")
+        self._ledger = ledger
+        self._installed = installed
+        self._extensions = extensions
+        self._distributed = distributed
         self._monitor = Monitor(
             runtime,
             reporting,
@@ -84,6 +97,36 @@ class StudioData:
             workspace,
             (lambda now: telemetry(ledger, tenant, now)) if ledger else None,
         )
+
+    def evidence(self, kind: str) -> dict[str, Any] | None:
+        """Read a pinned source without accepting client-selected scope or paths."""
+        self._changes().current()
+        if kind == "comparison":
+            if self._ledger is None:
+                return None
+            from tools._studio_comparison import compare_windows
+
+            return compare_windows(self._ledger, self._tenant, int(time() * 1000))
+        if kind in ("extensions", "distributed"):
+            binding = self._extensions if kind == "extensions" else self._distributed
+            return (
+                binding.report(self._tenant, self._workspace)
+                if binding is not None
+                else None
+            )
+        if kind == "installed":
+            return (
+                self._installed.report(self._tenant, self._workspace)
+                if self._installed is not None
+                else None
+            )
+        if kind == "campaign":
+            campaign = vars(self).get("lab_campaign")
+            if campaign is None:
+                return None
+            report: dict[str, Any] = campaign.report(self._tenant, self._workspace)
+            return report
+        raise ValueError("Unknown evidence source")
 
     def operations(self) -> dict[str, Any]:
         """Enforce operator privileges before sampling the bound reporting sources."""

@@ -8,6 +8,27 @@
 
 ## [Unreleased]
 
+- Added [local enterprise qualification](docs/enterprise-30-45.md) and optional private decision receipts to the synthetic Studio review lab. Restart never restores approval authority.
+
+- Management Studio uses labeled green, yellow, blue and red states in both themes and distinguishes directional changes from informational metrics. Routes enforces the runtime limit of eight parallel branches without discarding a larger conditional draft.
+
+- [Studio 29](docs/studio-29.md) adds read-only incident guidance, linked task and agent evidence, historical Observe trends and host-declared extension ownership, permissions and approved releases. The separate disposable submissions lab supports withdrawal, rejection and one-shot synthetic execution after independent approval.
+
+- [Studio 28](docs/studio-governance.md) adds exact run timelines, extension selection checks, distributed manager and credential status, conditional and parallel workflow drafts and versioned proposals. Only the disposable author lab allows synthetic connector changes. Fixed an idle-claim race in the two-worker lab fixture.
+
+- Added [Studio 27](docs/studio-evidence.md) with two-window Observe comparison, optional read-only Connect installation state, visual workflow authoring and a disposable two-worker evaluation campaign. Workbench keeps keyboard focus when switching tools and reveals the selected control on narrow screens.
+
+- Added the [Management Studio Workbench](docs/studio-workbench.md) with workspace history, approval and reconciliation queues, revision events, agent and workflow evaluation metrics, Connect contract search, graph validation, Harness tests, deterministic evaluations, Web report preview, optional Bot sample, mailbox checks and recovery manifest comparison. Workflow approval requires an opt-in disposable lab and a separate credential.
+
+- Studio now displays the MAPLE knot and lowercase wordmark on the charcoal sign-in header and navigation rail in both themes.
+
+### Studio capability search
+
+- Added [enterprise coverage and priorities](docs/studio-capabilities.md), a session-aware capability finder, agent and run filters, and navigation from registrations to assigned runs.
+- Applied the charcoal, off-white and red-orange website palette to Studio. The sign-in and workspace toggles share a page-local theme choice.
+
+- Deferred the website concept and stopped tracking the last file under `website/`. Local files stay in place.
+
 ### Supervised multi-site recovery
 
 - Completed a [three-host PostgreSQL 18 handoff](docs/qa/studio-multisite.md#final-three-host-handoff) with a disposable VM writer, a separate recovery host and a Mac witness. The synthetic trial reconciled three workflows and 12 resident jobs.
@@ -216,7 +237,7 @@
 ### Changed — project guides and verification
 
 - [Start with a local request and reply](README.md#quick-start), then choose between [live routing](README.md#running-distributed-agents-from-this-checkout), [recoverable work](README.md#durable-workflows) and [replicated telemetry](README.md#observe-and-evaluation). Architecture and sequence diagrams cover the nine project READMEs and the [detailed n8n guide](n8n-integration/docs/README-DETAILED.md).
-- Added implementation maps to [Bot](apps/maple-bot/README.md), [Web](apps/maple-web/README.md) and [examples](examples/README.md). Clarified which [adapter demos](demo/README.md), [interactive demos](demo_package/README.md), [launch checks](LAUNCH/README.md), [n8n workflows](n8n-integration/README.md) and [site assets](website/README.md) can run from this checkout.
+- Added implementation maps to [Bot](apps/maple-bot/README.md), [Web](apps/maple-web/README.md) and [examples](examples/README.md). Clarified which [adapter demos](demo/README.md), [interactive demos](demo_package/README.md), [launch checks](LAUNCH/README.md), [n8n workflows](n8n-integration/README.md) and site assets can run from this checkout.
 - Recorded the [three-host Observe trial](docs/qa/observe-resilience.md). One collector continued accepting telemetry during a listener outage. Repair and duplicate replay left both ledgers with the same 18 synthetic events and zero pending rows.
 
 ### Added — Observe resilience preview

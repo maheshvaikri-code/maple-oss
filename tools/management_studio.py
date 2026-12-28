@@ -19,10 +19,12 @@ from maple.observe import Ledger
 from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
+from tools._studio_history import history, investigate, timeline
 from tools._studio_identity import Admin, Identity, enroll, load_identity
 from tools._studio_lifecycle import Life
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_receiver import Receiver
+from tools._studio_workbench import compare_manifests, mailbox
 from tools.studio_fleet import delivery_args, runtime_database
 
 _LIFE_REQUESTS = ("life_pause", "life_resume", "life_revoke", "life_rotate")
@@ -35,6 +37,21 @@ _ASSETS = {
     "/operations.css": ("operations.css", "text/css"),
     "/directory.js": ("directory.js", "text/javascript"),
     "/directory.css": ("directory.css", "text/css"),
+    "/capabilities.js": ("capabilities.js", "text/javascript"),
+    "/states.js": ("states.js", "text/javascript"),
+    "/incidents.js": ("incidents.js", "text/javascript"),
+    "/trends.js": ("trends.js", "text/javascript"),
+    "/submissions.js": ("submissions.js", "text/javascript"),
+    "/routes.js": ("routes.js", "text/javascript"),
+    "/routes.css": ("routes.css", "text/css"),
+    "/extensions.js": ("extensions.js", "text/javascript"),
+    "/distributed.js": ("distributed.js", "text/javascript"),
+    "/builder.js": ("builder.js", "text/javascript"),
+    "/builder.css": ("builder.css", "text/css"),
+    "/comparison.js": ("comparison.js", "text/javascript"),
+    "/installed.js": ("installed.js", "text/javascript"),
+    "/sandbox.js": ("sandbox.js", "text/javascript"),
+    "/workbench.js": ("workbench.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
 }
@@ -193,6 +210,27 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
                 self._send(200, b"{}")
                 return
+            if self.path == "/api/submissions" and not self._submissions_enabled(
+                self.server.data
+            ):
+                self._send(403, b"{}")
+                return
+            if self.path == "/api/lab-connect" and not self._connect_enabled(
+                self.server.data
+            ):
+                self._send(403, b"{}")
+                return
+            if self.path == "/api/lab-review" and not self._lab_enabled(
+                self.server.data
+            ):
+                self._send(403, b"{}")
+                return
+            if self.path == "/api/sandbox" and (
+                self.server.data.role != "author"
+                or (identity and self.access != "author")
+            ):
+                self._send(403, b"{}")
+                return
             restricted = {"/api/decide": "reviewer", "/api/propose": "author"}
             if (
                 self.path in restricted
@@ -226,6 +264,15 @@ class _Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._send(400, b"{}")
         except DurableError as error:
+            if self.path == "/api/lab-connect" and error.code == "FORBIDDEN":
+                self._send(403, b"{}")
+                return
+            if (
+                self.path in ("/api/lab-review", "/api/submissions")
+                and error.code == "FORBIDDEN"
+            ):
+                self._send(403, b'{"reviewRefused":true}')
+                return
             self._send(
                 409 if error.code in ("POLICY_CONFLICT", "CHANGE_UNAVAILABLE") else 503,
                 b"{}",
@@ -257,6 +304,31 @@ class _Handler(BaseHTTPRequestHandler):
         )
         return bool(self.access)
 
+    def _submissions_enabled(self, source: StudioData | Admin) -> bool:
+        return (
+            isinstance(source, StudioData)
+            and self.server.identity is None
+            and source.role in ("author", "reviewer")
+            and callable(vars(source).get("lab_submissions"))
+        )
+
+    def _connect_enabled(self, source: StudioData | Admin) -> bool:
+        return (
+            isinstance(source, StudioData)
+            and self.server.identity is None
+            and source.role == "author"
+            and source._distributed is not None
+            and callable(vars(source).get("lab_connect_change"))
+        )
+
+    def _lab_enabled(self, source: StudioData | Admin) -> bool:
+        return (
+            isinstance(source, StudioData)
+            and self.server.identity is None
+            and source.role == "reviewer"
+            and callable(vars(source).get("lab_review"))
+        )
+
     def _action(self, body: dict[str, Any]) -> object:
         source = self.server.data
         if self.path == "/api/snapshot" and not body:
@@ -265,7 +337,78 @@ class _Handler(BaseHTTPRequestHandler):
                 result["role"] = "reader"
             if self.server.control:
                 result["control"] = True
+            if isinstance(source, StudioData) and self._lab_enabled(source):
+                result["labReview"] = True
+            if self._submissions_enabled(source):
+                result["labSubmissions"] = True
+            if self._connect_enabled(source):
+                result["labConnect"] = True
             return result
+        if isinstance(source, StudioData):
+            if self.path == "/api/lab-connect":
+                source._changes().current()
+                return getattr(source, "lab_connect_change")(
+                    source._tenant, source._workspace, body
+                )
+            if self.path == "/api/submissions":
+                return getattr(source, "lab_submissions")(source, body)
+            if self.path == "/api/incidents":
+                from tools._studio_incidents import incidents
+
+                return incidents(source, body)
+            if self.path == "/api/trends":
+                from time import time
+
+                from tools._studio_trends import trends
+
+                source._changes().current()
+                if source._ledger is None:
+                    return None
+                return trends(source._ledger, source._tenant, int(time() * 1000), body)
+            if self.path == "/api/investigate":
+                return investigate(source, body)
+            if self.path in (
+                "/api/comparison",
+                "/api/installed",
+                "/api/campaign",
+                "/api/extensions",
+                "/api/distributed",
+            ):
+                if body:
+                    raise ValueError
+                return source.evidence(self.path.rsplit("/", 1)[1])
+            if self.path == "/api/history":
+                return history(source, body)
+            if self.path == "/api/timeline":
+                return timeline(source, body)
+            if self.path == "/api/lab-review":
+                return getattr(source, "lab_review")(body)
+            if self.path in (
+                "/api/sandbox",
+                "/api/connect",
+                "/api/mailbox",
+                "/api/recovery",
+            ):
+                current = source._changes().current()
+                if self.path == "/api/sandbox":
+                    if body.get("op") == "prepare":
+                        from tools._studio_review import prepare_review
+
+                        return prepare_review(
+                            body, source._tenant, source._workspace, current[0]
+                        )
+                    from tools._studio_sandbox import sandbox
+
+                    return sandbox(body)
+                if self.path == "/api/mailbox":
+                    return mailbox(body)
+                if self.path == "/api/recovery":
+                    return compare_manifests(source._workspace, body)
+                if body:
+                    raise ValueError
+                from maple.connect import connector_inventory
+
+                return {"operations": connector_inventory()}
         if self.path == "/api/control" and not isinstance(source, Admin):
             control = self.server.control
             if not control:
