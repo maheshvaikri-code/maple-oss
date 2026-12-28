@@ -5,10 +5,12 @@ function node(tag, text = "", cls = "") {
   return item;
 }
 
-function delta(a, b, partial) {
+function delta(a, b, partial, better = 1) {
   if (partial || a == null || b == null) return "—";
   const change = BigInt(b) - BigInt(a);
-  return (change > 0n ? "+" : "") + change;
+  const direction = Math.sign(Number(change)) * better;
+  const signal = !change ? "neutral" : direction > 0 ? "good" : direction < 0 ? "danger" : "blue";
+  return node("strong", (change > 0n ? "+" : "") + change, "signal-" + signal);
 }
 
 function table(label, headers, rows) {
@@ -25,7 +27,7 @@ function table(label, headers, rows) {
     values.forEach((value, i) => {
       const hint = node("small", headers[i + 1], "control-key");
       hint.setAttribute("aria-hidden", "true");
-      row.insertCell().append(hint, node("span", value ?? "—"));
+      row.insertCell().append(hint, value instanceof Node ? value : node("span", value ?? "—"));
     });
   }
   return grid;
@@ -64,8 +66,10 @@ function render(view, report) {
     model_calls: "Model calls", usage_known: "Calls with usage",
     unpriced: "Unpriced calls", tokens: "Tokens", cost_nusd: "Cost (nanoUSD)",
   };
+  // Counts and spending changes are informational without a target or budget.
+  const better = { quality_bp: 1, errors: -1, unpriced: -1, p95_ms: -1 };
   const rows = Object.entries(metrics).map(([key, title]) => [
-    title, previous[key], current[key], delta(previous[key], current[key], partial),
+    title, previous[key], current[key], delta(previous[key], current[key], partial, better[key] ?? 0),
   ]);
   view.append(node("p", "100 basis points (bp) equal one percentage point. A dash means unavailable.",
     "control-line"), table("Window totals", ["Metric", "Previous", "Current", "Change"], rows));

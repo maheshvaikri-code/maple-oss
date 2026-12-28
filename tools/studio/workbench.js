@@ -1,3 +1,4 @@
+import { stateChip, tone } from "./states.js";
 // Each selection owns a detached-on-navigation result root. Late replies cannot
 // replace another queue or carry a confirmation into a different run.
 import { mountIncidents } from "./incidents.js";
@@ -152,7 +153,7 @@ function history(el, data, api, initial) {
         inspect(body,run,data,api,() => load(queue,[""],"Approval recorded. "));
         focus(body);
       });
-      page.append(line(run.workflow, run.id, node("span",run.state.replaceAll("_"," ")),
+      page.append(line(run.workflow, run.id, stateChip(run.state),
         node("span",new Date(run.created).toLocaleString()),open));
     }
     const pages = node("div",undefined,"actions");
@@ -166,9 +167,9 @@ function history(el, data, api, initial) {
 }
 
 async function inspect(el,run,data,api,complete) {
-  el.append(line(run.workflow,run.id,node("b",run.state.replaceAll("_"," "))));
+  el.append(line(run.workflow,run.id,stateChip(run.state)));
   for (const task of run.tasks)
-    el.append(line(task.name,"Stage " + (task.stage+1),node("span",task.agent || "Unassigned"),node("span",task.state)));
+    el.append(line(task.name,"Stage " + (task.stage+1),node("span",task.agent || "Unassigned"),stateChip(task.state,task.state)));
   if (run.state === "needs_reconciliation")
     el.append(status("Uncertain effect. Verify the provider receipt against this task before any retry. Only the authorized operator can reconcile it."));
   if (run.state === "awaiting_approval") {
@@ -502,7 +503,7 @@ async function campaign(el, api) {
       });
       inspectCase.setAttribute("aria-label", "View revisions for " + item.name);
       box.append(line(item.name,item.id,node("span",item.worker),
-        node("b",item.passed ? "Passed" : "Failed"),inspectCase));
+        stateChip(item.passed ? "passed" : "failed", item.passed ? "Passed" : "Failed"),inspectCase));
     }
     box.append(detail);
   } catch {
@@ -557,19 +558,26 @@ function investigation(el, data, api, inspect) {
       (!run.observed ? "Observe unavailable" : run.observed.events.length + (run.observed.events.length === 1 ? " reported event" : " reported events") +
         (run.observed.more ? " (latest 100)" : ""));
     result.append(line(run.workflow,run.id,button("Open task details", () => inspect(run.id))));
-    if (run.case) result.append(line(run.case.name + (run.case.passed ? " · Passed" : " · Failed"),
-      "Evaluation outcome · " + run.case.worker));
-    const rows = run.events.map(e => ({at:Date.parse(e.at), title:e.kind, detail:"Revision " + e.revision}));
+    if (run.case) {
+      const outcome = line(run.case.name + (run.case.passed ? " · Passed" : " · Failed"),
+        "Evaluation outcome · " + run.case.worker);
+      outcome.querySelector("b").className = run.case.passed ? "signal-good" : "signal-danger";
+      result.append(outcome);
+    }
+    const rows = run.events.map(e => ({at:Date.parse(e.at), title:e.kind, state:e.kind, detail:"Revision " + e.revision}));
     for (const e of run.observed?.events || []) {
       const metrics = [e.agent];
       if (e.score !== null) metrics.push(e.score / 100 + "% score");
       if (e.duration !== null) metrics.push(e.duration + " ms");
       if (e.tokens !== null) metrics.push(e.tokens + " tokens");
       if (e.cost !== null) metrics.push(e.cost + " nano-USD");
-      rows.push({at:e.at, title:"Observe · " + e.kind + " · " + e.status, detail:metrics.join(" · ")});
+      rows.push({at:e.at, state:e.status, title:"Observe · " + e.kind + " · " + e.status, detail:metrics.join(" · ")});
     }
-    for (const row of rows.sort((a,b) => a.at - b.at))
-      result.append(line(row.title,row.detail,node("time",new Date(row.at).toISOString())));
+    for (const row of rows.sort((a,b) => a.at - b.at)) {
+      const entry = line(row.title,row.detail,node("time",new Date(row.at).toISOString()));
+      entry.querySelector("b").className = "signal-" + tone(row.state);
+      result.append(entry);
+    }
   };
 }
 

@@ -1,3 +1,4 @@
+import { tone } from "./states.js";
 // Only the current Studio session owns these controls. No browser persistence.
 let selected;
 let errorsOnly = false;
@@ -94,7 +95,7 @@ function workspace(runtime) {
       "dl",
       "ops-row ops-counts",
       ...states.map(([state, total]) =>
-        box("ops-line", node("dt", "", state), node("dd", "", count(total))),
+        box("ops-line", node("dt", "", state), node("dd", total ? "signal-" + tone(state.toLowerCase().replaceAll(" ", "_")) : "", count(total))),
       ),
     ),
   );

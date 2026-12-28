@@ -57,6 +57,32 @@ try {
       for (const route of ["trends","incidents"])
         assert.equal((await post(route,{workspace:"other"})).status(),400);
       if (role === "author") {
+        await page.locator("#workbench .chip.danger").first().waitFor();
+        for (const theme of ["light","dark"]) {
+          await page.emulateMedia({colorScheme:theme});
+          await page.waitForFunction(t => document.documentElement.dataset.theme === t, theme);
+          const samples = await page.locator("#workbench .chip").evaluateAll(items => {
+            const lightness = rgb => rgb.match(/\d+/g).slice(0,3).reduce((sum, value, i) => {
+              const c = Number(value) / 255;
+              return sum + [0.2126,0.7152,0.0722][i] * (c <= 0.04045 ? c/12.92 : ((c+0.055)/1.055)**2.4);
+            }, 0);
+            return items.map(item => {
+              const style = getComputedStyle(item);
+              const fg = lightness(style.color), bg = lightness(style.backgroundColor);
+              return [item.textContent,item.classList[1],style.color,(Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05)];
+            });
+          });
+          const expected = new Map([["succeeded","good"],["queued","blue"],["awaiting approval","amber"],["needs reconciliation","danger"]]);
+          for (const [label, cls] of expected)
+            assert.ok(samples.some(([text, tone]) => text === label && tone === cls), label);
+          assert.ok(new Set(samples.map(row => row[2])).size >= 4);
+          assert.ok(samples.every(row => row[3] >= 4.5));
+          console.log(theme, "minimum status contrast", Math.min(...samples.map(row => row[3])).toFixed(2));
+        }
+        await verify("Run-status");
+        await button("Comparison").click();
+        await page.getByRole("table",{name:"Window totals"}).locator("strong.signal-danger").first().waitFor();
+        await verify("Comparison-signals");
         for (const [name,walk] of [["Trends",walkTrends],["Incidents",walkIncidents],["Extensions",walkOwnership]]) {
           await button(name).press("Enter");
           await walk(page);

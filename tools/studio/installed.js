@@ -1,3 +1,4 @@
+import { stateChip, tone } from "./states.js";
 // Only passive ConnectorManager snapshots. Refresh never probes a provider.
 function node(tag, text = "", cls = "") {
   const el = document.createElement(tag);
@@ -12,7 +13,7 @@ function operationRow(op) {
   const contract = op.compatibility === "compatible" ? "Built-in contract" : "Custom contract";
   name.append(node("b", op.operation), node("small", contract));
   const access = node("div");
-  access.append(node("b", op.enabled ? "Enabled" : "Disabled"),
+  access.append(stateChip(op.enabled ? "enabled" : "disabled",op.enabled ? "Enabled" : "Disabled"),
     node("small", op.actors + (op.actors === 1 ? " actor granted access" : " actors granted access")));
   const limits = node("div");
   const {calls, window, concurrency, failures, cooldown} = op.limits;
@@ -20,7 +21,7 @@ function operationRow(op) {
   limits.append(node("span", show(calls) + " calls / " + show(window) + " s"),
     node("small", "Concurrency limit " + show(concurrency)));
   const health = node("div");
-  health.append(node("span", "Health " + op.condition),
+  health.append(node("span", "Health " + op.condition, "signal-" + tone(op.condition)),
     node("small", "Circuit " + op.circuit.replaceAll("_", " ") + " · " +
       show(failures) + " failures to open · " + show(cooldown) + " s cooldown"));
   row.append(name, access, limits, health);

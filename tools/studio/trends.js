@@ -69,7 +69,7 @@ function chart(parent, buckets, key) {
     bar(x, 100, "var(--bg)");
     if (value != null) {
       const fraction = Number(value) / (Number(ceiling) || 1);
-      bar(x, fraction ? Math.max(3, 100 * fraction) : 1.5, "var(--accent)");
+      bar(x, fraction ? Math.max(3, 100 * fraction) : 1.5, "var(--blue)");
     }
   });
   const ends = node("div", "", "head");

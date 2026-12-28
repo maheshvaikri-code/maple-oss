@@ -113,10 +113,10 @@
   border: none;
 }
 .ops-meter::-webkit-meter-optimum-value {
-  background: var(--accent);
+  background: var(--blue);
 }
 .ops-meter::-moz-meter-bar {
-  background: var(--accent);
+  background: var(--blue);
 }
 .ops-filters {
   display: flex;

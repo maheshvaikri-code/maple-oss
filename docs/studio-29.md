@@ -4,6 +4,14 @@
 
 Start with the [Workbench prerequisites](studio-evidence.md#reproduce-locally). Run one profile at a time. Each profile creates disposable local data and prints private loopback addresses with session keys. Keep those keys out of URLs, screenshots and logs. Use separate browser profiles for each role. Closing process input ends the exercise.
 
+## Reading status colors
+
+Studio keeps red-orange for primary actions and selection. Green marks successful steps and approvals. Yellow marks waiting or attention. Blue shows work in progress, trend bars and changes without an implied judgment. Red marks failures, rejected proposals and uncertain effects. Gray covers unclassified states. Read the accompanying text for the exact status. Approval and execution have separate outcomes.
+
+In Comparison, signed differences show direction. Higher quality and fewer errors, unpriced calls or milliseconds of p95 latency are favorable. Traffic, token and cost changes remain informational because their interpretation depends on workload and budget.
+
+![Status labels in the run queue](qa/studio-29-status.png)
+
 ## Investigation
 
 ~~~sh

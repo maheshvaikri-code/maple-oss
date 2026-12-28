@@ -41,7 +41,7 @@ function readiness(items) {
     return blocked.title + " · " + policyIssues(blocked).join(", ") + ". Check with the host.";
   if (items.some(item => item.approval) && !items.some(item => item.kind === "Hook" && item.name === "before_tool"))
     return "Add before_tool for approval checks. Ask the host if the hook is missing.";
-  return "Ready for review. The host must verify access and credentials.";
+  return "";
 }
 
 export function mountExtensions(el, request) {
@@ -74,7 +74,9 @@ export function mountExtensions(el, request) {
     for (const item of items) item.title = [item.name, item.version].filter(Boolean).join(" ");
     function update() {
       const picked = items.filter(item => selected.has(identity(item)));
-      manifest.replaceChildren(node("b", readiness(picked)));
+      const issue = readiness(picked);
+      manifest.replaceChildren(node("b", issue || "Ready for review. The host must verify access and credentials.",
+        !picked.length ? "" : issue ? "signal-amber" : "signal-good"));
       if (picked.length) manifest.append(node("p", picked.map(identity).join(" · ")));
     }
     function row(item) {
@@ -82,7 +84,7 @@ export function mountExtensions(el, request) {
       const description = node("div");
       description.append(node("b", item.title), node("small", item.kind));
       const issues = policyIssues(item);
-      if (issues.length) description.append(node("small", issues.join(" · ")));
+      if (issues.length) description.append(node("small", issues.join(" · "), "signal-amber"));
       const details = node("details");
       const summary = node("summary", "Inspect");
       summary.setAttribute("aria-label", "Inspect " + item.title);

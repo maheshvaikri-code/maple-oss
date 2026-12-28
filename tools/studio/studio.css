@@ -6,14 +6,14 @@
   --ink: #191a19;
   --sub: #555653;
   --line: #dcdcd5;
-  --ok: #355843;
-  --ok-bg: #e8f0e9;
+  --ok: #096543;
+  --ok-bg: #dff6e9;
   --accent: #b42a0d;
   --tint: #ffe9e1;
-  --warn: #924710;
-  --warm: #fff0d9;
-  --blue: #454542;
-  --sky: #f0efe9;
+  --warn: #775000;
+  --warm: #fff1bc;
+  --blue: #1556ad;
+  --sky: #e4efff;
   --rail: #151515;
   --link: #8b8b85;
   --danger: #af2639;
@@ -26,14 +26,14 @@
   --ink: #faf9f4;
   --sub: #c0c0bc;
   --line: #3a3a3a;
-  --ok: #abd8b8;
-  --ok-bg: #223429;
+  --ok: #76e4b2;
+  --ok-bg: #153e31;
   --accent: #ff785d;
   --tint: #40251e;
-  --warn: #ffca78;
-  --warm: #453421;
-  --blue: #e2e1dc;
-  --sky: #30302f;
+  --warn: #ffda63;
+  --warm: #443717;
+  --blue: #93c4ff;
+  --sky: #1c3454;
   --rail: #101010;
   --link: #797976;
   --danger: #ff9ba9;
@@ -638,7 +638,13 @@ main {
 }
 .track .ready,
 .track .leased {
-  background: #db8632;
+  background: var(--blue);
+}
+.track .awaiting_approval, .track .pending {
+  background: var(--warn);
+}
+.track .failed, .track .uncertain {
+  background: var(--danger);
 }
 .steps {
   display: flex;
@@ -670,8 +676,8 @@ main {
   margin: 1rem 3% 0;
 }
 #status.success:not(:empty) {
-  background: var(--tint);
-  color: var(--accent);
+  background: var(--ok-bg);
+  color: var(--ok);
 }
 dialog {
   color: var(--ink);
@@ -1050,3 +1056,17 @@ aside :focus-visible,
   padding-inline-start: 1rem;
   line-height: 1.55;
 }
+
+.chip.neutral {
+  background: var(--bg);
+  color: var(--sub);
+}
+.bench-line > .chip {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.signal-good { color: var(--ok); }
+.signal-blue { color: var(--blue); }
+.bench-line small.signal-amber, .signal-amber { color: var(--warn); }
+.signal-danger { color: var(--danger); }
+.signal-neutral { color: var(--sub); }

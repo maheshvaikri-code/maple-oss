@@ -1,3 +1,4 @@
+import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
 import { capabilities } from "./capabilities.js";
 import { renderControl } from "./control.js";
@@ -611,15 +612,15 @@ function workflows(limit, matches) {
         control(r.workflow, "Run " + r.id.slice(0, 8)),
         chip(
           r.state.replaceAll("_", " "),
-          r.state === "succeeded"
-            ? "good"
-            : r.state === "failed"
-              ? "amber"
-              : "blue",
+          tone(r.state),
         ),
         '<div><span class="track">' +
           r.tasks
-            .map((t) => '<i class="' + escape(t.state) + '"></i>')
+            .map((t) => {
+              const label = escape(t.name + " · " + t.state.replaceAll("_", " "));
+              return '<i role="img" aria-label="' + label + '" title="' + label +
+                '" class="' + escape(t.state) + '"></i>';
+            })
             .join("") +
           "</span><small>" +
           r.tasks.length +
@@ -894,11 +895,7 @@ function render() {
                 "Base v" + c.base,
                 chip(
                   c.status,
-                  c.status === "pending"
-                    ? "amber"
-                    : c.status === "approved"
-                      ? "good"
-                      : "blue",
+                  tone(c.status),
                 ),
                 btn("Inspect", "inspect:" + i, "", "", "change:" + c.id),
               ),

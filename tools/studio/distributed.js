@@ -1,3 +1,4 @@
+import { tone } from "./states.js";
 // Host views are passive. Only a disposable lab can offer a change callback.
 function node(tag, text = "", cls = "") {
   const el = document.createElement(tag);
@@ -7,9 +8,9 @@ function node(tag, text = "", cls = "") {
   return el;
 }
 
-function field(title, detail) {
+function field(title, detail, state) {
   const cell = node("div");
-  cell.append(node("b", title), node("small", detail));
+  cell.append(node("b", title, state ? "signal-" + tone(state) : ""), node("small", detail));
   return cell;
 }
 
@@ -25,10 +26,10 @@ function operationRow(op) {
   row.append(
     field(op.operation, "Revision " + (op.revision ?? "out of range") +
       (op.attached ? " · Attached here" : " · Remote only")),
-    field(op.enabled ? "Enabled" : "Disabled", op.actors + (op.actors === 1 ? " actor" : " actors")),
+    field(op.enabled ? "Enabled" : "Disabled", op.actors + (op.actors === 1 ? " actor" : " actors"), op.enabled ? "enabled" : "disabled"),
     field("Health " + op.condition, "Circuit " + op.circuit.replaceAll("_", " ") +
-      " · " + op.in_flight + " in flight"),
-    field("Credential", detail)
+      " · " + op.in_flight + " in flight", op.condition),
+    field("Credential", detail, credential?.kind === "missing" ? "missing" : null)
   );
   return row;
 }

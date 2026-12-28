@@ -1,3 +1,4 @@
+import { stateChip, tone } from "./states.js";
 // One disposable queue. Never retain the review key across requests.
 function node(tag, text = "", cls = "") {
   const item = document.createElement(tag);
@@ -56,7 +57,7 @@ export function mountSubmissions(el, data, request) {
         const inspect = button("Inspect", () => load(item.sha256));
         inspect.setAttribute("aria-label", "Inspect " + label);
         panel.append(row(label, new Date(item.submitted).toLocaleString(),
-          node("span", item.state), node("span", "Execution · " + item.execution), inspect));
+          stateChip(item.state), node("span", "Execution · " + item.execution, "signal-" + tone(item.execution)), inspect));
       }
       return;
     }
@@ -64,14 +65,14 @@ export function mountSubmissions(el, data, request) {
     const name = item.name + " " + item.version;
     status.textContent = "Approval runs only fixed offline handlers. Conditional steps use the first declared route.";
     panel.append(row(name, "Policy " + item.policy + " · " + new Date(item.submitted).toLocaleString(),
-      node("b", item.state[0].toUpperCase() + item.state.slice(1))),
+      stateChip(item.state, item.state[0].toUpperCase() + item.state.slice(1))),
       row("SHA-256", digest));
     const definition = node("details", "", "pad");
     definition.open = true;
     definition.append(node("summary", "Submitted definition"), node("pre", item.text));
     panel.append(definition);
     if (item.state !== "pending") {
-      panel.append(row("Execution · " + item.execution, item.run || "No completed run",
+      panel.append(row("Execution", item.run || "No completed run", stateChip(item.execution),
         node("span", new Date(item.decided).toLocaleString())));
       if (item.nodes) panel.append(row("Completed nodes", item.nodes.join(" → ")));
       return;
@@ -103,6 +104,7 @@ export function mountSubmissions(el, data, request) {
       }
       for (const b of actions.children) b.disabled = true;
       key.disabled = refresh.disabled = true;
+      message.className = "signal-blue";
       message.textContent = "Recording decision…";
       try {
         await request(body);
@@ -110,11 +112,13 @@ export function mountSubmissions(el, data, request) {
       } catch (error) {
         refresh.disabled = false;
         if (error.message === "reviewRefused") {
+          message.className = "signal-danger";
           message.textContent = "Review refused. Check the separate key. Five invalid attempts lock review.";
           for (const b of actions.children) b.disabled = false;
           key.disabled = false;
           key.focus();
         } else {
+          message.className = "signal-amber";
           message.textContent = "Decision unconfirmed. Return to the queue and check the record before acting.";
           refresh.focus();
         }

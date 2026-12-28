@@ -1,3 +1,4 @@
+import { stateChip } from "./states.js";
 // A run can change while this view is open. Every inspection reads fresh evidence.
 function node(tag, text, cls) {
   const el = document.createElement(tag);
@@ -26,7 +27,7 @@ const time = at => node("time", new Date(at).toLocaleString());
 const section = text => node("h3", text, "pad");
 
 function evidence(view, run) {
-  view.append(line(run.workflow + " v" + run.version, run.id, node("b", state(run.state))),
+  view.append(line(run.workflow + " v" + run.version, run.id, stateChip(run.state)),
     section("Recovery guidance"), node("p", run.guidance, "bench-line"),
     section("Tasks" + (run.moreTasks ? " · Latest 100 shown" : "")));
   if (!run.tasks.length) view.append(node("p", "Task evidence unavailable.", "bench-line"));
@@ -39,7 +40,7 @@ function evidence(view, run) {
   const item = run.case;
   view.append(section("Evaluation and Observe"),
     line("Evaluation", item ? item.name + " · " + item.worker : "No linked case",
-      node("span", item ? (item.passed ? "Passed" : "Failed") : "Unavailable")));
+      item ? stateChip(item.passed ? "passed" : "failed", item.passed ? "Passed" : "Failed") : node("span","Unavailable","signal-neutral")));
   if (!run.observed?.events.length) {
     view.append(line("Observe", run.observed ? "No matching events" : "Source unavailable"));
   } else {
@@ -100,7 +101,7 @@ export function mountIncidents(el, request, initialId) {
     for (const run of report.runs) {
       const inspect = button("Inspect incident", () => load(run.id));
       inspect.setAttribute("aria-label", "Inspect incident " + run.workflow + " " + run.id);
-      view.append(line(run.workflow + " v" + run.version, run.id, node("b", state(run.state)),
+      view.append(line(run.workflow + " v" + run.version, run.id, stateChip(run.state),
         time(run.created), inspect));
       if (run.id === returnTo && document.activeElement === title) inspect.focus();
     }
