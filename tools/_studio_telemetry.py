@@ -70,6 +70,31 @@ def _trace(key: str, events: list[Event]) -> dict[str, Any]:
     )
 
 
+def _scores(groups: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for name, metrics in groups.items():
+        tokens = metrics["prompt_tokens"]
+        cost = metrics["cost_nusd"]
+        rows.append(
+            dict(
+                name=name,
+                count=metrics["count"],
+                scored=metrics["scored"],
+                quality_bp=metrics["quality_bp"],
+                errors=metrics["errors"],
+                p95_ms=metrics["p95_ms"],
+                missing_rates=metrics["unpriced"],
+                tokens=(
+                    None
+                    if tokens is None
+                    else str(tokens + metrics["completion_tokens"])
+                ),
+                cost_nusd=None if cost is None else str(cost),
+            )
+        )
+    return rows
+
+
 def telemetry(ledger: Ledger, tenant: str, now_ms: int) -> dict[str, Any]:
     """Read (now minus 15 minutes, now] and total occupancy in one snapshot."""
     if ledger.tenant != tenant:
@@ -123,6 +148,9 @@ def telemetry(ledger: Ledger, tenant: str, now_ms: int) -> dict[str, Any]:
         groups.setdefault(event.trace_id, []).append(event)
     return dict(
         partial=floor > start,
+        evaluations={
+            dim: _scores(report["by_" + dim]) for dim in ("agent", "workflow")
+        },
         events=len(events),
         errors=report["errors"],
         retries=report["retries"],

@@ -193,3 +193,20 @@ def test_long_cycle_and_rounding(tmp_path: Path) -> None:
     result = telemetry(ledger, "lab", NOW)
     assert result["minutes_left"] == 1
     assert all(s["link"] == "cycle" for s in result["traces"][0]["spans"])
+
+
+def test_eval_scores_and_usage_are_scoped_and_redacted(ledger: Ledger) -> None:
+    ledger.append(
+        [
+            replace(BASE, score_bp=0, workflow="audit"),
+            replace(MODEL, event_id="model", workflow="audit", score_bp=9000),
+        ]
+    )
+    result = telemetry(ledger, "lab", NOW)["evaluations"]
+    for dimension in ("agent", "workflow"):
+        row = result[dimension][0]
+        assert row["quality_bp"] == 4500
+        assert row["scored"] == 2
+        assert row["tokens"] is None and row["cost_nusd"] is None
+        assert row["missing_rates"] == 1
+    assert "private-" not in json.dumps(result)

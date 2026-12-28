@@ -175,6 +175,7 @@ def _observations(path: Path) -> Ledger:
                     "ok",
                     agent,
                     duration_ms=24,
+                    score_bp=9500 - 100 * i,
                     workflow=workflow,
                 ),
                 usage(
@@ -285,7 +286,11 @@ def main() -> None:
         data = Path(tmp) / "db"
         owner = _cluster(data, stack)
         runtime = prepare(owner, stack, workflow_review=args.workflow_review)
-        ledger = _observations(Path(tmp) / "observe.db") if args.native else None
+        ledger = (
+            _observations(Path(tmp) / "observe.db")
+            if args.native or args.workflow_review
+            else None
+        )
         endpoints: dict[str, Any] = {}
         directory: Directory | None = None
         org = ""
