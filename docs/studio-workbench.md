@@ -1,5 +1,7 @@
 # Management Studio workbench
 
+[Studio 27](studio-evidence.md) adds Comparison, Installed, Campaign and an author-only visual Builder. The campaign and local connector fixtures use a separate lab mode.
+
 Use the private [Studio setup](management-studio.md). Sign in to a workspace and check tenant, workspace and role before inspecting any run. Directory administration stays in a separate session. Never forward the loopback listener or share the launch output.
 
 ## Investigate an interrupted workflow

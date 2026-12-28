@@ -264,6 +264,8 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+Try [**Studio 27**](docs/studio-evidence.md) with `python -m tests.studio_lab --workbench`. Compare adjacent Observe windows, inspect a bound Connect manager, review two-worker evaluation receipts and build an ordered graph for validation and JSON export. [Comparison preview](docs/qa/studio-27-comparison.png) · [Builder preview](docs/qa/studio-27-builder.png)
+
 Open [**Workbench**](docs/studio-workbench.md) for paged run history, workflow review, Evals and Observe, Connect, MAPLE Web report inspection, mailbox validation and recovery evidence. Authors can validate graphs, run Harness scenarios, evaluate synthetic output and tool order, and try an installed Bot against its sample corpus. Launch `python -m tests.studio_lab --workflow-review` for the isolated approval exercise. Workflow approval requires its own lab credential. Production workflow writes and uncertain effects stay blocked.
 
 [Enterprise capability inventory](docs/studio-capabilities.md) · [Light preview](docs/qa/studio-capabilities-light.png) · [Dark preview](docs/qa/studio-capabilities-dark.png)
@@ -302,6 +304,7 @@ These checkout tools exercise repeatable arithmetic on approved capacity. Use a 
 | 24 | [Multi-site resilience](docs/studio-multisite.md) | Run `python -m tools.studio_multisite_drill` to rehearse two supervised PostgreSQL handoffs locally. Verify standby replay, old writer shutdown, credential continuity and rejection of stale results. [One supervised three-host trial](docs/qa/studio-multisite.md#final-three-host-handoff) recovered 12 resident jobs with one retry and reconciled three durable workflows. |
 | 25 | [Capability finder](docs/studio-capabilities.md) | Find workspace tools, inspect active registrations and filter assigned runs. |
 | 26 | [Workbench](docs/studio-workbench.md) | Investigate durable queues, review isolated lab approvals, inspect Observe, test graphs and evaluations, search Connect contracts and verify supplied evidence. |
+| 27 | [Comparison, Campaign, Installed and Builder](docs/studio-evidence.md) | Compare scores and usage, verify replay counts and revisions, inspect read-only installation state and create linear workflow drafts. |
 
 ```mermaid
 flowchart TD

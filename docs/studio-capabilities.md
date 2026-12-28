@@ -6,6 +6,8 @@ Studio lets a signed-in operator inspect a workspace and review policy changes. 
 
 [Workbench](studio-workbench.md) now adds paged history, separate workflow queues, lab-only approval, evaluation breakdowns, offline tools and manifest comparison. The table priorities classify the original inventory. They are not a count of remaining defects.
 
+[Studio 27](studio-evidence.md) adds an ordered graph editor, comparison across adjacent Observe windows, read-only installation status for an attached workspace manager and synthetic evaluation receipts. Remote campaign submission and credential changes remain unavailable.
+
 ## Inventory
 
 The tables contain 98 coverage entries across the checkout. Some describe roles, prerequisites or overlapping responsibilities. These are neither 98 distinct products nor 98 unresolved defects. Each row links to implementation evidence, describes the operator boundary and proposes follow-up work. The priorities apply to the next step in each row.
@@ -37,7 +39,7 @@ In the [disposable lab](management-studio.md), open the author workspace. Press 
 | P0 | Establish production operations for pools, credentials and recovery. | Show redacted health and restore evidence. Exercise rotation, rollback, fencing and loss of telemetry. Keep promotion outside the browser until independent controls, operating targets and sustained tests are approved. |
 | P1 | Extend paged history with a common run investigation view. | Find older runs with scoped pagination. Correlate agents, task attempts, graph nodes, approvals, traces, evaluations, token usage and cost. Distinguish unavailable, partial and zero values. |
 | P1 | Extend offline graph validation and simulation to governed submission. | Validate a versioned graph, preview guardrails, run a Harness scenario and submit a permitted immutable definition with an idempotency key. Verify cancellation and replay boundaries. |
-| P1 | Extend the built-in Connect catalog with live tenant-scoped tool, skill and plugin inventory. | Show versions, owners, permissions, limits, approval requirements and redacted outcomes. Keep secrets out of the browser. Only enable writes after the P0 controls pass. |
+| P1 | Extend the bound manager view to distributed tool, skill and plugin inventory. | Show versions, owners, permissions, limits, approval requirements and redacted outcomes. Keep secrets out of the browser. Only enable writes after the P0 controls pass. |
 | P2 | Link Bot, Web, mailbox and external integration workspaces. | Preserve application boundaries and enforce independent authorization at each destination. Qualify accessibility, retention and failure handling for each integration. |
 
 These are proposed milestones. Existing [three-host evidence](qa/studio-multisite.md#final-three-host-handoff) covers one supervised synthetic handoff. Production and geographic resilience, independent custody, and the deferred 24-hour soak remain unqualified.
