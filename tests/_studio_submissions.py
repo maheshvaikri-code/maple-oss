@@ -1,0 +1,172 @@
+"""Process-local lab only. Neither a durable queue nor a production executor."""
+
+import json
+import secrets
+from datetime import datetime, timezone
+from threading import Lock
+from typing import Any
+
+from maple.autonomy.graph import GraphDefinition
+from maple.autonomy.workflow import Workflow, WorkflowContext
+from maple.durable import DurableError
+from tools._studio_data import StudioData
+from tools._studio_directory import Conflict
+from tools._studio_review import prepare_review
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _compile(text: str) -> Workflow:
+    definition = GraphDefinition(text)
+    graph = json.loads(text)
+    nodes = graph["nodes"]
+    if (
+        graph["inputs"]
+        or "required_stages" in graph
+        or "max_steps" in graph
+        or len(nodes) > 64
+    ):
+        raise ValueError("Outside the synthetic profile")
+    outputs: dict[str, dict[str, str]] = {}
+    for name, node in nodes.items():
+        if "subgraph" in node:
+            raise ValueError("Nested workflows unavailable")
+        if "select" in node:
+            if node["writes"] != [node["select"]]:
+                raise ValueError("Only selector writes allowed")
+            outputs[name] = {node["select"]: next(iter(node["routes"]))}
+        elif node.get("writes"):
+            raise ValueError("Unexpected writes")
+        else:
+            outputs[name] = {}
+    if set(graph["state"]) != {key for values in outputs.values() for key in values}:
+        raise ValueError("Unexpected state")
+
+    def handler(name: str) -> Any:
+        def synthetic(_: WorkflowContext) -> dict[str, str]:
+            return outputs[name].copy()
+
+        return synthetic
+
+    return definition.compile({name: handler(name) for name in nodes})
+
+
+class Submissions:
+    """One trusted disposable process owns the two role endpoints and key."""
+
+    def __init__(self, tenant: str, workspace: str, key: str):
+        self._scope = (tenant, workspace)
+        self._key = key
+        self._remaining = 5
+        self._lock = Lock()
+        self._items: dict[str, dict[str, Any]] = {}
+
+    def request(self, source: StudioData, body: dict[str, Any]) -> dict[str, Any]:
+        role = source.role
+        if (
+            role not in ("author", "reviewer")
+            or role != source._operator.user
+            or (source._tenant, source._workspace) != self._scope
+        ):
+            raise DurableError("FORBIDDEN")
+        with self._lock:
+            policy = source._changes().current()[0]
+            if not body:
+                return dict(
+                    items=[
+                        {k: v for k, v in item.items() if k != "text"}
+                        for item in reversed(list(self._items.values()))
+                    ]
+                )
+            op = body.get("op")
+            if op not in ("submit", "inspect", "approve", "reject", "withdraw"):
+                raise ValueError("Invalid submission operation")
+            if op != "inspect" and (op in ("submit", "withdraw")) != (role == "author"):
+                raise DurableError("FORBIDDEN")
+            digest = body.get("sha256")
+            if not isinstance(digest, str) or len(digest) != 64:
+                raise ValueError("Invalid digest")
+            if op == "submit":
+                if set(body) != {"op", "text", "version", "sha256"}:
+                    raise ValueError("Invalid submission")
+                return self._submit(body, policy)
+            if set(body) != (
+                {"op", "sha256", "key"}
+                if op in ("approve", "reject")
+                else {"op", "sha256"}
+            ):
+                raise ValueError("Invalid review")
+            item = self._items.get(digest)
+            if item is None:
+                raise Conflict()
+            if op == "inspect":
+                return dict(item, stale=item["policy"] != str(policy))
+            if item["state"] != "pending":
+                raise Conflict()
+            if op == "withdraw":
+                item.update(state="withdrawn", decided=_now())
+                return {"recorded": True}
+            key = body["key"]
+            if not self._remaining:
+                raise DurableError("FORBIDDEN")
+            if (
+                not isinstance(key, str)
+                or len(key) > 64
+                or not key.isascii()
+                or not secrets.compare_digest(self._key, key)
+            ):
+                self._remaining -= 1
+                raise DurableError("FORBIDDEN")
+            self._verify(item, policy)
+            if op == "reject":
+                item.update(state="rejected", decided=_now())
+            else:
+                workflow = _compile(item["text"])
+                # Consume before dispatch. A failure cannot reopen the decision.
+                item.update(state="approved", decided=_now(), execution="failed")
+                try:
+                    run = workflow.run({}).unwrap()
+                    if run.status == "completed":
+                        item.update(
+                            execution="completed",
+                            nodes=list(run.completed_nodes),
+                            run=run.run_id,
+                        )
+                except Exception:
+                    # Never return exception text or retry a terminal decision.
+                    return {"recorded": True}
+            return {"recorded": True}
+
+    def _verify(self, item: dict[str, Any], policy: int) -> None:
+        proposal = prepare_review(
+            dict(op="prepare", text=item["text"], version=item["version"]),
+            *self._scope,
+            policy,
+        )
+        if item["sha256"] != proposal["sha256"]:
+            raise Conflict()
+
+    def _submit(self, body: dict[str, Any], policy: int) -> dict[str, Any]:
+        self._verify(body, policy)
+        digest = body["sha256"]
+        if digest not in self._items:
+            name = json.loads(body["text"])["name"]
+            if len(self._items) >= 32 or any(
+                (row["name"], row["version"]) == (name, body["version"])
+                for row in self._items.values()
+            ):
+                raise Conflict()
+            _compile(body["text"])
+            self._items[digest] = dict(
+                name=name,
+                version=body["version"],
+                text=body["text"],
+                sha256=digest,
+                policy=str(policy),
+                submitted=_now(),
+                state="pending",
+                execution="none",
+            )
+        return dict(state=self._items[digest]["state"], sha256=digest)

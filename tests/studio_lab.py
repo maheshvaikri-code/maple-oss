@@ -25,9 +25,6 @@ WORKSPACE = "procurement"
 
 
 def _seed_review(db: Database, client: DurableClient) -> None:
-    with db._transaction() as cur:
-        cur.execute("CREATE ROLE workflow_reviewer LOGIN")
-    db.grant("workflow_reviewer", WORKSPACE, "approver")
     for workflow, name, approval in [
         ("purchase-release", "release", True),
         ("supplier-notice", "notify", False),
@@ -53,7 +50,11 @@ def _seed_review(db: Database, client: DurableClient) -> None:
 
 
 def prepare(
-    owner: Database, stack: ExitStack, *, workflow_review: bool = False
+    owner: Database,
+    stack: ExitStack,
+    *,
+    workflow_review: bool = False,
+    incidents: bool = False,
 ) -> Database:
     with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
         conn.autocommit = True
@@ -93,6 +94,10 @@ def prepare(
             if not worker.run_once():
                 raise RuntimeError("Missing lab work")
     if workflow_review:
+        with db._transaction() as cur:
+            cur.execute("CREATE ROLE workflow_reviewer LOGIN")
+        db.grant("workflow_reviewer", WORKSPACE, "approver")
+    if workflow_review or incidents:
         _seed_review(db, client)
     with db._transaction() as cur:
         cur.execute(
@@ -278,6 +283,11 @@ def main() -> None:
         action="store_true",
         help="Local comparison, connector and evaluation evidence",
     )
+    modes.add_argument(
+        "--submissions",
+        action="store_true",
+        help="Separate disposable two-role workflow review and synthetic execution",
+    )
     args = parser.parse_args()
     from tools._studio_control import Control
     from tools._studio_custody import Custody
@@ -290,7 +300,9 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
         data = Path(tmp) / "db"
         owner = _cluster(data, stack)
-        runtime = prepare(owner, stack, workflow_review=args.workflow_review)
+        runtime = prepare(
+            owner, stack, workflow_review=args.workflow_review, incidents=args.workbench
+        )
         ledger = (
             _observations(Path(tmp) / "observe.db")
             if args.native or args.workflow_review or args.workbench
@@ -344,6 +356,12 @@ def main() -> None:
                 ]
             )
         endpoints: dict[str, Any] = {}
+        submissions = None
+        if args.submissions:
+            from tests._studio_submissions import Submissions
+
+            endpoints["approvalKey"] = secrets.token_urlsafe(32)
+            submissions = Submissions(TENANT, WORKSPACE, endpoints["approvalKey"])
         directory: Directory | None = None
         org = ""
         actor = "admin"
@@ -423,7 +441,21 @@ def main() -> None:
                 )
                 if distributed is not None and role == "author":
                     setattr(source, "lab_connect_change", distributed.change)
+                if submissions is not None:
+                    setattr(source, "lab_submissions", submissions.request)
                 if campaign is not None:
+                    setattr(
+                        source,
+                        "lab_nodes",
+                        {
+                            (
+                                WORKSPACE,
+                                "supplier-notice",
+                                "1",
+                                "notify",
+                            ): "notice-gateway"
+                        },
+                    )
                     setattr(source, "lab_campaign", campaign)
                 if args.workflow_review and role == "reviewer":
                     from tests._studio_approval import LabReview

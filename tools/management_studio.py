@@ -38,6 +38,9 @@ _ASSETS = {
     "/directory.js": ("directory.js", "text/javascript"),
     "/directory.css": ("directory.css", "text/css"),
     "/capabilities.js": ("capabilities.js", "text/javascript"),
+    "/incidents.js": ("incidents.js", "text/javascript"),
+    "/trends.js": ("trends.js", "text/javascript"),
+    "/submissions.js": ("submissions.js", "text/javascript"),
     "/routes.js": ("routes.js", "text/javascript"),
     "/routes.css": ("routes.css", "text/css"),
     "/extensions.js": ("extensions.js", "text/javascript"),
@@ -206,6 +209,11 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
                 self._send(200, b"{}")
                 return
+            if self.path == "/api/submissions" and not self._submissions_enabled(
+                self.server.data
+            ):
+                self._send(403, b"{}")
+                return
             if self.path == "/api/lab-connect" and not self._connect_enabled(
                 self.server.data
             ):
@@ -258,7 +266,10 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path == "/api/lab-connect" and error.code == "FORBIDDEN":
                 self._send(403, b"{}")
                 return
-            if self.path == "/api/lab-review" and error.code == "FORBIDDEN":
+            if (
+                self.path in ("/api/lab-review", "/api/submissions")
+                and error.code == "FORBIDDEN"
+            ):
                 self._send(403, b'{"reviewRefused":true}')
                 return
             self._send(
@@ -292,6 +303,14 @@ class _Handler(BaseHTTPRequestHandler):
         )
         return bool(self.access)
 
+    def _submissions_enabled(self, source: StudioData | Admin) -> bool:
+        return (
+            isinstance(source, StudioData)
+            and self.server.identity is None
+            and source.role in ("author", "reviewer")
+            and callable(vars(source).get("lab_submissions"))
+        )
+
     def _connect_enabled(self, source: StudioData | Admin) -> bool:
         return (
             isinstance(source, StudioData)
@@ -319,6 +338,8 @@ class _Handler(BaseHTTPRequestHandler):
                 result["control"] = True
             if isinstance(source, StudioData) and self._lab_enabled(source):
                 result["labReview"] = True
+            if self._submissions_enabled(source):
+                result["labSubmissions"] = True
             if self._connect_enabled(source):
                 result["labConnect"] = True
             return result
@@ -328,6 +349,21 @@ class _Handler(BaseHTTPRequestHandler):
                 return getattr(source, "lab_connect_change")(
                     source._tenant, source._workspace, body
                 )
+            if self.path == "/api/submissions":
+                return getattr(source, "lab_submissions")(source, body)
+            if self.path == "/api/incidents":
+                from tools._studio_incidents import incidents
+
+                return incidents(source, body)
+            if self.path == "/api/trends":
+                from time import time
+
+                from tools._studio_trends import trends
+
+                source._changes().current()
+                if source._ledger is None:
+                    return None
+                return trends(source._ledger, source._tenant, int(time() * 1000), body)
             if self.path == "/api/investigate":
                 return investigate(source, body)
             if self.path in (
