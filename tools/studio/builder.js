@@ -1,5 +1,5 @@
 // Only this mounted view owns the draft. The sandbox never receives handlers.
-export function mountBuilder(el, request) {
+export function mountBuilder(el, request, prepare) {
   el.innerHTML = `
     <div class="builder split">
       <section class="panel">
@@ -46,11 +46,16 @@ export function mountBuilder(el, request) {
   const steps = ["classify", "review"];
   let revision = 0;
   let exported;
+  const review = document.createElement("button");
+  review.type = "button";
+  review.textContent = "Prepare for review";
+  review.onclick = () => prepare(exported);
+  save.after(review);
   name.setAttribute("aria-describedby", "builder-help builder-status");
 
   function changed() {
     revision++;
-    save.disabled = true;
+    review.disabled = save.disabled = true;
     exported = undefined;
     status.textContent = "Draft changed. Validate again before export.";
     for (const input of el.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
@@ -141,7 +146,7 @@ export function mountBuilder(el, request) {
       body.budget = budget.valueAsNumber;
     }
     const pending = revision;
-    validate.disabled = simulate.disabled = save.disabled = true;
+    validate.disabled = simulate.disabled = review.disabled = save.disabled = true;
     status.textContent = op === "graph" ? "Validating…" : "Simulating…";
     try {
       const result = await request(body);
@@ -158,7 +163,7 @@ export function mountBuilder(el, request) {
         status.textContent = `Simulation · ${reason.replaceAll("_", " ")} · ${spent} ${spent === 1 ? "unit" : "units"} · ${path}`;
       }
       exported = text;
-      save.disabled = false;
+      review.disabled = save.disabled = false;
     } catch {
       if (pending === revision) status.textContent = "Check unavailable. Your draft is intact. Try again.";
     } finally {

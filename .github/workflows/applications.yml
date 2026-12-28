@@ -55,6 +55,7 @@ jobs:
           node apps/maple-web/tests/management-studio.mjs
           node apps/maple-web/tests/studio-workbench.mjs
           node apps/maple-web/tests/studio-evidence.mjs
+          node apps/maple-web/tests/studio-governance.mjs
           node apps/maple-web/tests/studio-identity.mjs
           node apps/maple-web/tests/studio-directory.mjs
           python -m pytest -q -o addopts= tests/test_studio_shared.py tests/test_studio_approvals.py tests/test_studio_scim.py

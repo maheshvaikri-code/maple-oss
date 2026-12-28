@@ -1,5 +1,8 @@
 // Each selection owns a detached-on-navigation result root. Late replies cannot
 // replace another queue or carry a confirmation into a different run.
+import { mountRoutes } from "./routes.js";
+import { mountDistributed } from "./distributed.js";
+import { mountExtensions } from "./extensions.js";
 import { mountBuilder } from "./builder.js";
 import { mountComparison } from "./comparison.js";
 import { mountInstalled } from "./installed.js";
@@ -59,11 +62,15 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   root.append(toolbar, outlet);
   const views = new Map([
     ["Run history", el => history(el, data, api, queue)],
+    ["Timeline", el => investigation(el, data, api)],
     ["Evals & Observe", el => scores(el, api)],
     ["Comparison", el => mountComparison(el, () => api("comparison"))],
     ["Campaign", el => campaign(el, api)],
     ["Connect", el => catalog(el, api)],
     ["Installed", el => mountInstalled(el, () => api("installed"))],
+    ["Distributed", el => mountDistributed(el, () => api("distributed"),
+      data.labConnect ? body => api("lab-connect", body) : null)],
+    ["Extensions", el => mountExtensions(el, () => api("extensions"))],
     ["Web report", webReport],
     ["Mailbox", el => address(el, api)],
     ["Recovery", el => recovery(el, data.workspace, api)],
@@ -87,8 +94,11 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     revealSelection();
     views.get(name)(content);
   }
-  if (data.role === "author")
-    views.set("Builder", el => mountBuilder(el, body => api("sandbox", body)));
+  if (data.role === "author") {
+    const request = body => api("sandbox", body);
+    for (const [name, mount] of [["Builder", mountBuilder], ["Routes", mountRoutes]])
+      views.set(name, el => mount(el, request, text => proposal(el, text, request)));
+  }
   for (const name of views.keys())
     toolbar.append(button(name, () => select(name)));
   select(views.has(initial) ? initial : "Run history");
@@ -491,4 +501,111 @@ async function campaign(el, api) {
   } catch {
     message.textContent = "Campaign unavailable. Check workspace access and refresh.";
   }
+}
+
+function investigation(el, data, api) {
+  const box = panel("Run timeline", "Match durable revisions with reported Observe events by workflow and exact run UUID. Times are UTC.");
+  const form = node("form", undefined, "pad");
+  const [label, input] = field("Run UUID");
+  input.required = true;
+  input.maxLength = 36;
+  const submit = node("button", "Investigate run", "primary");
+  const actions = node("div", undefined, "actions");
+  actions.append(submit);
+  form.append(label, actions);
+  const recent = node("div");
+  for (const run of (data.runs || []).slice(0,5)) {
+    const open = button("Investigate", () => {
+      input.value = run.id;
+      form.requestSubmit();
+      input.focus();
+    });
+    open.setAttribute("aria-label", "Investigate " + run.id);
+    recent.append(line(run.workflow, run.id, open));
+  }
+  const result = node("div");
+  box.append(form, result);
+  el.append(box);
+  const clear = () => result.replaceChildren(recent);
+  input.oninput = clear;
+  clear();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const pending = status("Reading run history…");
+    result.replaceChildren(pending);
+    let run;
+    try {
+      run = await api("investigate", {id:input.value.trim()});
+    } catch {
+      pending.textContent = "Unable to read this run. Check the UUID and reporting access, then retry.";
+      return;
+    }
+    if (!pending.isConnected) return;
+    if (!run) {
+      pending.textContent = "No revisions found for this run in the current workspace.";
+      return;
+    }
+    pending.textContent = run.workflow + " · " + run.events.length + " revisions" +
+      (run.more ? " (latest 100)" : "") + " · " +
+      (!run.observed ? "Observe unavailable" : run.observed.events.length + " reported events" +
+        (run.observed.more ? " (latest 100)" : ""));
+    if (run.case) result.append(line(run.case.name + (run.case.passed ? " · Passed" : " · Failed"),
+      "Evaluation outcome · " + run.case.worker));
+    const rows = run.events.map(e => ({at:Date.parse(e.at), title:e.kind, detail:"Revision " + e.revision}));
+    for (const e of run.observed?.events || []) {
+      const metrics = [e.agent];
+      if (e.score !== null) metrics.push(e.score / 100 + "% score");
+      if (e.duration !== null) metrics.push(e.duration + " ms");
+      if (e.tokens !== null) metrics.push(e.tokens + " tokens");
+      if (e.cost !== null) metrics.push(e.cost + " nano-USD");
+      rows.push({at:e.at, title:"Observe · " + e.kind + " · " + e.status, detail:metrics.join(" · ")});
+    }
+    for (const row of rows.sort((a,b) => a.at - b.at))
+      result.append(line(row.title,row.detail,node("time",new Date(row.at).toISOString())));
+  };
+}
+
+function proposal(el, text, request) {
+  const dialog = node("dialog");
+  dialog.setAttribute("aria-labelledby","proposal-title");
+  const title = node("h2","Prepare for review");
+  title.id = "proposal-title";
+  const graph = JSON.parse(text);
+  const form = node("form");
+  const [label, version] = field("Release version");
+  version.required = true;
+  version.maxLength = 63;
+  version.pattern = "[A-Za-z0-9][A-Za-z0-9_.\\-]{0,62}";
+  const output = node("div");
+  const actions = node("div", undefined, "actions");
+  const submit = node("button","Prepare proposal","primary");
+  actions.append(button("Close", () => dialog.close()),submit);
+  form.append(label,node("small","Start with a letter or digit. Use letters, digits, dots, underscores or hyphens."),output,actions);
+  dialog.append(title,node("p",graph.name + " · " + Object.keys(graph.nodes).length + " nodes"),
+    node("p","This draft requires independent approval and trusted runtime bindings. Nothing will be deployed."),form);
+  el.append(dialog);
+  dialog.onclose = () => dialog.remove();
+  version.oninput = () => output.replaceChildren();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const pending = status("Checking the definition…");
+    output.replaceChildren(pending);
+    try {
+      const result = await request({op:"prepare", text, version:version.value});
+      if (!pending.isConnected) return;
+      const manifest = JSON.parse(result.manifest);
+      pending.textContent = [manifest.tenant,manifest.workspace,"Policy " + manifest.policy].join(" · ");
+      const download = button("Download proposal", () => {
+        const link = node("a");
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(result)],{type:"application/json"}));
+        link.download = "workflow-proposal.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),1000);
+      });
+      output.append(line("SHA-256",result.sha256,download));
+    } catch {
+      pending.textContent = "Proposal unavailable. Check your release version and try again.";
+    }
+  };
+  dialog.showModal();
 }

@@ -38,6 +38,9 @@ try {
     await page.keyboard.press("Enter");
     await button("Awaiting approval").click();
     await page.getByText("purchase-release", { exact: true }).first().waitFor();
+    assert.equal((await post("lab-connect",{action:"rotate",confirm:true,version:"1"})).status(),403);
+    for (const route of ["extensions","distributed"])
+      assert.equal(await (await post(route,{})).json(),null);
     const pending = (await (await post("history", {queue:"approval",cursor:""})).json()).runs[0];
     assert.equal((await post("history", {queue:"all",cursor:"",workspace:"other"})).status(),400);
     await button("Inspect run").click();
