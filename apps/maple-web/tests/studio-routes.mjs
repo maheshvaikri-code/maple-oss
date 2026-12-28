@@ -49,6 +49,18 @@ export async function walkRoutes(page) {
   await button("Remove path 3").press("Enter");
   await view.getByRole("combobox", { name: "Routing pattern" }).selectOption("parallel");
   assert.ok(await review.isDisabled());
+  for (let i = 3; i <= 8; i++) await button("Add path").click();
+  assert.ok(await button("Add path").isDisabled());
+  const pattern = view.getByRole("combobox", { name: "Routing pattern" });
+  await pattern.selectOption("conditional");
+  await button("Add path").click();
+  await field("Node 9").fill("extra");
+  await pattern.selectOption("parallel");
+  await validate.click();
+  assert.match(await status.innerText(), /up to 8 branches/);
+  assert.equal(await field("Node 9").inputValue(), "extra");
+  assert.ok(await review.isDisabled());
+  for (let i = 9; i >= 3; i--) await button("Remove path " + i).click();
   await field("Join node").fill("audit");
   await validate.press("Enter");
   assert.equal(await field("Join node").getAttribute("aria-invalid"), "true");

@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Management Studio uses labeled green, yellow, blue and red states in both themes and distinguishes directional changes from informational metrics. Routes enforces the runtime limit of eight parallel branches without discarding a larger conditional draft.
+
 - [Studio 29](docs/studio-29.md) adds read-only incident guidance, linked task and agent evidence, historical Observe trends and host-declared extension ownership, permissions and approved releases. The separate disposable submissions lab supports withdrawal, rejection and one-shot synthetic execution after independent approval.
 
 - [Studio 28](docs/studio-governance.md) adds exact run timelines, extension selection checks, distributed manager and credential status, conditional and parallel workflow drafts and versioned proposals. Only the disposable author lab allows synthetic connector changes. Fixed an idle-claim race in the two-worker lab fixture.

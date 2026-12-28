@@ -76,11 +76,14 @@ export function mountRoutes(el, request, prepare) {
     map.replaceChildren(start, branches, end);
   }
 
+  const overLimit = () => parallel() && list.children.length > 8;
+  const limitNotice = "Parallel workflows support up to 8 branches. Remove extra paths or switch back to conditional.";
+
   function changed() {
     revision++;
     validated = undefined;
     review.disabled = true;
-    status.textContent = "Draft changed. Validate again before review.";
+    status.textContent = overLimit() ? limitNotice : "Draft changed. Validate again before review.";
     for (const field of view.querySelectorAll("[aria-invalid]")) field.removeAttribute("aria-invalid");
     preview();
   }
@@ -89,9 +92,9 @@ export function mountRoutes(el, request, prepare) {
     selector.parentElement.hidden = parallel();
     join.parentElement.hidden = !parallel();
     view.querySelector(".route-description").textContent = parallel()
-      ? "Run all paths together and wait for every branch before joining."
+      ? "Run 2 to 8 paths together and wait for every branch before joining."
       : "Follow the path that matches the selector value.";
-    add.disabled = list.children.length >= 62;
+    add.disabled = list.children.length >= (parallel() ? 8 : 62);
     Array.from(list.children).forEach((row, i) => {
       const [key, node] = row.querySelectorAll("label");
       key.hidden = parallel();
@@ -145,6 +148,11 @@ export function mountRoutes(el, request, prepare) {
   };
 
   function definition() {
+    if (overLimit()) {
+      status.textContent = limitNotice;
+      pattern.focus();
+      return null;
+    }
     const rows = paths();
     const keys = rows.map(([key]) => key);
     const nodes = [entry, ...rows.map(([, node]) => node)];
