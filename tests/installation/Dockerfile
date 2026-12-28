@@ -4,5 +4,6 @@ RUN --mount=type=bind,source=wheels,target=/wheels,readonly \
     python -m pip install --no-cache-dir --no-index --find-links=/wheels /wheels/maple_oss-*.whl \
     && python -m pip check
 COPY --chmod=0444 smoke.py /opt/smoke.py
+COPY --chmod=0444 connect_qualification.py _connect_probe.py _enterprise_delivery.py /opt/tools/
 USER 65532:65532
 ENTRYPOINT ["python", "-I", "-B", "/opt/smoke.py"]

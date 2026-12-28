@@ -633,6 +633,8 @@ side effect to exactly once.
 
 ## MAPLE Connect
 
+Run `python -m tools.connect_qualification` from a trusted POSIX checkout for [nine offline lookup checks](docs/connect-qualification.md) across CSV, JSON and SQLite.
+
 [MAPLE Connect](docs/connect.md) lets a host grant specific operations to a tenant and actor. Search all **195 built-in operations** offline with `python -m maple.connect inventory`. The catalog lists contracts. A live call also needs a configured handler, grants, any required approval and access to the target resource.
 
 | Category | Operations | Scope | Offline command |
