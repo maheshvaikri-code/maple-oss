@@ -7,11 +7,28 @@ function node(tag, text = "", cls = "") {
 }
 
 function entries(report) {
-  return [
+  const items = [
     ...report.skills.map(item => ({ ...item, kind: "Skill", source: "Tool registry" })),
     ...report.hooks.map(name => ({ name, kind: "Hook", source: "Host declaration" })),
     ...report.plugins.map(item => ({ ...item, kind: "Plugin", source: "Connector catalog" })),
   ];
+  for (const item of items) {
+    item.policy = report.policies?.find(policy =>
+      policy.kind === item.kind.toLowerCase() && policy.name === item.name &&
+      policy.version === (item.version ?? null));
+  }
+  return items;
+}
+
+function policyIssues(item) {
+  const policy = item.policy;
+  if (policy?.conflict) return ["conflicting host declarations"];
+  const issues = [];
+  if (!policy?.owner) issues.push("owner missing");
+  if (!Array.isArray(policy?.permissions)) issues.push("permissions missing");
+  if (item.kind === "Plugin" && policy?.approved !== true)
+    issues.push(policy?.approved === false ? "release not approved" : "release pin missing");
+  return issues;
 }
 
 function readiness(items) {
@@ -19,6 +36,9 @@ function readiness(items) {
   const plugins = items.filter(item => item.kind === "Plugin");
   if (new Set(plugins.map(item => item.name)).size !== plugins.length)
     return "Choose one version per plugin.";
+  const blocked = items.find(item => policyIssues(item).length);
+  if (blocked)
+    return blocked.title + " · " + policyIssues(blocked).join(", ") + ". Check with the host.";
   if (items.some(item => item.approval) && !items.some(item => item.kind === "Hook" && item.name === "before_tool"))
     return "Add before_tool for approval checks. Ask the host if the hook is missing.";
   return "Ready for review. The host must verify access and credentials.";
@@ -61,10 +81,24 @@ export function mountExtensions(el, request) {
       const line = node("div", "", "bench-line");
       const description = node("div");
       description.append(node("b", item.title), node("small", item.kind));
+      const issues = policyIssues(item);
+      if (issues.length) description.append(node("small", issues.join(" · ")));
       const details = node("details");
       const summary = node("summary", "Inspect");
       summary.setAttribute("aria-label", "Inspect " + item.title);
       details.append(summary, node("small", item.source));
+      const policy = item.policy;
+      if (!policy?.conflict) {
+        details.append(node("small", "Owner · " + (policy?.owner ?? "Unknown")),
+          node("small", "Declared permissions · " +
+            (policy?.permissions ? policy.permissions.join(", ") || "None" : "Unknown")));
+      }
+      if (item.kind === "Plugin") {
+        const pins = items.filter(other => other.kind === "Plugin" &&
+          other.name === item.name && other.policy?.approved === true);
+        details.append(node("small", "Approved releases in view · " +
+          (pins.map(other => other.version).join(", ") || "None listed")));
+      }
       if (item.kind !== "Hook")
         details.append(node("small", item.approval ? "Approval required" : "No approval required"));
       if (item.kind === "Plugin")
