@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added [offline Connect qualification](docs/connect-qualification.md) with per-handler workers, strict receipts and a network-disabled Docker check against the installed wheel.
+
 - Added [Observe AI controls](docs/observe-ai-controls.md) for shared local spending limits, restart-safe usage settlement and per-case checks of signed release evidence.
 
 - Added [operational checks](docs/enterprise-verification.md) for independent Studio directory clients, PostgreSQL cold restore, concurrent workflows and a restricted local Kubernetes Job.
