@@ -129,3 +129,24 @@ def test_uncertain_sync_cannot_reopen_review(tmp_path: Path) -> None:
             queue.request(reviewer, decision)
         compile_graph.return_value.run.assert_not_called()
     assert queue.request(reviewer, {})["items"][0]["state"] == "unresolved"
+
+
+def test_post_publication_error_blocks_execution(tmp_path: Path) -> None:
+    if os.name != "posix":
+        with pytest.raises(ValueError):
+            _queue(tmp_path)
+        return
+    tmp_path.chmod(0o700)
+    queue = _queue(tmp_path)
+    draft = _draft()
+    queue.request(_source("author"), draft)
+    decision = dict(op="approve", sha256=draft["sha256"], key="review-secret")
+    with patch("tests._studio_submissions._compile") as compile_graph:
+        with patch("os.fsync", side_effect=[None, OSError()]):
+            with pytest.raises(Conflict):
+                queue.request(_source("reviewer"), decision)
+        (receipt,) = tmp_path.iterdir()
+        assert json.loads(receipt.read_bytes())["sha256"] == draft["sha256"]
+        with pytest.raises(Conflict):
+            queue.request(_source("reviewer"), decision)
+        compile_graph.return_value.run.assert_not_called()

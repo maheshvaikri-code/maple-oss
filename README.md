@@ -264,6 +264,8 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+[**Enterprise qualification**](docs/enterprise-30-45.md) covers local adoption checks and optional redacted review receipts. Studio keeps workflow execution in the disposable lab.
+
 [**Studio 29**](docs/studio-29.md) connects workflow incidents with task generations, assigned agents, configured nodes and evaluation evidence. Explore historical quality, latency, token and cost trends. Check extension ownership, declared permissions and exact release approvals. The separate `python -m tests.studio_lab --submissions` exercise supports human review and synthetic offline execution. [Trends preview](docs/qa/studio-29-trends.png) · [Incidents preview](docs/qa/studio-29-incidents.png)
 
 [**Studio 28**](docs/studio-governance.md) brings run timelines, skill and plugin inspection, hook checks, distributed connector status, conditional routing and parallel joins to Management Studio. Authors can export workflow proposals for review. Real installations remain read-only for connector administration. [Routes preview](docs/qa/studio-28-routes.png) · [Distributed preview](docs/qa/studio-28-distributed.png)

@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added [local enterprise qualification](docs/enterprise-30-45.md) and optional private decision receipts to the synthetic Studio review lab. Restart never restores approval authority.
+
 - Management Studio uses labeled green, yellow, blue and red states in both themes and distinguishes directional changes from informational metrics. Routes enforces the runtime limit of eight parallel branches without discarding a larger conditional draft.
 
 - [Studio 29](docs/studio-29.md) adds read-only incident guidance, linked task and agent evidence, historical Observe trends and host-declared extension ownership, permissions and approved releases. The separate disposable submissions lab supports withdrawal, rejection and one-shot synthetic execution after independent approval.
