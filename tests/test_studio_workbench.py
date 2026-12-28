@@ -13,12 +13,12 @@ def test_mailbox_wire_address() -> None:
     result = mailbox({"address": "research#aroora.ai"})
     assert result["address"] == {"name": "research", "domain": "aroora.ai"}
     assert result["url"] == "research%23aroora.ai"
-    request: dict[str, object]
-    for request in (
+    invalid: list[dict[str, object]] = [
         {"address": []},
         {"address": "bad"},
         {"address": "a#b.ai", "send": True},
-    ):
+    ]
+    for request in invalid:
         with pytest.raises(ValueError):
             mailbox(request)
 
