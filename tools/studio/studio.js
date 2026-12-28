@@ -172,8 +172,13 @@ async function post(path, body, authenticated = true) {
     redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
-  if (authenticated && response.status === 403 && (mode !== "key" || data))
+  if (authenticated && response.status === 403 && (mode !== "key" || data)) {
+    // A refused lab decision does not invalidate the separate Studio session.
+    if (mode === "key" && data?.labReview && path === "/api/lab-review" &&
+        (await response.json().catch(() => null))?.reviewRefused === true)
+      throw Error("reviewRefused");
     clearStudio();
+  }
   if (!response.ok) throw Error(String(response.status));
   return response.json();
 }
@@ -919,6 +924,7 @@ function render() {
     ],
   };
   const [subtitle, content] = views[view];
+  const queue = $("#workbench")?.dataset.queue;
   main.innerHTML =
     '<div class="title"><div><h1>' +
     view +
@@ -928,7 +934,7 @@ function render() {
     (monitoring() ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
     content();
-  if (view === "Workbench") mountWorkbench($("#workbench"), data, api, benchView);
+  if (view === "Workbench") mountWorkbench($("#workbench"), data, api, benchView, queue);
   if (view in filters) {
     const query = $("#findText");
     const scope = $("#findScope");

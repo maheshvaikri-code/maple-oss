@@ -243,7 +243,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(400, b"{}")
         except DurableError as error:
             if self.path == "/api/lab-review" and error.code == "FORBIDDEN":
-                self._send(403, b"{}")
+                self._send(403, b'{"reviewRefused":true}')
                 return
             self._send(
                 409 if error.code in ("POLICY_CONFLICT", "CHANGE_UNAVAILABLE") else 503,

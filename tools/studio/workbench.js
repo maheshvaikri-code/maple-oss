@@ -48,13 +48,13 @@ function focus(el) {
   el.focus();
 }
 
-export function mountWorkbench(root, data, api, initial = "Run history") {
+export function mountWorkbench(root, data, api, initial = "Run history", queue) {
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
   toolbar.setAttribute("aria-label", "Workspace tools");
   root.append(toolbar);
   const views = new Map([
-    ["Run history", el => history(el, data, api)],
+    ["Run history", el => history(el, data, api, queue)],
     ["Evals & Observe", el => scores(el, api)],
     ["Connect", el => catalog(el, api)],
     ["Web report", webReport],
@@ -76,7 +76,7 @@ export function mountWorkbench(root, data, api, initial = "Run history") {
   select(views.has(initial) ? initial : "Run history");
 }
 
-function history(el, data, api) {
+function history(el, data, api, initial) {
   const box = panel("Workflow review", data.tenant + " / " + data.workspace +
     " · Up to 50 runs per page. Refresh to check for changes.");
   const tabs = node("div", undefined, "bench-tools pad");
@@ -87,6 +87,7 @@ function history(el, data, api) {
   for (const [key, name] of Object.entries(queues))
     tabs.append(button(name, () => load(key)));
   async function load(queue, cursors = [""], notice = "") {
+    el.parentElement.dataset.queue = queue;
     for (const b of tabs.children)
       b.setAttribute("aria-pressed", String(b.textContent === queues[queue]));
     const page = node("div");
@@ -121,7 +122,7 @@ function history(el, data, api) {
     page.append(detail);
     if (cursors.length > 1 || notice) focus(page);
   }
-  load("all");
+  load(Object.hasOwn(queues, initial) ? initial : "all");
 }
 
 async function inspect(el,run,data,api,complete) {
@@ -167,8 +168,10 @@ async function preview(area,id,api,complete) {
       try {
         const result = await pending;
         if (area.isConnected && result.approved) complete();
-      } catch {
-        area.replaceChildren(status("Approval unconfirmed. Refresh and verify the run before trying again."));
+      } catch (error) {
+        area.replaceChildren(status(error.message === "reviewRefused"
+          ? "Workflow approval refused. Check the separate key and inspect again. Five invalid attempts lock this lab."
+          : "Approval unconfirmed. Refresh and verify the run before trying again."));
       }
     },"primary");
     area.replaceChildren(node("h3","Disposable lab only"),

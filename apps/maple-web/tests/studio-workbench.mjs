@@ -128,6 +128,14 @@ try {
       const preview = await (await post("lab-review",{id:pending.id})).json();
       const command = {id:pending.id, revision:preview.revision, key:endpoints.approvalKey};
       assert.equal((await post("lab-review",{...command,key:token})).status(),403);
+      await page.getByLabel("Workflow approval key").fill("incorrect");
+      await button("Approve lab revision").click();
+      await page.getByText(/Workflow approval refused/).waitFor();
+      await button("Refresh").click();
+      await button("Inspect run").waitFor();
+      assert.equal(await button("Awaiting approval").getAttribute("aria-pressed"),"true");
+      await button("Inspect run").click();
+      await button("Review lab approval").click();
       await page.getByLabel("Workflow approval key").fill(command.key);
       await button("Approve lab revision").click();
       await page.getByText(/Approval recorded/).waitFor();
