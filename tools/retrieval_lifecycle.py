@@ -95,7 +95,7 @@ def main() -> int:
         with TemporaryDirectory() as root:
             report = _exercise(Path(root))
     except (OSError, RuntimeError, ValueError):
-        print("Retrieval lifecycle failed", file=sys.stderr)
+        sys.stderr.buffer.write(b"Retrieval lifecycle failed\n")
         return 1
     sys.stdout.buffer.write(
         (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode()

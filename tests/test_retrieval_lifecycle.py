@@ -18,11 +18,14 @@ _DENIED = b"Retrieval lifecycle failed\n"
 
 
 @pytest.mark.parametrize("args", [(), ("sensitive",)])
-def test_optimized_command(tmp_path: Path, args: tuple[str, ...]) -> None:
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_optimized_command(
+    tmp_path: Path, args: tuple[str, ...], encoding: str
+) -> None:
     result = subprocess.run(
         [sys.executable, "-O", "-m", "tools.retrieval_lifecycle", *args],
         cwd=Path(trial.__file__).resolve().parents[1],
-        env={**os.environ, "TMPDIR": str(tmp_path), "PYTHONIOENCODING": "utf-8"},
+        env={**os.environ, "TMPDIR": str(tmp_path), "PYTHONIOENCODING": encoding},
         capture_output=True,
         timeout=30,
     )
