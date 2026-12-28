@@ -81,6 +81,13 @@ jobs:
           python -m compileall -q maple
           python -m maple.cli doctor --json
 
+      - name: Verify shared AI spending and paired evaluation evidence
+        run: |
+          set -euo pipefail
+          python -m tools.observe_ai_trial
+          python -m pytest -o addopts= -q tests/observe/test_spend.py tests/observe/test_quality.py \
+            tests/test_observe_ai_trial.py tests/test_observe_release_check.py
+
       - name: Lint changed runtime surface
         run: |
           python -m flake8 \

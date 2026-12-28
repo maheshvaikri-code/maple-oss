@@ -38,6 +38,8 @@ The archive retains a digest of the scope, proposal digest, policy version, acti
 
 See [operational verification](enterprise-verification.md) for the subsequent session, installation, backup and workload checks.
 
+[Observe AI controls](observe-ai-controls.md) extend phases 36–38 with signed comparisons and a local budget shared across processes. Provider reconciliation and calibrated customer datasets remain open.
+
 ## Local qualification
 
 From the repository root in the development environment, run the checks once before repeating them. The runner does not accept workflow files, endpoint addresses, keys or provider settings.

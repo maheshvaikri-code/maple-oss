@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added [Observe AI controls](docs/observe-ai-controls.md) for shared local spending limits, restart-safe usage settlement and per-case checks of signed release evidence.
+
 - Added [operational checks](docs/enterprise-verification.md) for independent Studio directory clients, PostgreSQL cold restore, concurrent workflows and a restricted local Kubernetes Job.
 
 - Added [local enterprise qualification](docs/enterprise-30-45.md) and optional private decision receipts to the synthetic Studio review lab. Restart never restores approval authority.

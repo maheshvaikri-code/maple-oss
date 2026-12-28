@@ -440,6 +440,8 @@ The host must authenticate explicitly configured peers and store receipts before
 
 Use [Observe](docs/observe.md) to compare agent, workflow, tool and model events by trace and reporting window. Inspect outcome and evaluation scores alongside latency, retries, token usage and cost. A missing usage count or unknown rate stays unknown. The priced subtotal covers only priced events. Keep prompts and customer content out of identifiers.
 
+[**AI spending and release controls**](docs/observe-ai-controls.md) reserve cost before dispatch, retain unresolved usage across restarts and compare signed evaluation exports case by case. Try the two-process rehearsal with `python -m tools.observe_ai_trial`.
+
 1. **Collect** with opt-in [Bot recording](apps/maple-bot/README.md), [browser history](apps/maple-web/README.md#inspect-browser-runs-with-maple-observe) or [Core events](docs/observe.md). Use offline HTML, JSON or Prometheus output for local review.
 2. **Compare** adjacent windows in the [tenant console](apps/maple-web/ENTERPRISE.md). Check the sample count and missing measurements before interpreting a regression.
 3. **Investigate** reliability, quality and billing incidents with [responder grants](apps/maple-web/OPERATIONS.md). Keep one collector authoritative for incident transitions.
