@@ -33,3 +33,7 @@ clear section titles, restrained corners and visible keyboard focus.
 Respect established brand marks and specialized visualization colors.
 Keep values and actions together, label data provenance and units, preserve
 drafts on failure, and distinguish missing evidence from zero.
+
+## Management Studio palette
+
+The website concept supplies the Studio theme requested on 27 December 2026. Use off-white #f8f7f2 and white panels in light mode, charcoal #141415 and #1e1e1f panels in dark mode, and red-orange #ff4a26 with charcoal text for primary actions. Accent text uses #b42a0d or #ff785d to retain contrast. Use muted green only for positive states, amber for attention and a separate danger color for destructive actions. Keep status labels visible. Other applications retain the shared visual language above.

@@ -264,6 +264,10 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+[Enterprise capability inventory](docs/studio-capabilities.md) · [Light preview](docs/qa/studio-capabilities-light.png) · [Dark preview](docs/qa/studio-capabilities-dark.png)
+
+Use **Capabilities** to find a workspace view or identify a separate tool. Search **Agents** by ID or skill and choose **Assigned runs** to investigate recent tasks. In **Workflows**, filter by state, run ID, workflow, task or agent. Searches cover up to 100 registrations and 50 recent runs. **Switch theme** is available at sign-in and in the header.
+
 [Management Studio](docs/management-studio.md) is an internal browser console for one tenant and workspace per operator process. Use synthetic records and a private terminal. Run `python -m tests.studio_lab` with the [lab prerequisites](#installation). Choose one of the optional modes below when starting a fresh lab.
 
 1. Open the author session. Inspect registered agents, workflow stages and aggregate decisions. Draft a policy change and compare it with the current version.

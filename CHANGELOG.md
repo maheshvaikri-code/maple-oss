@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Studio capability search
+
+- Added [enterprise coverage and priorities](docs/studio-capabilities.md), a session-aware capability finder, agent and run filters, and navigation from registrations to assigned runs.
+- Applied the charcoal, off-white and red-orange website palette to Studio. The sign-in and workspace toggles share a page-local theme choice.
+
 - Deferred the website concept and stopped tracking the last file under `website/`. Local files stay in place.
 
 ### Supervised multi-site recovery

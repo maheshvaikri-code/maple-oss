@@ -1,5 +1,7 @@
 # MAPLE Management Studio
 
+See the [enterprise inventory and pending work](studio-capabilities.md) for the capability finder, theme toggle and agent-to-run investigation.
+
 Internal browser console for an operator managing one tenant and one
 workflow workspace. It uses real database reads and the existing
 [governance approval workflow](governance-ops.md). No public service, browser
