@@ -252,3 +252,50 @@ def test_existing_file_never_reinitialized(db: Path, data: bytes) -> None:
         with pytest.raises(ValueError):
             Corpus(db, "a", "b", create=create)
         assert db.read_bytes() == data
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["create", "open", "pinned", "digest", "visible", "delete", "put", "sweep"],
+)
+def test_damaged_primary_index_blocks_access(db: Path, operation: str) -> None:
+    corpus = Corpus(db, "a", "b", create=True)
+    corpus.put("docXYZ", "test", ("r",), 5, 1, 0)
+    pin = corpus.digest()
+    with closing(sqlite3.connect(db)) as conn:
+        page = conn.execute(
+            "SELECT rootpage FROM sqlite_master "
+            "WHERE type='index' AND tbl_name='documents'"
+        ).fetchone()[0]
+        size = conn.execute("PRAGMA page_size").fetchone()[0]
+
+    # Damage only the duplicate key in the unique index, leaving the
+    # document used for the state digest intact.
+    damaged = bytearray(db.read_bytes())
+    offset = damaged.index(b"docXYZ", (page - 1) * size, page * size)
+    damaged[offset] = ord("e")
+    db.write_bytes(damaged)
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("PRAGMA integrity_check(1)").fetchone() != ("ok",)
+        assert conn.execute(
+            "SELECT key, text FROM documents NOT INDEXED"
+        ).fetchall() == [("docXYZ", "test")]
+
+    with pytest.raises(ValueError):
+        if operation == "create":
+            Corpus(db, "a", "b", create=True)
+        elif operation == "open":
+            Corpus(db, "a", "b")
+        elif operation == "pinned":
+            Corpus(db, "a", "b", expected=pin)
+        elif operation == "digest":
+            corpus.digest()
+        elif operation == "visible":
+            corpus.visible("r", 1)
+        elif operation == "delete":
+            corpus.delete("docXYZ", 2, 1)
+        elif operation == "put":
+            corpus.put("docXYZ", "new", ("r",), 10, 2, 1)
+        else:
+            corpus.sweep(5)
+    assert db.read_bytes() == damaged

@@ -178,6 +178,10 @@ class Corpus:
                     "SELECT 1 FROM sqlite_master WHERE type='trigger'"
                 ).fetchone():
                     raise ValueError("unexpected corpus trigger")
+                # The state digest covers rows, but replacement also depends
+                # on SQLite finding the live row through its unique index.
+                if db.execute("PRAGMA integrity_check(1)").fetchall() != [("ok",)]:
+                    raise ValueError("corpus integrity mismatch")
                 watermark, original, digest = self._load(db)
                 if now_ms is None:
                     yield original, digest
