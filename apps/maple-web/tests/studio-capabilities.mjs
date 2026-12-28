@@ -40,6 +40,34 @@ export async function walkCapabilities(page, capture) {
   assert.ok(await query.evaluate(el => document.activeElement === el));
   await query.fill("registry");
   await button("Open Agents").click();
+  // Reorder the actual snapshot during polling. Focus must follow identity.
+  async function reorder(field) {
+    const path = "**/api/snapshot";
+    await page.route(path, async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json[field].reverse();
+      await route.fulfill({ response, json });
+    }, { times: 1 });
+    const read = page.waitForResponse(r => r.url().endsWith("/api/snapshot"));
+    await page.clock.fastForward(31000);
+    await read;
+    await page.waitForFunction(() => !document.getElementById("refresh").disabled);
+  }
+  await button("Assigned runs").first().focus();
+  await reorder("agents");
+  await page.keyboard.press("Enter");
+  assert.equal(await count.innerText(), "1 of 4 runs · Assigned to Atlas");
+  await button("Clear filters").click();
+  await button("View run").last().focus();
+  await reorder("runs");
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").getByText("supplier-screening", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await button("Clear filters").focus();
+  await reorder("agents");
+  assert.ok(await button("Clear filters").evaluate(el => document.activeElement === el));
+  await button("Agents").click();
   await query.fill("SUPPLIER");
   await scope.selectOption("Active");
   assert.equal(await count.innerText(), "1 of 4 agents");

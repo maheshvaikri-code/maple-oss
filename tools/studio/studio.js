@@ -38,11 +38,12 @@ const escape = (value) =>
         c
       ],
   );
-const btn = (label, action, cls = "", symbol = "") =>
+const btn = (label, action, cls = "", symbol = "", focusKey = action) =>
   '<button type="button" class="' +
   cls +
   '" data-action="' +
   escape(action) +
+  '" data-focus-key="' + escape(focusKey) +
   '">' +
   (symbol ? icon(symbol) : "") +
   escape(label) +
@@ -550,7 +551,7 @@ function filterResults() {
     count = found.length;
     html = panel("Capability map", "Access describes the entry point. Availability depends on configuration.",
       found.map(c => row(control(c.name, c.area), '<div class="explain">' + escape(c.description) + '</div>',
-        c.target ? btn((c.scope === "Check setup" ? "Check " : "Open ") + c.target, c.target, "link", "arrow") : control(c.scope)
+        c.target ? btn((c.scope === "Check setup" ? "Check " : "Open ") + c.target, c.target, "link", "arrow", "feature:" + c.name) : control(c.scope)
       )).join("") || note("No matching capabilities. Change the filters."));
   } else if (view === "Agents") {
     total = data.agents.length;
@@ -562,7 +563,7 @@ function filterResults() {
         count++;
         return row(control(a.id, "Agent"), chip(state, a.active ? "good" : "amber"),
           '<div class="wide">' + a.capabilities.map(escape).join(", ") + '</div>',
-          btn("Assigned runs", "assigned:" + i, "link", "arrow"));
+          btn("Assigned runs", "assigned:" + i, "link", "arrow", "agent:" + a.id));
       }).join("") || note(total ? "No matching agents. Change the filters." : "No registered agents."));
   } else {
     total = data.runs.length;
@@ -605,7 +606,7 @@ function workflows(limit, matches) {
           new Date(r.created).toLocaleTimeString(),
           new Date(r.created).toLocaleDateString(),
         ),
-        btn("View run", "run:" + i, "link"),
+        btn("View run", "run:" + i, "link", "", "run:" + r.id),
       ),
     )
     .join("");
@@ -800,9 +801,9 @@ function render() {
     return;
   }
   const active = document.activeElement;
-  const focused = active?.dataset?.action;
+  const focused = active?.dataset?.focusKey || active?.dataset?.action;
   const inMain = main.contains(active);
-  const editing = active?.id === "findText" || active?.id === "findScope";
+  const editing = ["findText", "findScope", "clearFind"].includes(active?.id);
   $("#workspace").textContent = data.workspace;
   $("#role").textContent = data.role;
   $("#tenant").textContent = data.tenant;
@@ -932,7 +933,7 @@ function render() {
   if (focused) {
     const container = inMain ? main : $("nav");
     const replacement = Array.from(container.querySelectorAll("[data-action]"))
-      .find(el => el.dataset.action === focused && el.textContent === active.textContent);
+      .find(el => (el.dataset.focusKey || el.dataset.action) === focused);
     (replacement || main).focus({ preventScroll: true });
   }
 }
