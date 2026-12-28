@@ -322,3 +322,16 @@ def test_lost_settled_row_cannot_authorize_new_dispatch(db: Path) -> None:
         conn.execute("DELETE FROM reservations")
     with pytest.raises(ValueError):
         journal.reserve(REQUEST, rates=CARD, maximum_nusd=100)
+
+
+@pytest.mark.parametrize("change", ["event_id='ond'", "producer='q'"])
+def test_lost_identity_cannot_authorize_new_dispatch(db: Path, change: str) -> None:
+    journal = budget(db)
+    assert journal.reserve(REQUEST, rates=CARD, maximum_nusd=50)
+    assert journal.settle(BILLED)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE reservations SET " + change)
+    before = db.read_bytes()
+    with pytest.raises(ValueError):
+        budget(db).reserve(REQUEST, rates=CARD, maximum_nusd=50)
+    assert db.read_bytes() == before

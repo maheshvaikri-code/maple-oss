@@ -34,7 +34,8 @@ _DDL = (
     """CREATE TABLE reservations (
         producer TEXT NOT NULL, event_id TEXT NOT NULL,
         maximum INTEGER NOT NULL CHECK(maximum>0),
-        binding TEXT NOT NULL, request TEXT NOT NULL, result TEXT, checksum TEXT NOT NULL,
+        binding TEXT NOT NULL, request TEXT NOT NULL, result TEXT,
+        checksum TEXT NOT NULL, identity_hash TEXT NOT NULL UNIQUE,
         PRIMARY KEY(producer,event_id))""",
 )
 
@@ -177,16 +178,22 @@ class Budget:
     def _lookup(
         self, db: sqlite3.Connection, key: Tuple[str, str]
     ) -> Optional[Tuple[int, str, str, Optional[str]]]:
-        row = db.execute(
-            "SELECT maximum,binding,request,result,checksum FROM reservations "
-            "WHERE producer=? AND event_id=?",
-            key,
-        ).fetchone()
-        if row is None:
+        # An altered primary key must not make a retry appear to be new.
+        identity = self._checksum(key, ())
+        rows = db.execute(
+            "SELECT maximum,binding,request,result,checksum,"
+            "producer,event_id,identity_hash FROM reservations "
+            "WHERE (producer=? AND event_id=?) OR identity_hash=?",
+            (*key, identity),
+        ).fetchall()
+        if not rows:
             return None
-        maximum, binding, request, result, checksum = row
+        row = rows[0]
+        maximum, binding, request, result, checksum = row[:5]
         if (
-            type(maximum) is not int
+            len(rows) != 1
+            or row[5:] != (*key, identity)
+            or type(maximum) is not int
             or type(binding) is not str
             or type(request) is not str
             or (result is not None and type(result) is not str)
@@ -234,8 +241,8 @@ class Budget:
                 raise ValueError("budget exhausted")
             record = (*claim, None)
             db.execute(
-                "INSERT INTO reservations VALUES(?,?,?,?,?,?,?)",
-                (*key, *record, self._checksum(key, record)),
+                "INSERT INTO reservations VALUES(?,?,?,?,?,?,?,?)",
+                (*key, *record, self._checksum(key, record), self._checksum(key, ())),
             )
             self._save(
                 db,
@@ -270,7 +277,8 @@ class Budget:
             if previous is not None:
                 raise ValueError("conflicting settlement")
             db.execute(
-                "UPDATE reservations SET result=?,checksum=? WHERE producer=? AND event_id=?",
+                "UPDATE reservations SET result=?,checksum=? "
+                "WHERE producer=? AND event_id=?",
                 (result, self._checksum(key, (*row[:3], result)), *key),
             )
             self._save(
