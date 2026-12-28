@@ -6,7 +6,9 @@ Studio lets a signed-in operator inspect a workspace and review policy changes. 
 
 [Workbench](studio-workbench.md) now adds paged history, separate workflow queues, lab-only approval, evaluation breakdowns, offline tools and manifest comparison. The table priorities classify the original inventory. They are not a count of remaining defects.
 
-[Studio 27](studio-evidence.md) adds an ordered graph editor, comparison across adjacent Observe windows, read-only installation status for an attached workspace manager and synthetic evaluation receipts. Remote campaign submission and credential changes remain unavailable.
+[Studio 27](studio-evidence.md) adds an ordered graph editor, comparison across adjacent Observe windows, read-only installation status for an attached workspace manager and synthetic evaluation receipts. Remote campaign submission remains unavailable.
+
+[Studio 28](studio-governance.md) adds exact run correlation, skill and plugin inspection, hook readiness checks, distributed connector reports, conditional routes, parallel joins and review proposals. Only a disposable lab author can enable, disable, rotate or revoke a synthetic binding. Production connector administration and workflow deployment remain outside Studio.
 
 ## Inventory
 

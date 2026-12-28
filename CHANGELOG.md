@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- [Studio 28](docs/studio-governance.md) adds exact run timelines, extension selection checks, distributed manager and credential status, conditional and parallel workflow drafts and versioned proposals. Only the disposable author lab allows synthetic connector changes. Fixed an idle-claim race in the two-worker lab fixture.
+
 - Added [Studio 27](docs/studio-evidence.md) with two-window Observe comparison, optional read-only Connect installation state, visual workflow authoring and a disposable two-worker evaluation campaign. Workbench keeps keyboard focus when switching tools and reveals the selected control on narrow screens.
 
 - Added the [Management Studio Workbench](docs/studio-workbench.md) with workspace history, approval and reconciliation queues, revision events, agent and workflow evaluation metrics, Connect contract search, graph validation, Harness tests, deterministic evaluations, Web report preview, optional Bot sample, mailbox checks and recovery manifest comparison. Workflow approval requires an opt-in disposable lab and a separate credential.

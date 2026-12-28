@@ -31,8 +31,8 @@ Choose **Refresh installation** after a change in the host. The operation count 
 
 - The Connect catalog lists built-in contracts. Installed reads a dedicated in-process ConnectorManager supplied by the host. A null response means no binding. A configured empty manager has zero operations. The projection is bounded to 128 operations and omits credentials, principal names, allowed values and raw audit records. It grants no install, rotation or execution rights.
 - Observe uses the workspace-dedicated ledger configured at startup. The older window covers (now minus 30 minutes, now minus 15 minutes], the newer covers (now minus 15 minutes, now]. Exact boundary events appear once. Groups are limited to 20 names per dimension. Overall counts cover the complete accepted windows. Never combine unrelated tenant data in a ledger.
-- The evaluation exercise uses the existing durable evaluation adapter and its replay ledger. It runs before the lab opens. Synthetic campaign receipts are separate from Observe's example traffic. This exercise does not prove geographic failover or authorize remote production campaigns.
-- Drafts stay in page memory until exported. Keep inputs synthetic. Refresh or navigation discards edits. For guarded replay, conditionals and version history use [Graph Designer](graph-designer.md).
+- The evaluation exercise uses the existing durable evaluation adapter and its replay ledger. It runs before the lab opens. The lab also emits a synthetic Observe event per campaign result for [Timeline](studio-governance.md). This exercise does not prove geographic failover or authorize remote production campaigns.
+- Drafts stay in page memory until exported. Keep inputs synthetic. Refresh or navigation discards edits. For conditionals and fork/join use [Routes](studio-governance.md). For guarded replay and version history use [Graph Designer](graph-designer.md).
 
 ~~~mermaid
 flowchart LR
