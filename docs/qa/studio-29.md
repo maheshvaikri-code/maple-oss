@@ -61,3 +61,21 @@ postgres (PostgreSQL) 17.12
 ~~~
 
 The checks cover local integration only. No production data, provider calls, external release, remote lanes or soak. Cached dependency checks do not establish current advisory status. Native zoom, physical devices, screen readers and independent credential custody remain unqualified.
+
+## Final repository regression
+
+The clean checkout used MAPLE_TEST_POSTGRES=1 and MAPLE_TEST_HARNESS_DRILL=1. The disposable database stopped after testing. Seven existing skips cover broker conditions and missing optional protobuf support.
+
+~~~text
+$ python -m pytest -o addopts= -q -rs
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+6305 passed, 7 skipped, 5 subtests passed in 376.93s (0:06:16)
+$ git status -sb
+## HEAD (no branch)
+$ git rev-parse --short HEAD
+1d9276a
+~~~
