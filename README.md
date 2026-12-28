@@ -908,6 +908,8 @@ assert run.status == "completed"
 
 ### Memory, retrieval, and citations
 
+Run `python -m tools.retrieval_lifecycle` from a POSIX checkout to [verify persistent retrieval](docs/retrieval-lifecycle.md) with synthetic documents. The trial checks tenant and workspace boundaries, reader revocation, expiry, deletion and recovery from a pinned snapshot.
+
 Working memory is bounded admission, not an unbounded transcript. Retrieval
 keeps source references attached to results so an application can decide how
 to cite or display them. Embedding generation and corpus authorization remain

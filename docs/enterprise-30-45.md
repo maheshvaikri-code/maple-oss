@@ -42,6 +42,8 @@ See [operational verification](enterprise-verification.md) for the subsequent se
 
 ## Local qualification
 
+[Phase 40](retrieval-lifecycle.md) checks scoped persistent retrieval in a separate offline trial. The original acceptance command retains its in-memory negative control.
+
 [Phase 39](connect-qualification.md) exercises the three local lookup handlers separately from the declaration-only enterprise acceptance command.
 
 From the repository root in the development environment, run the checks once before repeating them. The runner does not accept workflow files, endpoint addresses, keys or provider settings.
@@ -66,7 +68,7 @@ The browser check additionally needs local PostgreSQL, Chrome and the pinned Web
 | 37 | Two prompt versions, four pinned cases and regression checks | Representative dataset, calibrated human labels and release thresholds |
 | 38 | Offline routes, abstention and simulated charge limits | Real provider accounting and shared budgets |
 | 39 | Validate declarations and run three fixed handlers in separate processes | Partner certification and untrusted plugin isolation |
-| 40 | Tenant filtering before retrieval and negative control | Persistent index isolation, expiry and deletion |
+| 40 | Scoped SQLite, permission filtering before ranking, expiry, deletion and pinned restore | Independent checkpoint service, distributed revocation and backup retirement |
 | 41 | Convert and execute a strict linear graph fixture | SDK parity and comparative migration corpus |
 | 42 | Recompute a canonical evidence manifest | Independent signing, supply-chain and compliance assessment |
 | 43 | Repeat local checks and measure elapsed wall time | Comparable environments and competitor workloads |
