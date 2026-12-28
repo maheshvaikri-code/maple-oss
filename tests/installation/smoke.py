@@ -5,10 +5,37 @@ import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 import maple
 from maple.autonomy.graph import GraphDefinition
 from maple.cli import doctor_report
+
+_REQUIRED = {
+    "core",
+    "evaluation",
+    "events",
+    "execution",
+    "interop",
+    "retrieval",
+    "server",
+    "sessions",
+}
+
+
+def verify(doctor: dict[str, Any], expected_version: str) -> None:
+    checks = doctor.get("checks")
+    if (
+        doctor.keys() != {"checks", "version", "network", "ready", "status"}
+        or doctor["version"] != expected_version
+        or doctor["status"] != "SUCCESS"
+        or doctor["network"] is not False
+        or doctor["ready"] is not True
+        or type(checks) is not dict
+        or checks.keys() != _REQUIRED
+        or not all(value is True for value in checks.values())
+    ):
+        raise RuntimeError("installed runtime check failed")
 
 
 def main() -> None:
@@ -22,14 +49,7 @@ def main() -> None:
     if not Path(maple.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):
         raise RuntimeError("MAPLE imported outside environment")
     doctor = doctor_report()
-    if (
-        doctor["version"] != version("maple-oss")
-        or doctor["network"] is not False
-        or doctor["ready"] is not True
-        or len(doctor["checks"]) < 8
-        or not all(doctor["checks"].values())
-    ):
-        raise RuntimeError("installed runtime check failed")
+    verify(doctor, version("maple-oss"))
     graph = GraphDefinition(
         json.dumps(
             dict(

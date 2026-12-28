@@ -6,6 +6,11 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
+from maple.cli import doctor_report
+from tests.installation.smoke import verify
+
 LAB = Path(__file__).parent / "installation"
 
 
@@ -61,3 +66,23 @@ def test_no_local_cluster_selection() -> None:
         )
         assert result.returncode == 1
         assert not result.stdout and not result.stderr
+
+
+def test_installed_report_contract() -> None:
+    report = doctor_report()
+    expected = report["version"]
+    verify(report, expected)
+    checks = report["checks"].copy()
+    del checks["execution"]
+    for invalid in [
+        dict(report, status="ERROR"),
+        dict(report, checks=dict(checks, unrelated=True)),
+        dict(report, checks=dict(checks, execution=1)),
+        dict(report, checks=None),
+        dict(report, ready=False),
+        dict(report, network=True),
+        dict(report, version="wrong"),
+        dict(report, unexpected="internal"),
+    ]:
+        with pytest.raises(RuntimeError, match="installed runtime check failed"):
+            verify(invalid, expected)
