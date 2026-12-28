@@ -90,6 +90,7 @@ def test_studio_assets_and_errors_never_expose_credentials(
     for path, expected in (
         ("/", 200),
         ("/studio.js", 200),
+        ("/capabilities.js", 200),
         ("/studio.css", 200),
         ("/../management_studio.py", 404),
         ("/api/snapshot", 404),

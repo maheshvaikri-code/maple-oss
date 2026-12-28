@@ -35,6 +35,7 @@ _ASSETS = {
     "/operations.css": ("operations.css", "text/css"),
     "/directory.js": ("directory.js", "text/javascript"),
     "/directory.css": ("directory.css", "text/css"),
+    "/capabilities.js": ("capabilities.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
 }

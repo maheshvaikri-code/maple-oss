@@ -64,7 +64,7 @@
   font-weight: 640;
 }
 .ops-ok {
-  color: var(--accent);
+  color: var(--ok);
 }
 .ops-bad {
   color: var(--danger);

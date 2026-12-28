@@ -80,6 +80,11 @@ try {
   const r = await open("reviewer");
   const p = await open("administrator");
   if (native) {
+    assert.equal(await button(p, "Capabilities").count(), 0);
+    await button(a, "Capabilities").click();
+    await a.getByRole("searchbox").fill("placement");
+    await button(a, "Check Control Center").click();
+    await a.getByRole("heading", { name: "Job scheduler", exact: true }).waitFor();
     await walkControl(a, r, shots);
     await walkOperations(a, shots);
   }

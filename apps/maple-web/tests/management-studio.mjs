@@ -1,4 +1,5 @@
 // Requires local PostgreSQL 17 binaries, MAPLE durable extra and Chrome.
+import { walkCapabilities } from "./studio-capabilities.mjs";
 import { fitWindow } from "./design-capture.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -69,6 +70,12 @@ try {
       await page.clock.fastForward(31000);
       assert.equal(reads, 0, "login must remain idle until authenticated");
     }
+    if (role === "reviewer") {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+      await button(page, "Switch theme").click();
+      assert.equal(await button(page, "Switch theme").getAttribute("aria-pressed"), "true");
+    }
     await page.getByLabel("Session key").fill(token);
     await page.keyboard.press("Enter");
     await page
@@ -119,6 +126,7 @@ try {
             "ink paper",
             "sub bg",
             "accent tint",
+            "ok ok-bg",
             "warn warm",
             "danger red",
             "blue sky",
@@ -172,6 +180,8 @@ try {
     colorScheme: "light",
     reducedMotion: "no-preference",
   });
+  await p.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await walkCapabilities(p, capture);
   await button(p, "Agents").focus();
   await p.keyboard.press("Enter");
   await p.getByRole("heading", { name: "Agents", exact: true }).waitFor();
@@ -223,7 +233,9 @@ try {
   await button(p, "Submit proposal").click();
   await p.getByText("Proposal submitted", { exact: true }).waitFor();
   const r = await open("reviewer");
-  await button(r, "Review inbox").click();
+  await button(r, "Capabilities").click();
+  await r.getByText("Approve or reject pending policy changes.").waitFor();
+  await button(r, "Open Review inbox").click();
   await button(r, "Inspect").first().click();
   await capture(r, "review");
   await button(r, "Approve").click();
