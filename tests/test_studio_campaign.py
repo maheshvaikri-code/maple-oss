@@ -49,28 +49,23 @@ def test_campaign_rows_are_committed_and_scoped(
                 campaign.report(*scope)
 
 
-@pytest.mark.skipif(
-    os.name != "posix" or sys.version_info < (3, 11),
-    reason="Disposable PostgreSQL lab needs POSIX and Python 3.11+",
-)
-@pytest.mark.durable
-def test_campaign_polls_only_idle_worker(
-    cluster: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from maple.durable import DurableWorker
+def test_campaign_polls_only_idle_worker() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import Mock
 
-    original = DurableWorker.run_once
-    polls: dict[DurableWorker, int] = {}
+    from tests._studio_campaign import _wave
 
-    def poll(worker: DurableWorker) -> bool:
-        polls[worker] = polls.get(worker, 0) + 1
-        if worker._agent_id == "Eval-East" and polls[worker] % 2:
-            return False
-        return original(worker)
-
-    monkeypatch.setattr(DurableWorker, "run_once", poll)
-    with ExitStack() as stack:
-        db = replace(prepare(cluster, stack), user=cluster.user)
-        campaign = seed_campaign(db, TENANT, WORKSPACE, tmp_path)
-        assert len(campaign.cases) == 4
-        assert sorted(polls.values()) == [2, 4]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        east, west = Mock(), Mock()
+        east.run_once.side_effect = [False, True]
+        west.run_once.return_value = True
+        _wave(pool, east, west)
+        assert east.run_once.call_count == 2
+        west.run_once.assert_called_once_with()
+        east.run_once.side_effect = [False, False]
+        with pytest.raises(RuntimeError, match="Missing campaign case"):
+            _wave(pool, east, west)
+        east.run_once.side_effect = TimeoutError()
+        with pytest.raises(TimeoutError):
+            _wave(pool, east, west)
+        assert east.run_once.call_count == 5

@@ -70,16 +70,7 @@ def seed_campaign(
         max_workers=2
     ) as pool:
         for _ in range(2):
-            futures = [pool.submit(instance.run_once) for instance in (a, b)]
-            # claim_task can return idle on a concurrent change to the candidate.
-            # Wait for both claims to settle, then poll each idle worker once.
-            # Never repeat a reported attempt, exception or ambiguous finish.
-            attempted = [future.result(timeout=15) for future in futures]
-            for instance, reported in zip((a, b), attempted):
-                if not reported and not pool.submit(instance.run_once).result(
-                    timeout=15
-                ):
-                    raise RuntimeError("Missing campaign case")
+            _wave(pool, a, b)
     path = directory / "campaign.sqlite"
     ledger = EvaluationLedger(path, (batch.producer,))
     if batch.collect(ledger) != len(checks):
@@ -102,3 +93,14 @@ def seed_campaign(
     ):
         raise RuntimeError("Unexpected campaign evidence")
     return _Campaign(tenant, workspace, rows, replayed)
+
+
+def _wave(pool: ThreadPoolExecutor, a: DurableWorker, b: DurableWorker) -> None:
+    futures = [pool.submit(instance.run_once) for instance in (a, b)]
+    # claim_task can return idle on a concurrent change to the candidate.
+    # Wait for both claims to settle, then poll each idle worker once.
+    # Never repeat a reported attempt, exception or ambiguous finish.
+    attempted = [future.result(timeout=15) for future in futures]
+    for instance, reported in zip((a, b), attempted):
+        if not reported and not pool.submit(instance.run_once).result(timeout=15):
+            raise RuntimeError("Missing campaign case")
