@@ -71,8 +71,14 @@ def seed_campaign(
     ) as pool:
         for _ in range(2):
             futures = [pool.submit(instance.run_once) for instance in (a, b)]
-            for future in futures:
-                if not future.result(timeout=15):
+            # claim_task can return idle on a concurrent change to the candidate.
+            # Wait for both claims to settle, then poll each idle worker once.
+            # Never repeat a reported attempt, exception or ambiguous finish.
+            attempted = [future.result(timeout=15) for future in futures]
+            for instance, reported in zip((a, b), attempted):
+                if not reported and not pool.submit(instance.run_once).result(
+                    timeout=15
+                ):
                     raise RuntimeError("Missing campaign case")
     path = directory / "campaign.sqlite"
     ledger = EvaluationLedger(path, (batch.producer,))
