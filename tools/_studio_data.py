@@ -22,6 +22,8 @@ from tools._studio_telemetry import telemetry
 
 if TYPE_CHECKING:
     from tools._studio_connect import Installed
+    from tools._studio_distributed_connect import Distributed
+    from tools._studio_extensions import Extensions
 
 
 def _parse(draft: dict[str, Any]) -> Snapshot:
@@ -62,6 +64,8 @@ class StudioData:
         role: str,
         ledger: Ledger | None = None,
         installed: Installed | None = None,
+        extensions: Extensions | None = None,
+        distributed: Distributed | None = None,
     ) -> None:
         if role not in ("author", "reviewer") or not re.fullmatch(
             "[A-Za-z0-9_-]{1,100}", workspace
@@ -84,6 +88,8 @@ class StudioData:
             raise ValueError("Observe tenant mismatch")
         self._ledger = ledger
         self._installed = installed
+        self._extensions = extensions
+        self._distributed = distributed
         self._monitor = Monitor(
             runtime,
             reporting,
@@ -101,6 +107,13 @@ class StudioData:
             from tools._studio_comparison import compare_windows
 
             return compare_windows(self._ledger, self._tenant, int(time() * 1000))
+        if kind in ("extensions", "distributed"):
+            binding = self._extensions if kind == "extensions" else self._distributed
+            return (
+                binding.report(self._tenant, self._workspace)
+                if binding is not None
+                else None
+            )
         if kind == "installed":
             return (
                 self._installed.report(self._tenant, self._workspace)

@@ -297,11 +297,17 @@ def main() -> None:
             else None
         )
         installed = None
+        extensions = None
+        distributed = None
         campaign = None
         if args.workbench and ledger is not None:
             from tests._studio_campaign import seed_campaign
+            from tests._studio_connect_lab import lab_connect
             from tools._studio_connect import lab_installation
+            from tools._studio_extensions import lab_extensions
 
+            extensions = lab_extensions(TENANT, WORKSPACE)
+            distributed = lab_connect(TENANT, WORKSPACE, Path(tmp))
             installed = lab_installation(TENANT, WORKSPACE)
             campaign = seed_campaign(
                 replace(owner, database=runtime.database), TENANT, WORKSPACE, Path(tmp)
@@ -318,6 +324,23 @@ def main() -> None:
                         score_bp=9800 if event.score_bp is not None else None,
                     )
                     for event in ledger.read()
+                ]
+            )
+            ledger.append(
+                [
+                    Event(
+                        TENANT,
+                        "campaign",
+                        case["id"],
+                        case["id"],
+                        int(time() * 1000),
+                        "workflow",
+                        "ok",
+                        case["worker"],
+                        workflow="evaluation",
+                        score_bp=10000 if case["passed"] else 0,
+                    )
+                    for case in campaign.report(TENANT, WORKSPACE)["cases"]
                 ]
             )
         endpoints: dict[str, Any] = {}
@@ -395,7 +418,11 @@ def main() -> None:
                     runtime=runtime,
                     ledger=ledger,
                     installed=installed,
+                    extensions=extensions,
+                    distributed=distributed.binding if distributed else None,
                 )
+                if distributed is not None and role == "author":
+                    setattr(source, "lab_connect_change", distributed.change)
                 if campaign is not None:
                     setattr(source, "lab_campaign", campaign)
                 if args.workflow_review and role == "reviewer":

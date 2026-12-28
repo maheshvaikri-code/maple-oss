@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from maple.observe import Ledger
 from tools._studio_data import StudioData
 
 _STATES = {
@@ -115,6 +116,10 @@ def history(source: StudioData, body: object) -> dict[str, Any]:
 
 
 def timeline(source: StudioData, body: object) -> dict[str, Any]:
+    return _revisions(source, body)[1]
+
+
+def _revisions(source: StudioData, body: object) -> tuple[str, dict[str, Any]]:
     """Show the latest revisions without reasons, principals or task details."""
     if not isinstance(body, dict) or set(body) != {"id"}:
         raise ValueError("Expected a run identifier")
@@ -124,7 +129,7 @@ def timeline(source: StudioData, body: object) -> dict[str, Any]:
         cur.execute("SET TRANSACTION READ ONLY")
         cur.execute(
             """
-            SELECT e.revision, e.kind, e.occurred_at
+            SELECT e.revision, e.kind, e.occurred_at, r.workflow
               FROM maple_v1.runs r JOIN maple_v1.events e USING(run_id)
              WHERE r.workspace=%s AND r.run_id=%s
              ORDER BY e.revision DESC LIMIT %s
@@ -134,6 +139,73 @@ def timeline(source: StudioData, body: object) -> dict[str, Any]:
         rows = cur.fetchall()
     events = [
         dict(revision=str(revision), kind=kind, at=at.isoformat())
-        for revision, kind, at in reversed(rows[:_EVENTS])
+        for revision, kind, at, _ in reversed(rows[:_EVENTS])
     ]
-    return {"events": events, "more": len(rows) > _EVENTS}
+    return (rows[0][3] if rows else ""), {"events": events, "more": len(rows) > _EVENTS}
+
+
+def investigate(source: StudioData, body: dict[str, Any]) -> dict[str, Any] | None:
+    workflow, report = _revisions(source, body)
+    if not workflow:
+        return None
+    key = body["id"]
+    campaign = source.evidence("campaign") if workflow == "evaluation" else None
+    case = (
+        next((c for c in campaign["cases"] if c["id"] == key), None)
+        if campaign
+        else None
+    )
+    observed = None
+    if source._ledger is not None:
+        observed = _observations(source._ledger, source._tenant, key, workflow)
+    return dict(report, workflow=workflow, id=key, case=case, observed=observed)
+
+
+def _observations(
+    ledger: "Ledger", tenant: str, key: str, workflow: str
+) -> dict[str, Any]:
+    from maple._http_contract import decode_object
+    from maple.observe import Event
+
+    if ledger.tenant != tenant:
+        raise ValueError("Observe scope mismatch")
+    events = []
+    with ledger._transaction() as (db, floor, _):
+        rows = db.execute(
+            """
+            SELECT producer,event_id,timestamp_ms,payload FROM events
+            WHERE json_extract(payload,'$.trace_id')=? AND json_extract(payload,'$.workflow')=?
+            ORDER BY timestamp_ms DESC,producer,event_id LIMIT ?
+        """,
+            (key, workflow, _EVENTS + 1),
+        ).fetchall()
+        for producer, event_id, at, raw in reversed(rows[:_EVENTS]):
+            if not isinstance(raw, str) or len(raw) > 8192:
+                raise ValueError("Invalid observation")
+            e = Event.from_dict(decode_object(raw.encode(), max_depth=1))
+            if (
+                e.tenant,
+                e.trace_id,
+                e.workflow,
+                e.producer,
+                e.event_id,
+                e.timestamp_ms,
+            ) != (tenant, key, workflow, producer, event_id, at) or at < floor:
+                raise ValueError("Invalid observation")
+            events.append(
+                dict(
+                    at=at,
+                    kind=e.kind,
+                    status=e.status,
+                    agent=e.agent,
+                    score=e.score_bp,
+                    duration=None if e.duration_ms is None else str(e.duration_ms),
+                    tokens=(
+                        None
+                        if e.prompt_tokens is None
+                        else str(e.prompt_tokens + (e.completion_tokens or 0))
+                    ),
+                    cost=None if e.cost_nusd is None else str(e.cost_nusd),
+                )
+            )
+    return dict(events=events, more=len(rows) > _EVENTS)
