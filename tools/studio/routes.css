@@ -59,3 +59,10 @@
 #routes-status {
   margin: 1rem 0 .5rem;
 }
+
+/* Fit the fixed dialog inside the layout viewport even under CSS zoom. */
+dialog[aria-labelledby="proposal-title"] {
+  max-height: calc(100% - 2rem);
+  max-width: calc(100% - 2rem);
+  overflow: auto;
+}

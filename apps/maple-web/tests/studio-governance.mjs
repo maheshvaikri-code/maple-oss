@@ -37,15 +37,25 @@ try {
     await button("Workbench").focus();
     await page.keyboard.press("Enter");
     const shots = async name => {
-      if (!process.env.MAPLE_STUDIO_SHOTS || role !== "author") return;
+      if (role !== "author") return;
       for (const colorScheme of ["dark","light"]) {
         await page.emulateMedia({ colorScheme });
         await page.waitForFunction(t => document.documentElement.dataset.theme === t, colorScheme);
         for (const [width,zoom] of [[1440,1],[1280,1],[1280,2],[640,1],[360,1]]) {
           await page.evaluate(z => document.documentElement.style.zoom = z, zoom);
-          await page.setViewportSize({width,height:900});
+          await page.setViewportSize({width,height:width === 640 ? 360 : zoom === 2 ? 720 : 1080});
+          await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + width);
-          await page.screenshot({path:process.env.MAPLE_STUDIO_SHOTS + "/" + [name,width,zoom,colorScheme].join("-") + ".png"});
+          if (name === "proposal") {
+            await button("Download proposal").focus();
+            await page.keyboard.press("Tab");
+            await page.keyboard.press("Tab");
+            assert.ok(await button("Prepare proposal").evaluate(el => {
+              const r = el.getBoundingClientRect();
+              return el === document.activeElement && r.top >= 0 && r.bottom <= innerHeight;
+            }), "Proposal focus outside viewport " + width + "x" + zoom);
+          }
+          if (process.env.MAPLE_STUDIO_SHOTS) await page.screenshot({path:process.env.MAPLE_STUDIO_SHOTS + "/" + [name,width,zoom,colorScheme].join("-") + ".png"});
         }
       }
       await page.setViewportSize({width:1280,height:900});
