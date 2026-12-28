@@ -38,6 +38,10 @@ _ASSETS = {
     "/directory.js": ("directory.js", "text/javascript"),
     "/directory.css": ("directory.css", "text/css"),
     "/capabilities.js": ("capabilities.js", "text/javascript"),
+    "/builder.js": ("builder.js", "text/javascript"),
+    "/builder.css": ("builder.css", "text/css"),
+    "/comparison.js": ("comparison.js", "text/javascript"),
+    "/installed.js": ("installed.js", "text/javascript"),
     "/sandbox.js": ("sandbox.js", "text/javascript"),
     "/workbench.js": ("workbench.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
@@ -296,6 +300,10 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labReview"] = True
             return result
         if isinstance(source, StudioData):
+            if self.path in ("/api/comparison", "/api/installed", "/api/campaign"):
+                if body:
+                    raise ValueError
+                return source.evidence(self.path.rsplit("/", 1)[1])
             if self.path == "/api/history":
                 return history(source, body)
             if self.path == "/api/timeline":

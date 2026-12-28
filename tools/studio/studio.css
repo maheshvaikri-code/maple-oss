@@ -1028,3 +1028,16 @@ aside :focus-visible,
   background: var(--paper);
   color: var(--ink);
 }
+
+/* Keep the active tool and page content together on compact screens. */
+@container (max-width: 880px) {
+  #workbench > .bench-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: .35rem;
+    scroll-padding: .35rem;
+  }
+  #workbench > .bench-tools button {
+    flex: none;
+  }
+}

@@ -1,5 +1,8 @@
 // Each selection owns a detached-on-navigation result root. Late replies cannot
 // replace another queue or carry a confirmation into a different run.
+import { mountBuilder } from "./builder.js";
+import { mountComparison } from "./comparison.js";
+import { mountInstalled } from "./installed.js";
 import { mountSandbox } from "./sandbox.js";
 
 function node(tag, text, cls) {
@@ -52,11 +55,15 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
   toolbar.setAttribute("aria-label", "Workspace tools");
-  root.append(toolbar);
+  const outlet = node("div");
+  root.append(toolbar, outlet);
   const views = new Map([
     ["Run history", el => history(el, data, api, queue)],
     ["Evals & Observe", el => scores(el, api)],
+    ["Comparison", el => mountComparison(el, () => api("comparison"))],
+    ["Campaign", el => campaign(el, api)],
     ["Connect", el => catalog(el, api)],
+    ["Installed", el => mountInstalled(el, () => api("installed"))],
     ["Web report", webReport],
     ["Mailbox", el => address(el, api)],
     ["Recovery", el => recovery(el, data.workspace, api)],
@@ -66,11 +73,13 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     views.set("Graph lab", el => mountSandbox(el, body => api("sandbox", body)));
   function select(name) {
     const content = node("div");
-    root.replaceChildren(toolbar, content);
+    outlet.replaceChildren(content);
     for (const b of toolbar.children)
       b.setAttribute("aria-pressed", String(b.textContent === name));
     views.get(name)(content);
   }
+  if (data.role === "author")
+    views.set("Builder", el => mountBuilder(el, body => api("sandbox", body)));
   for (const name of views.keys())
     toolbar.append(button(name, () => select(name)));
   select(views.has(initial) ? initial : "Run history");
@@ -87,7 +96,7 @@ function history(el, data, api, initial) {
   for (const [key, name] of Object.entries(queues))
     tabs.append(button(name, () => load(key)));
   async function load(queue, cursors = [""], notice = "") {
-    el.parentElement.dataset.queue = queue;
+    el.closest("#workbench").dataset.queue = queue;
     for (const b of tabs.children)
       b.setAttribute("aria-pressed", String(b.textContent === queues[queue]));
     const page = node("div");
@@ -425,4 +434,47 @@ function webReport(el) {
       file.disabled = false;
     }
   };
+}
+
+async function campaign(el, api) {
+  const box = panel("Evaluation campaign", "Read-only results from the disposable Workbench lab.");
+  const message = status("Reading campaign receipts…");
+  box.append(message);
+  el.append(box);
+  try {
+    const report = await api("campaign");
+    if (!report) {
+      message.textContent = "No campaign attached. The isolated --workbench lab includes a two-worker exercise.";
+      return;
+    }
+    message.textContent = report.passed + " passed · " + report.failed + " failed";
+    box.append(node("p", "New results after replay: " + report.replayed +
+      ". The deliberate mismatch demonstrates a failed evaluation on a completed job.", "pad"));
+    const detail = node("section", undefined, "pad");
+    for (const item of report.cases) {
+      const inspectCase = button("View revisions", async () => {
+        const region = node("div");
+        const summary = status("Loading revisions…");
+        region.append(node("h3", item.name), summary);
+        detail.replaceChildren(region);
+        focus(region);
+        try {
+          const { events, more } = await api("timeline", {id:item.id});
+          summary.textContent = more ? "Latest 100 revisions" :
+            events.length ? "Recorded revisions" : "No revisions available.";
+          for (const event of events)
+            region.append(line(event.kind, "Revision " + event.revision,
+              node("time", new Date(event.at).toLocaleString())));
+        } catch {
+          summary.textContent = "Revision history unavailable. Check reporting access and try again.";
+        }
+      });
+      inspectCase.setAttribute("aria-label", "View revisions for " + item.name);
+      box.append(line(item.name,item.id,node("span",item.worker),
+        node("b",item.passed ? "Passed" : "Failed"),inspectCase));
+    }
+    box.append(detail);
+  } catch {
+    message.textContent = "Campaign unavailable. Check workspace access and refresh.";
+  }
 }

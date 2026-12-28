@@ -273,6 +273,11 @@ def main() -> None:
         action="store_true",
         help="Disposable workflow reviewer with a separate approval key",
     )
+    modes.add_argument(
+        "--workbench",
+        action="store_true",
+        help="Local comparison, connector and evaluation evidence",
+    )
     args = parser.parse_args()
     from tools._studio_control import Control
     from tools._studio_custody import Custody
@@ -288,9 +293,33 @@ def main() -> None:
         runtime = prepare(owner, stack, workflow_review=args.workflow_review)
         ledger = (
             _observations(Path(tmp) / "observe.db")
-            if args.native or args.workflow_review
+            if args.native or args.workflow_review or args.workbench
             else None
         )
+        installed = None
+        campaign = None
+        if args.workbench and ledger is not None:
+            from tests._studio_campaign import seed_campaign
+            from tools._studio_connect import lab_installation
+
+            installed = lab_installation(TENANT, WORKSPACE)
+            campaign = seed_campaign(
+                replace(owner, database=runtime.database), TENANT, WORKSPACE, Path(tmp)
+            )
+            # Independent synthetic baseline for the preceding Observe window.
+            ledger.append(
+                [
+                    replace(
+                        event,
+                        timestamp_ms=event.timestamp_ms - 1_200_000,
+                        event_id="prior-" + event.event_id,
+                        parent_id="prior-" + event.parent_id if event.parent_id else "",
+                        trace_id="prior-" + event.trace_id,
+                        score_bp=9800 if event.score_bp is not None else None,
+                    )
+                    for event in ledger.read()
+                ]
+            )
         endpoints: dict[str, Any] = {}
         directory: Directory | None = None
         org = ""
@@ -365,7 +394,10 @@ def main() -> None:
                     reporting=replace(owner, user="reporter"),
                     runtime=runtime,
                     ledger=ledger,
+                    installed=installed,
                 )
+                if campaign is not None:
+                    setattr(source, "lab_campaign", campaign)
                 if args.workflow_review and role == "reviewer":
                     from tests._studio_approval import LabReview
 
