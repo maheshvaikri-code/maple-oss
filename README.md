@@ -246,7 +246,7 @@ The following phases belong to the enterprise engineering work in this checkout.
 | 1 | [Engineering checks](docs/engineering-gates.md) | Require all four merge checks, including installed application and rollback exercises. |
 | 2 | [Enterprise RunServer](docs/enterprise-identity.md) | Bind OAuth access tokens to client certificates and require an independent reviewer and audit acknowledgement. |
 | 3 | [HTTP contracts](docs/request-contracts.md) | Check JSON body limits, media types and failure formats across five services. |
-| 4 | [Supply chain](docs/supply-chain.md) | Scan Git history and package contents, inventory locks and check advisories. |
+| 4 | [Supply chain](docs/supply-chain.md) | Scan history and packages, check advisories and [verify signed build evidence](docs/evidence-verification.md). |
 | 5 | [Storage upgrades](docs/persistence.md) | Check SQLite versions, PostgreSQL migration history and rollback against the [store inventory](docs/persistence-inventory.md). |
 | 6 | [Runtime resilience](docs/resilience.md) | Bound connections and request time, apply circuit breakers and retry rules, and drain listeners on shutdown. |
 | 7 | [Capacity](docs/capacity.md) | Limit tenant demand and worker sessions, narrow queue polling and measure throughput across processes. |

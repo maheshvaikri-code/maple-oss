@@ -1,5 +1,7 @@
 # Phase 4 · Secrets and dependency checks
 
+[Phase 42](evidence-verification.md) binds the lock inventory, package pair, license, notice and enterprise manifest to a revision and run. The build job rehearses verification with temporary test keys.
+
 Use a clean, trusted checkout with full Git history. Run from the repository root with Python 3.12. The source scan and lock inventory use the standard library and Git. Check uncommitted work separately before committing. The scanner reads Git objects, so unstaged and staged changes are outside its view.
 
 ```sh

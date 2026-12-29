@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added [offline build evidence](docs/evidence-verification.md) with detached signature verification, runtime file comparisons and a disposable signing trial before CI installs the wheel.
+
 - Added [Core and Web workflow migration](docs/workflow-interop.md) for bounded stateless chains and fork/join groups, with execution checks in both runtimes.
 
 - Added a [persistent retrieval trial](docs/retrieval-lifecycle.md) with a private SQLite corpus, permission checks before lexical ranking, terminal expiry and deletion, and recovery verification.

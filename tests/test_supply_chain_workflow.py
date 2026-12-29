@@ -86,3 +86,28 @@ def test_distributions_checked_after_build(name: str, key: str) -> None:
         < commands.index("python -m tools.check_distributions")
         < commands.index("twine check")
     )
+
+
+def test_build_rehearses_signed_evidence_before_install_and_upload() -> None:
+    build = job("ci", "build")
+    steps = build["steps"]
+    commands = [step.get("run", "") for step in steps]
+    (trial,) = [i for i, cmd in enumerate(commands) if "tools.evidence_trial" in cmd]
+    assert "continue-on-error" not in build
+    assert set(steps[trial]) == {"name", "run"}
+    assert commands[trial].splitlines() == [
+        "set -euo pipefail",
+        'python -m venv "$RUNNER_TEMP/evidence"',
+        'source "$RUNNER_TEMP/evidence/bin/activate"',
+        "python -m pip install --only-binary=:all: "
+        "-c tools/durable-ci.lock cryptography",
+        'python -m tools.evidence_trial "$GITHUB_SHA" '
+        '"$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
+    ]
+    assert commands.index("twine check dist/*") < trial
+    assert trial < next(
+        i for i, cmd in enumerate(commands) if "pip install dist/" in cmd
+    )
+    assert trial < next(
+        i for i, s in enumerate(steps) if "upload-artifact@" in s.get("uses", "")
+    )
