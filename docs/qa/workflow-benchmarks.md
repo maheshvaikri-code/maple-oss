@@ -39,3 +39,32 @@ pairs=4 ledgers=8 calls=16 updates=8 stopped_postgres=4 medians=verified
 ~~~
 
 The first pair's Temporal server logged two queue reader errors with “shard status unknown” on stderr. The cause was not established. All eight results and ledger audits passed. Preserve the diagnostics for investigation before using these timings for a purchasing decision. Temporal setup was shorter and MAPLE recovered sooner in this configuration. The different databases, retry policies, result polling and small sample prevent a general ranking.
+
+## Verification history
+
+Ran the invoice matrix, paired recovery, enterprise load, durable workflow and acceptance tests twice. The alternate environment exercised serialization with protobuf and broker configuration without the NATS driver. The existing pytest-asyncio fixture scope warning remains. Black, isort, Flake8 and mypy covered changed Python files. Bandit at medium severity and above found no remaining issues in either driver.
+
+~~~text
+93 passed in 0.31s
+93 passed in 0.43s
+51 passed in 0.35s
+5 files would be left unchanged.
+0
+Success: no issues found in 5 source files
+All 239 files have proper license headers
+README has all 5 required sections
+Secret scan clean across 6 commit(s).
+~~~
+
+Full suite at 91a109c5 with harness drill, private PostgreSQL socket and loopback NATS. Both services stopped after the run. Two transport cases lack the relevant enforcement capability. The alternate environment covered the other five skips.
+
+~~~text
+..............................................                           [100%]
+=========================== short test summary info ============================
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+6874 passed, 7 skipped, 5 subtests passed in 418.93s (0:06:58)
+~~~
