@@ -43,7 +43,7 @@ Workers = dict[str, subprocess.Popen[bytes]]
 
 @contextmanager
 def local_workers() -> Iterator[Workers]:
-    """Own both fixed workers across gateway replacement. No inherited database access."""
+    """Keep both workers across replacement without inherited database access."""
     if os.name != "posix":
         raise ValueError("Worker isolation requires POSIX")
     workers: Workers = {}
@@ -67,13 +67,17 @@ def local_workers() -> Iterator[Workers]:
 def _acquire(life: Life, owner: str, token: str, wait: float) -> int:
     until = monotonic() + wait
     while True:
+        final_probe = monotonic() >= until
         try:
             return life.acquire(owner, token, "embedded", 5)
         except Busy:
-            remaining = until - monotonic()
-            if remaining <= 0:
+            # A Busy observation made before expiry can arrive after the
+            # polling deadline. Only a fresh database decision is conclusive.
+            if final_probe:
                 raise TimeoutError("No gateway lease available") from None
-            sleep(min(0.05, remaining))
+            remaining = until - monotonic()
+            if remaining > 0:
+                sleep(min(0.05, remaining))
 
 
 def _child() -> None:
@@ -112,7 +116,7 @@ def _child() -> None:
 
 
 def gateway(db: Database, token: str, workers: Workers, *, crash: bool = False) -> dict:
-    """Use fresh broker and agent processes. Pass capabilities only via private stdin."""
+    """Start fresh broker and agent processes. Send capabilities via private stdin."""
     if os.name != "posix" or not db.unix_sock or set(workers) != set(HOSTS):
         raise ValueError("Expected private database and both workers")
     pipes = {}

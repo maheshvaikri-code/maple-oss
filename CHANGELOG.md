@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Fixed the lab gateway handoff when a busy response crosses the polling deadline. The database still authorizes every acquisition.
+
 - Added a [workflow benchmark matrix](docs/workflow-benchmarks.md) for invoice latency, throughput, CPU and peak memory, plus a separate local MAPLE and Temporal worker recovery comparison.
 
 - Added [offline build evidence](docs/evidence-verification.md) with detached signature verification, runtime file comparisons and a disposable signing trial before CI installs the wheel.
