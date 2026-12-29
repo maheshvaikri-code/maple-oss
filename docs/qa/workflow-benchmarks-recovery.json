@@ -1,0 +1,71 @@
+{
+    "trials": [
+        {
+            "order": [
+                "maple",
+                "temporal"
+            ],
+            "maple": {
+                "setup_s": 0.515,
+                "recovery_s": 1.036
+            },
+            "temporal": {
+                "setup_s": 0.139,
+                "recovery_s": 2.014
+            }
+        },
+        {
+            "order": [
+                "temporal",
+                "maple"
+            ],
+            "temporal": {
+                "setup_s": 0.105,
+                "recovery_s": 2.023
+            },
+            "maple": {
+                "setup_s": 0.508,
+                "recovery_s": 1.039
+            }
+        },
+        {
+            "order": [
+                "maple",
+                "temporal"
+            ],
+            "maple": {
+                "setup_s": 0.503,
+                "recovery_s": 1.043
+            },
+            "temporal": {
+                "setup_s": 0.106,
+                "recovery_s": 2.011
+            }
+        },
+        {
+            "order": [
+                "temporal",
+                "maple"
+            ],
+            "temporal": {
+                "setup_s": 0.106,
+                "recovery_s": 2.013
+            },
+            "maple": {
+                "setup_s": 0.504,
+                "recovery_s": 1.035
+            }
+        }
+    ],
+    "medians": {
+        "maple": {
+            "setup_s": 0.506,
+            "recovery_s": 1.0375
+        },
+        "temporal": {
+            "setup_s": 0.106,
+            "recovery_s": 2.0134999999999996
+        }
+    },
+    "release_ready": false
+}

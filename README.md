@@ -249,7 +249,7 @@ The following phases belong to the enterprise engineering work in this checkout.
 | 4 | [Supply chain](docs/supply-chain.md) | Scan history and packages, check advisories and [verify signed build evidence](docs/evidence-verification.md). |
 | 5 | [Storage upgrades](docs/persistence.md) | Check SQLite versions, PostgreSQL migration history and rollback against the [store inventory](docs/persistence-inventory.md). |
 | 6 | [Runtime resilience](docs/resilience.md) | Bound connections and request time, apply circuit breakers and retry rules, and drain listeners on shutdown. |
-| 7 | [Capacity](docs/capacity.md) | Limit tenant demand and worker sessions, narrow queue polling and measure throughput across processes. |
+| 7 | [Capacity](docs/capacity.md) | Limit tenant demand and worker sessions, narrow queue polling and measure throughput across processes. [Benchmark workflows and worker recovery](docs/workflow-benchmarks.md). |
 | 8 | [Disaster recovery](docs/recovery-assurance.md) | Run six synthetic scenarios with `python -m tools.recovery_assurance` in a disposable lab. Verify receipts and results after restore, failover and worker replacement. |
 
 ### Governance and access

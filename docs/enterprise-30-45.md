@@ -73,7 +73,7 @@ The browser check additionally needs local PostgreSQL, Chrome and the pinned Web
 | 40 | Scoped SQLite, permission filtering before ranking, expiry, deletion and pinned restore | Independent checkpoint service, distributed revocation and backup retirement |
 | 41 | Core and Web SDK execution of stateless chains and fork/join groups | Stateful migration, vendor-specific imports and durable history comparison |
 | 42 | [Verify signed build evidence](evidence-verification.md), runtime files, notice and license | Independent signing custody, provenance assessment and compliance review |
-| 43 | Repeat local checks and measure elapsed wall time | Comparable environments and competitor workloads |
+| 43 | [Invoice load and MAPLE/Temporal worker recovery](workflow-benchmarks.md) | Matched production workloads, representative traffic and independent hosts |
 | 44 | Synthetic author and reviewer journey with independent browser verification | Customer acceptance in a supervised pilot |
 | 45 | Bounded repetitions and explicit release blockers | Deferred 24-hour soak, operational sign-off and release approval |
 

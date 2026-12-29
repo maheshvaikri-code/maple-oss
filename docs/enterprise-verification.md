@@ -38,6 +38,8 @@ Recovery timing starts before copying the verified backup and ends after the new
 
 ## Concurrent workflows · 43–45
 
+Use the [Phase 43 benchmark guide](workflow-benchmarks.md) for repeated measurements across thread counts and paired worker recovery. The single-width check below compares against a separately retained baseline.
+
 ~~~sh
 python -m tools._enterprise_load --workers 8 --runs 10000 > baseline.json
 python -m tools._enterprise_load --workers 8 --runs 10000 --compare < baseline.json
