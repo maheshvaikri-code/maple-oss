@@ -275,6 +275,14 @@ jobs:
       - name: Check distributions
         run: twine check dist/*
 
+      - name: Rehearse detached evidence verification
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/evidence"
+          source "$RUNNER_TEMP/evidence/bin/activate"
+          python -m pip install --only-binary=:all: -c tools/durable-ci.lock cryptography
+          python -m tools.evidence_trial "$GITHUB_SHA" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+
       - name: Verify install from wheel
         run: |
           pip install dist/*.whl
