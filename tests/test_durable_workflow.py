@@ -105,3 +105,16 @@ def test_qualification_exercises_enterprise_controls() -> None:
         "tests/test_durable_workflow.py",
     ):
         assert selection in run
+
+
+def test_invoice_matrix_is_required_after_load() -> None:
+    job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["postgres"]
+    (step,) = [s for s in job["steps"] if "tools._invoice_matrix" in s.get("run", "")]
+    assert "if" not in step and "continue-on-error" not in step
+    assert step["shell"] == "bash"
+    lines = step["run"].splitlines()
+    assert lines[0] == "set -euo pipefail"
+    assert lines[-2:] == [
+        "python -m tools._enterprise_load",
+        "python -m tools._invoice_matrix",
+    ]

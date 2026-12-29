@@ -72,6 +72,7 @@ jobs:
           python -m tools._enterprise_access
           python -m tools._enterprise_restore
           python -m tools._enterprise_load
+          python -m tools._invoice_matrix
 
       - name: Verify standby promotion and worker isolation
         run: |
