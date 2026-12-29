@@ -47,6 +47,8 @@ python -m tools.workflow_parity
 )
 ~~~
 
+The hosted [Application checks](../.github/workflows/applications.yml) run [tools/check_applications.sh](../tools/check_applications.sh), which calls the parity test after the Node suite. See [engineering gates](engineering-gates.md) for the full hosted prerequisites.
+
 Set `PYTHON` to an absolute interpreter path if the Web tests should use a different environment. The comparison uses fixed synthetic workflows only. The Python command checks Core execution. The Node test obtains the fixed vectors from Python and checks the built [Web SDK](../apps/maple-web/NETWORKS.md). Both check that failure in a branch prevents the join.
 
 ~~~mermaid
