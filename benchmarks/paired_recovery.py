@@ -74,7 +74,7 @@ def _sample(engine: str, root: Path) -> dict[str, float]:
 def _run() -> dict[str, object]:
     trials = []
     for order in (_ENGINES, _ENGINES[::-1]) * 2:
-        root = Path(tempfile.mkdtemp(prefix="maple-pair-", dir="/tmp"))
+        root = Path(tempfile.mkdtemp(prefix="maple-pair-"))
         print(
             f"Private synthetic ledgers retained at {root}", file=sys.stderr, flush=True
         )

@@ -96,12 +96,7 @@ def test_run_pairs(
         SimpleNamespace(_maple=maple, _temporal=temporal),
     )
     monkeypatch.setattr(sys, "argv", ["paired_recovery"])
-    make_dir = paired.tempfile.mkdtemp
-    monkeypatch.setattr(
-        paired.tempfile,
-        "mkdtemp",
-        lambda prefix, dir: make_dir(prefix=prefix, dir=tmp_path),
-    )
+    monkeypatch.setattr(paired.tempfile, "tempdir", str(tmp_path))
     status = paired.main()
     out, err = capfd.readouterr()
     os.write(1, b"restored")
@@ -112,6 +107,7 @@ def test_run_pairs(
     assert len({root for _, root in calls}) == 4
     assert all(calls[i][1] == calls[i + 1][1] for i in range(0, 8, 2))
     for _, root in calls:
+        assert root.parent == tmp_path
         assert root.is_dir() and str(root) in err
         if sys.platform != "win32":
             assert not root.stat().st_mode & 0o077
