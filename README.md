@@ -264,6 +264,8 @@ A human approving an agent action grants permission for that action. Publishing 
 
 ## Management Studio
 
+[**Rehearse a workflow review**](docs/studio-pilot.md) with separate author and reviewer sessions. Filter proposals by decision, check offline execution and reconcile receipts after a lost response.
+
 [**Operational checks**](docs/enterprise-verification.md) verify Studio session revocation, a cold PostgreSQL restore, concurrent workflow results and installed Core execution in Docker and local Kubernetes.
 
 [**Enterprise qualification**](docs/enterprise-30-45.md) covers local adoption checks and optional redacted review receipts. Studio keeps workflow execution in the disposable lab.

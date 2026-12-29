@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added a [supervised Studio rehearsal](docs/studio-pilot.md) with decision filters, role guidance and browser verification of withdrawal, rejection, approval and recovery after a lost response.
+
 - Fixed the lab gateway handoff when a busy response crosses the polling deadline. The database still authorizes every acquisition.
 
 - Added a [workflow benchmark matrix](docs/workflow-benchmarks.md) for invoice latency, throughput, CPU and peak memory, plus a separate local MAPLE and Temporal worker recovery comparison.
