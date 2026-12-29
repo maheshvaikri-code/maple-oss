@@ -497,12 +497,12 @@ injected transport as its deployment grows:
 
 ### Explicit release boundaries
 
-MAPLE fails closed for surfaces that are not native local runtime features.
-Optional integrations such as Redis state operations, mutual-TLS
-authentication, and OAuth2 currently return typed `NOT_IMPLEMENTED` results
-where they are not configured. JWT, API-key, and certificate paths remain
-separate local mechanisms. `TrustedLocalExecutor` accepts explicitly trusted
-host handlers; it is not an untrusted-code sandbox.
+The generic [AuthenticationManager](../maple/security/authentication.py) returns
+`NOT_IMPLEMENTED` for mutual TLS and OAuth2. For certificate-bound OAuth
+tokens use the separate [enterprise RunServer](enterprise-identity.md) with a
+host-supplied issuer and directory. JWT, API-key and certificate paths remain
+separate local mechanisms. Use `TrustedLocalExecutor` only with trusted
+host handlers. It provides no sandbox for untrusted code.
 
 ### Resource and reliability primitives
 
