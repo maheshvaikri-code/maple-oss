@@ -88,8 +88,6 @@ export async function walkOperations(p, shots) {
   await button(p, "Discard").waitFor();
   assert.ok(await p.locator("main").evaluate(el => el === document.activeElement));
   await p.getByText("/v1/jobs", {exact: true}).waitFor();
-  await button(p, "Discard").click();
-  await button(p, "Discard draft").click();
   // A failed snapshot must also restore the existing navigation and retry.
   await button(p, "Operations").click();
   await trace.waitFor();
@@ -97,8 +95,12 @@ export async function walkOperations(p, shots) {
   await button(p, "Access policy").click();
   await p.getByText(/Showing data from/).waitFor();
   assert.equal(await p.locator("main").evaluate(el => el.inert || el.hasAttribute("aria-busy")), false);
+  await p.getByText("/v1/jobs", {exact:true}).waitFor();
   await button(p, "Retry").click();
   await p.getByText(/Showing data from/).waitFor({state:"hidden"});
+  await p.getByText("/v1/jobs", {exact:true}).waitFor();
+  await button(p, "Discard").click();
+  await button(p, "Discard draft").click();
   await button(p, "Overview").click();
   await p.getByRole("heading", {name:"Overview", exact:true}).waitFor();
   console.log("Operations passed with authenticated live sources, scope, trace parents, filtering, stale data, retry, keyboard, themes and zoom.");
