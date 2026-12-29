@@ -1099,3 +1099,26 @@ aside :focus-visible,
 .submission-actions p {
   margin-bottom: .75rem;
 }
+
+.submission-rows {
+  container-type: inline-size;
+}
+.submission-rows .bench-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 12rem auto;
+}
+.submission-rows .chip {
+  justify-self: start;
+}
+@container (max-width: 38rem) {
+  .submission-rows .bench-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .5rem 1rem;
+  }
+  .submission-rows .chip {
+    justify-self: end;
+  }
+  .submission-rows button {
+    justify-self: end;
+  }
+}

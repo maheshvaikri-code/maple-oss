@@ -48,7 +48,7 @@ export function mountSubmissions(el, data, request) {
     select.value = filter;
     label.append(select);
     const tools = node("div", "", "submission-filter pad");
-    const list = node("div");
+    const list = node("div", "", "submission-rows");
     tools.append(label, status);
     panel.append(tools, list);
     const pending = items.filter(item => item.state === "pending").length;
