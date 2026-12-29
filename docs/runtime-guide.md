@@ -571,7 +571,7 @@ Install optional extras from [pyproject.toml](../pyproject.toml) as needed. The 
 
 Set `OPENAI_API_KEY` through the environment for both setup examples below.
 The calculator recognizes one addition or multiplication of two integer
-literals. It never executes model text as Python.
+literals in at most 128 characters. It never executes model text as Python.
 
 ```python
 import ast
@@ -585,11 +585,13 @@ _OPS = {ast.Add: operator.add, ast.Mult: operator.mul}
 
 def calculate(expression: str = "") -> Result:
     try:
+        if type(expression) is not str or len(expression) > 128:
+            raise ValueError("expected a string of at most 128 characters")
         tree = ast.parse(expression, mode="eval").body
         if not isinstance(tree, ast.BinOp) or type(tree.op) not in _OPS:
             raise ValueError("only addition and multiplication are supported")
         if not all(
-            isinstance(node, ast.Constant) and isinstance(node.value, int)
+            isinstance(node, ast.Constant) and type(node.value) is int
             for node in (tree.left, tree.right)
         ):
             raise ValueError("operands must be integers")
@@ -599,6 +601,11 @@ def calculate(expression: str = "") -> Result:
     except (SyntaxError, ValueError, TypeError, OverflowError) as error:
         return Result.err({"errorType": "VALIDATION_ERROR", "message": str(error)})
 
+
+assert calculate("6 * 7").unwrap() == {"result": 42}
+assert calculate("True + 2").is_err()
+assert calculate("1+" + "2" * 126).is_ok()
+assert calculate("1+" + "2" * 127).is_err()
 
 agent = AutonomousAgent(
     Config(agent_id="math-agent", broker_url="memory://local"),
@@ -618,7 +625,7 @@ agent.register_tool(
         description="Calculate a small integer expression.",
         parameters={
             "type": "object",
-            "properties": {"expression": {"type": "string"}},
+            "properties": {"expression": {"type": "string", "maxLength": 128}},
             "required": ["expression"],
         },
         handler=calculate,
