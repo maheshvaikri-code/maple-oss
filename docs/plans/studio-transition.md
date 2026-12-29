@@ -1,0 +1,3 @@
+# Studio transition correction
+
+Hold the next snapshot request when leaving Operations for Access policy. Demonstrate the draft is present but unavailable to keyboard and pointer action during the refresh. Release the response and verify focus, draft contents and the existing Discard and Discard draft actions with no timeout increases. The main region should be inert and marked busy only for this transition to snapshot views, recover on failure and respect sign-out. Keep the Workbench exception and polling guards. Run the real native and pilot journeys, regression and independent review. Revert together with the transition test to withdraw.

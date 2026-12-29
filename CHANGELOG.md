@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Fixed a Studio navigation race that could silently ignore draft actions during the return from Operations. Cached workspace controls wait for the policy snapshot.
+
 - Added a [supervised Studio rehearsal](docs/studio-pilot.md) with decision filters, role guidance and browser verification of withdrawal, rejection, approval and recovery after a lost response.
 
 - Fixed the lab gateway handoff when a busy response crosses the polling deadline. The database still authorizes every acquisition.

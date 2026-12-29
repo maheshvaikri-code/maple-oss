@@ -19,6 +19,7 @@ let violations = 0;
 const writes = [];
 
 async function session(browser, role, [url, token]) {
+  stage = role + " context";
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
   const context = await browser.newContext({ reducedMotion: "reduce", serviceWorkers: "block" });
   const page = await context.newPage();
@@ -39,10 +40,19 @@ async function session(browser, role, [url, token]) {
     return socket.close();
   });
   const button = name => page.getByRole("button", { name, exact: true });
+  stage = role + " sign-in form";
   await page.goto(url);
-  await page.getByLabel("Session key").fill(token);
-  await page.keyboard.press("Enter");
+  const key = page.getByLabel("Session key");
+  await key.fill(token);
+  stage = role + " initial snapshot";
+  const [snapshot] = await Promise.all([
+    page.waitForResponse(url + "/api/snapshot"),
+    key.press("Enter"),
+  ]);
+  assert.equal(snapshot.status(), 200);
+  stage = role + " workbench";
   await button("Workbench").press("Enter");
+  await button("Submissions").waitFor();
   const rows = async () => {
     const response = await page.request.post(endpoint, {
       headers: { Origin: url, Authorization: "Bearer " + token }, data: {}, maxRedirects: 0,
@@ -203,6 +213,7 @@ async function run(directory) {
       once(createInterface({ input: lab.stdout }), "line"),
       finished.then(() => { throw Error("Lab unavailable"); }),
     ]);
+    stage = "browser launch";
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       await journey(browser, JSON.parse(line), directory);

@@ -1122,3 +1122,8 @@ aside :focus-visible,
     justify-self: end;
   }
 }
+
+/* Reserve each action's space while the cached snapshot is read-only. */
+#main[inert][aria-busy="true"] button[data-action] {
+  visibility: hidden;
+}
