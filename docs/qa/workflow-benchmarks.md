@@ -68,3 +68,27 @@ SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
 SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
 6874 passed, 7 skipped, 5 subtests passed in 418.93s (0:06:58)
 ~~~
+
+## Hosted handoff correction
+
+The first [hosted durable job](https://github.com/maheshvaikri-code/maple-oss/actions/runs/52451758780/job/162259334591) completed the Linux invoice matrix. A later PostgreSQL gateway test timed out while attempting takeover. The log showed a Busy response followed by a local timeout. It did not contain the exact database observation timestamp, so the precise runner timing remains unconfirmed.
+
+~~~text
+FAILED tests/durable/test_regional_gateway.py::test_handoff_rejects_wrong_or_replayed_reservations - TimeoutError: No gateway lease available
+~~~
+
+A deterministic clock reproduced a gap between observing a busy lease and receiving that response after the polling deadline. The gateway now bases the final check on when a request starts. It performs at most one acquisition beginning at or after the deadline, without further sleeps. Database latency can extend total wall time. The database decides expiry and authorization on every attempt. No changes to lease duration, validation, replay assertions or public runtime.
+
+Before and after the correction, then the isolated disposable PostgreSQL and gateway tests together.
+
+~~~text
+3 failed, 3 deselected in 0.04s
+6 passed in 0.30s
+8 passed in 8.79s
+~~~
+
+Full regression with the same harness and services after acc444d7.
+
+~~~text
+6877 passed, 7 skipped, 5 subtests passed in 396.19s (0:06:36)
+~~~

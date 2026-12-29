@@ -21,3 +21,7 @@ $ python -m pytest -o addopts= -q tests/test_invoice_matrix.py tests/test_paired
 ~~~
 
 `git diff --check 0c6bb307..91a109c5` produced no output. This review used the recorded benchmark observations and service-free tests. It did not start databases, rerun the timings or execute hosted CI.
+
+## Integration correction · `7278ae6e..acc444d7`
+
+**Pass to G5. No findings.** A delayed Busy response now permits one final database acquisition with unchanged credentials and lease duration. No further sleep follows the deadline. Continued contention times out and revocation propagates. The polling budget bounds retries, while the final database call can complete later. No fencing logic or prior test assertions changed. Local `python -m pytest -o addopts= -q tests/test_recovery_gateway.py` reported `6 passed in 0.32s`. The live handoff and full suite remain separate integration checks.

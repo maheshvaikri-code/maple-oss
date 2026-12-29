@@ -17,3 +17,17 @@ $ python -m pytest -o addopts= -q tests/test_invoice_matrix.py tests/test_paired
 .................................................                        [100%]
 49 passed in 0.05s
 ~~~
+
+## Integration correction · 7278ae6e..acc444d7
+
+**Findings** — None at any severity. A delayed Busy response permits one final database acquisition with the same owner, token, binding and five-second lease. Continued contention times out, revocation propagates and no local clock decision grants ownership. The polling deadline limits retries, while the final database call can finish later. No fencing or dependency changes.
+
+**Decision** — Local G5 security review passes for the correction. Hosted dependency audit remains required for release.
+
+~~~text
+$ python tools/check_secrets.py --base "$(git rev-parse 7278ae6e)"
+Secret scan clean across 1 commit(s).
+$ python -m pytest -o addopts= -q tests/test_recovery_gateway.py -k busy
+....                                                                     [100%]
+4 passed, 2 deselected in 0.03s
+~~~

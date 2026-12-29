@@ -43,3 +43,9 @@ python -m pytest -o addopts= -q tests/{test_invoice_matrix,test_paired_recovery,
 ~~~
 
 Both runs emitted the pytest-asyncio deprecation warning for unset `asyncio_default_fixture_loop_scope`. No test failures or retries.
+
+## Integration correction · 7278ae6e..acc444d7
+
+**Findings — none.** Adding `tests/test_recovery_gateway.py` to the four-file regression command above produced `90 passed in 0.58s`. Controlled time tests verified acquisition, continued contention and revocation after a delayed Busy response, preserving the original owner, token and five-second lease. An independent contention probe at 5.999, 6 and 6.001 seconds produced exactly two attempts each. Only the first case slept before the final attempt.
+
+**Decision — PASS for focused G5 verification.** The disposable database handoff and full suite require separate evidence. No services were started in this review.

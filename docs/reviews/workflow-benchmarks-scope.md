@@ -15,3 +15,7 @@ Independent local Python check of the two saved JSON files returned
 ~~~
 
 `git diff --check 0c6bb307..91a109c5` emitted no output. Reviewed [G4](workflow-benchmarks.md), [independent QA](../qa/workflow-benchmarks-independent.md) and [security](../qa/workflow-benchmarks-security.md) for negative tests, bounds and remaining gate obligations.
+
+## Integration correction · `7278ae6e..acc444d7`
+
+**PASS for source scope.** No findings at any severity. The private lab gateway makes one fresh database request after a delayed busy response crosses the deadline. It preserves the polling budget, lease arguments, fencing and existing assertions. The three controlled-time cases cover acquisition, continued contention and revocation without a late sleep. Local pytest summary for `tests/test_recovery_gateway.py -k delayed_busy` was `3 passed, 3 deselected in 0.03s`. Disposable handoff and full regression evidence remain separate verification requirements.
