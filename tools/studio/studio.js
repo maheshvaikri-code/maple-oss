@@ -227,12 +227,19 @@ async function sendControl(body) {
   }
 }
 
-async function refresh(auto = false, success = "") {
+async function refresh(auto = false, success = "", fromMonitor = false) {
   if (
     loading ||
     (auto && (!data || pollPaused()))
   )
     return;
+  // Retry clears its error message before the new snapshot arrives. Keep
+  // the visible draft read-only until the loading guard will accept actions.
+  const guard = fromMonitor || (!auto && data && view === "Access policy");
+  if (guard) {
+    main.inert = true;
+    main.setAttribute("aria-busy", "true");
+  }
   loading = true;
   $("#refresh").disabled = true;
   if (data && !auto) message("Refreshing workspace…");
@@ -292,6 +299,12 @@ async function refresh(auto = false, success = "") {
   } finally {
     loading = false;
     $("#refresh").disabled = false;
+    if (guard) {
+      main.inert = false;
+      main.removeAttribute("aria-busy");
+      if (session && document.activeElement === document.body)
+        main.focus({ preventScroll: true });
+    }
   }
 }
 $("#refresh").onclick = () => {
@@ -1206,20 +1219,7 @@ async function act(action) {
     } else if (leavingOperations) {
       resetOperations();
       $("#stamp").textContent = "Updated " + lastRead;
-      if (view !== "Workbench") {
-        // The cached view renders first. Do not offer actions the loading
-        // guard would silently ignore while the new snapshot is pending.
-        main.inert = true;
-        main.setAttribute("aria-busy", "true");
-        try {
-          await refresh();
-        } finally {
-          main.inert = false;
-          main.removeAttribute("aria-busy");
-          if (session && document.activeElement === document.body)
-            main.focus({ preventScroll: true });
-        }
-      }
+      if (view !== "Workbench") await refresh(false, "", true);
     }
     return;
   }

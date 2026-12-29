@@ -76,4 +76,4 @@ node apps/maple-web/tests/studio-pilot.mjs --ui
 
 The test owns a disposable lab and temporary receipt directory. It deliberately drops a response after a real decision. Browser-only fixtures cover additional failure states without inducing storage damage. See the [verification record](qa/studio-pilot.md) for coverage and limitations.
 
-When returning from Operations or Control Center to a snapshot view such as Access policy, wait for the workspace refresh. Studio preserves the draft and temporarily hides actions while the snapshot is pending. If the read fails, use Retry and check the draft before continuing. Discard still requires confirmation.
+When returning from Operations or Control Center to a snapshot view such as Access policy, wait for the workspace refresh. Studio preserves the draft and temporarily hides actions while the snapshot is pending. If the read fails, use Retry and check the draft before continuing. Controls stay unavailable during Retry and manual Access policy refreshes as well. Discard still requires confirmation.

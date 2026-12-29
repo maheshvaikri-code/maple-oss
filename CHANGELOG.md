@@ -8,7 +8,7 @@
 
 ## [Unreleased]
 
-- Fixed a Studio navigation race that could silently ignore draft actions during the return from Operations. Cached workspace controls wait for the policy snapshot.
+- Fixed a Studio race that could silently ignore draft actions after Operations or during a manual policy refresh, including Retry. Cached workspace controls wait for the policy snapshot.
 
 - Added a [supervised Studio rehearsal](docs/studio-pilot.md) with decision filters, role guidance and browser verification of withdrawal, rejection, approval and recovery after a lost response.
 
