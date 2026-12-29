@@ -67,27 +67,30 @@ export async function walkOperations(p, shots) {
   assert.equal((await poll.json()).observe.partial, false);
   await p.getByText(/Metrics cover retained events only/).waitFor({state: "hidden"});
   // Keep the snapshot outstanding while inspecting the retained draft.
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
   const snapshot = "**/api/snapshot";
-  await p.route(snapshot, async request => {
-    await gate;
-    await request.continue();
-  }, { times: 1 });
-  const started = p.waitForRequest(snapshot);
-  try {
-    await button(p, "Access policy").click();
-    await started;
-    await p.getByText("/v1/jobs", {exact:true}).waitFor();
-    assert.equal(await p.locator("main").getAttribute("aria-busy"), "true");
-    assert.equal(await button(p, "Discard").count(), 0);
-    assert.ok(await p.locator("main").evaluate(el => el.inert));
-  } finally {
-    release();
+  async function heldSnapshot(action) {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await p.route(snapshot, async request => {
+      await gate;
+      await request.continue();
+    }, { times: 1 });
+    const started = p.waitForRequest(snapshot);
+    try {
+      await button(p, action).click();
+      await started;
+      await p.getByText("/v1/jobs", {exact:true}).waitFor();
+      assert.equal(await p.locator("main").getAttribute("aria-busy"), "true", action);
+      assert.equal(await button(p, "Discard").count(), 0);
+      assert.ok(await p.locator("main").evaluate(el => el.inert));
+    } finally {
+      release();
+    }
+    await button(p, "Discard").waitFor();
+    assert.ok(await p.locator("main").evaluate(el => el === document.activeElement));
+    await p.getByText("/v1/jobs", {exact: true}).waitFor();
   }
-  await button(p, "Discard").waitFor();
-  assert.ok(await p.locator("main").evaluate(el => el === document.activeElement));
-  await p.getByText("/v1/jobs", {exact: true}).waitFor();
+  await heldSnapshot("Access policy");
   // A failed snapshot must also restore the existing navigation and retry.
   await button(p, "Operations").click();
   await trace.waitFor();
@@ -96,7 +99,7 @@ export async function walkOperations(p, shots) {
   await p.getByText(/Showing data from/).waitFor();
   assert.equal(await p.locator("main").evaluate(el => el.inert || el.hasAttribute("aria-busy")), false);
   await p.getByText("/v1/jobs", {exact:true}).waitFor();
-  await button(p, "Retry").click();
+  await heldSnapshot("Retry");
   await p.getByText(/Showing data from/).waitFor({state:"hidden"});
   await p.getByText("/v1/jobs", {exact:true}).waitFor();
   await button(p, "Discard").click();
