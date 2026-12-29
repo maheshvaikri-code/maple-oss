@@ -1,0 +1,5 @@
+# 253 · Shared workflow topology
+
+Chief Architect decision. A generic DAG converter would silently flatten dependencies that Core cannot express directly. A vendor runtime would add execution authority and dependencies. Use the common subset of the existing enterprise topology, GraphDefinition and the Web SDK networks entry point. Derive an ordered sequence of waves. Each wave is a singleton or a group of independent branches directly between two singletons. Compare against independently specified expectations in both runtimes. Do not assert scheduling, timing, state, failure or delivery equivalence beyond the checks performed.
+
+Head of Data G1 sign-off. Version 1 input contains only opaque node identifiers and directed pairs. Owner supplies trusted local input, owns any redirected outputs and sets retention. No persistent service or workflow history. CISO G1 sign-off. Strict bounded JSON, no input-selected imports, paths, handlers or code. Only fixed synthetic vectors run. Keep capabilities in a trial namespace and never grant bindings automatically. Reject unsupported fields and malformed graphs without partial output. No exceptions.
