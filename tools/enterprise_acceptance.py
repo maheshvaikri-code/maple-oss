@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import tempfile
 from pathlib import Path
@@ -76,6 +77,51 @@ _CHECKS: dict[str, Callable[[], Mapping[str, object]]] = {
     "quality": quality.exercise,
 }
 
+_COUNTS = {
+    "delivery": dict(connectors=3, nodes=3),
+    "review": dict(completed=1, refused=2),
+    "lifecycle": dict(canary_runs=2, restored_runs=10, completed_runs=11),
+    "quality": dict(
+        baseline_passed=4,
+        candidate_passed=4,
+        replayed=4,
+        fallback_calls=1,
+        simulated_nusd=60,
+    ),
+}
+
+
+def _snapshot(name: str, result: object) -> dict[str, object]:
+    """Detach before validation so a reused dictionary cannot mask drift."""
+    if type(result) is not dict or not result:
+        raise ValueError("invalid fixture result")
+    data = result.copy()
+    if any(
+        type(key) is not str or (type(value) is not str and type(value) is not int)
+        for key, value in data.items()
+    ):
+        raise ValueError("invalid fixture field")
+    # Extra instrumentation may exercise the failure path but cannot publish.
+    if name not in _COUNTS:
+        return data
+    counts = data.copy()
+    if name == "delivery":
+        mode = counts.pop("installation", None)
+        digest = counts.pop("manifest_sha256", None)
+        if (
+            mode not in ("source-only", "metadata-matched")
+            or type(digest) is not str
+            or not re.fullmatch("[a-f0-9]{64}", digest)
+        ):
+            raise ValueError("invalid delivery evidence")
+    elif name == "review":
+        archive = "verified" if os.name == "posix" else "unavailable"
+        if counts.pop("archive", None) != archive:
+            raise ValueError("invalid archive evidence")
+    if counts != _COUNTS[name]:
+        raise ValueError("unexpected fixture counts")
+    return data
+
 
 def qualify(iterations: object) -> dict[str, Any]:
     if type(iterations) is not int or not 1 <= iterations <= 100:
@@ -102,14 +148,17 @@ def qualify(iterations: object) -> dict[str, Any]:
         for _ in range(iterations):
             start = perf_counter_ns()
             try:
-                outcome = exercise()
-                if not outcome or (evidence is not None and evidence != outcome):
+                outcome = _snapshot(name, exercise())
+                if evidence is not None and evidence != outcome:
                     raise RuntimeError("inconsistent evidence")
             except Exception:
                 checks[name] = dict(completed=len(times), status="failed")
                 return report
             times.append(perf_counter_ns() - start)
             evidence = outcome
+        if name not in _COUNTS:
+            checks[name] = dict(completed=len(times), status="failed")
+            return report
         times.sort()
         checks[name] = dict(
             completed=len(times),
@@ -119,7 +168,7 @@ def qualify(iterations: object) -> dict[str, Any]:
             p95_ns=times[(95 * len(times) - 1) // 100],
             iterations_per_second=round(len(times) * 1e9 / max(sum(times), 1), 2),
         )
-    report["passed"] = True
+    report["passed"] = checks.keys() == _COUNTS.keys()
     return report
 
 
