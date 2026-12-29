@@ -42,6 +42,8 @@ See [operational verification](enterprise-verification.md) for the subsequent se
 
 ## Local qualification
 
+[Phase 41](workflow-interop.md) compares portable workflow topology and execution in Core and the Web SDK.
+
 [Phase 40](retrieval-lifecycle.md) checks scoped persistent retrieval in a separate offline trial. The original acceptance command retains its in-memory negative control.
 
 [Phase 39](connect-qualification.md) exercises the three local lookup handlers separately from the declaration-only enterprise acceptance command.
@@ -69,7 +71,7 @@ The browser check additionally needs local PostgreSQL, Chrome and the pinned Web
 | 38 | Offline routes, abstention and simulated charge limits | Real provider accounting and shared budgets |
 | 39 | Validate declarations and run three fixed handlers in separate processes | Partner certification and untrusted plugin isolation |
 | 40 | Scoped SQLite, permission filtering before ranking, expiry, deletion and pinned restore | Independent checkpoint service, distributed revocation and backup retirement |
-| 41 | Convert and execute a strict linear graph fixture | SDK parity and comparative migration corpus |
+| 41 | Core and Web SDK execution of stateless chains and fork/join groups | Stateful migration, vendor-specific imports and durable history comparison |
 | 42 | Recompute a canonical evidence manifest | Independent signing, supply-chain and compliance assessment |
 | 43 | Repeat local checks and measure elapsed wall time | Comparable environments and competitor workloads |
 | 44 | Synthetic author and reviewer journey with independent browser verification | Customer acceptance in a supervised pilot |

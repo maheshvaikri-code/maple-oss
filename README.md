@@ -342,6 +342,8 @@ Read the three JSON reports separately. Each scenario should finish 12 jobs acro
 
 ## Local guardrails and graph workflows
 
+[Convert a portable workflow](docs/workflow-interop.md) into Core and Web SDK definitions with `python -m tools.workflow_migrate`. Compare chains and parallel branches using the fixed offline parity tests.
+
 Start with a [stage policy](docs/guardrails-foundation.md) to classify a proposed action as allowed, denied or subject to approval. Enable enforcement in the agent or workflow that executes it.
 
 [Rehearse an upgrade and rollback](docs/graph-qualification.md) on an isolated PostgreSQL cluster. The [Phase 8 report](docs/qa/graph-qualification.md) covers competing workers, legacy receipts, installed-package checks and keyboard access.

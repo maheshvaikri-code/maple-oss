@@ -8,6 +8,8 @@ and [operator tools](#changes-in-this-checkout) run separately.
 
 ## Build a portable agent network
 
+[Compare Core and Web workflows](../../docs/workflow-interop.md) with a fixed corpus of chains and parallel groups. The converter produces unbound definitions for review.
+
 [MAPLE Web Networks](NETWORKS.md) turns a JSON graph into a static application with a local support desk. Run parallel routing and policy checks, review a draft and export a content-free trace. Use the signed builder on port 4185 for this separate demo. The SDK supports bounded supervisor decisions, host-provided model and MCP adapters, signed peer responses and text-only review cards. No new extension access is needed.
 
 The [private HTTPS policy desk](NETWORKS.md#private-https-policy-desk) runs three local sites in a disposable Chrome profile. Review a schema-defined form, verify a signed category, approve a real read-only MCP lookup and optionally stream a local Qwen 8B draft. Qualify a signed site copy before use. No customer or partner systems are involved.
@@ -215,4 +217,4 @@ The offline comparison runtime emits only local `TASK_REQUEST` and `TASK_RESULT`
 
 ## Verification
 
-Run `npm test` for the strict build and Node tests. Run `npm run browser` on macOS or Linux with Google Chrome installed and the repository's Python dependencies available. Set PYTHON to the interpreter path if needed. This drives only a temporary loopback test page. It validates real browser messages with Python Core and checks duplicate suppression in a disposable Observe ledger.
+Run `npm test` for the strict build and Node tests. After the build, run `node --test tests/workflow-parity.mjs` for Core interoperability. This additional check requires Python 3.10+ with MAPLE runtime dependencies. Set `PYTHON` to the interpreter path if needed. Run `npm run browser` on macOS or Linux with Google Chrome installed and the repository's Python dependencies available. This drives only a temporary loopback test page. It validates real browser messages with Python Core and checks duplicate suppression in a disposable Observe ledger.

@@ -29,6 +29,7 @@ PYTHON=$(command -v python)
   npm ci --ignore-scripts --no-audit --no-fund --engine-strict
   # npm test builds TypeScript and the extension before running the Web tests.
   npm test
+  node --test tests/workflow-parity.mjs
   node tests/browser.mjs
   node tests/design-core.mjs
   node tests/design-web.mjs

@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added [Core and Web workflow migration](docs/workflow-interop.md) for bounded stateless chains and fork/join groups, with execution checks in both runtimes.
+
 - Added a [persistent retrieval trial](docs/retrieval-lifecycle.md) with a private SQLite corpus, permission checks before lexical ranking, terminal expiry and deletion, and recovery verification.
 
 - Added [offline Connect qualification](docs/connect-qualification.md) with per-handler workers, strict receipts and a network-disabled Docker check against the installed wheel.
