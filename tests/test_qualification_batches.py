@@ -183,3 +183,13 @@ def test_fingerprint_tracks_only_canonical_evidence() -> None:
     assert batches._project(report)["fingerprint"] == first["fingerprint"]
     check["evidence"]["archive"] = "unavailable"
     assert batches._project(report)["fingerprint"] != first["fingerprint"]
+
+
+def test_combined_minimum_exceeds_process_deadline() -> None:
+    payload = _payload()
+    for check in payload["checks"].values():
+        check.update(median_ns=700_000_000.0, p95_ns=700_000_000)
+    with patch.object(subprocess, "run", return_value=_worker(payload)):
+        result = batches.run()
+    assert result["passed"] is False
+    assert result["batches"] == []

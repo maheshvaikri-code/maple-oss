@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -97,8 +98,9 @@ def _parse(raw: bytes) -> tuple[str, dict[str, Any]]:
             or not (median * 2).is_integer()
         ):
             raise ValueError("invalid timing or coverage")
-        # For 20 sorted samples, positions 11–18 meet the median and 19–20 meet p95.
-        minimum_ns += 8 * median + 2 * p95
+        # Positions 10–11 sum to twice the median. Positions 12–18 are at
+        # least its ceiling, and positions 19–20 are at least the p95.
+        minimum_ns += 2 * median + 7 * math.ceil(median) + 2 * p95
     if minimum_ns > _TIMEOUT_SECONDS * 10**9:
         raise ValueError("impossible batch duration")
     return obj["fingerprint"], obj["checks"]
