@@ -74,6 +74,9 @@ jobs:
           python -m tools._enterprise_load
           python -m tools._invoice_matrix
 
+      - name: Repeat enterprise qualification in three fresh interpreters
+        run: python -m tools.enterprise_qualification
+
       - name: Verify standby promotion and worker isolation
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
