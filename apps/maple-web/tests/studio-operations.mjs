@@ -66,10 +66,39 @@ export async function walkOperations(p, shots) {
   const poll = await p.waitForResponse((r) => r.url().endsWith("/api/operations"), {timeout: 35000});
   assert.equal((await poll.json()).observe.partial, false);
   await p.getByText(/Metrics cover retained events only/).waitFor({state: "hidden"});
-  await button(p, "Access policy").click();
+  // Keep the snapshot outstanding while inspecting the retained draft.
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const snapshot = "**/api/snapshot";
+  await p.route(snapshot, async request => {
+    await gate;
+    await request.continue();
+  }, { times: 1 });
+  const started = p.waitForRequest(snapshot);
+  try {
+    await button(p, "Access policy").click();
+    await started;
+    await p.getByText("/v1/jobs", {exact:true}).waitFor();
+    assert.equal(await p.locator("main").getAttribute("aria-busy"), "true");
+    assert.equal(await button(p, "Discard").count(), 0);
+    assert.ok(await p.locator("main").evaluate(el => el.inert));
+  } finally {
+    release();
+  }
+  await button(p, "Discard").waitFor();
+  assert.ok(await p.locator("main").evaluate(el => el === document.activeElement));
   await p.getByText("/v1/jobs", {exact: true}).waitFor();
   await button(p, "Discard").click();
   await button(p, "Discard draft").click();
+  // A failed snapshot must also restore the existing navigation and retry.
+  await button(p, "Operations").click();
+  await trace.waitFor();
+  await p.route(snapshot, req => req.fulfill({ status:503, json:{} }), { times:1 });
+  await button(p, "Access policy").click();
+  await p.getByText(/Showing data from/).waitFor();
+  assert.equal(await p.locator("main").evaluate(el => el.inert || el.hasAttribute("aria-busy")), false);
+  await button(p, "Retry").click();
+  await p.getByText(/Showing data from/).waitFor({state:"hidden"});
   await button(p, "Overview").click();
   await p.getByRole("heading", {name:"Overview", exact:true}).waitFor();
   console.log("Operations passed with authenticated live sources, scope, trace parents, filtering, stale data, retry, keyboard, themes and zoom.");

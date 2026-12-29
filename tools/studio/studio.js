@@ -1206,7 +1206,20 @@ async function act(action) {
     } else if (leavingOperations) {
       resetOperations();
       $("#stamp").textContent = "Updated " + lastRead;
-      if (view !== "Workbench") await refresh();
+      if (view !== "Workbench") {
+        // The cached view renders first. Do not offer actions the loading
+        // guard would silently ignore while the new snapshot is pending.
+        main.inert = true;
+        main.setAttribute("aria-busy", "true");
+        try {
+          await refresh();
+        } finally {
+          main.inert = false;
+          main.removeAttribute("aria-busy");
+          if (session && document.activeElement === document.body)
+            main.focus({ preventScroll: true });
+        }
+      }
     }
     return;
   }
