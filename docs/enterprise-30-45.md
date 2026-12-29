@@ -75,10 +75,37 @@ The browser check additionally needs local PostgreSQL, Chrome and the pinned Web
 | 42 | [Verify signed build evidence](evidence-verification.md), runtime files, notice and license | Independent signing custody, provenance assessment and compliance review |
 | 43 | [Invoice load and MAPLE/Temporal worker recovery](workflow-benchmarks.md) | Matched production workloads, representative traffic and independent hosts |
 | 44 | [Two-role Studio rehearsal with decision receipts and response loss](studio-pilot.md) | Customer acceptance in a supervised pilot |
-| 45 | Bounded repetitions and explicit release blockers | Deferred 24-hour soak, operational sign-off and release approval |
+| 45 | [Fresh-process repeatability and explicit release blockers](#repeatability-gate) | Deferred 24-hour soak, operational sign-off and release approval |
 
 The installation result `source-only` means no installed distribution was found. Even `metadata-matched` checks only version and CLI entry point. A matching hash detects changes relative to a trusted reference. The local exercise recomputes its reference for each run, so retain the reported hash separately for comparisons between builds.
 
 The checkpoint verifier trusts the latest digest held in the same controller. It never saves Studio workflows. The synthetic prompt suite uses word counts as tokens. Charges in nano-US dollars are illustrative. Timing includes fixture setup and runs sequentially, without warmup. Interpret small samples as smoke checks only.
 
 A failed exercise stops the run. Isolate the first failed check using the corresponding test module before repeating it. Do not infer promotion from exit code zero. The report always keeps release readiness false.
+
+## Repeatability gate
+
+From the root of a trusted development checkout with the test dependencies installed, run
+
+~~~sh
+python -m tools.enterprise_qualification
+~~~
+
+No session key, service or customer data is required. The Durable runtime CI job runs the same command on pull requests to main and again on main. Read its JSON in the job log for the revision under test.
+
+~~~mermaid
+flowchart LR
+    A[Start interpreter] --> B[20 iterations per exercise]
+    B --> C{Complete and consistent?}
+    C -->|No or timeout| D[Fail and retain earlier aggregates]
+    C -->|Yes| E{Three batches complete?}
+    E -->|No| A
+    E -->|Yes| F[Local checks passed]
+    F --> G[Release gates remain open]
+~~~
+
+Each interpreter runs delivery, review, lifecycle and quality sequentially. A full run covers 60 iterations of each exercise, 240 in total. Evidence must match across batches. Timings can vary. Compare the per-batch median and nearest-rank p95 in nanoseconds for the same exercise. With 20 samples the p95 is the nineteenth sorted observation. Interpreter startup is outside those measurements and inside the 30-second process deadline.
+
+Check `passed` and `completed_batches` together. Exit 0 requires three complete batches. On failure, exit 1 leaves only earlier validated batches in the report. Run `python -m tools.enterprise_acceptance --iterations 20` in the same checkout to isolate fixture failures. Check the environment for dependency or resource issues if the single run succeeds. Investigate drift before repeating a failed gate.
+
+The batch report omits fixture hashes, child output and exception details. Fresh interpreters share the same checkout and host. A consistent result can repeat the same mistake. The gate exercises the four local fixtures only. Consult the table above for separate deployment, recovery, benchmark, identity, browser and pilot evidence. Operational sign-off, independent assessment, the deferred 24-hour soak and human release approval remain open. No command here changes release authority. To withdraw this gate, revert the Phase 45 change together with its CI step and tests. There is no data migration.

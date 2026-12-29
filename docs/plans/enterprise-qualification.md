@@ -1,0 +1,9 @@
+# Phase 45 · Frozen work packages
+
+User approved the 30–45 roadmap and deferred endurance. Base 8856655a.
+
+A. tools/enterprise_acceptance.py and tests/test_enterprise_evidence.py. Reject malformed or inconsistent fixture results before publication, including on iteration one. Preserve valid local v1 evidence. Strict snapshot of each known flat fixture, exact types, keys and expected counts, lowercase digest syntax, allowed installation and OS archive modes. Preserve existing injected failure tests. No new public surface.
+
+B. tools/_qualification_batches.py and tests/test_qualification_batches.py. Exercise all four checks in three fresh interpreters, 20 iterations each. Reject partial, timed out or inconsistent batches. Report only aggregate timings, counts, fixed labels and outstanding gates. Implement internal run() -> dict[str, Any] with passed boolean, release_ready false, blockers (existing six plus operational sign-off), completed_batches integer, batches list of per-check timings and completed counts only. Use sys.executable with fixed module command and cwd trusted checkout. Each child calls enterprise_acceptance.qualify(20), checks v1 success and coverage, emits only a fixed projection including internal SHA256 of canonical evidence for consistency. Parent validates exact types, plausible finite timing values, coverage and consistency, suppresses diagnostics and fingerprints. Deadline 30 seconds per child. No user arguments. Test via private helpers or mocks plus real integration. No new dependency.
+
+Integration. Parent adds CLI and CI after both packages, runs regression and records evidence. Run in hosted CI and document local reproduction, limitations and rollback. Roll back together by reverting the phase. Independent code, security, QA and scope gates precede publication.
