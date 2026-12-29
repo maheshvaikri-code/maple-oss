@@ -53,3 +53,38 @@ def test_credential_contamination_refused() -> None:
     )
     assert child.returncode == 78
     assert child.stdout == child.stderr == b""
+
+
+@pytest.mark.parametrize("outcome", [2, Busy(), ValueError("revoked")])
+def test_delayed_busy_uses_one_fresh_authority_check(
+    monkeypatch: pytest.MonkeyPatch, outcome: int | Exception
+) -> None:
+    from tools import _studio_gateway as gateway
+
+    now = 0.0
+
+    def acquire(*args: object) -> int:
+        nonlocal now
+        if now == 0:
+            # A pre-expiry observation arrives after the local polling budget.
+            now = 6.1
+            raise Busy()
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    life = Mock()
+    life.acquire.side_effect = acquire
+    monkeypatch.setattr(gateway, "monotonic", lambda: now)
+    monkeypatch.setattr(gateway, "sleep", lambda _: pytest.fail("late sleep"))
+    if isinstance(outcome, Busy):
+        with pytest.raises(TimeoutError):
+            _acquire(life, "owner", "token", 6)
+    elif isinstance(outcome, ValueError):
+        with pytest.raises(ValueError, match="revoked"):
+            _acquire(life, "owner", "token", 6)
+    else:
+        assert _acquire(life, "owner", "token", 6) == 2
+    assert life.acquire.call_count == 2
+    for call in life.acquire.call_args_list:
+        assert call.args == ("owner", "token", "embedded", 5)
