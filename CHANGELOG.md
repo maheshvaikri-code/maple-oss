@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Reorganized the [main guide](README.md) around a two-agent example, deployment choices and Studio review. Moved detailed examples to the [runtime guide](docs/runtime-guide.md) and refreshed the application, demo, launch and n8n guides.
+
 - Added [Phase 45 enterprise qualification](docs/enterprise-30-45.md#repeatability-gate) to Durable runtime CI. Three fresh Python processes compare synthetic outcomes and publish aggregate timings. The existing acceptance runner now validates fixture values from the first iteration.
 
 - Fixed a Studio race that could silently ignore draft actions after Operations or during a manual policy refresh, including Retry. Cached workspace controls wait for the policy snapshot.

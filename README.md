@@ -34,7 +34,7 @@
 
 For the packaged Python runtime, install `python -m pip install maple-oss` in a virtual environment. [VERSION](VERSION) tracks the 2.2.0 release baseline. This guide describes the **development checkout**. Use it for the applications, operator tools and newer runtime features.
 
-From the repository root, use Python 3.12 for the examples below. [CI](.github/workflows/ci.yml) tests 3.10–3.12. The durable driver needs 3.11 or later.
+[Get the source](https://github.com/maheshvaikri-code/maple-oss) and open the repository root. Use Python 3.12 for the examples below. [CI](.github/workflows/ci.yml) tests 3.10–3.12. The durable driver needs 3.11 or later.
 
 ```sh
 python -m venv .venv
@@ -47,7 +47,7 @@ On Windows activate with `.venv\Scripts\Activate.ps1`. The doctor runs offline. 
 
 ## Quick Start
 
-Send one request and check who replied. Both agents share a broker in memory. No service, API key or model is required.
+Save this as `echo_demo.py` and run `python echo_demo.py` to send one request and check who replied. Both agents share a broker in memory. No service, API key or model is required.
 
 ```python
 from maple import Agent, Config, Message
@@ -103,7 +103,7 @@ For a second offline check run `python -m maple.cli harness test`. [Harness](doc
 
 ## Architecture
 
-An invoice workflow illustrates three separate decisions. The broker routes a request. A policy determines whether the next step needs a reviewer. The durable backend records progress so a replacement worker can resume from committed state.
+An invoice workflow illustrates three separate decisions. For live traffic, the broker routes a request. A policy determines whether the next step needs a reviewer. The durable backend records progress so a replacement worker can resume from committed state.
 
 ```mermaid
 flowchart LR
@@ -130,7 +130,7 @@ flowchart LR
 | Live requests across machines | [NATS worker and requester](docs/runtime-guide.md#try-a-worker-and-requester) with `.[nats]` | Shared transport, process-local calls and handlers |
 | A result after disconnect or restart | [Durable exchange](docs/durable-exchange.md) or [workflow](docs/durable-runtime.md) with `.[durable]` | PostgreSQL receipts and committed progress |
 
-[Agent discovery and routing](docs/distributed-agents.md) · [Cross-host controls](docs/distributed-hardening.md) · [State durability](docs/state-durability.md) · [Worker pools](docs/agent-pools.md)
+[Multi-process NATS trial](docs/distributed-agents.md) · [Cross-host controls](docs/distributed-hardening.md) · [State durability](docs/state-durability.md) · [Worker pools](docs/agent-pools.md)
 
 ### Durable workflows
 
@@ -159,7 +159,7 @@ A replacement worker needs compatible handlers and permissions. [Guarded distrib
 | Design workflows | [Graph Designer](docs/graph-designer.md) · [Core and Web interoperability](docs/workflow-interop.md) | Inspect typed routes, fork and join behavior, version changes and export limits. |
 | Require human review (HITL) | [Approval points](docs/runtime-guide.md#human-in-the-loop-hitl) · [Guardrails](docs/guardrails-foundation.md) | Attach a policy at the intended stage and enforce it in the executor. |
 | Retain context | [Sessions and events](docs/runtime-guide.md#sessions-events-and-code-blocks) · [Retrieval](docs/retrieval-lifecycle.md) | Check permissions, expiry, deletion, citations and restore behavior. |
-| Connect external systems | [Connect](docs/connect.md) · [Ten protocol adapters](docs/runtime-guide.md#integrations-and-protocol-boundaries) | The catalog describes 195 operations, including WhatsApp and Telegram. A call needs a handler, grants and any required approval. |
+| Connect external systems | [Connect](docs/connect.md) · [Ten protocol adapters](docs/runtime-guide.md#integrations-and-protocol-boundaries) | Run `python -m maple.connect inventory` to inspect 195 operations, including WhatsApp and Telegram. A call needs a handler, grants and any required approval. |
 | Answer questions from local text | [MAPLE Bot](apps/maple-bot/README.md) | Install the separate app and check answers against its sample corpus. |
 | Coordinate browser workers | [MAPLE Web](apps/maple-web/README.md) | Compare offers locally. The extension can change only the demo budget and delivery deadline after preview and confirmation. |
 | Govern access | [Identity](docs/enterprise-identity.md) · [Governance](docs/governance.md) | Check actor, tenant, scope, classification and revocation. |
@@ -181,7 +181,9 @@ python -m pip install -e '.[durable,security]'
 python -m tests.studio_lab --submissions
 ```
 
-Use separate author and reviewer sessions. The reviewer checks the exact draft before approving or rejecting it. The disposable lab runs fixed synthetic handlers only. Optional decision receipts preserve review evidence. Restarting discards live execution state. Production workflow writes and uncertain effects stay blocked.
+Keep the terminal private and open. Each role gets its own loopback URL and session key. Open the two roles in separate browser profiles. Give the separate approval key only to the reviewer. Press Enter in the terminal to end the lab.
+
+The reviewer checks the exact draft before approving or rejecting it. The disposable lab runs fixed synthetic handlers only. Optional decision receipts preserve review evidence. Restarting discards live execution state. Production workflow writes and uncertain effects stay blocked.
 
 [Capability inventory](docs/studio-capabilities.md) · [Light theme](docs/qa/studio-capabilities-light.png) · [Dark theme](docs/qa/studio-capabilities-dark.png) · [Operator reference](docs/runtime-guide.md#management-studio)
 
@@ -191,21 +193,28 @@ Use these categories to locate the part of MAPLE worth evaluating. Each row name
 
 | Market category | Familiar tools | MAPLE starting point |
 |---|---|---|
-| Agent development | LangChain, OpenAI Agents SDK, Microsoft Agent Framework | MAPLE Core and Harness |
-| Stateful agent orchestration | LangGraph, CrewAI | MAPLE Autonomy and Graph |
-| Durable execution | Temporal, Restate, DBOS | MAPLE Durable |
-| Business process automation | Camunda, n8n | MAPLE Workflows and Connect |
-| AI observability | LangSmith, Langfuse, Arize Phoenix | MAPLE Observe |
-| Agent evaluations | LangSmith, Braintrust, DeepEval | MAPLE Evals and Harness |
-| Enterprise agent infrastructure | Amazon Bedrock AgentCore, Microsoft Foundry | MAPLE Distributed Runtime |
-| Enterprise integration | n8n, Workato, MuleSoft | MAPLE Connect |
-| Agent operations | LangSmith Deployment, Temporal Web | MAPLE Management Studio |
-| Browser-native agents | Browser agent SDKs and web automation platforms | MAPLE Web |
-| Agent communication | A2A, MCP and messaging frameworks | MAPLE Protocol and Mailbox |
+| Agent development | LangChain, OpenAI Agents SDK, Microsoft Agent Framework | [MAPLE Core and Harness](docs/harness.md) |
+| Stateful agent orchestration | LangGraph, CrewAI | [MAPLE Autonomy and Graph](docs/local-guardrails.md) |
+| Durable execution | Temporal, Restate, DBOS | [MAPLE Durable](docs/durable-runtime.md) |
+| Business process automation | Camunda, n8n | [MAPLE Workflows and Connect](docs/conditional-workflows.md) |
+| AI observability | LangSmith, Langfuse, Arize Phoenix | [MAPLE Observe](docs/observe.md) |
+| Agent evaluations | LangSmith, Braintrust, DeepEval | [MAPLE Evals and Harness](docs/observe-ai-controls.md) |
+| Enterprise agent infrastructure | Amazon Bedrock AgentCore, Microsoft Foundry | [MAPLE Distributed Runtime](docs/agent-pools.md) |
+| Enterprise integration | n8n, Workato, MuleSoft | [MAPLE Connect](docs/connect.md) |
+| Agent operations | LangSmith Deployment, Temporal Web | [MAPLE Management Studio](docs/management-studio.md) |
+| Browser-native agents | Browser agent SDKs and web automation platforms | [MAPLE Web](apps/maple-web/README.md) |
+| Agent communication | A2A, MCP and messaging frameworks | [MAPLE Protocol and Mailbox](docs/mailbox.md) |
+
+## Changes in this checkout
+
+- **Workflows** gained [Core and Web migration checks](docs/workflow-interop.md) and a [worker recovery comparison](docs/workflow-benchmarks.md).
+- **Observe and Connect** gained [signed evaluation comparisons and budget checks](docs/observe-ai-controls.md) and [offline connector verification](docs/connect-qualification.md).
+- **Studio** added [incident investigation, historical trends and extension review](docs/studio-29.md). The [supervised pilot](docs/studio-pilot.md) covers rejected, withdrawn and approved drafts and a lost response.
+- **Release checks** now compare fixture evidence across fresh processes. See [Phase 45 results](docs/qa/enterprise-qualification.md) and the [full changelog](CHANGELOG.md).
 
 ## Enterprise qualification
 
-Run `python -m tools.enterprise_qualification` in a development checkout with the test dependencies installed. Three fresh interpreters each run 20 iterations of delivery, review, lifecycle and quality checks. Look for `passed: true` and three completed batches. The report always keeps `release_ready: false`.
+Run `python -m tools.enterprise_qualification` in a development checkout with the test dependencies installed. Three fresh interpreters each run 20 iterations of delivery, review, lifecycle and quality checks. Look for `"passed": true` and `"completed_batches": 3`. The report always keeps `"release_ready": false`.
 
 | Decision | Evidence |
 | --- | --- |
@@ -236,6 +245,8 @@ Production deployment, cross-host recovery under target conditions, independent 
 
 ## Contributing
 
+For a development environment with the optional model and adapter dependencies, install the extras below. Use synthetic inputs and isolated services for integration tests. See [test prerequisites](docs/runtime-guide.md#testing-and-quality).
+
 ```bash
 python -m pip install -e ".[dev,llm,security,adapters]"
 python -m pytest tests/ -q
@@ -246,7 +257,7 @@ boundaries, and update the relevant docs, changelog, and review/QA artifact.
 
 ## License and attribution
 
-MAPLE is available under the [Apache License 2.0](LICENSE). You can use it in open source projects, proprietary products and hosted services.
+This checkout uses the [Apache License 2.0](LICENSE). Earlier distributions retain their original terms. You can use it in open source projects, proprietary products and hosted services.
 [Enterprise support](COMMERCIAL_LICENSE.md) is optional.
 
 Created by [Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)](ATTRIBUTION.md).
