@@ -1,68 +1,74 @@
 # MAPLE n8n integration
 
-This companion project contains three TypeScript node definitions, a
-credential form and three sample workflows. **All three nodes import
-`../../lib/MAPLEClient`, which is missing from this checkout.** You can
-inspect the workflows locally. Building and executing the nodes requires
-the missing client and a compatible host.
+Explore how three n8n workflows use MAPLE agents, coordination and resource
+requests. **You can inspect the exports offline.** All three TypeScript
+nodes import `../../lib/MAPLEClient`, which is missing from this checkout.
+Installing dependencies alone cannot make the nodes run.
 
 ## Local development
 
-The [package manifest](package.json) declares Node.js 16+ and npm 8+.
-To inspect the examples from the repository root, use Node.js alone.
+From the repository root, use Node.js 16+ and a shell that expands wildcards.
+This command reads JSON using Node's built-in file system module. It needs
+no npm installation, n8n instance, API keys or running services.
 
-```bash
-cd n8n-integration
+```sh
 node -e 'for (const file of process.argv.slice(1)) {
-  const workflow = JSON.parse(require("fs").readFileSync(file, "utf8"))
-  console.log(file, workflow.nodes.map(n => n.name).join(", "))
-}' workflows/*.json
+  const {nodes} = JSON.parse(require("fs").readFileSync(file, "utf8"))
+  console.log(file, nodes.length, nodes[0].name)
+}' n8n-integration/workflows/*.json
 ```
 
-1. Locate a trigger and its target nodes in the output.
-2. Inspect the corresponding JSON `connections` to trace branches. The
-   printed order follows the node list and may differ from execution order.
-3. Match operation names and inputs to the sources below. Parsing checks
-   JSON syntax only. The package's `validate` script runs lint, Jest and
-   the build in sequence. Installing npm dependencies alone cannot resolve
-   the missing relative import.
+Expect three rows. Match the counts and first node names below. The
+array order describes the export. Follow `connections` to determine which
+nodes receive each output.
 
-## Nodes
+## Sample workflows
 
-| Source | Intended operations | What to check |
-| --- | --- | --- |
-| [Agent](nodes/MAPLEAgent/MAPLEAgent.node.ts) | Send messages, create agents, execute tasks, query status and request resources | Item JSON becomes the message payload. Retrying a send may repeat work. |
-| [Coordinator](nodes/MAPLECoordinator/MAPLECoordinator.node.ts) | Create and execute workflows, coordinate agents and monitor execution | Compare sequential handoff with parallel task submission. |
-| [Resource Manager](nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts) | Request allocations and simulate release via a message | Monitoring, optimization, availability and negotiation include mock or randomized data. |
+| Export | Nodes | First node | What to inspect |
+| --- | ---: | --- | --- |
+| [AI research assistant](workflows/ai-research-assistant.json) | 5 | Research Request | The coordinator can route directly to Research Complete without waiting for monitoring or status. |
+| [Content creation pipeline](workflows/content-creation-pipeline.json) | 6 | Daily Content Schedule | Each of three branches feeds Publish to CMS. |
+| [Customer service bot](workflows/customer-service-bot.json) | 10 | Customer Support Request | Two paths reach Send Customer Response. |
+
+Use the [offline route check](docs/README-DETAILED.md#build-and-test) to
+list those incoming paths before considering an import. Keep triggers and
+outbound actions disabled during review.
 
 ## Architecture
 
+The [package manifest](package.json) registers three compiled nodes and one
+credential type. Dashed arrows mark the missing connection between the
+node sources and a host.
+
 ```mermaid
-flowchart TD
-    W[Workflow JSON] --> N[n8n node definitions]
-    C[mapleApi credential form] --> N
+flowchart LR
+    W[Workflow JSON] --> N[n8n]
+    C[mapleApi credentials] --> N
     N --> A[Agent]
     N --> O[Coordinator]
     N --> R[Resource Manager]
     A -.-> M[Missing MAPLEClient]
     O -.-> M
     R -.-> M
-    M -.-> H[External broker or bridge required]
+    M -.-> H[Broker or Python bridge]
 ```
 
-The [credential form](credentials/MAPLEApi.credentials.ts) describes
-WebSocket, Python bridge and hybrid settings. The host must supply
-authentication, authorization, TLS, tenant isolation and auditing. Keep
-real credentials out of exported workflows.
+The [credential form](credentials/MAPLEApi.credentials.ts) offers WebSocket,
+Python bridge and hybrid settings. Keep secrets out of exported workflows.
+The host must enforce authorization, tenant isolation, TLS and auditing.
 
-## Sample workflows
+## Nodes
 
-- [AI research assistant](workflows/ai-research-assistant.json) combines coordination, resource monitoring and an agent status check.
-- [Content creation pipeline](workflows/content-creation-pipeline.json) starts on a schedule and includes a CMS publishing step.
-- [Customer service bot](workflows/customer-service-bot.json) routes technical, billing and general requests for review and response.
+| Source | Intended operations | Limit to check |
+| --- | --- | --- |
+| [Agent](nodes/MAPLEAgent/MAPLEAgent.node.ts) | Send messages, create agents, execute tasks, query status and request resources | A send forwards the entire item JSON. Retries may repeat work. |
+| [Coordinator](nodes/MAPLECoordinator/MAPLECoordinator.node.ts) | Create, run and monitor workflows or coordinate agent tasks | An internal coordination strategy does not merge downstream n8n branches. |
+| [Resource Manager](nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts) | Request allocations and send release requests | Monitoring, optimization, availability and negotiation can return synthetic values. |
 
-The sequence shows the Agent's intended `sendMessage` path once the client
-is available. A connection failure stops execution before item processing.
+### Message sequence
+
+The Agent source describes this intended `sendMessage` path. The missing
+client prevents a live check.
 
 ```mermaid
 sequenceDiagram
@@ -77,32 +83,32 @@ sequenceDiagram
         loop Each input item
             A->>C: Send header, payload and metadata
             C-->>A: Result or error
-            A->>A: Retry eligible failures or record outcome
+            A->>A: Retry or record outcome
         end
         A->>C: Disconnect on normal completion
         A-->>W: Output items
     end
 ```
 
-After retries, the node returns an error item if continue-on-fail is
-enabled. Otherwise it throws and can exit before disconnecting.
+If an item exhausts its attempts, continue-on-fail produces an error item.
+Otherwise the node throws and can exit before disconnecting.
 
 ## Documentation
 
-Use the [detailed integration guide](docs/README-DETAILED.md) and
-[launch guide](LAUNCH-GUIDE.md) as design background. Verify assumptions
-against the [Core README](../README.md), [API reference](../docs/api-reference.md)
-and [best practices](../docs/best-practices.md).
+- [Detailed guide](docs/README-DETAILED.md) covers branch review, retry behavior and build blockers.
+- [MAPLE overview](../README.md) and [Core API reference](../docs/api-reference.md) cover the Python runtime.
+- [Launch guide](LAUNCH-GUIDE.md) contains historical design and deployment material. Its claims need independent verification.
 
 ## Release boundary
 
-`@maple/n8n-nodes-maple` has its own version, 1.1.1, independent of Python
-Core. Production launch, deployment and publication scripts require
-separate approval under the [external-phase plan](../docs/plans/maple-publication-website-cloud-registry.md).
-The manifest does not establish npm availability.
+The manifest declares `@maple/n8n-nodes-maple` version 1.1.1 and npm 8+.
+This version is independent of Python Core. Registry availability and host
+compatibility remain unverified. Production launch, deployment and publication
+require separate approval under the [external-phase plan](../docs/plans/maple-publication-website-cloud-registry.md).
 
 ## Changelog
 
 The [project changelog](../CHANGELOG.md) records Apache-2.0 adoption for
-Core and the n8n companion. See the package [license](LICENSE) and
-[notice](NOTICE) for terms and creator attribution.
+Core and this companion. See the package [license](LICENSE) and
+[notice](NOTICE) for terms and creator attribution. This guide adds an
+offline inventory check without changing the exports or package version.

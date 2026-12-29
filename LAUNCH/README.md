@@ -1,44 +1,57 @@
 # MAPLE launch helpers
 
-Use these local Python checks before rehearsing a demo. They exercise a few
-Core operations without starting a hosted service. A successful run says
-nothing about release readiness.
+Before rehearsing a demo, check whether this checkout can build a message
+and load the Python APIs the demo uses. Both checks use synthetic data in
+one process. They require no credentials, broker service or listening port.
 
 ## Available local checks
 
-From the repository root, use a Python environment with the
-[Core dependencies](../pyproject.toml) installed and assertions enabled.
+Use the [Core development environment](../README.md#installation) from the
+repository root. Keep Python assertions enabled. The quick test relies on
+them, so omit `-O` and leave `PYTHONOPTIMIZE` unset.
 
-```bash
-python LAUNCH/quick_test.py
-python LAUNCH/test_demo.py
+```sh
+python -B LAUNCH/quick_test.py
+python -B LAUNCH/test_demo.py
 ```
 
-1. Check the [quick test](quick_test.py) for `4GB = 4294967296`, message
-   construction and link ID handling.
-2. Check the [demo imports](test_demo.py) for the three priorities, both
-   `Result` branches and the resource and security imports.
-3. Read both summaries. These scripts catch exceptions and can exit with
-   status zero after printing a failure. Stop on a failed check.
+**Read both summaries.** The scripts catch exceptions and can exit zero
+after reporting a failure. For each script, check the following lines.
+
+| Script | Expected evidence | If it fails |
+| --- | --- | --- |
+| [quick_test.py](quick_test.py) | `4GB = 4294967296`, successful builder and link checks, then `Ready to run full test suite: YES` | Start with the first failed import or assertion. The script stops checking at that point. |
+| [test_demo.py](test_demo.py) | `HIGH`, `MEDIUM`, `LOW`, both Result checks print `True`, then `ALL IMPORTS SUCCESSFUL!` | Check the active environment and the named import. Resource and security checks only load classes. |
+
+The demo script prints a command relative to this folder. From the repository
+root, the file it refers to is [LAUNCH/killer_demo.py](killer_demo.py).
+For a small test that actually receives a reply, follow the
+[Core quick start](../README.md#quick-start).
 
 ## Architecture
 
+The scripts put the checkout on Python's import path. A passing run
+therefore describes the local source tree. To assess a built distribution,
+use the [offline build checks](../docs/evidence-verification.md).
+
 ```mermaid
-flowchart TD
+flowchart LR
     Q[quick_test.py] --> M[Core types and messages]
     D[test_demo.py] --> M
     D --> I[Result, resources and security]
     F[final_test.py] --> M
     F --> B[In-memory broker]
-    F -->|After four checks pass| S[Root comprehensive test suite]
+    F -->|Four checks pass| S[Root comprehensive suite]
     S --> R[Local JSON report]
 ```
 
 ## Validation workflow
 
-The optional [final test](final_test.py) checks a broker send, size parsing,
-the builder and link methods. The broker check verifies the shape of a
-message ID. It has no receiving agent to confirm delivery.
+The optional [final_test.py](final_test.py) runs a broader check. Use a
+disposable checkout because it switches to the repository root and the
+[root suite](../tests/comprehensive_test_suite.py) can overwrite
+`maple_test_report.json`. The similarly named [local tests folder](tests/)
+is separate.
 
 ```mermaid
 sequenceDiagram
@@ -49,29 +62,29 @@ sequenceDiagram
     B-->>F: Message ID
     F->>F: Check ID, size, builder and link
     alt All four checks pass
-        F->>S: Start Python subprocess with 300 second timeout
+        F->>S: Start subprocess with 300 second timeout
         S-->>F: Output and exit status
     else A check fails
-        F->>F: Report failure and exit 1
+        F->>F: Skip the suite and exit 1
     end
 ```
 
-The [root suite](../tests/comprehensive_test_suite.py) can overwrite
-`maple_test_report.json` at the repository root. Use a disposable checkout
-for that path. The wrapper's hard-coded “32/32” banner is historical. Use
-the suite's own results and [QA records](../docs/qa/) for evidence.
+The broker check accepts a nonempty string ID. No receiver confirms
+delivery. The wrapper prints a fixed “32/32” banner on a zero suite exit
+code. Use the suite's own results and [QA records](../docs/qa/) for counts.
 
 ## Publication boundary
 
 [Launch copy](LAUNCH_PACKAGE.md) contains historical drafts and placeholders.
-Do not use it to substantiate benchmarks, customer stories, production use
-or compliance. The [external-phase plan](../docs/plans/maple-publication-website-cloud-registry.md)
-keeps publishing and deployment subject to separate approval.
+Keep benchmark, customer, compliance and production claims out of a rehearsal
+unless you can substantiate them independently. Publishing and deployment
+require separate approval under the
+[external-phase plan](../docs/plans/maple-publication-website-cloud-registry.md).
 
 ## Changelog
 
-The [2.2.0 checklist](../docs/releases/v2.2.0.md) records changes to
-configuration validation and broker behavior since the
-[2.0.0 checklist](../docs/releases/v2.0.0.md). See the [changelog](../CHANGELOG.md)
-and [project overview](../README.md) for newer development work beyond
-these checks.
+[Core 2.2.0](../docs/releases/v2.2.0.md) added configuration checks at
+construction and a file broker for processes on one host. The wrapper
+still uses the in-memory broker. See the [project changelog](../CHANGELOG.md)
+for subsequent work and the [runtime guide](../docs/runtime-guide.md) to
+choose a transport for a larger rehearsal.
