@@ -74,7 +74,7 @@ The browser check additionally needs local PostgreSQL, Chrome and the pinned Web
 | 41 | Core and Web SDK execution of stateless chains and fork/join groups | Stateful migration, vendor-specific imports and durable history comparison |
 | 42 | [Verify signed build evidence](evidence-verification.md), runtime files, notice and license | Independent signing custody, provenance assessment and compliance review |
 | 43 | [Invoice load and MAPLE/Temporal worker recovery](workflow-benchmarks.md) | Matched production workloads, representative traffic and independent hosts |
-| 44 | Synthetic author and reviewer journey with independent browser verification | Customer acceptance in a supervised pilot |
+| 44 | [Two-role Studio rehearsal with decision receipts and response loss](studio-pilot.md) | Customer acceptance in a supervised pilot |
 | 45 | Bounded repetitions and explicit release blockers | Deferred 24-hour soak, operational sign-off and release approval |
 
 The installation result `source-only` means no installed distribution was found. Even `metadata-matched` checks only version and CLI entry point. A matching hash detects changes relative to a trusted reference. The local exercise recomputes its reference for each run, so retain the reported hash separately for comparisons between builds.
