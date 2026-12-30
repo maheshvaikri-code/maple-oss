@@ -101,6 +101,28 @@ try {
   await page.click("#refresh");
   await page.waitForSelector("#submit:enabled");
   assert.equal(await page.inputValue("#draft"),"Unsent revision");
+  await page.setInputFiles("#file",{name:"retained.txt",mimeType:"text/plain",
+    buffer:Buffer.from("Sample text")});
+  await page.click("#new");
+  await page.click("#threads button:first-child");
+  assert.equal(await page.evaluate(()=>document.querySelector("#file").files.length),1);
+  await page.click("#new");
+  const bob = await open(b.url,b.tenants.red.bob);
+  await bob.fill("#question","How do I reset my password?");
+  await bob.click("#ask");
+  await page.waitForFunction(()=>document.querySelector("#threads button").textContent.includes("password"));
+  await page.click("#threads button:first-child");
+  assert.notEqual(await page.inputValue("#draft"),"Unsent revision");
+  assert.match(await page.inputValue("#unsent"),/Unsent revision/);
+  await page.click("#new");
+  await page.route("**/work",async route=>{await route.fetch(); await route.abort();},{times:1});
+  await page.fill("#question","Can I return my order?");
+  await page.click("#ask");
+  await page.waitForSelector("#notice.error");
+  await page.click("#refresh");
+  await page.waitForSelector("#submit:enabled");
+  assert.equal(await page.locator("#threads button").count(),3);
+  assert.equal(await page.inputValue("#question"),"");
   const reader=await open(red.studio.url,red.studio.key);
   const snapshot = reader.waitForResponse(r=>r.url().endsWith("/api/snapshot"));
   await reader.click("#refresh");

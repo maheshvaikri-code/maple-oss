@@ -6,6 +6,7 @@ const el = id => document.getElementById(id);
 const edits = new Map();
 const questions = new Map();
 const backups = new Map();
+const attempts = new Map();
 let sso, client, state, current, poll;
 let busy = false, stale = false, working = false;
 
@@ -119,7 +120,11 @@ function select(item, focus = true) {
   el("question").value = questions.get(item?.threadId)?.text ?? "";
   el("file").value = "";
   const files = questions.get(item?.threadId)?.files;
-  if (files) el("file").files = files;
+  if (files?.length) {
+    const transfer = new DataTransfer();
+    for (const file of files) transfer.items.add(file);
+    el("file").files = transfer.files;
+  }
   if (item) detail(item);
   showList();
   controls();
@@ -137,7 +142,7 @@ el("new").onclick = () => {
   select();
 };
 el("question").oninput = el("file").onchange = () => {
-  questions.set(current?.threadId, { text: el("question").value, files: el("file").files });
+  questions.set(current?.threadId, { text: el("question").value, files: Array.from(el("file").files) });
 };
 el("draft").oninput = () => {
   edits.set(current.threadId, { revision: current.revision, text: el("draft").value });
@@ -157,10 +162,8 @@ function showTools(snapshot) {
     (snapshot.tools.includes("inventory.read") ? ". Type /mcp book to check inventory without a file." : "");
 }
 
-function apply(snapshot, id) {
-  if (!state) session(snapshot);
-  state = snapshot;
-  for (const item of state.items) {
+function reconcile(snapshot) {
+  for (const item of snapshot.items) {
     const edit = edits.get(item.threadId);
     if (edit && edit.revision !== item.revision) {
       if (edit.text.trim() && edit.text.trim() !== item.draft) {
@@ -169,6 +172,21 @@ function apply(snapshot, id) {
       edits.delete(item.threadId);
     }
   }
+}
+
+function apply(snapshot, id) {
+  if (!state) session(snapshot);
+  const pending = attempts.get(id);
+  if (pending && snapshot.items.some(item => item.threadId === pending.threadId &&
+      [item, ...(item.history ?? [])].some(turn => turn.runId === pending.runId))) {
+    attempts.delete(id);
+    questions.delete(id);
+    id = pending.threadId;
+    el("view").value = "active";
+    el("search").value = "";
+  }
+  state = snapshot;
+  reconcile(state);
   showTools(state);
   el("retention").textContent = "Completed conversations move to the archive after " + state.archiveDays + " days.";
   select(state.items.find(item => item.threadId === id), false);
@@ -182,6 +200,7 @@ async function signOut(revoke, note = "") {
   edits.clear();
   questions.clear();
   backups.clear();
+  attempts.clear();
   for (const field of document.querySelectorAll("input, textarea")) field.value = "";
   for (const id of ["role", "count", "threads", "notice", "activity", "status", "revision", "subject",
     "history", "source", "receipt", "steps", "tools", "retention", "hint"]) el(id).replaceChildren();
@@ -234,6 +253,7 @@ async function sync() {
       const archiveChanged = current?.archived !== updated?.archived;
       state = next;
       current = updated;
+      reconcile(state);
       showTools(state);
       if (archiveChanged) detail(updated);
       const matches = showList();
@@ -266,12 +286,19 @@ async function perform(path, body = {}) {
         return;
       }
       if (sessionClient !== client) return;
+      const previous = attempts.get(current?.threadId);
+      if (previous && previous.parentRunId === body.parentRunId &&
+          previous.question === body.question && previous.document === body.document) {
+        body = previous;
+      }
+      attempts.set(current?.threadId, body);
       working = true;
     }
     const next = await sessionClient.read(path, body);
     if (sessionClient !== client) return;
     stale = false;
     if (working) {
+      attempts.delete(current?.threadId);
       questions.delete(current?.threadId);
       el("view").value = "active";
       el("search").value = "";
