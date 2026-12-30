@@ -99,6 +99,8 @@ class Server(ThreadingHTTPServer):
             self.tenant_metrics = {t: _Metrics() for t in TENANTS}
         else:
             self.tokens = {r: secrets.token_urlsafe(32) for r in ("author", "reviewer")}
+        if isinstance(team, Enterprise):
+            team.bind(identity.fingerprint if identity else "synthetic-keys")
         if identity:
             self.tokens.clear()
         self.persistent = directory is not None or team is not None

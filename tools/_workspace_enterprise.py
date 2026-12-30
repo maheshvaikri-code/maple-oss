@@ -22,6 +22,11 @@ _PRICE = 100
 _MAX = 8192
 _DAYS = 30
 _INSTALL = """
+CREATE TABLE IF NOT EXISTS maple_workspace_v1.identity_policy (
+ singleton boolean PRIMARY KEY CHECK(singleton), fingerprint text NOT NULL);
+CREATE OR REPLACE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE
+ON maple_workspace_v1.identity_policy FOR EACH STATEMENT
+EXECUTE FUNCTION maple_workspace_v1.immutable();
 CREATE TABLE IF NOT EXISTS maple_workspace_v1.budgets (
  tenant text REFERENCES maple_workspace_v1.tenants, revision bigint NOT NULL,
  tokens integer NOT NULL CHECK(tokens BETWEEN 0 AND 10000000),
@@ -143,6 +148,18 @@ class Enterprise(Team):
             for tenant in ("red", "blue"):
                 _policy(cur, tenant)
         return cls(store, None, None, port)
+
+    def bind(self, fingerprint: str) -> None:
+        """The first listener pins login mode and assignments across restarts."""
+        with self.store._db._transaction() as cur:
+            cur.execute(
+                """INSERT INTO maple_workspace_v1.identity_policy
+                VALUES (true,%s) ON CONFLICT DO NOTHING""",
+                (fingerprint,),
+            )
+            cur.execute("SELECT fingerprint FROM maple_workspace_v1.identity_policy")
+            if cur.fetchone()[0] != fingerprint:
+                raise ValueError("Gateway identity policy mismatch")
 
     def read(
         self, tenant: str, actor: str, decision: dict[str, Any] | None = None

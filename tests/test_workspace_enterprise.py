@@ -169,6 +169,14 @@ def test_sso_gateway() -> None:
         team = Enterprise.open_lab(True, None)
         server = stack.enter_context(Server(team=team, identity=Identity(_ACCOUNTS)))
         assert not server.tokens
+        with pytest.raises(ValueError), Server(team=team):
+            pytest.fail("key mode opened OIDC data")
+        with pytest.raises(ValueError), Server(
+            team=team, identity=Identity({"red.alice": _SETTINGS})
+        ):
+            pytest.fail("different assignment opened OIDC data")
+        with Server(team=team, identity=Identity(_ACCOUNTS)) as peer:
+            assert not peer.tokens
         _start(stack, server)
         url = "http://" + server.host
 

@@ -1,5 +1,7 @@
 """Process-local enterprise lab sessions for server-assigned accounts (ADR 262)."""
 
+import hashlib
+import json
 import secrets
 from threading import Lock
 from time import monotonic
@@ -40,6 +42,9 @@ class Identity:
                 raise ValueError("Duplicate Workspace subject")
             subjects.add(settings["subject"])
             self._clients[account] = client
+        self.fingerprint = hashlib.sha256(
+            json.dumps(config, sort_keys=True).encode()
+        ).hexdigest()
         self._lock = Lock()
         self._sessions: dict[str, tuple[str, float]] = {}
 
