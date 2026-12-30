@@ -24,6 +24,8 @@ from tools._studio_identity import Admin, Identity, enroll, load_identity
 from tools._studio_lifecycle import Life
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_receiver import Receiver
+from tools._studio_travel import ASSETS as _TRAVEL_ASSETS
+from tools._studio_travel import TravelReader
 from tools._studio_workbench import compare_manifests, mailbox
 from tools._workspace_enterprise import AgentReport
 from tools._workspace_state import Conflict as WorkspaceConflict
@@ -153,11 +155,16 @@ class _Handler(BaseHTTPRequestHandler):
             return
         source = self.server.data
         if isinstance(source, Reader):
-            asset = {
-                "/": ("team.html", "text/html"),
-                "/team.js": ("team.js", "text/javascript"),
-                "/team.css": ("team.css", "text/css"),
-            }.get(self.path)
+            assets = (
+                _TRAVEL_ASSETS
+                if isinstance(source, TravelReader)
+                else {
+                    "/": ("team.html", "text/html"),
+                    "/team.js": ("team.js", "text/javascript"),
+                    "/team.css": ("team.css", "text/css"),
+                }
+            )
+            asset = assets.get(self.path)
             if asset is None:
                 self._send(404, b"{}")
                 return
@@ -191,6 +198,10 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, (Path(__file__).parent / "studio" / name).read_bytes(), kind)
 
     def do_POST(self) -> None:
+        travel = (
+            isinstance(self.server.data, TravelReader)
+            and self.path in self.server.data.routes
+        )
         budget = (
             isinstance(self.server.data, AgentReport)
             and self.server.data.writable
@@ -200,6 +211,7 @@ class _Handler(BaseHTTPRequestHandler):
             isinstance(self.server.data, Reader)
             and self.path != "/api/snapshot"
             and not budget
+            and not travel
         ):
             self._send(403, b"{}")
             return
@@ -227,7 +239,7 @@ class _Handler(BaseHTTPRequestHandler):
                 raise ValueError
             body = decode_object(raw, max_depth=12)
             if not _browser_safe(body):
-                self._send(422, b"{}")
+                self._send(400 if travel else 422, b"{}")
                 return
             if login and identity:
                 status, reply = identity.authenticate(
@@ -241,7 +253,7 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
                 self._send(200, b"{}")
                 return
-            if isinstance(self.server.data, Reader) and body and not budget:
+            if isinstance(self.server.data, Reader) and body and not (budget or travel):
                 self._send(400, b"{}")
                 return
             if self.path == "/api/submissions" and not self._submissions_enabled(
@@ -365,6 +377,8 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _action(self, body: dict[str, Any]) -> object:
         source = self.server.data
+        if isinstance(source, TravelReader):
+            return source.action(self.path, body)
         if (
             isinstance(source, AgentReport)
             and self.path == "/api/budget"

@@ -53,6 +53,10 @@ CREATE OR REPLACE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE
 """
 
 
+class JournalConflict(RuntimeError):
+    """An intent conflicts with the current revision, request or branch limit."""
+
+
 def _uuid(value: str) -> str:
     if type(value) is not str or len(value) != 36 or str(UUID(value)) != value:
         raise ValueError("Expected a canonical lowercase UUID")
@@ -223,7 +227,7 @@ class Journal:
             if runs:
                 original = next(iter(runs.values()))
                 if dict(run, digest=original["digest"]) != original:
-                    raise RuntimeError("Different original already recorded")
+                    raise JournalConflict("Different original already recorded")
                 return original
             return self._append(cur, 0, run)
 
@@ -261,7 +265,7 @@ class Journal:
             runs, retries = self._snapshot(cur, writing=True)
             source = runs[_uuid(parent_id)]
             if digest != source["digest"]:
-                raise RuntimeError("Stale revision")
+                raise JournalConflict("Stale revision")
             key = _uuid(request_id)
             edits = _edits(changes)
             fingerprint = _hash(edits)
@@ -272,10 +276,10 @@ class Journal:
                     parent_id,
                     index,
                 ):
-                    raise RuntimeError("Conflicting request")
+                    raise JournalConflict("Conflicting request")
                 return run
             if len(runs) >= 33:
-                raise RuntimeError("Branch capacity reached")
+                raise JournalConflict("Branch capacity reached")
             frames, settings = fork(source["frames"], source["settings"], index, edits)
             branch = _record(str(uuid4()), frames, settings, source, index)
             return self._append(cur, len(runs), branch, digest, key, fingerprint)
