@@ -82,6 +82,10 @@ async function inspect(page, label) {
         range.selectNodeContents(item.firstChild);
         return range.getClientRects().length===1;
       })), "Each stage name fits on a single line at 200% zoom");
+      assert.ok(await page.evaluate(() => Array.from(document.querySelectorAll("#stages li")).every(item =>
+        item.scrollWidth <= item.clientWidth &&
+        item.querySelector("strong").scrollWidth <= item.querySelector("strong").clientWidth
+      )), "Each stage and status fits its own row at 200% zoom");
     }
   }
   await page.locator("#stages").evaluate(el => el.style.letterSpacing = "");

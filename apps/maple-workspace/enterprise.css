@@ -140,6 +140,6 @@ progress { width: min(12vw, 10rem); margin-right: 12px; vertical-align: middle; 
 #runtime { container-type: inline-size; }
 @container (max-width: 24rem) {
   #stages { grid-template-columns: 1fr; gap: 8px; }
-  #stages li { grid-template-columns: 1fr 1fr; align-items: baseline; }
-  #stages strong { border-top: none; padding-top: 0; text-align: end; }
+  #stages li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+  #stages strong { border-top: none; padding-top: 0; overflow-wrap: anywhere; }
 }

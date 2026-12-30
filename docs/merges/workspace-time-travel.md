@@ -26,3 +26,5 @@ The Linux application job exposed wrapping of the Researcher label at 200% zoom.
 AssertionError [ERR_ASSERTION]: Each stage name fits on a single line at 200% zoom
 Runtime passed: three streamed worker stages, exact review, SDK 1.0.0, replay, abort, truncated and invalid frames, themes, zoom and logout.
 ~~~
+
+A follow-up G4 review identified status overflow inside a narrow row despite a correct page width. The new row-level regression failed before the correction. Flexible rows now let status text move below a label. The runtime suite passed again, and the reviewer cleared the change across 158–450px with both spacing variants at 200% zoom.
