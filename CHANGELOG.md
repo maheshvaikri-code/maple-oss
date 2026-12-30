@@ -8,7 +8,7 @@
 
 ## [Unreleased]
 
-- Added [MAPLE Workspace](docs/workspace.md), a private local preview for drafting cited support replies, reviewing exact revisions and checking a synthetic receipt after an interrupted response. It streams assistant text through a limited AG-UI adapter. All data expires when the launcher stops.
+- Added [MAPLE Workspace](docs/workspace.md), a private local preview for drafting cited support replies, reviewing exact revisions and checking a synthetic receipt after an interrupted response. It streams assistant text through a limited AG-UI adapter. Server state expires when the launcher stops. Sign out to clear displayed data.
 
 - Reorganized the [MAPLE README](README.md) around the [ecosystem](README.md#maple-ecosystem) and [architecture](README.md#architecture). The guide now separates [enterprise controls](README.md#enterprise-engineering) from [release status and planned work](README.md#roadmap-and-releases).
 

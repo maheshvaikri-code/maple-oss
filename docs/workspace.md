@@ -77,7 +77,7 @@ The snapshot includes threadId, runId, question, draft, source, revision, status
 | 409 conflict | Refresh and inspect the current revision. |
 | 429 capacity | Finish reviewing existing replies. Restart only when ready to lose all data. |
 | Lost connection or partial stream | Read state before deciding whether anything remains to do. The UI attempts a read after interrupted work and blocks writes if that fails. Never replay an approval blindly. |
-| Launcher exited | All drafts, decisions and receipts are gone. For a separate PostgreSQL recovery exercise see [distributed execution](../README.md#distributed-execution). |
+| Launcher exited | Server state and keys are gone. An open tab may still show its last snapshot and unsent edits. Sign out or reload to clear it. For a separate PostgreSQL recovery exercise see [distributed execution](../README.md#distributed-execution). |
 
 ## Verification and removal
 

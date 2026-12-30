@@ -642,7 +642,7 @@ Open the printed URL in two browser profiles and sign in with the separate autho
 
 ![MAPLE Workspace showing a pending support reply and its revision](docs/qa/workspace.png)
 
-Approval creates a local receipt. No reply is sent. Press Enter in the launcher to discard all data and both keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
+Approval creates a local receipt. No reply is sent. Sign out in each tab, then press Enter in the launcher to discard server state and invalidate both keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
 
 ### MAPLE Bot
 
