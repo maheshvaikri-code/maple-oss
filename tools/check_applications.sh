@@ -34,5 +34,7 @@ PYTHON=$(command -v python)
   node tests/design-core.mjs
   node tests/design-web.mjs
 )
+python -m pytest -o addopts= -q tests/test_workspace_*.py
+node apps/maple-web/tests/workspace.mjs
 node --test tests/designer/canvas.test.mjs
 node tests/designer/browser.mjs
