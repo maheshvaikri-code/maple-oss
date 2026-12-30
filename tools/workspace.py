@@ -238,6 +238,9 @@ class _Handler(BaseHTTPRequestHandler):
         if login and identity:
             action = identity.begin if self.path == "/auth/begin" else identity.finish
             return self._json(200, action(origin, body))
+        if identity:
+            # The client may have paused while transmitting the body.
+            role = self._role()
         team = self.server.team
         tenant, _, actor = role.partition(".")
         if team:
@@ -250,9 +253,10 @@ class _Handler(BaseHTTPRequestHandler):
                 if identity:
                     identity.logout(self.headers["Authorization"][7:])
                 return self._json(200, {})
-            if self.path in ("/work", "/archive"):
-                action_fn = team.work if self.path == "/work" else team.archive
-                return self._json(200, action_fn(tenant, actor, body))
+            if self.path == "/work":
+                return self._json(200, team.work(tenant, actor, body, self._role))
+            if self.path == "/archive":
+                return self._json(200, team.archive(tenant, actor, body))
             if self.path not in ("/state", "/decision"):
                 raise PermissionError
         workspace = self.server.workspace

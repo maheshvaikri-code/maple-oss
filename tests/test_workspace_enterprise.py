@@ -187,13 +187,42 @@ def test_sso_gateway() -> None:
             finally:
                 conn.close()
 
-        req = dict(parse_qsl(urlsplit(post("/auth/begin", _BEGIN)["url"]).query))
-        token = _token(req, iss=_SETTINGS["issuer"], aud="workspace", sub="first")
-        with patch.object(OIDC, "_exchange", return_value=token):
-            key = post("/auth/finish", dict(_BEGIN, code="test", state=req["state"]))[
-                "key"
-            ]
+        def login() -> str:
+            req = dict(parse_qsl(urlsplit(post("/auth/begin", _BEGIN)["url"]).query))
+            token = _token(req, iss=_SETTINGS["issuer"], aud="workspace", sub="first")
+            with patch.object(OIDC, "_exchange", return_value=token):
+                key = post(
+                    "/auth/finish", dict(_BEGIN, code="test", state=req["state"])
+                )["key"]
+            return str(key)
+
+        key = login()
         assert call(url, key, "/state", {})["actor"] == "alice"
+        from maple._http_contract import decode_object
+
+        def revoke(raw: bytes, *, max_depth: int) -> dict[str, Any]:
+            assert server.identity
+            server.identity.logout(key)
+            return decode_object(raw, max_depth=max_depth)
+
+        with patch("tools.workspace.decode_object", revoke):
+            call(url, key, "/work", WORK, (403,))
+        assert not team.read("red", "alice")["items"]
+        key = login()
+        from tools import _workspace_agents
+
+        execute = _workspace_agents.execute
+
+        def revoke_during_execution(*args: Any) -> Any:
+            result = execute(*args)
+            assert server.identity
+            server.identity.logout(key)
+            return result
+
+        with patch.object(_workspace_agents, "execute", revoke_during_execution):
+            call(url, key, "/work", WORK, (403,))
+        assert not team.read("red", "alice")["items"]
+        key = login()
         call(url, key, "/logout", {})
         call(url, key, "/state", {}, (403,))
 

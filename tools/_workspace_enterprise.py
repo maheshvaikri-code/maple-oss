@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic, time
 from typing import Any
@@ -187,7 +188,13 @@ class Enterprise(Team):
                 )
         return self.read(tenant, actor)
 
-    def work(self, tenant: str, actor: str, body: dict[str, Any]) -> dict[str, Any]:
+    def work(
+        self,
+        tenant: str,
+        actor: str,
+        body: dict[str, Any],
+        authorize: Callable[[], str] | None = None,
+    ) -> dict[str, Any]:
         _tenant(tenant)
         if _role(actor) != "author":
             raise PermissionError
@@ -239,7 +246,12 @@ class Enterprise(Team):
         if replay:
             return self.read(tenant, actor)
 
+        def check() -> None:
+            if authorize and authorize() != f"{tenant}.{actor}":
+                raise PermissionError
+
         def step(agent: str) -> None:
+            check()
             with self.store._db._transaction() as cur:
                 cur.execute(
                     """UPDATE maple_workspace_v1.jobs SET agent=%s
@@ -255,6 +267,7 @@ class Enterprise(Team):
             draft, source, steps = agents.execute(
                 tenant, actor, question, history, document, self.port, step
             )
+            check()
             stats = dict(
                 latencyMs=int((monotonic() - started) * 1000),
                 promptTokens=None,
