@@ -59,6 +59,8 @@ jobs:
           node apps/maple-web/tests/workspace-team.mjs
           node apps/maple-web/tests/workspace-enterprise.mjs
           node apps/maple-web/tests/workspace-runtime.mjs
+          python -m pytest -q -o addopts= tests/test_time_travel.py tests/test_travel_store.py tests/test_travel_scenario.py
+          node apps/maple-web/tests/time-travel.mjs
           node apps/maple-web/tests/management-studio.mjs
           node apps/maple-web/tests/studio-workbench.mjs
           node apps/maple-web/tests/studio-evidence.mjs

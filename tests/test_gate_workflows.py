@@ -8,10 +8,19 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _workflow(path: Path) -> dict:
+    # Keep "on" and "false" as strings and never construct tagged objects.
+    loader = yaml.BaseLoader(path.read_text(encoding="utf-8"))
+    try:
+        return dict(loader.get_single_data())
+    finally:
+        loader.dispose()
+
+
 @pytest.mark.parametrize("profile", ["applications", "durable"])
 def test_evidence_required_on_main(profile: str) -> None:
     path = ROOT / ".github/workflows" / f"{profile}.yml"
-    config = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    config = _workflow(path)
     assert "main" in config["on"]["pull_request"]["branches"]
     assert {"main", "development"} <= set(config["on"]["push"]["branches"])
     assert config["permissions"] == {"contents": "read"}
@@ -23,6 +32,9 @@ def test_evidence_required_on_main(profile: str) -> None:
     assert steps[0]["with"]["persist-credentials"] == "false"
     commands = "\n".join(step.get("run", "") for step in steps)
     if profile == "applications":
+        assert "node apps/maple-web/tests/time-travel.mjs" in commands
+        for module in ("time_travel", "travel_store", "travel_scenario"):
+            assert f"tests/test_{module}.py" in commands
         assert "node apps/maple-web/tests/studio-directory.mjs" in commands
         assert "node apps/maple-web/tests/studio-directory.mjs --native" in commands
         assert "python -m tools.studio_resilience_drill" in commands
@@ -53,7 +65,7 @@ def test_evidence_required_on_main(profile: str) -> None:
 
 def test_matrix_provisions_private_reporting_database() -> None:
     path = ROOT / ".github/workflows/ci.yml"
-    config = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    config = _workflow(path)
     steps = config["jobs"]["test"]["steps"]
     test = next(i for i, step in enumerate(steps) if step.get("name") == "Run tests")
     setup = next(step for step in steps[:test] if "initdb" in step.get("run", ""))
