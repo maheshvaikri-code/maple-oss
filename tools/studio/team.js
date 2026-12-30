@@ -160,7 +160,7 @@
     el("key").value = "";
     void refresh();
   };
-  el("refresh").onclick = refresh;
+  el("refresh").onclick = () => void refresh();
   el("logout").onclick = logout;
   window.addEventListener("pagehide", logout);
 })();

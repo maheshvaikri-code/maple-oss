@@ -102,6 +102,9 @@ try {
   await page.waitForSelector("#submit:enabled");
   assert.equal(await page.inputValue("#draft"),"Unsent revision");
   const reader=await open(red.studio.url,red.studio.key);
+  const snapshot = reader.waitForResponse(r=>r.url().endsWith("/api/snapshot"));
+  await reader.click("#refresh");
+  assert.equal((await snapshot).status(),200);
   assert.ok(await reader.isHidden("#limits"));
   const admin=await open(red.budget.url,red.budget.key);
   const other=await open(b.tenants.red.budget.url,b.tenants.red.budget.key);
@@ -111,6 +114,9 @@ try {
   await other.click("#save");
   await other.waitForSelector("#notice.error");
   assert.ok(await other.isDisabled("#save"));
+  await other.click("#refresh");
+  await other.waitForSelector("#save:enabled");
+  assert.equal(await other.inputValue("#tokens"),"40000");
   assert.doesNotMatch(await admin.textContent("body"),/Orion|Tuesday|How long/);
   await inspect(admin,"budget");
   await page.click("#logout");
