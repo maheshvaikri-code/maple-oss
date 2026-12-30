@@ -43,6 +43,10 @@ async function inspect(page, label) {
       theme==="dark" ? "rgb(30, 30, 31)" : "rgb(255, 255, 255)",
       "rgb(255, 74, 38)", "rgb(20, 20, 21)"
     ]);
+    assert.ok(await page.evaluate(()=>{
+      const color=id=>getComputedStyle(document.getElementById(id)).color;
+      return color("status")!==color("router") && color("activity")!==color("router");
+    }), "Reserve success colors for completed work");
     for (const width of [1440, 1280, 640, 360]) {
       await page.setViewportSize({width, height: 900});
       await page.evaluate(async () => {
