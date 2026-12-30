@@ -115,3 +115,17 @@ progress { width: min(12vw, 10rem); margin-right: 12px; vertical-align: middle; 
   #steps select { width: 100%; }
   .row { gap: 8px; }
 }
+#runtime { border-bottom: 1px solid var(--line); margin-bottom: 24px; padding-bottom: 12px; }
+#runtime h2 { margin: 0; font-size: 1rem; }
+#model { margin-left: auto; color: var(--muted); font-size: .9375rem; }
+#stages { margin: 16px 0 8px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+#stages li { display: grid; gap: 4px; color: var(--muted); font-size: .875rem; }
+#stages strong { color: var(--ink); border-top: 3px solid var(--line); padding-top: 8px; }
+#stages [data-kind=completed] { color: var(--accent); border-color: currentColor; }
+#stages :is([data-kind=claimed],[data-kind=queued]) { color: var(--alert); border-color: currentColor; }
+#events { font-size: .9375rem; line-height: 1.9; margin-block: 0 8px; font-variant-numeric: tabular-nums; }
+#pendingRun { padding: 12px 0; }
+@media (max-width: 26rem) {
+  #stages { gap: 6px; }
+  #stages li { font-size: .8125rem; }
+}

@@ -8,6 +8,53 @@ const questions = new Map();
 const backups = new Map();
 const attempts = new Map();
 let sso, client, state, current, poll;
+let shownRun;
+const stageNames = ["router","researcher","evaluator"];
+const statuses = {queued:"Queued", claimed:"Running", completed:"Complete", failed:"Failed",
+  uncertain:"Review required", retry_scheduled:"Retry scheduled", recovery_stopped:"Stopped"};
+
+function resetProgress(run) {
+  shownRun = run;
+  el("trace").hidden = true;
+  el("trace").open = false;
+  el("events").replaceChildren();
+  for (const name of stageNames) {
+    el(name).textContent = "Waiting";
+    el(name).removeAttribute("data-kind");
+  }
+}
+
+function progress({revision, stage, kind, attempt}) {
+  const label = statuses[kind] ?? kind.replaceAll("_", " ");
+  if (stageNames.includes(stage) && statuses[kind]) {
+    el(stage).textContent = label;
+    el(stage).dataset.kind = kind;
+  }
+  const entry = document.createElement("li");
+  entry.textContent = stage + " · " + label + (attempt ? " · attempt " + attempt : "");
+  el("events").append(entry);
+  el("traceLabel").textContent = "Run events (" + revision + ")";
+  el("trace").hidden = false;
+}
+
+function runtimeView() {
+  const runtime = state.runtime;
+  const active = Boolean(runtime && state.role === "author");
+  el("runtime").hidden = !active;
+  for (const id of ["file","fileHint"]) el(id).hidden = active;
+  document.querySelector('label[for="file"]').hidden = active;
+  if (!active) return;
+  el("model").textContent = runtime.model ?? "Handbook only";
+  el("pendingRun").hidden = !runtime.pending;
+  el("pendingText").textContent = runtime.pending ? "Unfinished request · " + runtime.pending.question : "";
+  if (!working && shownRun !== current?.runId) resetProgress();
+  if (!working && !shownRun && current) {
+    for (const name of stageNames) {
+      el(name).textContent = "Complete";
+      el(name).dataset.kind = "completed";
+    }
+  } else if (!working && !shownRun) resetProgress();
+}
 let busy = false, stale = false, working = false;
 
 el("theme").onclick = () => {
@@ -26,7 +73,9 @@ function controls() {
   for (const node of document.querySelectorAll("#desk button, #desk input, #desk select, #draft, #refresh, #signin input, #login")) {
     node.disabled = busy;
   }
+  if (state?.runtime?.pending) el("ask").disabled = true;
   if (stale) {
+    el("resume").disabled = true;
     for (const id of ["ask", "submit", "reject", "approve", "archive"]) el(id).disabled = true;
   }
 }
@@ -107,6 +156,7 @@ function focusView() {
 
 function select(item, focus = true) {
   current = item;
+  runtimeView();
   const author = state.role === "author";
   el("detail").hidden = !item;
   el("compose").hidden = !author || Boolean(item && (!["draft", "miss"].includes(item.status) ||
@@ -201,6 +251,9 @@ async function signOut(revoke, note = "") {
   questions.clear();
   backups.clear();
   attempts.clear();
+  resetProgress();
+  el("runtime").hidden = true;
+  el("pendingText").textContent = el("model").textContent = "";
   for (const field of document.querySelectorAll("input, textarea")) field.value = "";
   for (const id of ["role", "count", "threads", "notice", "activity", "status", "revision", "subject",
     "history", "source", "receipt", "steps", "tools", "retention", "hint"]) el(id).replaceChildren();
@@ -225,6 +278,8 @@ function fail(error) {
   }
   stale = true;
   message(error.status === 409 ? "This revision changed. Refresh to review the latest version."
+    : error.status === 423 ? "The model outcome is uncertain. Stop and ask the lab operator to reconcile it."
+    : error.status === 504 ? "Still waiting for workers. Refresh to resume this request."
     : error.status === 429 ? "Workspace limit reached. Check with the lab operator and refresh."
     : "Couldn’t confirm the latest state. Refresh before continuing.", true);
   controls();
@@ -253,6 +308,7 @@ async function sync() {
       const archiveChanged = current?.archived !== updated?.archived;
       state = next;
       current = updated;
+      runtimeView();
       reconcile(state);
       showTools(state);
       if (archiveChanged) detail(updated);
@@ -268,7 +324,7 @@ async function sync() {
 setInterval(sync, 2000);
 document.addEventListener("visibilitychange", sync);
 
-async function perform(path, body = {}) {
+async function perform(path, body = {}, resuming = false) {
   if (busy || (stale && path !== "/state")) return;
   const sessionClient = client;
   poll?.abort();
@@ -286,20 +342,26 @@ async function perform(path, body = {}) {
         return;
       }
       if (sessionClient !== client) return;
-      const previous = attempts.get(current?.threadId);
+      const previous = !resuming && attempts.get(current?.threadId);
       if (previous && previous.parentRunId === body.parentRunId &&
           previous.question === body.question && previous.document === body.document) {
         body = previous;
       }
-      attempts.set(current?.threadId, body);
+      if (!resuming) attempts.set(current?.threadId, body);
+      if (state.runtime) resetProgress(body.runId);
       working = true;
     }
-    const next = await sessionClient.read(path, body);
+    const next = working && state.runtime
+      ? await sessionClient.stream(body, progress)
+      : await sessionClient.read(path, body);
     if (sessionClient !== client) return;
     stale = false;
     if (working) {
-      attempts.delete(current?.threadId);
-      questions.delete(current?.threadId);
+      const promptId = body.parentRunId ? body.threadId : undefined;
+      if (!resuming || attempts.get(promptId)?.runId === body.runId) {
+        attempts.delete(promptId);
+        if (questions.get(promptId)?.text.trim() === body.question) questions.delete(promptId);
+      }
       el("view").value = "active";
       el("search").value = "";
     }
@@ -314,6 +376,7 @@ async function perform(path, body = {}) {
     if (sessionClient === client) {
       poll?.abort();
       working = busy = false;
+      if (state) runtimeView();
       el("activity").textContent = "";
       controls();
       if (stale) el("refresh").focus();
@@ -322,6 +385,9 @@ async function perform(path, body = {}) {
   }
 }
 
+el("resume").onclick = () => {
+  if (state.runtime?.pending) void perform("/work", {...state.runtime.pending}, true);
+};
 el("refresh").onclick = () => void perform("/state");
 el("prompt").onsubmit = event => {
   event.preventDefault();

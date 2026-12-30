@@ -37,13 +37,14 @@ function validate(state) {
 async function request(path, body, key, signal) {
   const headers = { "Content-Type": "application/json" };
   if (key) headers.Authorization = "Bearer " + key;
-  const timeout = AbortSignal.timeout(path === "/work" ? 60000 : 15000);
+  const timeout = AbortSignal.timeout(["/work", "/work-stream"].includes(path) ? 60000 : 15000);
   const response = await fetch(path, {
     mode: "same-origin", credentials: "omit", redirect: "error", cache: "no-store",
     method: body ? "POST" : "GET", headers, body: JSON.stringify(body),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout
   });
   if (!response.ok) throw response;
+  if (path === "/work-stream") return response;
   return path === "/logout" ? null : response.json();
 }
 
@@ -95,6 +96,55 @@ export class Workspace {
     if (this.#identity && identity !== this.#identity) throw new Error("Session changed");
     this.#identity = identity;
     return state;
+  }
+
+  async stream(body, onProgress, signal) {
+    if (!body || typeof onProgress !== "function") throw new TypeError("Expected work and a progress callback");
+    const lifetime = this.#session.signal;
+    const active = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
+    active.throwIfAborted();
+    const response = await request("/work-stream", body, this.#key, active);
+    if (!response.body || response.headers.get("Content-Type")?.split(";")[0] !== "text/event-stream") {
+      throw new Error("Invalid progress response");
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream("utf-8", {fatal:true})).getReader();
+    let buffer = "", revision = 0, complete = false, size = 0;
+    try {
+      for (;;) {
+        const part = await reader.read();
+        active.throwIfAborted();
+        if (part.done) break;
+        size += part.value.length;
+        if (size > 32768) throw new Error("Oversized progress response");
+        buffer += part.value;
+        let end;
+        while ((end = buffer.indexOf("\n\n")) >= 0) {
+          active.throwIfAborted();
+          if (complete || !buffer.startsWith("data:")) throw new Error("Unexpected progress frame");
+          const frame = JSON.parse(buffer.slice(5,end));
+          buffer = buffer.slice(end + 2);
+          if (frame.type === "error" && [400,403,409,423,429,503,504].includes(frame.status)) {
+            throw new Response(null, {status:frame.status});
+          }
+          if (frame.type === "complete" && Object.keys(frame).length === 1) {
+            complete = true;
+            continue;
+          }
+          const {stage, kind, attempt} = frame;
+          if (frame.type !== "progress" || Object.keys(frame).length !== 5 ||
+              frame.revision !== revision + 1 || ![...agents,"workflow"].includes(stage) ||
+              !["accepted","queued","claimed","completed","retry_scheduled","recovery_stopped",
+                "failed","uncertain","succeeded","cancel","cancelled","resolve","transition"].includes(kind) ||
+              !Number.isSafeInteger(attempt) || attempt < 0) throw new Error("Invalid progress event");
+          revision++;
+          onProgress({revision,stage,kind,attempt});
+        }
+      }
+      if (!complete || buffer) throw new Error("Interrupted progress response");
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    return this.read("/state", {}, active);
   }
 
   close(revoke) {

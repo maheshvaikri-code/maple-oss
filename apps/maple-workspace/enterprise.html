@@ -55,6 +55,25 @@
       <article>
         <p id="notice" role="alert"></p>
         <p id="activity" role="status"></p>
+        <section id="runtime" aria-label="Durable workflow" hidden>
+          <div class="row">
+            <h2>Agent activity</h2>
+            <span id="model"></span>
+          </div>
+          <div id="pendingRun" hidden>
+            <p id="pendingText"></p>
+            <button id="resume" type="button">Resume request</button>
+          </div>
+          <ol id="stages" aria-label="Workflow stages">
+            <li>Router<strong id="router">Waiting</strong></li>
+            <li>Researcher<strong id="researcher">Waiting</strong></li>
+            <li>Evaluator<strong id="evaluator">Waiting</strong></li>
+          </ol>
+          <details id="trace" hidden>
+            <summary id="traceLabel">Run events</summary>
+            <ol id="events"></ol>
+          </details>
+        </section>
         <section id="empty">
           <h1 tabindex="-1" id="emptyTitle">No replies to review</h1>
           <p id="emptyHint">New submissions appear automatically.</p>
