@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from itertools import product
 from typing import Any
 from unittest.mock import patch
 
@@ -214,3 +215,28 @@ def test_reject_inconsistent_decision_without_executing(
     with patch.object(_scenario, "step") as handler, pytest.raises(ValueError):
         validate(frames, settings)
     handler.assert_not_called()
+
+
+def test_selection_at_supplier_price_and_delivery_boundaries() -> None:
+    frames = original()
+    # Listed in ascending price and descending delivery time. The first
+    # eligible supplier is cheapest, the last is fastest.
+    offers = [(900, 6, "Alder"), (1100, 3, "Birch"), (1500, 1, "Cedar")]
+    for budget, days, agent, model in product(
+        (100, 899, 900, 1099, 1100, 1499, 1500, 10000),
+        (1, 2, 3, 5, 6, 7, 30),
+        ("speed", "value"),
+        ("brief", "detailed"),
+    ):
+        settings = dict(budget=budget, days=days, agent=agent, model=model)
+        eligible = [
+            name for price, delay, name in offers if price <= budget and delay <= days
+        ]
+        expected = eligible[0 if agent == "value" else -1] if eligible else None
+        for index in (0, 1):
+            candidate, actual = fork(frames, DEFAULTS, index, settings)
+            assert actual == settings
+            assert candidate[: index + 1] == frames[: index + 1]
+            selected = candidate[-1]["state"]["selected"] or {}
+            assert selected.get("supplier") == expected
+    assert frames == original()
