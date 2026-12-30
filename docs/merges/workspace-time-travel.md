@@ -1,0 +1,19 @@
+# Workspace and Time Travel council · 30 December 2026
+
+Release Manager · Class L source integration · 30d59e23..54e711e2 · [PR 48](https://github.com/maheshvaikri-code/maple-oss/pull/48)
+
+The owner authorized pushing and merging the outstanding branches into main. Seven stacked branch tips share a single history. The independent decisions below apply to the synthetic local preview. There is no collection of real customer records or regulated deployment in scope.
+
+| Phase | Code Reviewer | Security Reviewer | QA Engineer | Project Reviewer |
+|---|---|---|---|---|
+| 46 | [Pass](../reviews/workspace.md) | [Approved](../qa/workspace-security.md) | [Pass](../qa/workspace-independent.md) | [Approved](../reviews/workspace-scope.md) |
+| 47 | [Pass](../reviews/workspace47.md) | [Approved](../qa/workspace47-security.md) | [Pass](../qa/workspace47-independent.md) | [Approved](../reviews/workspace47-scope.md) |
+| 48 | [Pass](../reviews/workspace48.md) | [Approved](../qa/workspace48-security.md) | [Pass](../qa/workspace48-independent.md) | [Approved](../reviews/workspace48-scope.md) |
+| 49 | [Pass](../reviews/workspace49.md) | [Approved](../qa/workspace49-security.md) | [Pass](../qa/workspace49-independent.md) | [Approved](../reviews/workspace49-scope.md) |
+| 50 | [Pass](../reviews/workspace50.md) | [Approved](../qa/workspace50-security.md) | [Pass](../qa/workspace50-independent.md) | [Approved](../reviews/workspace50-scope.md) |
+| 51–57 | [Pass](../reviews/workspace51-57-recheck.md) | [Approved](../qa/workspace51-57-security-recheck.md) | [Pass](../qa/workspace51-57-independent.md) | [Approved](../reviews/workspace51-57-scope.md) |
+| 58–65 | [Pass](../reviews/time-travel.md) | [Approved](../qa/time-travel-security.md) | [Pass](../qa/time-travel-independent.md) | [Approved](../reviews/time-travel-scope.md) |
+
+The [Phase 49 regression](../qa/workspace49.md) recorded 7,110 passes with seven explained skips. The Phase 51–57 rechecks close the malformed submission blocker. The [final local qualification](../qa/time-travel.md) covers replay after field reordering and the subsequent focused regression.
+
+**Unanimous for the local preview.** No unresolved major findings, blockers, waivers or vetoes. Merge only after hosted checks pass on the PR head. No package release, tag, deployment or expansion of execution authority.
