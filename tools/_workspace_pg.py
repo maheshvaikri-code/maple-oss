@@ -81,7 +81,6 @@ def _role(actor: str) -> str:
 def _load(
     cur: Any, tenant: str, *, lock: bool = False
 ) -> tuple[Workspace, dict[str, str]]:
-    _tenant(tenant)
     cur.execute(
         (
             "SELECT items, traces FROM maple_workspace_v1.tenants "
@@ -185,6 +184,9 @@ class TeamStore:
             cur.execute(_INSTALL)
 
     def state(self, tenant: str, role: str) -> dict[str, Any]:
+        _tenant(tenant)
+        if role not in ("author", "reviewer"):
+            raise PermissionError("unknown role")
         with self._db._transaction() as cur:
             ws, _ = _load(cur, tenant)
             return ws.state(role)
@@ -193,6 +195,7 @@ class TeamStore:
         self, tenant: str, thread: str, run: str, question: str, parent: str | None
     ) -> dict[str, Any] | None:
         """Check a parsed turn before inference. Recheck under lock at commit."""
+        _tenant(tenant)
         with self._db._transaction() as cur:
             ws, _ = _load(cur, tenant)
             original = _retry(ws, thread, run, question, parent)
@@ -225,6 +228,7 @@ class TeamStore:
         parent: str | None,
         stats: dict[str, Any],
     ) -> dict[str, Any]:
+        _tenant(tenant)
         if _role(actor) != "author":
             raise PermissionError("author required")
         with self._db._transaction() as cur:
@@ -237,6 +241,7 @@ class TeamStore:
             return item
 
     def decide(self, tenant: str, actor: str, body: dict[str, Any]) -> dict[str, Any]:
+        _tenant(tenant)
         role = _role(actor)
         # PermissionError is an OSError. Reject wrong roles before DB error mapping.
         _decision(role, body)

@@ -225,3 +225,25 @@ def test_model_history_usage_and_replay(
     assert len(audit["events"]) == 2
     assert all(text not in str(audit) for text in ("marker", "Within", "How long?"))
     assert not Reader(store, "blue").snapshot()["events"]
+
+
+def test_invalid_principal_never_opens_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected(*args: object) -> None:
+        pytest.fail("unauthorized request reached database")
+
+    monkeypatch.setattr(Database, "_transaction", unexpected)
+    team = TeamStore(Database(user="owner", database="lab", unix_sock="/unused"))
+    with pytest.raises(PermissionError):
+        team.state("red", "guest")
+    with pytest.raises(PermissionError):
+        team.state("green", "author")
+    with pytest.raises(PermissionError):
+        team.replay("green", "t", "r", "Q", None)
+    with pytest.raises(PermissionError):
+        team.create("green", "alice", "t", "r", "Q", "A", "book", None, STATS)
+    with pytest.raises(PermissionError):
+        team.decide("green", "robin", dict(action="approve", threadId="t", revision=2))
+    with pytest.raises(PermissionError):
+        team.decide("red", "alice", dict(action="approve", threadId="t", revision=2))
