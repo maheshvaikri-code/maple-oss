@@ -35,3 +35,17 @@ Studio passed: PostgreSQL, roles, offboarding, approval, audit export, retry, ke
 ```
 
 See [code review](../reviews/workspace48.md), [independent QA](workspace48-independent.md) and [security](workspace48-security.md). This qualifies the private lab only. No production data or external deployment.
+
+## Final local checks
+
+The documented quickstart was launched with an immediate newline on stdin, comparing the two URLs and all keys in memory. The header, README and secret checks ran at 7207d351. Black, isort, flake8, mypy and Bandit completed successfully for the changed Python files.
+
+```text
+Quickstart passed: 2 gateways, 16 distinct keys, clean exit.
+All 239 files have proper license headers
+README has all 5 required sections
+Secret scan clean across 9 commit(s).
+10 files would be left unchanged.
+0
+Success: no issues found in 10 source files
+```
