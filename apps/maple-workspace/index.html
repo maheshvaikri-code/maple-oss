@@ -101,6 +101,11 @@
               <button id="approve" class="primary">Approve</button>
             </div>
             <p id="receipt"></p>
+            <div id="backup" hidden>
+              <label for="unsent">Your last unsent edit</label>
+              <textarea id="unsent" rows="4" readonly autocomplete="off" aria-describedby="backupHint"></textarea>
+              <p id="backupHint">Another revision was saved. Copy any wording you want to keep before leaving this tab.</p>
+            </div>
           </div>
         </section>
       </article>

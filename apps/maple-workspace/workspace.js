@@ -7,6 +7,7 @@
     rejected: "Rejected", miss: "No match"
   };
   const edits = new Map();
+  const backups = new Map();
   let key = "";
   let role = "";
   let items = [];
@@ -50,6 +51,7 @@
     items = [];
     current = undefined;
     edits.clear();
+    backups.clear();
     for (const field of document.querySelectorAll("input, textarea")) field.value = "";
     for (const id of ["threads", "picker", "count", "stream", "notice", "loginNote",
       "subject", "status", "revision", "source", "receipt", "hint"]) el(id).replaceChildren();
@@ -94,6 +96,8 @@
     el("miss").hidden = item.status !== "miss";
     el("response").hidden = !el("miss").hidden;
     el("source").textContent = item.source;
+    el("unsent").value = backups.get(item.threadId) ?? "";
+    el("backup").hidden = !el("unsent").value;
     el("draftLabel").textContent = editable ? "Edit reply" : "Reply";
     el("draft").readOnly = !editable;
     const edit = edits.get(item.threadId);
@@ -158,6 +162,17 @@
             field => typeof item[field] === "string"))) throw new Error("Invalid snapshot");
     role = data.role;
     items = data.items;
+    // Preserve divergent local wording without replacing the reviewed version.
+    for (const item of items) {
+      const edit = edits.get(item.threadId);
+      if (edit && edit.revision !== item.revision) {
+        if (edit.text.trim() && edit.text.trim() !== item.draft) {
+          backups.set(item.threadId, edit.text);
+        }
+        edits.delete(item.threadId);
+      }
+      if (backups.get(item.threadId)?.trim() === item.draft) backups.delete(item.threadId);
+    }
     stale = false;
     session();
   }
@@ -215,7 +230,6 @@
     }
     select(id, false);
     if (action === "ask" && current) el("question").value = "";
-    if (current && current.status !== "draft" && current.status !== "rejected") edits.delete(current.threadId);
   }
 
   async function perform(action, body) {

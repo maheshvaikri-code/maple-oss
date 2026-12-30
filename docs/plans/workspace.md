@@ -20,6 +20,10 @@ Only tools/_workspace_state.py and tests/test_workspace_state.py. Implement Work
 
 Only apps/maple-workspace/index.html, workspace.css, workspace.js. Dependency-free responsive UI per repository design guidance, two themes using logo-light.png (for light background) and logo-dark.png, keyboard, reduced motion, safe text. Sign in using private key POST /state, show role, refresh and sign out. Author chooses sample or types question, uses crypto.randomUUID and exactly {threadId,runId,messages:[{id,role:"user",content}],state:{},tools:[],context:[],forwardedProps:{}}. Consume SSE incrementally and validate terminal event and IDs, refresh via /state, support cited draft edit and submission. Reviewer inspects and approves or rejects exact revision. Clear sensitive content on logout, no credential persistence. Handle misses, empty, loading, error, lost response and narrow widths. Support browser flow by stable element ids: key, login (button), question, ask (button), draft (textarea), submit (button), approve, reject, refresh, logout, theme. No external resources. Parent handles browser tests.
 
+### Verification amendment
+
+The official client includes protocolVersion "1.0". The browser now sends this field alongside the Phase 46 request above. The parser also accepts the original example without that field.
+
 ### Integration
 
 Parent owns private server, launcher, independent client check, browser tests, docs, qualification and review. Review workers together against this contract before publication. No deployment or merge in this phase.

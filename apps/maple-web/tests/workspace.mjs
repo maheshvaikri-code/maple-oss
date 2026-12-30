@@ -85,16 +85,32 @@ try {
   assert.ok(await a.isDisabled("#submit"));
   await a.click("#refresh");
   await a.waitForFunction(()=>!document.querySelector("#submit").disabled);
+  stage = "competing authors";
+  const other = await login("author",1280);
+  const alternate = "My unsent answer from a second tab.";
+  await other.fill("#draft", alternate);
   stage = "review";
   await a.fill("#draft","Review <img src=x> literally.");
   await a.click("#submit");
   await state(a,"Pending");
+  await other.click("#submit");
+  await state(other,"Pending");
+  assert.equal(await other.inputValue("#draft"),"Review <img src=x> literally.");
+  assert.equal(await other.inputValue("#unsent"),alternate);
+  assert.ok(await other.isVisible("#unsent"));
   await r.click("#refresh");
   await state(r,"Pending");
   assert.equal(await r.inputValue("#draft"),"Review <img src=x> literally.");
   assert.ok(await r.isDisabled("#draft") || await r.locator("#draft").evaluate(el=>el.readOnly));
   await r.click("#reject");
   await state(r,"Rejected");
+  await other.click("#refresh");
+  await state(other,"Rejected");
+  assert.equal(await other.inputValue("#unsent"),alternate);
+  assert.equal(await other.inputValue("#draft"),"Review <img src=x> literally.");
+  await other.click("#logout");
+  assert.equal(await other.inputValue("#unsent"),"");
+  await other.context().close();
   await a.click("#refresh");
   await state(a,"Rejected");
   const revision = "Select Forgot password to receive the reset link.";
@@ -160,7 +176,7 @@ try {
     assert.ok(![keys.author,keys.reviewer,revision].some(s=>local.includes(s)));
   }
   assert.equal(external+errors,0);
-  console.log("Workspace passed: two roles, cited draft, rejection, revision, lost acknowledgment, one approval, recovered receipt, miss, unavailable state, truncated reply, logout.");
+  console.log("Workspace passed: two roles, competing drafts, cited draft, rejection, revision, lost acknowledgment, one approval, recovered receipt, miss, unavailable state, truncated reply, logout.");
 } catch {
   console.error("Workspace verification failed at " + stage);
   process.exitCode = 1;

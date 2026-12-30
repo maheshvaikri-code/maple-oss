@@ -12,7 +12,7 @@ python -m tools.workspace
 
 1. Keep the terminal open. Open the printed loopback URL in two separate browser profiles. Use current Chrome. Paste only the **author** key in the first profile and only the **reviewer** key in the second.
 2. As the author, ask **How do I reset my password?** MAPLE searches three sample articles using its lexical retriever. Check the **Sign-in recovery** citation. No model or provider key is needed.
-3. Edit the reply and choose **Submit for review**. Untouched or edited drafts stay out of the reviewer queue until submission. Unsubmitted edits exist only in that tab.
+3. Edit the reply and choose **Submit for review**. Untouched or edited drafts stay out of the reviewer queue until submission. Unsubmitted edits exist only in that tab. If another tab submits first, copy any text you need from **Your last unsent edit**. Only the most recent conflicting edit per question survives in that tab until reload or sign-out.
 4. As reviewer, select **Refresh**, read the exact revision and choose **Reject**. Back in the author profile, refresh, revise and submit again.
 5. Refresh as reviewer. Check the new revision and choose **Approve**. Refresh as author to compare the local receipt. **Completed** means one synthetic decision was recorded. No customer received a message.
 6. Try **New** with a question about Neptune. A miss cannot be submitted. Sign out in both profiles. Press Enter in the launcher to discard the entire workspace and invalidate both keys.
