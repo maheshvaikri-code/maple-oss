@@ -42,7 +42,7 @@ python -m pip install -e .
 python -m maple.cli doctor --json
 ```
 
-Look for `"ready": true`. The doctor checks local capabilities offline. The examples below need no model key. [CI](.github/workflows/ci.yml) covers Python 3.10–3.12. PostgreSQL exercises require Python 3.11 or newer.
+Look for `"ready": true`. The doctor checks local capabilities offline. Neither quick start needs a model key. [CI](.github/workflows/ci.yml) covers Python 3.10–3.12. PostgreSQL exercises require Python 3.11 or newer.
 
 For the packaged Core library alone, use `python -m pip install maple-oss`. The [release baseline](VERSION) is 2.2.0. The Workspace and Studio launchers in this guide run from the checkout.
 
@@ -65,9 +65,13 @@ For the packaged Core library alone, use `python -m pip install maple-oss`. The 
 
 ## Quick Start
 
+Choose [a browser walkthrough](#review-a-support-reply) to try the approval flow or [a Python example](#send-your-first-message) to see how agents communicate. Both work offline after [installation](#installation).
+
 ### Review a support reply
 
 Start with the single-process [Workspace preview](docs/workspace.md). It searches a local handbook and records a decision. The three-worker version pictured above adds a database and separate worker processes.
+
+**Use a private terminal and synthetic data.** The launcher prints the session keys for both roles.
 
 ```sh
 python -m tools.workspace
@@ -234,7 +238,7 @@ A Python function can handle a message on its own. Add a model when a step needs
 
 The worker registers its handler before it starts. The caller asks the broker to deliver an `ECHO` request to `worker`. The worker returns a new message, and MAPLE correlates the reply with the waiting request. The caller also checks the sender and reply type before using the payload.
 
-Try changing the text to `I cannot sign in`. The worker will echo those words. A [classifier](#give-an-agent-a-tool) can route them to the accounts queue.
+A [classifier](#give-an-agent-a-tool) can route a sign-in question to the accounts queue.
 
 | What you observed | What you can conclude | What to do next |
 | --- | --- | --- |
