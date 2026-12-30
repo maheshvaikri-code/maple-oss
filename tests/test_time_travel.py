@@ -203,6 +203,12 @@ def test_source_and_journal_corruption_are_distinct() -> None:
             travel.capture("invalid")
         with pytest.raises(LookupError):
             travel.capture(str(uuid4()))
+        with db._transaction() as cur:
+            cur.execute("SET LOCAL session_replication_role = replica")
+            cur.execute("UPDATE maple_v1.tasks SET output='{}' WHERE stage=2")
+        with pytest.raises(RuntimeError, match="outputs"):
+            travel.capture(uid)
+        assert travel.replay(uid, 2) == original["frames"][2]
         # Simulate a damaged source below its append-only guard, in this lab only.
         with db._transaction() as cur:
             cur.execute("SET LOCAL session_replication_role = replica")

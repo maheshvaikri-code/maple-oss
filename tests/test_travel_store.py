@@ -118,6 +118,19 @@ def test_concurrent_branch_retry_and_failure_atomicity(db: Database) -> None:
             journal.branch(uid, digest, 1, {"days": 2}, key)
     assert journal.history() == [original]
 
+    # Exercise rollback after PostgreSQL has accepted the insert but before
+    # the transaction commits. The same key must remain available for retry.
+    append = Journal._append
+
+    def interrupt(*args: Any, **kwargs: Any) -> None:
+        append(*args, **kwargs)
+        raise RuntimeError("interrupted after insert")
+
+    with patch.object(Journal, "_append", interrupt):
+        with pytest.raises(RuntimeError, match="interrupted after insert"):
+            journal.branch(uid, digest, 1, {"days": 2, "agent": "speed"}, key)
+    assert journal.history() == [original]
+
     def submit(_: int) -> dict[str, Any]:
         return journal.branch(uid, digest, 1, {"days": 2, "agent": "speed"}, key)
 
