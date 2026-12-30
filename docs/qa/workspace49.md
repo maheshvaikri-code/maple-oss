@@ -83,3 +83,17 @@ Gateway loss recovery passed: 60.7s expiry, 2 read-only lookups, 1 committed res
 Two tenants, 50 threads x 8 runs each. Gateway round-trip median and p95 ms: [('red', 24.8, 33.8), ('blue', 24.9, 33.8)]
 800 committed turns recovered after stopping both processes. Overflow refused for both tenants. 100 events per Studio projection.
 ```
+
+## Final corrected build
+
+Ran the complete Python suite again on implementation 8bb8d9df with PostgreSQL, NATS and the harness drill enabled, using fresh sockets and data directories. Only documentation and review artifacts changed subsequently. The installed NATS driver made two absent-driver tests inapplicable. Two transport cases do not claim policy enforcement. Three optional serialization checks required the unavailable protobuf package. No test expectation was removed or relaxed.
+
+```text
+$ python -m pytest -o addopts= -q -rs
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+7110 passed, 7 skipped, 5 subtests passed in 399.54s (0:06:39)
+```
