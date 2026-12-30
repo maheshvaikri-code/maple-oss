@@ -11,3 +11,7 @@ Start at 24e6deba. Audit existing modules before writing replacements. Put the m
 | 55 | Inspect the actual execution graph and its stage results. Keep production editing and deployment disabled. Reuse existing Designer for authoring. |
 | 56 | Make the local worker lab scalable and reproducible with bounded replicas, startup checks, shutdown and rollback. Verify provider-neutral installation boundaries. |
 | 57 | Run a repeatable matched comparison of one versus multiple workers per stage. Check saved outcomes, replay and tenant isolation. Record percentiles, failures and scope without extrapolating to competitors. |
+
+## Accepted scope amendment
+
+The [approved plan](../plans/workspace51-57.md#approved-boundary) supersedes the initial gateway requirement above. The user limited Phases 52–55 to local tools and reports. Phase 53 therefore verifies tenant and thread scoped recall across independent local CLI processes and restarts only. It does not change gateway recall. Phase 51 permits separately authenticated, audited closure only for disposable synthetic lab requests, with no model retry.
