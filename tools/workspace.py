@@ -18,9 +18,11 @@ from maple._http_contract import decode_object, json_length
 from maple.durable import DurableError
 from maple.observe import Event, summarize
 from tools._workspace_agui import answer, events, parse, parse_turn, turn_events
+from tools._workspace_enterprise import AgentReport, Enterprise
 from tools._workspace_state import Conflict, Workspace
 
 if TYPE_CHECKING:
+    from tools._workspace_identity import Identity
     from tools._workspace_team import Team
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -73,9 +75,17 @@ class Server(ThreadingHTTPServer):
     daemon_threads = False
 
     def __init__(
-        self, directory: Path | None = None, *, team: Team | None = None
+        self,
+        directory: Path | None = None,
+        *,
+        team: Team | None = None,
+        identity: Identity | None = None,
     ) -> None:
         self.team = team
+        self.enterprise = isinstance(team, Enterprise)
+        if identity and not self.enterprise:
+            raise ValueError
+        self.identity = identity
         self.tenant_metrics: dict[str, _Metrics] = {}
         self.tokens: dict[str, str]
         if team:
@@ -89,9 +99,25 @@ class Server(ThreadingHTTPServer):
             self.tenant_metrics = {t: _Metrics() for t in TENANTS}
         else:
             self.tokens = {r: secrets.token_urlsafe(32) for r in ("author", "reviewer")}
+        if identity:
+            self.tokens.clear()
         self.persistent = directory is not None or team is not None
         self.metrics = _Metrics()
         self.assets = {k: (mime, p.read_bytes()) for k, (mime, p) in _FILES.items()}
+        if self.enterprise:
+            for route, file in (
+                ("/", "enterprise.html"),
+                ("/enterprise.css", "enterprise.css"),
+                ("/enterprise.js", "enterprise.js"),
+                ("/workspace-sdk.js", "workspace-sdk.js"),
+            ):
+                mime = (
+                    "text/html"
+                    if route == "/"
+                    else "text/css" if file.endswith(".css") else "text/javascript"
+                )
+                self.assets[route] = (mime, (_APP / file).read_bytes())
+            del self.assets["/workspace.js"], self.assets["/workspace.css"]
         self.slots = BoundedSemaphore(16)
         self.workspace = Workspace(directory)
         try:
@@ -158,12 +184,18 @@ class _Handler(BaseHTTPRequestHandler):
         )
 
     def do_GET(self) -> None:
-        if not self._local():
+        callback = self.server.identity and self.path.startswith("/auth/callback?")
+        if callback and self.headers.get_all("Host") == [self.server.host]:
+            # Public HTML only. A cross-site redirect cannot read a session.
+            self.path = "/"
+        elif not self._local():
             return self._json(403, {"error": "denied"})
         if self.path == "/mode":
             mode = {"persistent": self.server.persistent}
             if self.server.team:
                 mode["team"] = True
+            if self.server.enterprise:
+                mode.update(enterprise=True, sso=self.server.identity is not None)
             return self._json(200, mode)
         asset = self.server.assets.get(self.path)
         if not asset:
@@ -176,13 +208,36 @@ class _Handler(BaseHTTPRequestHandler):
     def _role(self) -> str:
         auth = self.headers.get_all("Authorization")
         if self._local() and auth and len(auth) == 1 and auth[0].isascii():
+            if self.server.identity and auth[0].startswith("Bearer "):
+                return self.server.identity.resolve(auth[0][7:])
             for role, token in self.server.tokens.items():
                 if secrets.compare_digest(auth[0], "Bearer " + token):
                     return role
         raise PermissionError
 
     def _post(self) -> None:
-        role = self._role()
+        identity = self.server.identity
+        login = identity is not None and self.path in ("/auth/begin", "/auth/finish")
+        origin = "http://" + self.server.host
+        if login:
+            if (
+                not self._local()
+                or self.headers.get_all("Origin") != [origin]
+                or "Authorization" in self.headers
+            ):
+                raise PermissionError
+        else:
+            role = self._role()
+        size = json_length(self.headers, digits=5)
+        if not 0 < size <= (32768 if self.server.enterprise else 16384):
+            raise ValueError
+        data = self.rfile.read(size)
+        if len(data) != size:
+            raise ValueError
+        body = decode_object(data, max_depth=8)
+        if login and identity:
+            action = identity.begin if self.path == "/auth/begin" else identity.finish
+            return self._json(200, action(origin, body))
         team = self.server.team
         tenant, _, actor = role.partition(".")
         if team:
@@ -190,13 +245,16 @@ class _Handler(BaseHTTPRequestHandler):
 
             role = _role(actor)
             self.metrics = self.server.tenant_metrics[tenant]
-        size = json_length(self.headers, digits=5)
-        if not 0 < size <= 16384:
-            raise ValueError
-        data = self.rfile.read(size)
-        if len(data) != size:
-            raise ValueError
-        body = decode_object(data, max_depth=8)
+        if isinstance(team, Enterprise):
+            if self.path == "/logout" and not body:
+                if identity:
+                    identity.logout(self.headers["Authorization"][7:])
+                return self._json(200, {})
+            if self.path in ("/work", "/archive"):
+                action_fn = team.work if self.path == "/work" else team.archive
+                return self._json(200, action_fn(tenant, actor, body))
+            if self.path not in ("/state", "/decision"):
+                raise PermissionError
         workspace = self.server.workspace
         if self.path == "/metrics" and not body:
             return self._json(200, self.metrics.snapshot())
@@ -289,7 +347,20 @@ def main() -> None:
         metavar=("INPUT", "OUTPUT"),
         help="Estimated nanoUSD per token",
     )
+    parser.add_argument(
+        "--enterprise", action="store_true", help="Run isolated specialist workspace"
+    )
+    parser.add_argument("--oidc", type=Path, help="Pinned local provider assignments")
+    parser.add_argument(
+        "--mcp-port", type=int, help="Trusted synthetic inventory server"
+    )
     args = parser.parse_args()
+    if (
+        (args.enterprise and (not args.team or args.qwen))
+        or ((args.oidc or args.mcp_port is not None) and not args.enterprise)
+        or (args.mcp_port is not None and not 1 <= args.mcp_port <= 65535)
+    ):
+        parser.error("Use --team --enterprise without Qwen for OIDC or local MCP")
     if (args.team and args.store is not None) or (
         (args.init_team or args.qwen) and not args.team
     ):
@@ -299,15 +370,28 @@ def main() -> None:
     ):
         parser.error("rates require --qwen and values between 0 and 1000000000")
     try:
-        team = None
-        if args.team:
+        team: Team | None = None
+        identity = None
+        if args.enterprise:
+            if args.oidc:
+                from tools._workspace_identity import Identity
+
+                with args.oidc.open("rb") as handle:
+                    raw = handle.read(131073)
+                if len(raw) > 131072:
+                    raise ValueError
+                identity = Identity(decode_object(raw, max_depth=4))
+            team = Enterprise.open_lab(args.init_team, args.mcp_port)
+        elif args.team:
             from tools._workspace_team import Team
 
             team = Team.open(
                 args.init_team, args.qwen, tuple(args.rates) if args.rates else None
             )
         with ExitStack() as stack:
-            server = stack.enter_context(Server(args.store, team=team))
+            server = stack.enter_context(
+                Server(args.store, team=team, identity=identity)
+            )
             details: dict[str, Any] = {"url": "http://" + server.host}
             if team:
                 from tools._workspace_team import MEMBERS, TENANTS, Reader
@@ -316,16 +400,30 @@ def main() -> None:
                 tenants = {}
                 for tenant in TENANTS:
                     studio = stack.enter_context(
-                        StudioServer(Reader(team.store, tenant))
+                        StudioServer(
+                            AgentReport(team.store, tenant)
+                            if args.enterprise
+                            else Reader(team.store, tenant)
+                        )
                     )
                     _start(stack, studio)
                     tenants[tenant] = {
                         **{
                             member: server.tokens[f"{tenant}.{member}"]
                             for member in MEMBERS
+                            if not identity
                         },
                         "studio": {"url": studio.origin, "key": studio.token},
                     }
+                    if args.enterprise:
+                        admin = stack.enter_context(
+                            StudioServer(AgentReport(team.store, tenant, True))
+                        )
+                        _start(stack, admin)
+                        tenants[tenant]["budget"] = {
+                            "url": admin.origin,
+                            "key": admin.token,
+                        }
                 details["tenants"] = tenants
             else:
                 details.update(server.tokens)

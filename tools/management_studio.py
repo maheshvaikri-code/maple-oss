@@ -25,6 +25,8 @@ from tools._studio_lifecycle import Life
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_receiver import Receiver
 from tools._studio_workbench import compare_manifests, mailbox
+from tools._workspace_enterprise import AgentReport
+from tools._workspace_state import Conflict as WorkspaceConflict
 from tools._workspace_team import Reader
 from tools.studio_fleet import delivery_args, runtime_database
 
@@ -189,7 +191,16 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, (Path(__file__).parent / "studio" / name).read_bytes(), kind)
 
     def do_POST(self) -> None:
-        if isinstance(self.server.data, Reader) and self.path != "/api/snapshot":
+        budget = (
+            isinstance(self.server.data, AgentReport)
+            and self.server.data.writable
+            and self.path == "/api/budget"
+        )
+        if (
+            isinstance(self.server.data, Reader)
+            and self.path != "/api/snapshot"
+            and not budget
+        ):
             self._send(403, b"{}")
             return
         auth = self.headers.get_all("Authorization", [])
@@ -230,7 +241,7 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
                 self._send(200, b"{}")
                 return
-            if isinstance(self.server.data, Reader) and body:
+            if isinstance(self.server.data, Reader) and body and not budget:
                 self._send(400, b"{}")
                 return
             if self.path == "/api/submissions" and not self._submissions_enabled(
@@ -282,7 +293,7 @@ class _Handler(BaseHTTPRequestHandler):
             result = json.dumps(payload, allow_nan=False).encode()
         except DirectoryUnavailable:
             self._send(503, b"{}")
-        except Conflict:
+        except (Conflict, WorkspaceConflict):
             self._send(409, b"{}")
         except ValueError:
             self._send(400, b"{}")
@@ -354,6 +365,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _action(self, body: dict[str, Any]) -> object:
         source = self.server.data
+        if (
+            isinstance(source, AgentReport)
+            and self.path == "/api/budget"
+            and source.writable
+        ):
+            return source.budget(body)
         if isinstance(source, Reader):
             if self.path != "/api/snapshot" or body:
                 raise ValueError

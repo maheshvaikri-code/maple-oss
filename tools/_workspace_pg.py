@@ -124,6 +124,28 @@ def _retry(
     return None
 
 
+def _preflight(
+    ws: Workspace, thread: str, run: str, question: str, parent: str | None
+) -> dict[str, Any] | None:
+    original = _retry(ws, thread, run, question, parent)
+    if original:
+        return original
+    current = ws._items.get(thread)
+    if current is None:
+        if parent is not None:
+            raise Conflict("missing parent")
+        if len(ws._items) >= _MAX_THREADS:
+            raise OverflowError("workspace full")
+    elif (
+        current["status"] not in ("draft", "miss")
+        or parent != current["runs"][-1]["runId"]
+    ):
+        raise Conflict("unavailable parent")
+    elif len(current["runs"]) >= _MAX_RUNS:
+        raise OverflowError("thread full")
+    return None
+
+
 def _save(
     cur: Any,
     tenant: str,
@@ -205,23 +227,7 @@ class TeamStore:
         _tenant(tenant)
         with self._db._transaction() as cur:
             ws, _ = _load(cur, tenant)
-            original = _retry(ws, thread, run, question, parent)
-            if original:
-                return original
-            current = ws._items.get(thread)
-            if current is None:
-                if parent is not None:
-                    raise Conflict("missing parent")
-                if len(ws._items) >= _MAX_THREADS:
-                    raise OverflowError("workspace full")
-            elif (
-                current["status"] not in ("draft", "miss")
-                or parent != current["runs"][-1]["runId"]
-            ):
-                raise Conflict("unavailable parent")
-            elif len(current["runs"]) >= _MAX_RUNS:
-                raise OverflowError("thread full")
-            return None
+            return _preflight(ws, thread, run, question, parent)
 
     def create(
         self,
