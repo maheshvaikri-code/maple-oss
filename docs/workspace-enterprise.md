@@ -2,6 +2,8 @@
 
 Two people can investigate a question, review the evidence and record a decision across separate gateway processes. A third person inspects activity in Management Studio. Use synthetic data only. Nothing sends a reply or places an order.
 
+This profile runs specialists inside the gateway. For a handbook-only exercise with independent workers, streamed progress and restart recovery, use the [runtime lab](workspace-runtime.md).
+
 ## Run the lab
 
 From a checkout in an unprivileged macOS or Linux account, put PostgreSQL 17's `initdb`, `pg_ctl` and `postgres` on PATH. Use Python 3.11 or later. Run in a private terminal.

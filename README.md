@@ -243,7 +243,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 
 | Component | Working structure | Guide or first exercise |
 | --- | --- | --- |
-| MAPLE Workspace | Cited replies, AG-UI tool and state events, restartable review receipts, shared PostgreSQL drafts, optional local Qwen and Studio usage reports. | [Private preview](docs/workspace.md) · [Team lab](docs/workspace-team.md) · [Enterprise lab](docs/workspace-enterprise.md) |
+| MAPLE Workspace | Cited replies, AG-UI tool and state events, restartable review receipts, shared PostgreSQL drafts, optional local Qwen and Studio usage reports. | [Private preview](docs/workspace.md) · [Team lab](docs/workspace-team.md) · [Enterprise lab](docs/workspace-enterprise.md) · [Durable workers](docs/workspace-runtime.md) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
 | MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
@@ -658,11 +658,15 @@ With Python 3.11+, the durable and security extras and PostgreSQL 17 tools on PA
 python -m tests.workspace_enterprise_lab
 ```
 
-![Workspace showing a returns question, editable answer and three specialist checks](docs/qa/workspace49.png)
+![Workspace showing a returns question, editable answer and three specialist checks](docs/qa/workspace50-enterprise.png)
 
 The disposable launcher uses synthetic keys. The [local SSO guide](docs/workspace-enterprise.md#use-local-sso) explains how to bind the two gateways to a pinned OIDC provider. The [browser SDK 1.0.0](docs/workspace-sdk.md) provides a same-origin client and an interactive results component. This lab uses deterministic agents. No external accounts, real billing or delivery are required.
 
 
+
+**Watch agents work and recover an interrupted request.** Run `python -m tests.workspace_runtime_lab` with the same prerequisites. Two local gateways share PostgreSQL with three separate worker processes. Ask a handbook question, expand **Run events**, then review the saved answer through the other gateway. The [runtime guide](docs/workspace-runtime.md) covers worker restarts, author-only recovery and what to do when a model call has an uncertain outcome.
+
+![Workspace in dark mode with the router, researcher and evaluator complete](docs/qa/workspace50.png)
 
 ### MAPLE Bot
 
