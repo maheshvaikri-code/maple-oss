@@ -30,3 +30,7 @@ Integrate after workers, implement PostgreSQL activity and admission, replay bin
 Use tenant row locks for admission and final commit only. Keep retrieval and MCP I/O outside transactions. A reservation must fence late results after expiry, and exact retries must bind both the question and attachment. Bound in-flight work per tenant and prevent duplicate concurrent tool calls on the same run. Track synthetic agent usage independently of model provider charges. Include a known-good handoff, an unsupported query and a tool refusal in the evaluation set.
 
 For integration use a fresh temporary cluster on a private socket. Run the browser and two independent gateway processes, then close stdin for cleanup. Re-run Workspace, Studio and repository regressions from the integrated candidate. No active Qwen service required.
+
+## Approved amendment
+
+The operator approved synthetic tenant budget changes and reversible archiving only. Studio writers must use a separate, tenant-specific budget capability with an exact policy revision. No deletion, production effects or changes to earlier reader keys. The same-origin SDK contract is public at version 1.0.0 without registry publication. Document its exports and test against the gateway.
