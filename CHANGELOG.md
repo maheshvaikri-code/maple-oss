@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Added the optional [Workspace team lab](docs/workspace-team.md). Two local gateways share PostgreSQL conversations and exact-revision decisions. Workspace preserves unsent edits during synchronization, uses a read-only Connect handbook and optionally calls a pinned local Qwen model. Studio shows tenant-specific audit events, latency, token coverage and estimated costs.
+
 - [Workspace](docs/workspace.md) now supports up to eight linked questions per thread, optional local storage for restartable reviews, a fixed handbook tool stream, AG-UI state snapshots and session counts from MAPLE Observe. The original text endpoint remains available.
 
 - Added [MAPLE Workspace](docs/workspace.md), a private local preview for drafting cited support replies, reviewing exact revisions and checking a synthetic receipt after an interrupted response. It streams assistant text through a limited AG-UI adapter. By default, server state expires when the launcher stops. Sign out to clear displayed data.

@@ -2,6 +2,8 @@
 
 Use this private preview to try both sides of a support review on one computer. Workspace serves the people writing and reviewing a reply. [Management Studio](../README.md#management-studio) serves operators. The two applications have separate access controls and data.
 
+This guide covers the single-gateway preview. For shared conversations, separate tenant keys and a read-only Studio report, follow the [PostgreSQL team lab](workspace-team.md).
+
 ## Try a review
 
 From the source checkout with [Core installed](../README.md#installation) and Python 3.10 or later, start the launcher in a private terminal.

@@ -243,7 +243,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 
 | Component | Working structure | Guide or first exercise |
 | --- | --- | --- |
-| MAPLE Workspace | Multi-turn support desk, cited replies, AG-UI tool and state events, Observe counts and restartable review receipts. | [Private preview](docs/workspace.md) |
+| MAPLE Workspace | Cited replies, AG-UI tool and state events, restartable review receipts, shared PostgreSQL drafts, optional local Qwen and Studio usage reports. | [Private preview](docs/workspace.md) · [Team lab](docs/workspace-team.md) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
 | MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
@@ -645,6 +645,11 @@ Open the printed URL in two browser profiles and sign in with the separate autho
 Before submission, ask a follow-up to see previous answers and the latest citation. Approval records a local receipt. No reply is sent. Sign out in each tab and press Enter in the launcher. By default, the server discards its state.
 
 To keep a synthetic review across restarts on macOS or Linux, [choose a private directory](docs/workspace.md#resume-after-restart) and launch with `--store`. Every launch issues fresh keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
+
+**Try a review across two processes.** In the [Workspace team lab](docs/workspace-team.md), Alice drafts a reply on one gateway and Robin reviews it on another. Both see the same decision after a restart. A separate Studio operator can check latency, model usage and estimated cost without seeing the conversation. The lab uses local PostgreSQL and synthetic identities. Qwen is optional.
+
+![Management Studio showing two Qwen turns followed by submission and approval in the red tenant](docs/qa/workspace48.png)
+
 
 ### MAPLE Bot
 
