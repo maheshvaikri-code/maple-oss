@@ -165,6 +165,19 @@ try {
   await loc("#model").selectOption("brief");
   await loc("#fork").click();
   await text(/Reused 3 of 4/);
+  // A newly created branch may differ from PostgreSQL JSONB in key order.
+  await loc("#replay").click();
+  await text(/Draft replayed|History is stale/);
+  assert.match(await loc("#notice").innerText(), /Draft replayed/);
+  await page.route("**/api/replay", async route => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.frame.state.offers[0].price++;
+    await route.fulfill({ response, json });
+  }, { times: 1 });
+  await loc("#replay").click();
+  await text(/History is stale/);
+  assert.match(await loc("#state").innerText(), /\$900/);
   assert.deepEqual(requests[2].changes, { model: "brief" });
   assert.notEqual(requests[2].requestId, requests[0].requestId);
   await loc("#parent").click();

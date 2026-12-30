@@ -288,9 +288,19 @@ function openRun(id) {
 el("runs").onchange = () => openRun(el("runs").value);
 el("parent").onclick = () => openRun(current.parent);
 
+// PostgreSQL JSONB can reorder object keys. Array order and types still matter.
+function sameEvidence(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" ||
+      Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length &&
+    keys.every(key => Object.hasOwn(b, key) && sameEvidence(a[key], b[key]));
+}
+
 function replay(i) {
   request("replay", { id: current.id, index: i }, el("notice"), "Reading saved state…", ({ frame }) => {
-    if (JSON.stringify(frame) !== JSON.stringify(current.frames[i])) throw 409;
+    if (!sameEvidence(frame, current.frames[i])) throw 409;
     selectFrame(i);
     el("notice").textContent = `${stages[i]} replayed from saved evidence.`;
     el("timeline").children[i].focus();
