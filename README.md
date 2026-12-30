@@ -7,7 +7,11 @@
 
 # MAPLE · Multi Agent Protocol Language Engine
 
-**Build agents that exchange typed messages, pause for human decisions and recover work after a restart.** Start with two Python objects. Connect processes through NATS when they need to communicate across hosts. Use PostgreSQL when a result must outlive its caller.
+**MAPLE is an open-source protocol and runtime for building, testing and operating multi-agent applications.** The protocol defines how agents exchange typed requests, replies and context. The Python runtime lets you combine ordinary functions, model-driven decisions and human approvals in a single workflow.
+
+You decide which steps follow fixed rules, where an agent can choose a tool and when a person must review the proposed action. For example, one agent can classify a support ticket, another can draft a reply from approved sources, and a reviewer can decide whether to send it.
+
+Start in one Python process without a model key or server. As the application grows, use MAPLE Connect to control access to external systems, Harness to test agent decisions, and Observe and Management Studio to investigate runs, quality and cost. For distributed work, NATS carries live messages across hosts and PostgreSQL stores workflow progress and receipts so a replacement worker can recover after a restart.
 
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
@@ -32,7 +36,7 @@
 
 ## How to read this guide
 
-Imagine a support team receives a ticket that says “I can’t sign in.” An agent can route it to the accounts queue, look up the approved recovery instructions and draft a reply. A reviewer must see that reply before it goes out. If the worker stops halfway through, the next worker needs to know whether the customer already received it.
+Follow one ticket through the system, from “I can’t sign in” to an approved response. The final exercise asks a harder question. If the ticket service saves the response but the worker crashes before recording success, how can its replacement avoid sending the same reply twice?
 
 Each chapter adds one requirement. The Python examples run independently, so you can start at any chapter. They use synthetic data. The only updates in the recovery exercise go to a local test service.
 
