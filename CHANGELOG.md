@@ -11,7 +11,7 @@
 ### Workspace runtime · Phase 50
 
 - Added an opt-in [handbook worker lab](docs/workspace-runtime.md) with two local gateways, three PostgreSQL-backed worker processes, author recovery and revision-bound review.
-- Added redacted progress streaming to the unpublished [browser SDK 1.0.0](docs/workspace-sdk.md). Simulated model trials cover usage and uncertain outcomes.
+- Added redacted progress streaming to the unpublished [browser SDK 1.0.0](docs/workspace-sdk.md). Simulated model trials cover usage and uncertain outcomes. A [local Qwen 1.7B trial](docs/qa/workspace50.md#local-qwen-trial) verified follow-ups, replay and Studio token totals.
 - Restored the charcoal, off-white and red-orange palette in Enterprise and Runtime. The theme toggle survives reloads in the same tab. Stage names stay readable at 200% zoom.
 
 - Added [Enterprise Workspace](docs/workspace-enterprise.md) and the [browser SDK 1.0.0 contract](docs/workspace-sdk.md). The opt-in lab supports pinned local OIDC, searchable history, an approval inbox, reversible archives, specialist handoffs, plain text retrieval, approved loopback MCP inventory and separate Studio budget controls. The SDK is served from the gateway. No registry release.

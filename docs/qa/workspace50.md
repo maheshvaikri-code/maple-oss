@@ -1,6 +1,6 @@
 # Phase 50 verification · 30 December 2026
 
-Local synthetic qualification on macOS. Base 1dc8cebc. Python implementation through d6f7d390, final browser changes through f1f23fc6. No live model, hosted CI, external provider, production deployment, multi-host test or sustained load trial. Registry publication and current advisory checks remain outside this result.
+Local synthetic qualification on macOS. Base 1dc8cebc. Python implementation through d6f7d390, final browser changes through f1f23fc6. The initial suite used simulated responses. The separate live trial follows below. No hosted CI, external provider, production deployment, multi-host test or sustained load trial. Registry publication and current advisory checks remain outside this result.
 
 ## Local suites
 
@@ -50,3 +50,29 @@ SDK guide example saved one answer.
 ```
 
 The regression checks caught stale Ask controls, lost stage indicators on replay, teal primary actions and green draft labels. The palette assertions sample the root canvas, desk surface, primary button and label. The transparent body is not the painted canvas. Both theme choices survive same-tab reload after logout. See [runtime](workspace50.png), [Enterprise](workspace50-enterprise.png), [independent QA](workspace50-independent.md), [security](workspace50-security.md) and [code review](../reviews/workspace50.md).
+
+## Local Qwen trial
+
+Tested commit `36b576f4` on 30 December 2026 with the only model advertised at 127.0.0.1 port 6930, `qwen3-1.7b`. The [manual launcher instructions](../workspace-runtime.md#restart-processes-separately) correspond to the temporary test harness, which added `--qwen qwen3-1.7b` to both gateways and all three workers in tests/workspace_runtime_lab.py. The disposable database and all MAPLE lab processes closed after the test. The model server remained under operator control.
+
+| Synthetic request | Stream duration | Studio input / output tokens for turn | Observed result |
+|---|---:|---:|---|
+| Can I return my order? | 0.79 s | 91 / 34 | Unused items, 30 days from delivery and Start a return |
+| How long? | 0.50 s | 133 / 21 | Preserved the unused-item condition and 30-day window |
+| Do you offer telescope rentals? | 0.25 s | 0 / 0 | No matching evidence found. |
+
+Each stream had 11 progress events with only type, stage, kind, revision and attempt. All three stages completed in order. Both model answers carried the unverified rewrite label. The second gateway returned the saved first answer on exact replay. The reviewer could not dispatch work. A scripted reviewer approved the submitted follow-up in this disposable lab. Neither review nor the handbook miss increased token totals. The blue tenant had zero recorded activity.
+
+Selected console output from the local harness follows.
+
+```text
+first 0.79 s 11 events {'type': 'complete'}
+Reviewer denied. Peer replay preserved draft and Studio totals.
+second 0.5 s 11 events {'type': 'complete'}
+Synthetic reviewer receipt verified. {'count': 4, 'p95Ms': 785, 'promptTokens': 224, 'completionTokens': 55, 'costNusd': 38900}
+third 0.25 s 11 events {'type': 'complete'}
+Miss and empty blue Studio verified.
+Disposable lab closed.
+```
+
+Studio recorded 279 model tokens and 38,900 nanoUSD at synthetic rates. Durations include the gateway and worker path. These two model responses are a smoke test. They establish neither a latency target nor broad factual accuracy. Qwen 8B was unavailable.
