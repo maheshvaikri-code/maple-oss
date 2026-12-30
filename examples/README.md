@@ -1,46 +1,48 @@
 # MAPLE examples
 
-Start with [distributed agents](distributed_agents.py) for a round trip
-between two Python processes. This example needs a trusted Core NATS broker
-and no model credentials. The [ticket lab](durable_ticket.py) exercises
-recovery with a separate PostgreSQL runtime.
+Choose an example by what you need to verify. For a first message with no services or credentials, use the [in-memory Quick Start](../README.md#quick-start).
+
+| Goal | Example | What you need beyond Core |
+| --- | --- | --- |
+| Confirm a reply from another process | [Distributed agents](distributed_agents.py) | The `nats` extra and a trusted Core NATS server |
+| Recover a ticket after a worker exits | [Durable ticket](durable_ticket.py) | Python 3.11+, the `durable` extra, private PostgreSQL and a local SQLite file |
+| Explore tools or delegation | [Model examples](#other-examples) | The `llm` extra and a configured provider |
 
 ## Workflow
 
-From the repository root, install the checkout in a virtual environment.
-Inspect the command options without connecting to a broker.
+Use Python 3.12 in a virtual environment with the [checkout](../README.md#installation) installed. From the repository root, inspect both command interfaces offline.
 
-```bash
-python -m pip install -e ".[nats]"
+```sh
 python -m examples.distributed_agents --help
+python -m examples.durable_ticket --help
 ```
 
-1. Start a local NATS server on loopback. The Python extra provides the
-   client only. With the server executable installed, run
-   `nats-server -a 127.0.0.1 -p 4222`.
-2. In a second terminal, run `python -m examples.distributed_agents worker`.
-   Wait for the ready prompt.
-3. In a third terminal, run `python -m examples.distributed_agents requester`.
-   Look for `echo-worker replied: Hello, MAPLE!`.
-4. Press Enter in the worker terminal. Stop your local broker with Ctrl+C.
+Look for `{worker,requester}` and `{submit,status,work}`. These commands stop before connecting to a broker or database.
 
-Use the same virtual environment and repository root for both processes.
-For a different private broker, set the same `MAPLE_NATS_URL` in both
-terminals. It defaults to `nats://127.0.0.1:4222`. On a shared broker pass
-the same unique `--worker-id` to both commands. This example assumes trusted
-peers. The [mutual TLS channel](../docs/secure-nats.md) is separate.
+### Exchange one message
+
+Install the Python client with `python -m pip install -e ".[nats]"`. The server executable is separate. Use three terminals in the repository root. Activate the same virtual environment in both Python terminals.
+
+| Terminal | Command | Wait for |
+| --- | --- | --- |
+| 1 · Broker | `nats-server -a 127.0.0.1 -p 4222` | Server listening on loopback |
+| 2 · Worker | `MAPLE_NATS_URL=nats://127.0.0.1:4222 python -m examples.distributed_agents worker` | `echo-worker ready. Press Enter to stop.` |
+| 3 · Requester | `MAPLE_NATS_URL=nats://127.0.0.1:4222 python -m examples.distributed_agents requester` | `echo-worker replied: Hello, MAPLE!` |
+
+These POSIX shell commands set the address explicitly so an existing environment variable cannot redirect the example. When finished, press Enter in terminal 2 and stop the broker with Ctrl+C in terminal 1.
+
+If the request times out, check the worker prompt, broker address and worker ID. On a shared private broker, choose a unique `--worker-id` and pass it to both roles. This script expects trusted peers and a `nats://` URL. See [secure NATS](../docs/secure-nats.md) for mutual TLS.
 
 ## Architecture
 
-The echo and ticket examples run independently. PostgreSQL holds workflow
-state. SQLite stands in for an external ticket service.
+The echo and ticket examples run independently. Echo keeps both agents online for one exchange. In the ticket lab, PostgreSQL holds the workflow history and SQLite represents a separate service that can remember an update.
 
 ```mermaid
 flowchart LR
     R[Requester] <--> N[Core NATS]
     N <--> W[Echo worker]
     C[Ticket client] --> P[PostgreSQL]
-    A[Approver CLI] --> P
+    A[Independent approver] --> P
     T[Ticket worker] <--> P
     T --> S[SQLite ticket service]
 ```
@@ -54,30 +56,36 @@ sequenceDiagram
     participant W as Echo worker
     R->>N: ECHO with correlation ID
     N->>W: Deliver request
-    W-->>N: ECHO_REPLY with original payload
-    N-->>R: Route reply
-    R->>R: Check sender, receiver, correlation, type and payload
+    alt Reply arrives within eight seconds
+        W-->>N: ECHO_REPLY with original payload
+        N-->>R: Route reply
+        R->>R: Check sender, receiver, correlation, type and payload
+    else Deadline expires
+        R->>R: Report request failure
+    end
 ```
 
-The requester waits up to eight seconds. A timeout leaves delivery uncertain.
-Core NATS does not replay lost requests.
+A timeout leaves delivery uncertain. Core NATS does not replay lost requests. For work that changes external state, check whether the operation took effect before retrying.
+
+### Recover a ticket
+
+Follow the [private lab setup](../docs/durable-runtime.md#try-it-locally) before running the [ticket exercise](durable_ticket.py). It writes to both databases and can deliberately terminate the worker.
+
+1. Have the schema owner define the `ticket` plan at version 1. Submit the synthetic login issue and keep its run ID.
+2. Run a worker once to classify the ticket. Inspect the run with `status` and have an independent approver approve that revision.
+3. In the crash exercise, `work tickets.sqlite --crash` exits with code 86 after SQLite commits the update. Wait for the one-second lease to expire.
+4. Run the worker again with the **same SQLite file**. The service recognizes the effect key and returns the existing update ID. Check the run history with `status`.
+
+The separate `--opaque` exercise uses a different plan and requires reconciliation because the service cannot deduplicate that update.
 
 ## Other examples
 
-| Example | Requirements and scope |
-| --- | --- |
-| [Durable ticket](durable_ticket.py) | Use Python 3.11+, the `durable` extra and a [private PostgreSQL lab](../docs/durable-runtime.md). Follow the file's plan definition, submit, work, status and independent approval steps. The optional crash exits with code 86 after SQLite commits. Wait for lease expiry and reuse the same ledger for keyed recovery. Opaque effects require reconciliation. |
-| [Hello autonomous agent](hello_autonomous_agent.py) | The `llm` extra supports OpenAI and Anthropic. Inspect `python -m examples.hello_autonomous_agent --help` before choosing a model and endpoint. The calculator evaluates expressions, so keep inputs trusted. |
-| [Multi-agent team](multi_agent_team.py) | A supervisor shares context with a researcher and coder. Search results are simulated. Model calls can still contact OpenAI and incur charges. |
-| [Core hello world](helloworld.py) | Historical one-way example. It registers a greeting handler but targets a different agent that the script never starts. Use the echo workflow to verify receipt. |
+- [Autonomous agent](hello_autonomous_agent.py) exposes provider, model, endpoint and goal options through `python -m examples.hello_autonomous_agent --help`. The calculator evaluates expressions. Use trusted inputs only.
+- [Multi-agent team](multi_agent_team.py) connects a supervisor, researcher and coder. Search results are simulated, but provider calls can incur charges.
+- [Core hello world](helloworld.py) registers a greeting handler and sends to a different agent that the script never starts. Use the echo example to verify receipt.
 
-Keep provider keys in the host environment (`OPENAI_API_KEY` or
-`ANTHROPIC_API_KEY`). Use synthetic prompts and check the configured model
-before running provider-backed examples.
+Before running model examples, check the provider and endpoint, use synthetic prompts and keep credentials in the host environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`).
 
 ## Changelog
 
-[Unreleased](../CHANGELOG.md#unreleased) describes distributed NATS requests
-and the optional durable runtime. Run these previews from this checkout.
-See [getting started](../docs/getting-started.md) for Core basics and the
-[root README](../README.md) for release status.
+The [Unreleased notes](../CHANGELOG.md#unreleased) cover correlated requests over NATS and the optional durable runtime. Use this checkout for both previews. The [runtime guide](../docs/runtime-guide.md#durable-workflows) explains when to keep a durable receipt or run a full workflow.

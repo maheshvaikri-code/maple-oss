@@ -1,54 +1,92 @@
 # MAPLE n8n integration guide
 
-Use this guide to review the three workflow exports before connecting any endpoint. The [node package](../README.md) is separate from Core. The required `lib/MAPLEClient` implementation is absent, so execution against an n8n host remains unverified.
+Use this review to find actions that could run more than once or respond
+before other work finishes. Start with the [workflow inventory](../README.md#local-development),
+then inspect the incoming routes below. The examples read local files only.
 
 ## Requirements
 
-- Node.js 16 or newer.
-- npm 8 or newer.
-- An n8n instance for installing and exercising the built nodes.
-- A MAPLE host and credentials configured by the operator.
+For offline review, use Node.js 16+ and a shell that expands wildcards from
+the repository root. Leave credentials, schedules and network services off.
+
+For a future host test, the [manifest](../package.json) declares npm 8+.
+You would also need the missing `lib/MAPLEClient`, package dependencies,
+a compatible n8n instance and an isolated MAPLE endpoint with test credentials.
 
 ## Build and test
 
-Follow the [local inventory check](../README.md#local-development) from the repository root. A complete build would require the client, dependencies and a compatible n8n host. The [manifest](../package.json) defines `validate` as lint, tests and build. JSON inspection alone cannot verify node execution.
+Count incoming connections by destination. This command prints only nodes
+with multiple incoming routes. It follows every output of each source,
+including both outcomes of a condition.
+
+```sh
+node -e 'for (const file of process.argv.slice(1)) {
+  const {connections} = JSON.parse(require("fs").readFileSync(file, "utf8"))
+  const incoming = new Map()
+  for (const [source, outputs] of Object.entries(connections)) {
+    for (const {node} of outputs.main.flat()) {
+      if (!incoming.has(node)) incoming.set(node, [])
+      incoming.get(node).push(source)
+    }
+  }
+  console.log(file)
+  for (const [target, sources] of incoming) {
+    if (sources.length > 1) console.log(target, sources.length, sources.join(", "))
+  }
+}' n8n-integration/workflows/*.json
+```
+
+| Export | Expected destinations and incoming route counts |
+| --- | --- |
+| [Research](../workflows/ai-research-assistant.json) | Filename only |
+| [Content](../workflows/content-creation-pipeline.json) | Publish to CMS (3) |
+| [Support](../workflows/customer-service-bot.json) | General Support Agent (2), Quality Assurance Check (3), Send Customer Response (2) |
+
+These counts measure graph edges. Actual calls depend on conditions, input
+items, host scheduling and retries. The package's `validate` script runs
+lint, Jest and the build in order. Both the [integration test](../tests/integration.test.js)
+and the node sources depend on the absent client, so this offline check
+cannot establish that validation would pass.
 
 ## Architecture
 
-The [research workflow](../workflows/ai-research-assistant.json) connects a single coordinator output to three branches. The completion branch has no incoming dependency on the other two. Treat completion as a response to coordination, without assuming either check has finished.
+The research export illustrates a different risk. One coordinator output
+feeds three destinations, including the webhook response. Neither resource
+usage nor agent status is a prerequisite for that response.
 
 ```mermaid
-flowchart TD
-    Request["Research Request"] --> Coordinator["MAPLE Coordinator"]
-    Coordinator --> Monitor["Monitor Resources"]
-    Coordinator --> Status["Check Agent Status"]
-    Coordinator --> Response["Research Complete"]
+flowchart LR
+    Request[Research Request] --> Coordinator[MAPLE Coordinator]
+    Coordinator --> Monitor[Monitor Resources]
+    Coordinator --> Status[Check Agent Status]
+    Coordinator --> Response[Research Complete]
 ```
+
+If callers need both checks in the answer, design an explicit join and
+decide how a missing check should affect the response.
 
 ## Nodes
 
-The package declares three nodes:
+Follow an operation from the export's `parameters.operation` into its
+TypeScript source. These are implementation details to check against a
+future client and host.
 
-| Node | Purpose |
+| Source | What to verify |
 | --- | --- |
-| MAPLE Agent | Submit an operation to a MAPLE endpoint. |
-| MAPLE Coordinator | Coordinate workflow-level operations. |
-| MAPLE Resource Manager | Expose resource-management actions. |
+| [Agent](../nodes/MAPLEAgent/MAPLEAgent.node.ts) | `sendMessage` takes the receiver from the node's agent ID and copies the item JSON into the payload. Remove sensitive fields upstream. |
+| [Coordinator](../nodes/MAPLECoordinator/MAPLECoordinator.node.ts) | `orchestrateAgents` selects sequential, parallel or pipeline coordination. Trace the result into each downstream node independently. |
+| [Resource Manager](../nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts) | `monitorUsage` can generate random values even when a successful reply omits usage. Exclude these values from capacity and billing decisions. |
 
-Implementation and credential boundaries:
-
-- nodes/MAPLEAgent/MAPLEAgent.node.ts
-- nodes/MAPLECoordinator/MAPLECoordinator.node.ts
-- nodes/MAPLEResourceManager/MAPLEResourceManager.node.ts
-- credentials/MAPLEApi.credentials.ts
+The Agent connects before processing items. With recovery enabled and the
+default three retries, an item can get four attempts with waits of one,
+two and four seconds. The node forwards a supplied `correlationId`.
+Verify duplicate handling at the receiver before relying on retries.
 
 ## Sample workflows
 
-- [AI research assistant](../workflows/ai-research-assistant.json)
-- [Content creation pipeline](../workflows/content-creation-pipeline.json)
-- [Customer service bot](../workflows/customer-service-bot.json)
-
-Review the [content pipeline](../workflows/content-creation-pipeline.json) with outbound effects disabled. Each of the three branches points directly to the publishing node. There is no explicit merge step. This diagram traces connections, without assuming scheduling order or reporting a live publication.
+**Content publishing.** The schedule reaches three paths through the
+coordinator. Each leads to the same HTTP request. The diagram shows
+possible routes only. The export has no explicit merge before publication.
 
 ```mermaid
 sequenceDiagram
@@ -71,39 +109,44 @@ sequenceDiagram
     end
 ```
 
-Before enabling a workflow, verify the following in an isolated test instance.
+**Customer support.** The classifier feeds both the technical and billing
+conditions. Each false output reaches General Support Agent. A request
+matching neither condition can therefore reach general support twice.
+Quality assurance also routes to the response directly and via satisfaction
+tracking.
 
-1. Count every route into an action. The customer service export reaches the response step both directly from quality assurance and through satisfaction tracking.
-2. Decide whether an action requires one combined input or one effect per branch. Check retries against a test receiver that records duplicate identifiers.
-3. Review credentials, destinations and retention. Keep schedule and publishing nodes disabled until the operator approves their effects.
+Before enabling either workflow in an isolated test instance, decide which
+branch owns the final action. Replace external destinations with a test
+receiver. Check a synthetic request that matches neither support condition,
+then simulate a repeated item and count the resulting actions per request.
 
 ## Local launch helpers
 
-Review the package scripts before invoking them. Demo output does not demonstrate host connectivity. Production launch, deployment and publication are separate operator actions.
+Review the [package scripts](../package.json) before use. The integration
+suite attempts to start demo services. The `demo` script references
+`demo/run-demo.js`, which is absent. The `cleanup` script stops processes
+and removes files. None of these scripts is needed for JSON review.
 
 ## Security and release boundaries
 
-The n8n package is an integration surface, not an authorization or tenancy
-boundary. The host remains responsible for authentication, authorization,
-TLS, endpoint allowlisting, secret storage, auditing, rate limits, and
-network exposure.
+Store keys in the host's credential store and inspect the
+[credential form](../credentials/MAPLEApi.credentials.ts) before configuring
+URLs. The operator owns endpoint allowlisting, authentication, authorization,
+TLS, tenant isolation, audit logs, retention and rate limits. Keep example
+tokens and real customer data out of tests.
 
-Example configuration and test tokens are placeholders. Do not copy them into
-production. Do not report the demo performance text in legacy launch files as
-a measured benchmark.
-
-For the core runtime's capability and limitation matrix, see the [root
-README](../../README.md), [API reference](../../docs/api-reference.md), and
-[agent-framework parity ledger](../../docs/agent-framework-parity.md).
+The [launch guide](../LAUNCH-GUIDE.md) provides historical context. Its
+performance claims need independent measurements. Production launch,
+deployment and publishing require [separate approval](../../docs/plans/maple-publication-website-cloud-registry.md).
 
 ## Further reading
 
-- [Integration README](../README.md)
-- [Launch guide](../LAUNCH-GUIDE.md)
-- [Core best practices](../../docs/best-practices.md)
-- [External-phase plan](../../docs/plans/maple-publication-website-cloud-registry.md)
-- [2.0.0 release checklist](../../docs/releases/v2.0.0.md)
+- [Integration overview](../README.md) for the intended message sequence
+- [Core README](../../README.md) and [API reference](../../docs/api-reference.md) for the Python runtime
+- [Core best practices](../../docs/best-practices.md) and [parity ledger](../../docs/agent-framework-parity.md) for operational limits
 
 ## Changelog
 
-This guide now traces the exported branches and identifies the missing client. The workflows and package version are unchanged. See the [repository changelog](../../CHANGELOG.md#unreleased).
+This revision adds a reproducible route count and identifies where retries
+and branch outputs can duplicate actions. The workflow files and companion
+version remain unchanged. See the [repository changelog](../../CHANGELOG.md#unreleased).
