@@ -234,6 +234,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 | Mailbox | Domain-qualified addresses, structured packets, external references, duplicate suppression, delivery receipts and legacy translation. | [Federation](#mailbox-and-federation) · [Protocol](docs/mailbox.md) |
 | Durable exchange | Persist a single request and reply across disconnects. Bound queued work per workspace. | [Provision the exchange](docs/durable-exchange.md) · [Quotas](docs/exchange-quota.md) |
 | Resumable stream preview | Persist ordered chunks and advance a receiver cursor across restarts using a private SQLite file. | [Resume a stream](docs/resumable-streams.md) |
+| Time Travel | Inspect saved checkpoints, branch a synthetic procurement workflow and compare supplier, delivery and usage changes. | [Studio debugger and Python guide](docs/time-travel.md) |
 | Durable execution | Register workers, claim with leases, pin definitions, persist decisions, reconcile effects and replay receipts. | [Ticket exercise](docs/durable-runtime.md) · [Readiness](docs/durable-readiness.md) |
 | Shared context | Store workspace facts and recover conversation state. Scope access carefully because coordination participants can read workspace checkpoints. | [Shared context](docs/shared-context.md) · [Coordination](docs/coordination.md) |
 | Ownership recovery | Transfer an authorized checkpoint or recover it after removal of the previous owner’s grant. | [Continuity](docs/state-continuity.md) · [Succession](docs/succession.md) |
@@ -610,6 +611,29 @@ Choose the [static workflow compiler](docs/durable-graph.md) for vetted pure sta
 
 MAPLE Workspace, Bot and Web give users ways to interact with agents. Connect governs calls to configured systems. Protocol adapters translate between MAPLE and other runtimes. Pick the boundary that matches the application you already have.
 
+### Replay a checkpoint and try another decision
+
+Suppose the value agent recommended a $900 supplier with six-day delivery. What would a speed-first agent have selected from the same offers? Open [Time Travel](docs/time-travel.md) in a private terminal with the durable and security extras, Python 3.11+ and PostgreSQL 17 on PATH.
+
+```sh
+python -m tests.time_travel_lab
+```
+
+Use the printed URL and key. Select the offers checkpoint and create a branch with the speed agent. Studio compares the original with a $1,100 alternative that arrives three days sooner. Recorded steps are reused. The branch needs fresh review. No order is sent.
+
+```mermaid
+flowchart LR
+    A[Request] --> B[Recorded offers]
+    B --> C[Value agent] --> D[Alder · six days]
+    B --> E[Speed agent] --> F[Birch · three days]
+    D --> G[Compare in Studio]
+    F --> G
+```
+
+![Studio comparing Alder and Birch after branching from recorded offers](docs/qa/time-travel.png)
+
+The preview supports a fixed offline scenario. Use ordinary durable recovery to continue interrupted production work. See the [Python API and limits](docs/time-travel.md#python-api).
+
 ### Bring the workflow into an application
 
 For the ticket example, the support agent needs approved text, the reviewer needs a place to inspect a proposed response and the host needs a controlled way to call an external service.
@@ -878,6 +902,8 @@ Start from the same prerequisites as the submissions exercise. Stop the previous
 | `--workbench` | [Comparison, graph builder and evaluation evidence](docs/studio-evidence.md) | Window coverage, two-worker receipts and graph export. |
 | `--workflow-review` | [Workflow approval queue](docs/studio-workbench.md) | A distinct workflow credential gates the synthetic review. |
 | `--submissions` | [Draft to execution](docs/studio-pilot.md) | Withdrawal, rejection, approval and decision recovery after a lost response. |
+
+The separate [Time Travel debugger](docs/time-travel.md) shows the recorded and branched states of a synthetic run. Start it with `python -m tests.time_travel_lab`.
 
 The [Control Center](docs/studio-control.md) compares up to eight clusters. It tracks error budgets and costs, retains incident history and exports a notification outbox. For reports that must continue when the browser closes, use the separate [fleet collector](docs/studio-distributed.md). Check delivery receipts, retries and quarantine independently of the dashboard.
 

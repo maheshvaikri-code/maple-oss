@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Time Travel · Phases 58–65
+
+- Added an opt-in [Python API and private Studio debugger](docs/time-travel.md) for a synthetic procurement workflow. Replay stored outputs, branch at eligible checkpoints and keep the original untouched.
+- Added offline selection strategies, simulated model styles and Observe comparisons for supplier choice, price, delivery and token cost. Branches never inherit approval.
+- Added local PostgreSQL qualification for worker loss, session restart, concurrent requests, bounded storage and tenant isolation.
+
 ### Workspace operations · Phases 51–57
 
 - Added a [private incident exercise](docs/workspace-operations.md) with redacted stage history, Mermaid export and separately authenticated closure. Both gateways reject a closed submission ID. Original durable evidence remains available in the lab.
