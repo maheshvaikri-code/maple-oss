@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
@@ -113,6 +114,26 @@ def test_worker_loss_capture_replay_and_restart() -> None:
         with listener(server(db, "red")) as app:
             before = post(app, "snapshot", {})
             old = app.token
+        # Read the same branch in a new interpreter without starting workers.
+        assert db.unix_sock
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys, json\n"
+                "from maple.durable import Database\n"
+                "from maple.timetravel import TimeTravel\n"
+                "db = Database('owner', 'maple_time_travel', unix_sock=sys.argv[1])\n"
+                "print(json.dumps(TimeTravel(db, 'red').replay(sys.argv[2], 3)))",
+                db.unix_sock,
+                grandchild["id"],
+            ],
+            env={k: os.environ[k] for k in ("PATH", "PYTHONPATH") if k in os.environ},
+            capture_output=True,
+            check=True,
+            timeout=15,
+        )
+        assert json.loads(result.stdout) == grandchild["frames"][3]
         with listener(server(db, "red")) as fresh:
             post(fresh, "snapshot", {}, 403, token=old)
             assert post(fresh, "snapshot", {}) == before
