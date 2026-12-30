@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """In-memory Observe analytics for two tenant-scoped journal records."""
 
 from __future__ import annotations
