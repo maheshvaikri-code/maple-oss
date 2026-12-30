@@ -1,4 +1,4 @@
-"""Private, one-question AG-UI 1.0 subset for the offline workspace (ADR 259)."""
+"""Private AG-UI 1.0 subset for the offline workspace (ADRs 259 and 260)."""
 
 import json
 import re
@@ -56,6 +56,15 @@ def parse(body: dict[str, Any]) -> tuple[str, str, str]:
     )
 
 
+def parse_turn(body: dict[str, Any]) -> tuple[str, str, str, str | None]:
+    """Accept the same strict run input plus an optional parent identifier."""
+    if not isinstance(body, dict) or "parentRunId" not in body:
+        return (*parse(body), None)
+    request = body.copy()
+    parent = _identifier(request.pop("parentRunId"))
+    return (*parse(request), parent)
+
+
 def _handbook() -> InMemoryLexicalRetriever:
     index = InMemoryLexicalRetriever()
     articles = (
@@ -99,13 +108,12 @@ def answer(question: str) -> tuple[str, str]:
     return "No matching article in the support handbook.", ""
 
 
-def _frame(kind: str, **fields: str) -> bytes:
+def _frame(kind: str, **fields: object) -> bytes:
     data = json.dumps({"type": kind, **fields}, separators=(",", ":"))
     return f"data: {data}\n\n".encode("utf-8")
 
 
-def events(item: dict[str, Any]) -> Iterator[bytes]:
-    """Stream only the stored answer as AG-UI HTTP SSE frames (ADR 259)."""
+def _reply(item: dict[str, Any]) -> tuple[dict[str, str], str]:
     ids = {
         "threadId": _identifier(item.get("threadId")),
         "runId": _identifier(item.get("runId")),
@@ -113,8 +121,11 @@ def events(item: dict[str, Any]) -> Iterator[bytes]:
     draft = item.get("draft")
     if not isinstance(draft, str) or not draft.strip():
         raise ValueError("Missing reply")
-    message = "assistant:" + ids["runId"]
-    yield _frame("RUN_STARTED", **ids, protocolVersion="1.0")
+    return ids, draft
+
+
+def _text_events(run_id: str, draft: str) -> Iterator[bytes]:
+    message = "assistant:" + run_id
     yield _frame("TEXT_MESSAGE_START", messageId=message, role="assistant")
     width = 48
     for offset in range(0, len(draft), width):
@@ -124,4 +135,39 @@ def events(item: dict[str, Any]) -> Iterator[bytes]:
             delta=draft[offset : offset + width],
         )
     yield _frame("TEXT_MESSAGE_END", messageId=message)
+
+
+def events(item: dict[str, Any]) -> Iterator[bytes]:
+    """Stream only the stored answer as AG-UI HTTP SSE frames (ADR 259)."""
+    ids, draft = _reply(item)
+    yield _frame("RUN_STARTED", **ids, protocolVersion="1.0")
+    yield from _text_events(ids["runId"], draft)
+    yield _frame("RUN_FINISHED", **ids)
+
+
+def turn_events(item: dict[str, Any], parent: str | None) -> Iterator[bytes]:
+    """Replay a stored turn's lookup, answer and original revision (ADR 260)."""
+    ids, draft = _reply(item)
+    run_id = ids["runId"]
+    lineage = {} if parent is None else {"parentRunId": _identifier(parent)}
+    snapshot = {
+        **ids,
+        "revision": item["revision"],
+        "status": item["status"],
+        "source": item["source"],
+    }
+    yield _frame("RUN_STARTED", **ids, protocolVersion="1.0", **lineage)
+    call_id = "lookup:" + run_id
+    yield _frame("TOOL_CALL_START", toolCallId=call_id, toolCallName="handbook_search")
+    yield _frame("TOOL_CALL_ARGS", toolCallId=call_id, delta="{}")
+    yield _frame("TOOL_CALL_END", toolCallId=call_id)
+    yield _frame(
+        "TOOL_CALL_RESULT",
+        toolCallId=call_id,
+        messageId="result:" + run_id,
+        role="tool",
+        content=snapshot["source"],
+    )
+    yield from _text_events(run_id, draft)
+    yield _frame("STATE_SNAPSHOT", snapshot=snapshot)
     yield _frame("RUN_FINISHED", **ids)
