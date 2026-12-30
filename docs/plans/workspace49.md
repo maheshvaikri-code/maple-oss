@@ -17,3 +17,16 @@ Only apps/maple-workspace/enterprise.{html,css,js}, apps/maple-workspace/workspa
 ## Parent
 
 Integrate after workers, implement PostgreSQL activity and admission, replay binding document hash, reversible retention, Studio controls and verification. /work is the only enterprise turn path. Keep earlier modes unchanged. Run full regressions, independent G4/G5 and scope audit.
+
+## Integration and failure matrix
+
+| Brief | Test | Boundary to verify |
+|---|---|---|
+| 1 | test_workspace_identity.py and test_workspace_enterprise.py | Signed MFA claim, tab, issuer, nonce, role, expiry, logout, no key fallback in SSO mode |
+| 2 | test_workspace_enterprise.py and workspace-enterprise.mjs | Search within visible state, current submission only, retain unsent edit, completed receipt across restart, automatic age threshold, restore without destroying evidence |
+| 3 | test_workspace_agents.py and test_workspace_enterprise.py | Actual loopback tool discovery, no unrestricted invocation, unsupported question, changed attachment on retry, budget and lease races, rollback |
+| 4 | workspace-enterprise.mjs and Studio verification | Real server workflows, narrow width, themes, keyboard, zoom, failures and no raw conversation in Studio |
+
+Use tenant row locks for admission and final commit only. Keep retrieval and MCP I/O outside transactions. A reservation must fence late results after expiry, and exact retries must bind both the question and attachment. Bound in-flight work per tenant and prevent duplicate concurrent tool calls on the same run. Track synthetic agent usage independently of model provider charges. Include a known-good handoff, an unsupported query and a tool refusal in the evaluation set.
+
+For integration use a fresh temporary cluster on a private socket. Run the browser and two independent gateway processes, then close stdin for cleanup. Re-run Workspace, Studio and repository regressions from the integrated candidate. No active Qwen service required.
