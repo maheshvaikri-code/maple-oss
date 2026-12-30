@@ -62,6 +62,7 @@
       </aside>
       <article>
         <p id="notice" role="status"></p>
+        <p id="stream" hidden></p>
         <section id="compose">
           <h1>Draft a reply</h1>
           <p>Ask a support question to find an answer in the sample handbook.</p>
@@ -76,7 +77,6 @@
             <button>What is the returns policy?</button>
             <button>How can I track my order?</button>
           </div>
-          <p id="stream" hidden></p>
         </section>
         <section id="emptyReview">
           <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 28 12 10h24l8 18v12H4ZM4 28h12l3 6h10l3-6h12M17 17h14M14 22h20"/></svg>
@@ -101,17 +101,38 @@
               <button id="approve" class="primary">Approve</button>
             </div>
             <p id="receipt"></p>
-            <div id="backup" hidden>
-              <label for="unsent">Your last unsent edit</label>
-              <textarea id="unsent" rows="4" readonly autocomplete="off" aria-describedby="backupHint"></textarea>
-              <p id="backupHint">Another revision was saved. Copy any wording you want to keep before leaving this tab.</p>
-            </div>
           </div>
+          <div id="backup" hidden>
+            <label for="unsent">Your unsent edits</label>
+            <textarea id="unsent" rows="4" readonly autocomplete="off" aria-describedby="backupHint"></textarea>
+            <p id="backupHint">Another revision was saved. Copy any wording you want to keep before leaving this tab.</p>
+          </div>
+          <form id="continuation" autocomplete="off" method="post" hidden>
+            <label for="followup">Follow-up question</label>
+            <div class="follow">
+              <input id="followup" required maxlength="500" aria-describedby="followHint notice">
+              <button id="continue">Find next answer</button>
+            </div>
+            <p id="followHint">Each lookup uses only this question. Earlier replies stay in your history.</p>
+          </form>
+          <div id="held" hidden>
+            <label for="unsentQuestion">Your unsent follow-up</label>
+            <input id="unsentQuestion" readonly autocomplete="off">
+            <p>This thread can’t take more questions. Copy your question to start a new thread.</p>
+          </div>
+          <p id="limit" hidden>All eight questions used. Start a new thread to ask another question.</p>
+          <section id="previous" hidden>
+            <h2>Earlier questions</h2>
+            <ol id="history"></ol>
+          </section>
         </section>
       </article>
     </div>
     <noscript>Enable JavaScript to use this workspace.</noscript>
   </main>
-  <footer>Local preview · No replies are sent. Closing the launcher clears this workspace.</footer>
+  <footer>
+    <p id="metrics"></p>
+    Local preview · No replies are sent. <span id="mode"></span>
+  </footer>
 </body>
 </html>

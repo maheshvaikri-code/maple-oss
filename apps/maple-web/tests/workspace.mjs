@@ -151,7 +151,7 @@ try {
   let runs = 0;
   let release;
   const pending = new Promise(resolve => { release = resolve; });
-  await a.route("**/agent",async route=>{
+  await a.route("**/turn",async route=>{
     runs++;
     const response = await route.fetch();
     const text = await response.text();
@@ -167,6 +167,32 @@ try {
   await state(a,"Draft");
   assert.equal(runs,1);
   assert.match(await a.textContent("#source"),/Order tracking/);
+  await a.unroute("**/turn");
+  stage = "follow-up";
+  await a.fill("#draft","Keep this wording private.");
+  await a.fill("#followup","Can I return it?");
+  await a.press("#followup","Enter");
+  await a.locator("#source").filter({hasText:"Returns policy"}).waitFor();
+  assert.match(await a.textContent("#history"),/track my order/);
+  assert.equal(await a.inputValue("#unsent"),"Keep this wording private.");
+  await a.locator("#metrics").filter({hasText:/[1-9]\d* lookups/}).waitFor();
+  await fit(a);
+  await capture(a,"conversation");
+  await a.click("#theme");
+  await a.setViewportSize({width:360,height:1800});
+  await fit(a);
+  await capture(a,"conversation-small");
+  await a.fill("#followup","How do I reset my password?");
+  await a.click("#continue");
+  await a.locator("#source").filter({hasText:"Sign-in recovery"}).waitFor();
+  assert.match(await a.textContent("#history"),/Can I return it/);
+  await a.click("#submit");
+  await state(a,"Pending");
+  assert.ok(!await a.isVisible("#continue"));
+  await r.click("#refresh");
+  await state(r,"Pending");
+  assert.ok(!await r.isVisible("#history"));
+  assert.ok(!(await r.textContent("body")).includes("Keep this wording private."));
   stage = "sign-out";
   for (const page of [a,r]) {
     await page.click("#logout");
@@ -176,7 +202,7 @@ try {
     assert.ok(![keys.author,keys.reviewer,revision].some(s=>local.includes(s)));
   }
   assert.equal(external+errors,0);
-  console.log("Workspace passed: two roles, competing drafts, cited draft, rejection, revision, lost acknowledgment, one approval, recovered receipt, miss, unavailable state, truncated reply, logout.");
+  console.log("Workspace passed: two roles, competing drafts, cited draft, rejection, revision, lost acknowledgment, one approval, recovered receipt, miss, unavailable state, truncated reply, follow-ups, history, metrics, logout.");
 } catch {
   console.error("Workspace verification failed at " + stage);
   process.exitCode = 1;

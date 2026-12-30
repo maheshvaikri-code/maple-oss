@@ -6,8 +6,11 @@
     draft: "Draft", pending: "Pending review", completed: "Completed",
     rejected: "Rejected", miss: "No match"
   };
+  const maxTurns = 8;
   const edits = new Map();
   const backups = new Map();
+  const followups = new Map();
+  let metricsRequest;
   let key = "";
   let role = "";
   let items = [];
@@ -27,11 +30,46 @@
     target.classList.toggle("error", error);
   }
 
+  async function loadMode() {
+    try {
+      const response = await fetch("/mode", {
+        credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) throw response;
+      const { persistent } = await response.json();
+      if (typeof persistent !== "boolean") throw new Error("Invalid mode");
+      el("mode").textContent = persistent ? "Saved locally across restarts."
+        : "Closing the launcher clears this workspace.";
+    } catch {
+      el("mode").textContent = "Storage mode unavailable.";
+    }
+  }
+  void loadMode();
+
+  async function loadMetrics() {
+    metricsRequest?.abort();
+    const controller = new AbortController();
+    metricsRequest = controller;
+    try {
+      const response = await post("/metrics", {}, controller);
+      const counts = await response.json();
+      controller.signal.throwIfAborted();
+      const totals = ["requests", "errors", "lookups"].map(name => {
+        const n = counts[name];
+        if (!Number.isSafeInteger(n) || n < 0) throw new Error("Invalid count");
+        return n + " " + (n === 1 ? name.slice(0, -1) : name);
+      });
+      el("metrics").textContent = "Session · " + totals.join(" · ");
+    } catch {
+      if (!controller.signal.aborted) el("metrics").textContent = "Session counts unavailable. Refresh to retry.";
+    }
+  }
+
   function controls() {
     for (const field of document.querySelectorAll("form input, form button, #desk button, #picker, #refresh")) {
       field.disabled = Boolean(active);
     }
-    for (const id of ["ask", "submit", "approve", "reject"]) {
+    for (const id of ["ask", "continue", "submit", "approve", "reject"]) {
       el(id).disabled = Boolean(active) || stale;
     }
     el("draft").disabled = Boolean(active);
@@ -45,6 +83,7 @@
 
   function logout() {
     active?.abort();
+    metricsRequest?.abort();
     active = undefined;
     key = role = "";
     stale = false;
@@ -52,9 +91,10 @@
     current = undefined;
     edits.clear();
     backups.clear();
+    followups.clear();
     for (const field of document.querySelectorAll("input, textarea")) field.value = "";
     for (const id of ["threads", "picker", "count", "stream", "notice", "loginNote",
-      "subject", "status", "revision", "source", "receipt", "hint"]) el(id).replaceChildren();
+      "subject", "status", "revision", "source", "receipt", "hint", "metrics", "history"]) el(id).replaceChildren();
     session();
     controls();
     el("key").focus();
@@ -86,7 +126,35 @@
     }
   }
 
+  function renderConversation(item) {
+    const author = role === "author";
+    const history = author ? item.history ?? [] : [];
+    const open = author && ["draft", "miss"].includes(item.status);
+    el("limit").hidden = !open || history.length + 1 < maxTurns;
+    el("continuation").hidden = !open || history.length + 1 >= maxTurns;
+    el("followup").value = followups.get(item.threadId) ?? "";
+    el("unsentQuestion").value = el("continuation").hidden ? el("followup").value : "";
+    el("held").hidden = !el("unsentQuestion").value;
+    el("previous").hidden = !history.length;
+    el("history").replaceChildren();
+    for (const prior of history) {
+      const row = document.createElement("li");
+      const question = document.createElement("strong");
+      question.textContent = prior.question;
+      const answer = document.createElement("p");
+      answer.textContent = prior.draft;
+      row.append(question, answer);
+      if (prior.source) {
+        const source = document.createElement("p");
+        source.textContent = "Source · " + prior.source;
+        row.append(source);
+      }
+      el("history").append(row);
+    }
+  }
+
   function renderDetail(item) {
+    renderConversation(item);
     const editable = role === "author" && ["draft", "rejected"].includes(item.status);
     const review = role === "reviewer" && item.status === "pending";
     el("status").textContent = labels[item.status];
@@ -96,7 +164,7 @@
     el("miss").hidden = item.status !== "miss";
     el("response").hidden = !el("miss").hidden;
     el("source").textContent = item.source;
-    el("unsent").value = backups.get(item.threadId) ?? "";
+    el("unsent").value = backups.get(item.threadId)?.join("\n\n") ?? "";
     el("backup").hidden = !el("unsent").value;
     el("draftLabel").textContent = editable ? "Edit reply" : "Reply";
     el("draft").readOnly = !editable;
@@ -130,6 +198,7 @@
 
   el("picker").onchange = event => select(event.target.value);
   el("new").onclick = () => select();
+  el("followup").oninput = event => followups.set(current.threadId, event.target.value);
   el("draft").oninput = event => {
     edits.set(current.threadId, { revision: current.revision, text: event.target.value });
   };
@@ -151,6 +220,10 @@
     return response;
   }
 
+  function validAnswer(item) {
+    return item && ["runId", "question", "draft", "source"].every(field => typeof item[field] === "string");
+  }
+
   async function read(controller, decision) {
     const response = await post(decision ? "/decision" : "/state", decision ?? {}, controller);
     const data = await response.json();
@@ -158,8 +231,9 @@
     if (!["author", "reviewer"].includes(data.role) || (role && role !== data.role) ||
         !Array.isArray(data.items) || !data.items.every(item =>
           Object.hasOwn(labels, item.status) && Number.isSafeInteger(item.revision) &&
-          ["threadId", "runId", "question", "draft", "source", "receipt"].every(
-            field => typeof item[field] === "string"))) throw new Error("Invalid snapshot");
+          validAnswer(item) && typeof item.threadId === "string" && typeof item.receipt === "string" &&
+          (item.history === undefined || (Array.isArray(item.history) && item.history.length < maxTurns &&
+            item.history.every(validAnswer))))) throw new Error("Invalid snapshot");
     role = data.role;
     items = data.items;
     // Preserve divergent local wording without replacing the reviewed version.
@@ -167,45 +241,65 @@
       const edit = edits.get(item.threadId);
       if (edit && edit.revision !== item.revision) {
         if (edit.text.trim() && edit.text.trim() !== item.draft) {
-          backups.set(item.threadId, edit.text);
+          const prior = backups.get(item.threadId) ?? [];
+          if (!prior.includes(edit.text)) backups.set(item.threadId, [edit.text, ...prior]);
         }
         edits.delete(item.threadId);
       }
-      if (backups.get(item.threadId)?.trim() === item.draft) backups.delete(item.threadId);
     }
     stale = false;
     session();
   }
 
-  // The local producer emits one JSON data line per SSE frame (ADR 259).
+  // The local producer emits one JSON data line per SSE frame (ADR 260).
   async function stream(controller, run) {
-    const response = await post("/agent", run, controller);
+    const response = await post("/turn", run, controller);
     if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
       throw new Error("Expected event stream");
     }
     const reader = response.body.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
     let buffer = "";
+    const toolId = "lookup:" + run.runId;
+    const messageId = "assistant:" + run.runId;
+    const revision = run.parentRunId ? current.revision + 1 : 1;
+    const matches = data => data.threadId === run.threadId && data.runId === run.runId;
     let phase = "RUN_STARTED";
-    let messageId;
+    let source;
     function consume(frame) {
       if (!frame.startsWith("data:")) throw new Error("Invalid frame");
       const event = JSON.parse(frame.slice(5));
-      const matches = event.threadId === run.threadId && event.runId === run.runId;
-      if (event.type === "RUN_STARTED" && phase === event.type && matches) {
+      if (phase === "TEXT_MESSAGE_END" && event.type === "TEXT_MESSAGE_CONTENT") phase = event.type;
+      if (event.type !== phase) throw new Error("Unexpected event");
+      const tool = event.toolCallId === toolId;
+      const message = event.messageId === messageId;
+      const snapshot = event.snapshot;
+      if (phase === "RUN_STARTED" && matches(event) && event.protocolVersion === "1.0" &&
+          event.parentRunId === run.parentRunId) {
+        phase = "TOOL_CALL_START";
+      } else if (phase === "TOOL_CALL_START" && tool && event.toolCallName === "handbook_search") {
+        phase = "TOOL_CALL_ARGS";
+      } else if (phase === "TOOL_CALL_ARGS" && tool && event.delta === "{}") {
+        phase = "TOOL_CALL_END";
+      } else if (phase === "TOOL_CALL_END" && tool) {
+        phase = "TOOL_CALL_RESULT";
+      } else if (phase === "TOOL_CALL_RESULT" && tool && event.messageId === "result:" + run.runId &&
+                 event.role === "tool" && typeof event.content === "string") {
+        source = event.content;
+        notice(source ? "Handbook lookup · " + source : "Handbook lookup · No match");
         phase = "TEXT_MESSAGE_START";
-      } else if (event.type === "TEXT_MESSAGE_START" && phase === event.type &&
-                 event.role === "assistant" && typeof event.messageId === "string" && event.messageId) {
-        messageId = event.messageId;
+      } else if (phase === "TEXT_MESSAGE_START" && message && event.role === "assistant") {
         phase = "TEXT_MESSAGE_CONTENT";
-      } else if (event.type === "TEXT_MESSAGE_CONTENT" && phase === event.type &&
-                 event.messageId === messageId && typeof event.delta === "string" && event.delta) {
+      } else if (phase === "TEXT_MESSAGE_CONTENT" && message && typeof event.delta === "string" && event.delta) {
         el("stream").textContent += event.delta;
-      } else if (event.type === "TEXT_MESSAGE_END" && phase === "TEXT_MESSAGE_CONTENT" &&
-                 event.messageId === messageId && el("stream").textContent) {
+        phase = "TEXT_MESSAGE_END";
+      } else if (phase === "TEXT_MESSAGE_END" && message) {
+        phase = "STATE_SNAPSHOT";
+      } else if (phase === "STATE_SNAPSHOT" && matches(snapshot) && snapshot.source === source &&
+                 snapshot.status === (source ? "draft" : "miss") && snapshot.revision === revision) {
         phase = "RUN_FINISHED";
-      } else if (event.type === "RUN_FINISHED" && phase === event.type && matches) {
+      } else if (phase === "RUN_FINISHED" && matches(event)) {
         phase = "done";
-      } else throw new Error("Unexpected event");
+      } else throw new Error("Invalid event");
     }
     try {
       while (true) {
@@ -228,8 +322,12 @@
     if (role === "reviewer" && ["login", "refresh"].includes(action) && current?.status !== "pending") {
       id = items.find(item => item.status === "pending")?.threadId ?? id;
     }
+    if (action === "ask" && items.some(item => item.threadId === id &&
+        (item.runId === body.runId || item.history?.some(prior => prior.runId === body.runId)))) {
+      if (body.parentRunId) followups.delete(id);
+      else el("question").value = "";
+    }
     select(id, false);
-    if (action === "ask" && current) el("question").value = "";
   }
 
   async function perform(action, body) {
@@ -256,7 +354,8 @@
         notice(error.status === 403 ? "Key not recognized. Check the launcher and try again."
           : "Couldn’t sign in. Check the launcher and try again.", true);
       } else if (error.status === 400 || error.status === 429) {
-        notice(error.status === 429 ? "This workspace has reached its 50-question limit."
+        notice(error.status === 429 && body?.parentRunId ? "This thread has reached its eight-question limit."
+          : error.status === 429 ? "This workspace has reached its 50-thread limit."
           : "Check your text for unsupported characters and try again.", true);
       } else {
         stale = true;
@@ -278,6 +377,7 @@
         el("stream").hidden = true;
         el("examples").hidden = false;
         controls();
+        if (role) void loadMetrics();
         if (!role) el("key").focus();
         else if (focus) focusView();
         else if (stale || action === "refresh") el("refresh").focus();
@@ -293,12 +393,15 @@
     void perform("login");
   };
   el("refresh").onclick = () => void perform("refresh");
-  el("prompt").onsubmit = event => {
+  el("prompt").onsubmit = el("continuation").onsubmit = event => {
     event.preventDefault();
-    const content = el("question").value.trim();
+    const follow = event.target === el("continuation");
+    const content = el(follow ? "followup" : "question").value.trim();
     if (!content) return notice("Enter a customer question.", true);
     void perform("ask", {
-      protocolVersion: "1.0", threadId: crypto.randomUUID(), runId: crypto.randomUUID(),
+      protocolVersion: "1.0", runId: crypto.randomUUID(),
+      threadId: follow ? current.threadId : crypto.randomUUID(),
+      ...(follow ? { parentRunId: current.runId } : {}),
       messages: [{ id: crypto.randomUUID(), role: "user", content }],
       state: {}, tools: [], context: [], forwardedProps: {}
     });

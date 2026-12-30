@@ -138,7 +138,7 @@ aside .row { min-height: 44px; margin: 0 8px 16px }
 [data-state=pending],[data-state=miss] { color: var(--alert) }
 [data-state=completed],#receipt { color: var(--good) }
 [data-state=rejected] { color: var(--error) }
-#receipt,#stream { margin-top: 24px }
+#receipt { margin-top: 24px }
 #hint { font-size: .9375rem }
 @media (hover:hover) {
   button:enabled:hover,#threads button:enabled:hover { background: var(--canvas); color: var(--accent) }
@@ -167,3 +167,13 @@ aside .row { min-height: 44px; margin: 0 8px 16px }
   #picker { display: block; margin: 8px 0; text-overflow: ellipsis }
   #emptyReview { padding: 24px 0 }
 }
+#stream { margin: 0 0 24px }
+.follow { display: flex; flex-wrap: wrap; gap: 8px }
+#followup { flex: 1 1 16rem; min-width: 0 }
+#continue { flex: 1 0 auto; color: var(--accent) }
+#followHint,#limit { margin-top: 12px; font-size: .9375rem }
+#previous { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line) }
+#history { margin: 0; padding-left: 24px }
+#history li { margin-top: 16px }
+#history p { margin-top: 4px }
+#metrics:not(:empty) { margin-bottom: 8px }
