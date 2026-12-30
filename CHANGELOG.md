@@ -8,6 +8,9 @@
 
 ## [Unreleased]
 
+- Added [Enterprise Workspace](docs/workspace-enterprise.md) and the [browser SDK 1.0.0 contract](docs/workspace-sdk.md). The opt-in lab supports pinned local OIDC, searchable history, an approval inbox, reversible archives, specialist handoffs, plain text retrieval, approved loopback MCP inventory and separate Studio budget controls. The SDK is served from the gateway. No registry release.
+- Fixed lost-response recovery, stale edits and attachment retention in the enterprise workflow. Gateways reject inconsistent identity assignments. Earlier Workspace launch modes remain available.
+
 - Added the optional [Workspace team lab](docs/workspace-team.md). Two local gateways share PostgreSQL conversations and exact-revision decisions. Workspace preserves unsent edits during synchronization, uses a read-only Connect handbook and optionally calls a pinned local Qwen model. Studio shows tenant-specific audit events, latency, token coverage and estimated costs.
 
 - [Workspace](docs/workspace.md) now supports up to eight linked questions per thread, optional local storage for restartable reviews, a fixed handbook tool stream, AG-UI state snapshots and session counts from MAPLE Observe. The original text endpoint remains available.

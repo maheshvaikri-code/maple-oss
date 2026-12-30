@@ -2,6 +2,8 @@
 
 Try a support review across two independent processes on one machine. Use synthetic questions only. Approval produces a receipt and sends nothing. For a single process without PostgreSQL, use the [basic preview](workspace.md).
 
+For the separate deterministic agent workflow, local SSO, review inbox and synthetic budgets, see [Enterprise Workspace](workspace-enterprise.md).
+
 ## Start a disposable session
 
 Use an unprivileged macOS or Linux account, Python 3.11 or later and PostgreSQL 17 with `initdb`, `postgres` and `pg_ctl` on PATH. From the repository root in a private terminal, run
