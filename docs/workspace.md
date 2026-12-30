@@ -12,7 +12,7 @@ python -m tools.workspace
 
 1. Keep the terminal open. Open the printed loopback URL in two separate browser profiles. Use current Chrome. Paste only the **author** key in the first profile and only the **reviewer** key in the second.
 2. As the author, ask **How do I reset my password?** MAPLE searches three sample articles using its lexical retriever. Check the **Sign-in recovery** citation. No model or provider key is needed.
-3. Edit the reply and choose **Submit for review**. Untouched or edited drafts stay out of the reviewer queue until submission. Unsubmitted edits exist only in that tab. If another tab submits first, copy any text you need from **Your last unsent edit**. Only the most recent conflicting edit per question survives in that tab until reload or sign-out.
+3. Edit the reply and choose **Submit for review**. Untouched or edited drafts stay out of the reviewer queue until submission. Unsubmitted edits exist only in that tab. If another tab submits first, copy any text you need from **Your unsent edits**. Distinct conflicting edits remain available in that tab until reload or sign-out.
 4. As reviewer, select **Refresh**, read the exact revision and choose **Reject**. Back in the author profile, refresh, revise and submit again.
 5. Refresh as reviewer. Check the new revision and choose **Approve**. Refresh as author to compare the local receipt. **Completed** means one synthetic decision was recorded. No customer received a message.
 6. Try **New** with a question about Neptune. A miss cannot be submitted. Sign out in both profiles. Press Enter in the launcher to discard the entire workspace and invalidate both keys.
@@ -54,7 +54,9 @@ python -m tools.workspace --store "$HOME/maple-support-lab"
 2. Submit that reply. Sign out and press Enter in the launcher. Run just the second command again with the same directory. Open the newly printed URL and use the **new reviewer key**. Confirm the pending wording and revision before approving.
 3. Sign out and restart once more. Compare the completed receipt with the one you saw before shutdown. An old key cannot open the new session.
 
-The store contains plaintext synthetic content. It holds up to 50 threads with eight questions each. Keep it outside the repository, cloud sync and shared folders. Use one launcher at a time. The operator owns retention and cleanup. No automatic expiry or migration is provided. Never use real customer information.
+![Author reviewing a returns answer and the earlier tracking question in a persistent workspace](qa/workspace47.png)
+
+The store contains plaintext synthetic content. It holds up to 50 threads with eight questions each. Keep it outside the repository, cloud sync and shared folders. Use one launcher at a time. The operator owns retention and cleanup. The store preserves the latest review state and receipt. It does not provide a historical audit trail of every submitted wording. No automatic expiry or migration is provided. Never use real customer information.
 
 The launcher checks private permissions and locks the directory. It writes a private staging file, flushes it, atomically replaces `workspace.json` and syncs the directory before acknowledging a change. The checksum detects accidental changes. Anyone controlling the OS account can still alter data. A crash before acknowledgment requires a fresh read. Opening a corrupt or busy store fails instead of silently creating a new session in memory. Preserve the directory for investigation if it fails to open.
 
@@ -105,6 +107,42 @@ The snapshot includes threadId, runId, question, draft, source, revision, status
 | 503 unavailable | Stop writing and inspect the store and permissions. Reopen and confirm state before further decisions. |
 | Lost connection or partial stream | Read state before deciding whether anything remains to do. The UI attempts a read after interrupted work and blocks writes if that fails. Never replay an approval blindly. |
 | Launcher exited | Keys expire. Only a selected persistent store retains server state. An open tab may still show its last snapshot and unsent edits. Sign out or reload to clear it. For a separate PostgreSQL recovery exercise see [distributed execution](../README.md#distributed-execution). |
+
+### Continue with an AG-UI client
+
+An initial request to `/turn` uses the example above. For the next turn, send a new input like this on the same thread.
+
+```json
+{
+  "protocolVersion": "1.0",
+  "threadId": "t1",
+  "runId": "r2",
+  "parentRunId": "r1",
+  "messages": [{"id":"m2","role":"user","content":"How do I track it?"}],
+  "state": {}, "context": [], "tools": [], "forwardedProps": {}
+}
+```
+
+In the TypeScript client, use `HttpAgent.run(input)` to send a continuation with the explicit parent and only the new message. A client replaying its entire message history or sending the previous state snapshot as input will receive 400. After this second lookup, the author must submit revision 2 and the reviewer must decide revision 3. A rejected reply remains editable. Start a new thread for a different question after review begins.
+
+```mermaid
+sequenceDiagram
+    participant A as Author
+    participant W as Workspace
+    participant D as Private store
+    participant R as Reviewer
+    A->>W: Continue thread from run r1
+    W->>D: Commit answer r2 and prior history
+    W-->>A: Tool result, answer and snapshot at revision 2
+    A->>W: Submit exact reply at revision 2
+    W->>D: Sync pending revision 3
+    Note over W,D: Restart with the same directory and fresh keys
+    D-->>W: Recover pending revision 3
+    R->>W: Approve revision 3
+    W->>D: Sync completed revision 4 and receipt
+    R->>W: Refresh after lost acknowledgment
+    W-->>R: Same receipt
+```
 
 ## Session metrics
 
