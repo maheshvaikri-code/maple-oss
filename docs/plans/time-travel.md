@@ -31,3 +31,11 @@ tools/studio/travel.html, travel.css, travel.js served at /, /travel.css, /trave
 ## Integration
 
 Parent owns maple/timetravel/__init__.py, native durable adapter, server wiring and lab, integration tests, docs and CI. Bind read paths and branch requests to one tenant and trusted local credentials. Source can only enter public API by reading a matching completed durable fixture. Test concurrent gateway submission, worker loss, exact replay after restart and immutable originals with real PostgreSQL. Review with fresh contexts.
+
+## Integration details
+
+The opt-in API is maple.timetravel.TimeTravel(db, tenant). It exposes install(), capture(run_id), history(), replay(run_id, index), fork(run_id, digest, index, changes, request_id) and compare(left_id, right_id). Take source data only from the completed procurement fixture in maple_time_travel. A dedicated synthetic reviewer on a separate database login approves the original draft stage through DurableClient. Capture verifies the pinned plan, completed task outputs, approval and ordered event evidence. The journal stores the original result and requires a new review for every offline branch. A re-opened investigator connects to the same private database without resubmitting work.
+
+The dedicated management listener uses StudioServer request validation, a tenant-bound source, loopback, no-store and a fresh bearer key. Serve only the three debugger assets and four scoped API routes. No credentials in URLs or screenshots. Keep all other management profiles unchanged. Validate offline replay even while workers are unavailable.
+
+Phase 65 uses disposable PostgreSQL, separate worker processes, one forced exit after a claim and lease recovery by a fresh worker. Exercise a restarted reader, simultaneous fork attempts, competing credentials, malformed requests, source integrity and teardown. Use the existing application CI job for PostgreSQL and Playwright coverage. Report local results separately from unexecuted hosted CI.
