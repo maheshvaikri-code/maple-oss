@@ -48,7 +48,7 @@ function runtimeView() {
   el("pendingRun").hidden = !runtime.pending;
   el("pendingText").textContent = runtime.pending ? "Unfinished request · " + runtime.pending.question : "";
   if (!working && shownRun !== current?.runId) resetProgress();
-  if (!working && !shownRun && current) {
+  if (!working && current && (!shownRun || el("trace").hidden)) {
     for (const name of stageNames) {
       el(name).textContent = "Complete";
       el(name).dataset.kind = "completed";
@@ -309,6 +309,7 @@ async function sync() {
       state = next;
       current = updated;
       runtimeView();
+      controls();
       reconcile(state);
       showTools(state);
       if (archiveChanged) detail(updated);

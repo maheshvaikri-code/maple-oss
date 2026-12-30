@@ -112,6 +112,21 @@ try {
       return false;
     },red.alice));
   }
+  // Simulate an older peer snapshot while the run has already committed.
+  await page.click("#new");
+  await page.route("**/state",async route=>{
+    const response=await route.fetch();
+    const snapshot=await response.json();
+    snapshot.runtime.pending={threadId:"sample",runId:"sdk",question:"tracking",document:""};
+    await route.fulfill({response,json:snapshot});
+  });
+  await page.waitForSelector("#resume:enabled");
+  assert.ok(await page.isDisabled("#ask"),"poll must disable new turns while pending");
+  await page.unroute("**/state");
+  await page.click("#resume");
+  await page.waitForSelector("#submit:enabled");
+  assert.equal(await page.textContent("#router"),"Complete");
+  assert.equal(await page.textContent("#evaluator"),"Complete");
   await page.click("#logout");
   assert.equal(await page.locator("#events li").count(),0);
   assert.equal(errors,0);
