@@ -70,3 +70,16 @@ Success: no issues found in 11 source files
 ```
 
 Hosted CI and current online dependency advisories remain unverified. No production approval, publication or deployment is implied.
+
+## Gateway loss and capacity
+
+The supplemental recovery drill held a real loopback MCP read open, stopped the owning disposable gateway process and checked the surviving gateway. It rejected overlapping work with 409 and showed no committed item. After the database lease expired, a retry performed another read. The gateway recorded one committed event, and a further replay reused that result. This test demonstrates why the permitted tool must be safe to read twice.
+
+The capacity drill used one sequential client per tenant running concurrently. For each thread the client alternated gateways across eight turns. It verified 429 on a ninth turn and on a 51st thread, stopped both processes, reopened the database and checked all 100 threads and their seven earlier turns each. Timing includes the HTTP round trip and full state response on the same machine during regression testing. These measurements are a local observation, not a service objective or a sustained throughput claim.
+
+```text
+Interrupted gateway closed. Standby blocked concurrent work. Waiting for actual expiry.
+Gateway loss recovery passed: 60.7s expiry, 2 read-only lookups, 1 committed result, replay reused result.
+Two tenants, 50 threads x 8 runs each. Gateway round-trip median and p95 ms: [('red', 24.8, 33.8), ('blue', 24.9, 33.8)]
+800 committed turns recovered after stopping both processes. Overflow refused for both tenants. 100 events per Studio projection.
+```
