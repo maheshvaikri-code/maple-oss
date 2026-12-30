@@ -180,3 +180,48 @@ def test_report_keeps_latest_hundred_events(store: TeamStore) -> None:
             "red", "robin", dict(threadId="t", revision=revision + 1, action="reject")
         )
     assert [event["seq"] for event in store.report("red")] == list(range(101, 1, -1))
+
+
+def test_model_history_usage_and_replay(
+    store: TeamStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools._workspace_team import Reader, Team
+
+    prior = []
+
+    def reply(
+        question: str, history: list[dict[str, str]], article: str
+    ) -> dict[str, object]:
+        assert "30 days" in article
+        prior.append([row["question"] for row in history])
+        return dict(
+            choices=[
+                dict(
+                    finish_reason="stop",
+                    message=dict(
+                        role="assistant",
+                        content="<think>marker</think>\nWithin 30 days.",
+                    ),
+                )
+            ],
+            usage=dict(prompt_tokens=60, completion_tokens=8),
+        )
+
+    monkeypatch.setattr("tools._workspace_answer._request", reply)
+    team = Team(store, "qwen3-8b", (100, 300))
+    first, worked = team.turn(
+        "red", "alice", "thread", "one", "Can I return my order?", None
+    )
+    assert worked and first["draft"] == "Within 30 days."
+    args = ("red", "bob", "thread", "two", "How long?", "one")
+    second, worked = team.turn(*args)
+    assert worked and second["revision"] == 2
+    assert team.turn(*args) == (second, False)
+    assert prior == [[], ["Can I return my order?"]]
+    audit = Reader(store, "red").snapshot()
+    assert audit["summary"]["promptTokens"] == 120
+    assert audit["summary"]["completionTokens"] == 16
+    assert audit["summary"]["costNusd"] == 16800
+    assert len(audit["events"]) == 2
+    assert all(text not in str(audit) for text in ("marker", "Within", "How long?"))
+    assert not Reader(store, "blue").snapshot()["events"]

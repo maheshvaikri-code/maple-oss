@@ -84,7 +84,8 @@ def _load(
     _tenant(tenant)
     cur.execute(
         (
-            "SELECT items, traces FROM maple_workspace_v1.tenants WHERE tenant=%s FOR UPDATE"
+            "SELECT items, traces FROM maple_workspace_v1.tenants "
+            "WHERE tenant=%s FOR UPDATE"
             if lock
             else "SELECT items, traces FROM maple_workspace_v1.tenants WHERE tenant=%s"
         ),

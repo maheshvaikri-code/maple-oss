@@ -52,6 +52,8 @@ jobs:
       - name: Verify management workflows on isolated databases
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          python -m pytest -q -o addopts= tests/test_workspace_team.py
+          node apps/maple-web/tests/workspace-team.mjs
           node apps/maple-web/tests/management-studio.mjs
           node apps/maple-web/tests/studio-workbench.mjs
           node apps/maple-web/tests/studio-evidence.mjs
