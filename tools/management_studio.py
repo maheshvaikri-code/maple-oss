@@ -13,7 +13,7 @@ from socket import socket
 from threading import BoundedSemaphore
 from typing import Any
 
-from maple._http_contract import decode_object, json_length
+from maple._http_contract import decode_object, finish_rejection, json_length
 from maple.durable import Database, DurableError
 from maple.observe import Ledger
 from tools._loopback_http import LoopbackHTTPServer
@@ -146,6 +146,9 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
+        if code >= 400 and self.command == "POST":
+            self.close_connection = True
+            finish_rejection(self.connection)
 
     def _local(self) -> bool:
         return self.headers.get_all("Host") == [f"127.0.0.1:{self.server.server_port}"]

@@ -160,3 +160,24 @@ def test_web_media_error_precedes_framing_errors() -> None:
 def test_optional_entity_requires_valid_headers(extra: str) -> None:
     with pytest.raises(ValueError):
         json_length(message_from_string(extra + "\n\n"), allow_empty=True)
+
+
+def test_rejection_finishes_response_before_bounded_discard() -> None:
+    import socket
+    from unittest.mock import Mock, call
+
+    from maple._http_contract import finish_rejection
+
+    peer = Mock(spec=socket.socket)
+    peer.recv.return_value = b"x" * 8192
+    finish_rejection(peer)
+    assert peer.mock_calls[0] == call.shutdown(socket.SHUT_WR)
+    assert 0 < peer.recv.call_count <= 8
+    assert all(args.args[0] <= 8192 for args in peer.recv.call_args_list)
+    assert peer.settimeout.call_count == peer.recv.call_count
+    assert all(0 < args.args[0] <= 0.2 for args in peer.settimeout.call_args_list)
+    for failure in (TimeoutError, ConnectionResetError):
+        peer.reset_mock()
+        peer.recv.side_effect = failure
+        finish_rejection(peer)
+        peer.recv.assert_called_once()

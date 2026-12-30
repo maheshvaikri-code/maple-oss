@@ -10,6 +10,8 @@ import json
 import math
 import re
 from email.message import Message
+from socket import SHUT_WR, socket
+from time import monotonic
 from typing import Any
 
 _JSON_MEDIA = re.compile(
@@ -94,3 +96,25 @@ def decode_object(data: bytes, *, max_depth: int = 64) -> dict[str, Any]:
         return body
     except (ValueError, RecursionError) as exc:
         raise ValueError("invalid JSON object") from exc
+
+
+def finish_rejection(peer: socket) -> None:
+    """Finish a one-shot error response before discarding in-flight body bytes.
+
+    Closing with unread input can reset the connection on Windows. Send EOF
+    first so a client waiting for the reply can close its end. Never parse
+    rejected input or trust its framing. Limit work even on a busy socket.
+    """
+    try:
+        peer.shutdown(SHUT_WR)
+        started = monotonic()
+        for _ in range(8):
+            remaining = 0.2 - (monotonic() - started)
+            if remaining <= 0:
+                break
+            peer.settimeout(remaining)
+            if not peer.recv(8192):
+                break
+    except OSError:
+        # Disconnects and timeouts are terminal. The server closes the socket.
+        return

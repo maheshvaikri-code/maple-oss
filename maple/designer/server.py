@@ -14,7 +14,7 @@ from socket import socket
 from threading import BoundedSemaphore
 from typing import Any
 
-from .._http_contract import decode_object, json_length
+from .._http_contract import decode_object, finish_rejection, json_length
 from .studio import DesignerError, Studio
 
 __all__ = ["serve"]
@@ -84,6 +84,9 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.end_headers()
         self.wfile.write(content)
+        if status >= 400 and self.command == "POST":
+            self.close_connection = True
+            finish_rejection(self.connection)
 
     def _error(self, status: int, message: str) -> None:
         self._send(status, "application/json", json.dumps({"error": message}).encode())

@@ -39,3 +39,11 @@ E               AssertionError: unexpected DNS lookup
 2 passed, 12 deselected in 0.05s
 15 passed in 0.21s
 ~~~
+
+## Windows rejection handling
+
+Hosted Windows reported WinError 10053 while clients waited for three rejected requests in Designer and Studio. The one-shot POST handlers now finish the response before discarding in-flight bytes. The discard stops after eight reads of at most 8 KiB each or a 200 ms total budget. It does not interpret rejected input. Original status, authorization and redaction tests remain in force. Local regression included the shared HTTP contract, Designer, Workspace, Studio and Time Travel.
+
+~~~text
+101 passed in 7.34s
+~~~
