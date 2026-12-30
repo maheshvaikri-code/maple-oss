@@ -668,6 +668,16 @@ The disposable launcher uses synthetic keys. The [local SSO guide](docs/workspac
 
 ![Workspace in dark mode with the router, researcher and evaluator complete](docs/qa/workspace50.png)
 
+**Investigate a blocked request.** In the [private incident lab](docs/workspace-operations.md), inspect the actual workflow, export its stages as Mermaid and close a failed reservation with a separate operator key. The durable failure stays visible. Both gateways refuse replay of the closed ID.
+
+| Local exercise | What to verify |
+|---|---|
+| [Route a question and recall the topic](docs/workspace-routes.md) | A fresh caller can follow up on the same tenant and thread. A different scope cannot recall that topic. |
+| [Compare handbook answers](docs/workspace-quality.md) | A rewrite can cite the right article and still give the wrong deadline. |
+| [Scale worker processes](docs/workspace-scale.md) | Compare one and two workers per stage with identical questions, cross-gateway replay and separate tenant totals. |
+
+The [capability audit](docs/capability-audit-51-57.md) maps the ecosystem to its implementation, tests and remaining qualification work. These tools run locally with synthetic data. The browser SDK remains unpublished at 1.0.0.
+
 ### MAPLE Bot
 
 Bot answers from documents you select. Start with the bundled returns policy. Run these commands from the repository root with your development environment active.

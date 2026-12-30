@@ -49,7 +49,7 @@ The gateway uses MAPLE DurableClient. Each registered DurableWorker serves both 
 | Missing stream or gateway | Refresh on either gateway as the same author. If no draft was saved, use **Resume request** for the original body. After a crash allow the 60-second gateway lease to expire. A committed replay reads current state without charging again. |
 | Waiting for workers | The gateway waits about 35 seconds. Restart the missing worker and resume. A pure stage can be reclaimed after its three-second renewable lease expires. |
 | New turns or budget edits blocked | One unresolved request reserves capacity per tenant and protects its parent against changes. Finish it first. Other authors cannot take it over. |
-| Failed task or uncertain inference | Stop and inspect the task evidence. Never resubmit with a new ID to bypass the block. There is no operator resolution action here. A terminal failure can leave the tenant blocked for the rest of the lab. Preserve required evidence privately and start a fresh disposable lab. |
+| Failed task or uncertain inference | Stop and inspect the task evidence. Never resubmit with a new ID to bypass the block. The default launcher has no operator resolution action. The separate [incident lab](workspace-operations.md) can retire its own terminal reservations without changing the durable outcome. A terminal failure can leave the tenant blocked for the rest of the lab. Preserve required evidence privately and start a fresh disposable lab. |
 
 ## Restart processes separately
 

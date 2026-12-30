@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Workspace operations · Phases 51–57
+
+- Added a [private incident exercise](docs/workspace-operations.md) with redacted stage history, Mermaid export and separately authenticated closure. Both gateways reject a closed submission ID. Original durable evidence remains available in the lab.
+- Added local [routing and topic recall](docs/workspace-routes.md) and [matched answer evaluation](docs/workspace-quality.md). These tools use synthetic input and leave the browser SDK at 1.0.0.
+- Added [bounded worker replicas and a matched trial](docs/workspace-scale.md) plus the [ecosystem capability audit](docs/capability-audit-51-57.md).
+
 ### Workspace runtime · Phase 50
 
 - Added an opt-in [handbook worker lab](docs/workspace-runtime.md) with two local gateways, three PostgreSQL-backed worker processes, author recovery and revision-bound review.
