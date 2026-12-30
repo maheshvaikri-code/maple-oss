@@ -341,8 +341,11 @@ class _Handler(BaseHTTPRequestHandler):
             status, code = 504, "pending"
         except ConnectionError:
             return
-        except (OSError, DurableError):
-            status, code = 503, "unavailable"
+        except (OSError, DurableError) as exc:
+            if isinstance(exc, DurableError) and exc.code == "CLOSED_SUBMISSION":
+                status, code = 409, "conflict"
+            else:
+                status, code = 503, "unavailable"
         if self.path in ("/agent", "/turn", "/decision"):
             self.metrics.record("error", self.lookup)
         if self.streaming:
