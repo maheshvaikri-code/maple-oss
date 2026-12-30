@@ -53,7 +53,7 @@
       const row = document.createElement("tr");
       for (const value of [event.seq, new Date(event.at).toLocaleString(), event.actor,
         event.action, event.revision, event.trace, format("p95Ms", event.latencyMs),
-        event.model ? "Yes" : "No", format("promptTokens", event.promptTokens),
+        event.model ? (event.modelId ?? "Unknown") : "No", format("promptTokens", event.promptTokens),
         format("completionTokens", event.completionTokens), format("costNusd", event.costNusd)]) {
         row.insertCell().textContent = value;
       }

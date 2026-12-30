@@ -15,7 +15,7 @@ from maple.connect import ConnectError, Gateway, Operation
 from tools._workspace_agui import _question, answer
 from tools._workspace_state import _MAX_DRAFT, _MAX_RUNS, _validate_runs
 
-_MODEL = "qwen3-8b"
+MODELS = ("qwen3-8b", "qwen3-1.7b")
 _TIMEOUT_SECONDS = 12
 _MAX_BYTES = 65536
 _MAX_TOKENS = 512
@@ -75,7 +75,7 @@ def _reject_constant(_: str) -> None:
 
 
 def _request(
-    question: str, history: list[dict[str, str]], article: str
+    question: str, history: list[dict[str, str]], article: str, model: str
 ) -> dict[str, Any]:
     context = dict(
         article=article,
@@ -95,7 +95,7 @@ def _request(
     ]
     body = json.dumps(
         dict(
-            model=_MODEL,
+            model=model,
             messages=messages,
             temperature=0,
             stream=False,
@@ -137,7 +137,7 @@ def _request(
     data = json.loads(
         raw.decode(), object_pairs_hook=_unique, parse_constant=_reject_constant
     )
-    if not isinstance(data, dict) or data.get("model") != _MODEL or "error" in data:
+    if not isinstance(data, dict) or data.get("model") != model or "error" in data:
         raise ValueError
     return data
 
@@ -215,7 +215,7 @@ def respond(
 ) -> tuple[str, str, dict[str, Any]]:
     """Look up a trusted article and optionally propose a local Qwen rewrite."""
     start = time.monotonic_ns()
-    if model not in (None, _MODEL) or (
+    if model not in (None, *MODELS) or (
         rates is not None
         and (
             type(rates) is not tuple
@@ -242,14 +242,14 @@ def respond(
                 break
     generated = bool(source and model)
     prompt = completion = cost = None
-    if generated:
+    if generated and model:
         try:
-            data = _request(question, recent, draft)
+            data = _request(question, recent, draft, model)
             draft = _text(data)
             prompt, completion, cost = _usage(data.get("usage"), rates)
         except (OSError, HTTPException, ValueError, RecursionError):
             raise OSError() from None
-        source = f"{source} · Local Qwen ({_MODEL})"
+        source = f"{source} · Local Qwen ({model})"
     return (
         draft,
         source,

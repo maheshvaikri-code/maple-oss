@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS maple_workspace_v1.events (
     CHECK ((actor IN ('alice','bob') AND action IN ('turn','submit'))
         OR (actor = 'robin' AND action IN ('approve','reject')))
 );
+ALTER TABLE maple_workspace_v1.events ADD COLUMN IF NOT EXISTS model_id text
+    CHECK (model AND model_id IN ('qwen3-8b','qwen3-1.7b') OR model_id IS NULL);
 CREATE OR REPLACE FUNCTION maple_workspace_v1.immutable() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -133,7 +135,11 @@ def _save(
     stats: dict[str, Any],
 ) -> None:
     _validate(ws._items)
-    if stats.keys() != set(_STATS) or type(stats["model"]) is not bool:
+    if "modelId" in stats and (
+        not stats.get("model") or stats["modelId"] not in ("qwen3-8b", "qwen3-1.7b")
+    ):
+        raise ValueError("invalid model")
+    if stats.keys() - {"modelId"} != set(_STATS) or type(stats["model"]) is not bool:
         raise ValueError("invalid telemetry")
     for key in _STATS[:-1]:
         value = stats[key]
@@ -153,8 +159,8 @@ def _save(
     cur.execute(
         """INSERT INTO maple_workspace_v1.events
            (tenant,seq,actor,action,revision,trace,draft_sha256,latency_ms,
-            prompt_tokens,completion_tokens,cost_nusd,model)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            prompt_tokens,completion_tokens,cost_nusd,model,model_id)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
         (
             tenant,
             seq,
@@ -164,6 +170,7 @@ def _save(
             trace,
             digest,
             *(stats[key] for key in _STATS),
+            stats.get("modelId"),
         ),
     )
 
@@ -266,9 +273,15 @@ class TeamStore:
         with self._db._transaction() as cur:
             cur.execute(
                 """SELECT seq, actor, action, revision, at_ms, trace, latency_ms,
-                          prompt_tokens, completion_tokens, cost_nusd, model
+                          prompt_tokens, completion_tokens, cost_nusd, model, model_id
                    FROM maple_workspace_v1.events WHERE tenant=%s
                    ORDER BY seq DESC LIMIT 100""",
                 (tenant,),
             )
-            return [dict(zip(_FIELDS, row, strict=True)) for row in cur.fetchall()]
+            result = []
+            for row in cur.fetchall():
+                event = dict(zip(_FIELDS, row[:-1], strict=True))
+                if row[-1] is not None:
+                    event["modelId"] = row[-1]
+                result.append(event)
+            return result

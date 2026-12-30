@@ -190,8 +190,9 @@ def test_model_history_usage_and_replay(
     prior = []
 
     def reply(
-        question: str, history: list[dict[str, str]], article: str
+        question: str, history: list[dict[str, str]], article: str, model: str
     ) -> dict[str, object]:
+        assert model == "qwen3-8b"
         assert "30 days" in article
         prior.append([row["question"] for row in history])
         return dict(
@@ -223,6 +224,7 @@ def test_model_history_usage_and_replay(
     assert audit["summary"]["completionTokens"] == 16
     assert audit["summary"]["costNusd"] == 16800
     assert len(audit["events"]) == 2
+    assert all(e["modelId"] == "qwen3-8b" for e in audit["events"])
     assert all(text not in str(audit) for text in ("marker", "Within", "How long?"))
     assert not Reader(store, "blue").snapshot()["events"]
 

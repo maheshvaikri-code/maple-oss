@@ -17,3 +17,7 @@ Only apps/maple-workspace/workspace.js, workspace.css, index.html and tools/stud
 ## Integration
 
 Parent owns --team CLI, HTTP authorization, two tenant launch keys, StudioServer restricted reader, Observe conversion, browser and multi-process integration tests, docs and verification. Independent G4/G5 then scope review. Default local lab has no Qwen unless explicitly enabled. No merge.
+
+### Local model amendment
+
+When the operator resumed the service it advertised qwen3-1.7b. Allow explicit selection of that identifier as well as qwen3-8b. Keep the original --qwen shorthand pinned to 8B. Never fall back between models or accept a mismatched response. For identified model calls only, store and return the optional modelId field with the audit event. The synthetic schema installer adds a nullable column for existing lab data. Older events without identifiers remain unidentified.

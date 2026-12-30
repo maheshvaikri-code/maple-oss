@@ -32,7 +32,7 @@ def summary(tenant: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
                 "ok",
                 "support",
                 duration_ms=row["latencyMs"] if turn else None,
-                model="qwen3-8b" if model else "",
+                model=row.get("modelId", "unidentified") if model else "",
                 prompt_tokens=row["promptTokens"],
                 completion_tokens=row["completionTokens"],
             )
@@ -68,7 +68,9 @@ class Team:
     rates: tuple[int, int] | None
 
     @classmethod
-    def open(cls, initialize: bool, qwen: bool, rates: tuple[int, int] | None) -> Team:
+    def open(
+        cls, initialize: bool, qwen: str | None, rates: tuple[int, int] | None
+    ) -> Team:
         db = Database.from_env()
         if db.database != "maple_workspace_lab" or db.host or not db.unix_sock:
             raise DurableError("PRIVATE_LAB_REQUIRED")
@@ -78,7 +80,7 @@ class Team:
         for tenant in TENANTS:
             store.state(tenant, "author")
             store.report(tenant)
-        return cls(store, "qwen3-8b" if qwen else None, rates)
+        return cls(store, qwen, rates)
 
     def read(
         self, tenant: str, actor: str, decision: dict[str, Any] | None = None
@@ -123,6 +125,8 @@ class Team:
         draft, source, stats = respond(
             tenant, actor, question, history, model=self.model, rates=self.rates
         )
+        if stats["model"]:
+            stats["modelId"] = self.model
         return (
             self.store.create(
                 tenant, actor, thread, run, question, draft, source, parent, stats

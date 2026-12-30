@@ -228,3 +228,12 @@ def test_invalid_message(server: dict[str, Any], message: dict[str, Any]) -> Non
     server["reply"]["choices"][0]["message"].update(message)
     with pytest.raises(OSError):
         answers.respond("blue", "bob", "refund", [], model=_MODEL)
+
+
+def test_explicit_small_model_no_substitution(server: dict[str, Any]) -> None:
+    with pytest.raises(OSError):
+        answers.respond("red", "alice", "returns", [], model="qwen3-1.7b")
+    server["reply"]["model"] = "qwen3-1.7b"
+    _, source, _ = answers.respond("red", "alice", "returns", [], model="qwen3-1.7b")
+    assert "qwen3-1.7b" in source
+    assert server["requests"][-1][1]["model"] == "qwen3-1.7b"

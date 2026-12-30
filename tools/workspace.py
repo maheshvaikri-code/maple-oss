@@ -276,7 +276,11 @@ def main() -> None:
         "--init-team", action="store_true", help="Install the team lab schema"
     )
     parser.add_argument(
-        "--qwen", action="store_true", help="Enable local Qwen3-8B for team replies"
+        "--qwen",
+        nargs="?",
+        const="qwen3-8b",
+        choices=("qwen3-8b", "qwen3-1.7b"),
+        help="Enable a specific local Qwen model for team replies",
     )
     parser.add_argument(
         "--rates",
