@@ -28,3 +28,14 @@ Runtime passed: three streamed worker stages, exact review, SDK 1.0.0, replay, a
 ~~~
 
 A follow-up G4 review identified status overflow inside a narrow row despite a correct page width. The new row-level regression failed before the correction. Flexible rows now let status text move below a label. The runtime suite passed again, and the reviewer cleared the change across 158–450px with both spacing variants at 200% zoom.
+
+## macOS gateway startup
+
+Eight hosted tests timed out starting Workspace. The [bounded diagnostic](https://github.com/maheshvaikri-code/maple-oss/actions/runs/52818128184/job/163497460665) located the wait inside socket.getfqdn during HTTPServer.server_bind. The shared local listener now binds directly through TCPServer and uses the actual numeric host and assigned port. It rejects non-loopback addresses before binding. Authentication and startup deadlines are unchanged. The temporary workflow probe was removed in favor of permanent tests for both profiles and refusal before bind.
+
+~~~text
+E               AssertionError: unexpected DNS lookup
+2 failed, 12 deselected in 0.09s
+2 passed, 12 deselected in 0.05s
+15 passed in 0.21s
+~~~

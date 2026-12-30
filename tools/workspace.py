@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from maple._http_contract import decode_object, json_length
 from maple.durable import DurableError
 from maple.observe import Event, summarize
+from tools._loopback_http import LoopbackHTTPServer
 from tools._workspace_agui import answer, events, parse, parse_turn, turn_events
 from tools._workspace_engine import Uncertain
 from tools._workspace_enterprise import AgentReport, Enterprise
@@ -70,7 +71,7 @@ class _Metrics:
             return self.totals.copy()
 
 
-class Server(ThreadingHTTPServer):
+class Server(LoopbackHTTPServer):
     """One private listener. Team keys are bound to explicit tenant principals."""
 
     daemon_threads = False

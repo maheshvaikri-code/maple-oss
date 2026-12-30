@@ -7,7 +7,7 @@ import json
 import os
 import secrets
 from dataclasses import replace
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socket import socket
 from threading import BoundedSemaphore
@@ -16,6 +16,7 @@ from typing import Any
 from maple._http_contract import decode_object, json_length
 from maple.durable import Database, DurableError
 from maple.observe import Ledger
+from tools._loopback_http import LoopbackHTTPServer
 from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
@@ -77,7 +78,7 @@ def _browser_safe(value: object) -> bool:
     return True
 
 
-class StudioServer(ThreadingHTTPServer):
+class StudioServer(LoopbackHTTPServer):
     daemon_threads = False
 
     def __init__(
