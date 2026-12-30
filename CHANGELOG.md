@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Documentation
+
+- Reorganized the [MAPLE guide](README.md) around a local review and a Python request. Added an AG-UI sequence diagram, a guide to resume versus replay and direct paths to deployment, operations and recovery.
+
 ### Time Travel · Phases 58–65
 
 - Added an opt-in [Python API and private Studio debugger](docs/time-travel.md) for a synthetic procurement workflow. Replay stored outputs, branch at eligible checkpoints and keep the original untouched.
