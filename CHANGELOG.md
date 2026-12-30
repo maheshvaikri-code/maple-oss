@@ -8,6 +8,33 @@
 
 ## [Unreleased]
 
+### Time Travel · Phases 58–65
+
+- Added an opt-in [Python API and private Studio debugger](docs/time-travel.md) for a synthetic procurement workflow. Replay stored outputs, branch at eligible checkpoints and keep the original untouched.
+- Added offline selection strategies, simulated model styles and Observe comparisons for supplier choice, price, delivery and token cost. Branches never inherit approval.
+- Added local PostgreSQL qualification for worker loss, session restart, concurrent requests, bounded storage and tenant isolation.
+
+### Workspace operations · Phases 51–57
+
+- Added a [private incident exercise](docs/workspace-operations.md) with redacted stage history, Mermaid export and separately authenticated closure. Both gateways reject a closed submission ID. Original durable evidence remains available in the lab.
+- Added local [routing and topic recall](docs/workspace-routes.md) and [matched answer evaluation](docs/workspace-quality.md). These tools use synthetic input and leave the browser SDK at 1.0.0.
+- Added [bounded worker replicas and a matched trial](docs/workspace-scale.md) plus the [ecosystem capability audit](docs/capability-audit-51-57.md).
+
+### Workspace runtime · Phase 50
+
+- Added an opt-in [handbook worker lab](docs/workspace-runtime.md) with two local gateways, three PostgreSQL-backed worker processes, author recovery and revision-bound review.
+- Added redacted progress streaming to the unpublished [browser SDK 1.0.0](docs/workspace-sdk.md). Simulated model trials cover usage and uncertain outcomes. A [local Qwen 1.7B trial](docs/qa/workspace50.md#local-qwen-trial) verified follow-ups, replay and Studio token totals.
+- Restored the charcoal, off-white and red-orange palette in Enterprise and Runtime. The theme toggle survives reloads in the same tab. Stage names stay readable at 200% zoom.
+
+- Added [Enterprise Workspace](docs/workspace-enterprise.md) and the [browser SDK 1.0.0 contract](docs/workspace-sdk.md). The opt-in lab supports pinned local OIDC, searchable history, an approval inbox, reversible archives, specialist handoffs, plain text retrieval, approved loopback MCP inventory and separate Studio budget controls. The SDK is served from the gateway. No registry release.
+- Fixed lost-response recovery, stale edits and attachment retention in the enterprise workflow. Gateways reject inconsistent identity assignments. Earlier Workspace launch modes remain available.
+
+- Added the optional [Workspace team lab](docs/workspace-team.md). Two local gateways share PostgreSQL conversations and exact-revision decisions. Workspace preserves unsent edits during synchronization, uses a read-only Connect handbook and optionally calls a pinned local Qwen model. Studio shows tenant-specific audit events, latency, token coverage and estimated costs.
+
+- [Workspace](docs/workspace.md) now supports up to eight linked questions per thread, optional local storage for restartable reviews, a fixed handbook tool stream, AG-UI state snapshots and session counts from MAPLE Observe. The original text endpoint remains available.
+
+- Added [MAPLE Workspace](docs/workspace.md), a private local preview for drafting cited support replies, reviewing exact revisions and checking a synthetic receipt after an interrupted response. It streams assistant text through a limited AG-UI adapter. By default, server state expires when the launcher stops. Sign out to clear displayed data.
+
 - Reorganized the [MAPLE README](README.md) around the [ecosystem](README.md#maple-ecosystem) and [architecture](README.md#architecture). The guide now separates [enterprise controls](README.md#enterprise-engineering) from [release status and planned work](README.md#roadmap-and-releases).
 
 - Expanded the [main README](README.md#how-to-read-this-guide) into a hands-on guide to building, reviewing and recovering a support workflow. Added a [component catalog](README.md#features-and-capabilities), [Studio profiles](README.md#choose-a-studio-profile) and [deployment procedures](README.md#deployment-guide).

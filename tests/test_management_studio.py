@@ -188,3 +188,30 @@ def test_lab_connect_requires_binding_opt_in_and_current_authority(
     assert request(server, path) == (403, b"{}")
     source._changes.return_value.current.assert_called_once_with()
     source.lab_connect_change.assert_not_called()
+
+
+@pytest.mark.parametrize("profile", ["studio", "workspace"])
+def test_numeric_loopback_startup_without_dns(profile: str) -> None:
+    from unittest.mock import patch
+
+    from tools.workspace import Server
+
+    with patch("socket.getfqdn", side_effect=AssertionError("unexpected DNS lookup")):
+        with (
+            StudioServer(Mock(role="author")) if profile == "studio" else Server()
+        ) as listener:
+            assert listener.server_name == "127.0.0.1"
+            assert listener.server_port > 0
+            assert listener.socket.getsockname() == ("127.0.0.1", listener.server_port)
+
+
+def test_private_listener_refuses_non_loopback_before_bind() -> None:
+    from http.server import BaseHTTPRequestHandler
+    from unittest.mock import patch
+
+    from tools._loopback_http import LoopbackHTTPServer
+
+    with patch("socketserver.TCPServer.server_bind") as bind:
+        with pytest.raises(ValueError, match="loopback"):
+            LoopbackHTTPServer(("192.0.2.1", 0), BaseHTTPRequestHandler)
+        bind.assert_not_called()

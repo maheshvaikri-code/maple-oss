@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAPLE Workspace</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand"><img id="logo" src="/logo-light.png" alt="MAPLE">Workspace</div>
+      <span id="role"></span>
+      <button id="refresh" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+        Refresh
+      </button>
+      <button id="logout" hidden>Sign out</button>
+      <button id="theme" aria-label="Dark theme" aria-pressed="false" title="Toggle dark theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <div id="entry">
+      <div class="cover">
+        <svg viewBox="0 0 320 176" aria-hidden="true">
+          <g fill="#29292a" stroke="#92918e" stroke-width="1.5" stroke-linejoin="round">
+            <path d="m12 96 184-62 112 48-184 78Z"/>
+            <path d="m12 80 184-62 112 48-184 78Z"/>
+            <path fill="#f8f7f2" stroke="#f8f7f2" d="m12 64 184-62 112 48-184 78Z"/>
+            <path stroke="#222" stroke-width="4" d="m60 66 125-44M80 76l125-46M100 86l72-27"/>
+          </g>
+          <circle cx="232" cy="100" r="36" fill="#ff4a26"/>
+          <path d="m216 100 11 11 21-23" stroke="#141415" stroke-width="6" fill="none"/>
+        </svg>
+        <h1>Support replies</h1>
+        <p>Draft a reply from the sample handbook or review a submitted version.</p>
+      </div>
+      <form id="signin" autocomplete="off" method="post">
+        <h2>Sign in</h2>
+        <p>Paste the author or reviewer key from your local launcher.</p>
+        <label for="key">Workspace key</label>
+        <input type="password" id="key" required autocomplete="off" spellcheck="false" aria-describedby="loginNote">
+        <button class="primary" id="login">Sign in</button>
+        <p role="status" id="loginNote"></p>
+      </form>
+    </div>
+    <div id="desk" hidden>
+      <aside>
+        <div class="row">
+          <h2>Questions <span id="count"></span></h2>
+          <button id="new">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+            New
+          </button>
+        </div>
+        <nav id="threads" aria-label="Questions"></nav>
+        <select id="picker" aria-label="Choose a question"></select>
+        <p id="emptyList">Your questions will appear here.</p>
+      </aside>
+      <article>
+        <p id="sync" role="status"></p>
+        <p id="notice" role="status"></p>
+        <p id="stream" hidden></p>
+        <section id="compose">
+          <h1>Draft a reply</h1>
+          <p>Ask a support question to find an answer in the sample handbook.</p>
+          <form id="prompt" autocomplete="off" method="post">
+            <label for="question">Customer question</label>
+            <input id="question" required maxlength="500" aria-describedby="notice" placeholder="How do I reset my password?">
+            <button class="primary" id="ask">Find answer</button>
+          </form>
+          <div id="examples">
+            <h2>Sample questions</h2>
+            <button>How do I reset my password?</button>
+            <button>What is the returns policy?</button>
+            <button>How can I track my order?</button>
+          </div>
+        </section>
+        <section id="emptyReview">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 28 12 10h24l8 18v12H4ZM4 28h12l3 6h10l3-6h12M17 17h14M14 22h20"/></svg>
+          <h1 tabindex="-1">No replies to review</h1>
+          <p id="reviewHint">Refresh after an author submits a reply.</p>
+        </section>
+        <section id="detail">
+          <div class="row"><strong id="status"></strong><span id="revision"></span></div>
+          <h1 id="subject" tabindex="-1"></h1>
+          <p id="miss">No match in the sample handbook. Try a new question about sign-in, returns or order tracking.</p>
+          <div id="response">
+            <p class="citation">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V6a3 3 0 0 1 3-3h11v14H8a2 2 0 0 0 0 4h11M9 8h6M9 12h4"/></svg>
+              Source <strong id="source"></strong>
+            </p>
+            <label for="draft" id="draftLabel">Reply</label>
+            <textarea id="draft" rows="6" maxlength="1500" required autocomplete="off" aria-describedby="hint notice"></textarea>
+            <p id="hint"></p>
+            <div class="actions">
+              <button id="submit" class="primary">Submit for review</button>
+              <button id="reject">Reject</button>
+              <button id="approve" class="primary">Approve</button>
+            </div>
+            <p id="receipt"></p>
+          </div>
+          <div id="backup" hidden>
+            <label for="unsent">Your unsent edits</label>
+            <textarea id="unsent" rows="4" readonly autocomplete="off" aria-describedby="backupHint"></textarea>
+            <p id="backupHint">Another revision was saved. Copy any wording you want to keep before leaving this tab.</p>
+          </div>
+          <form id="continuation" autocomplete="off" method="post" hidden>
+            <label for="followup">Follow-up question</label>
+            <div class="follow">
+              <input id="followup" required maxlength="500" aria-describedby="followHint notice">
+              <button id="continue">Find next answer</button>
+            </div>
+            <p id="followHint">Each lookup uses only this question. Earlier replies stay in your history.</p>
+          </form>
+          <div id="held" hidden>
+            <label for="unsentQuestion">Your unsent follow-up</label>
+            <input id="unsentQuestion" readonly autocomplete="off">
+            <p>This thread can’t take more questions. Copy your question to start a new thread.</p>
+          </div>
+          <p id="limit" hidden>All eight questions used. Start a new thread to ask another question.</p>
+          <section id="previous" hidden>
+            <h2>Earlier questions</h2>
+            <ol id="history"></ol>
+          </section>
+        </section>
+      </article>
+    </div>
+    <noscript>Enable JavaScript to use this workspace.</noscript>
+  </main>
+  <footer>
+    <p id="metrics"></p>
+    Local preview · No replies are sent. <span id="mode"></span>
+  </footer>
+</body>
+</html>

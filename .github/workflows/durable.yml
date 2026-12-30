@@ -120,6 +120,7 @@ jobs:
             tests/state/test_database_integrity.py tests/test_sqlite_integrity.py \
             tests/monitoring tests/test_durable_workflow.py tests/test_enterprise_restore.py -o addopts= -v --junitxml=durable.xml
           python tools/check_test_evidence.py durable durable.xml
+          python -m pytest -q -o addopts= tests/test_workspace_pg.py
 
       - name: Require all enterprise controls
         shell: python

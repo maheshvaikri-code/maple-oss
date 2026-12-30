@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Workspace activity · MAPLE Management Studio</title>
+  <link rel="stylesheet" href="/team.css">
+  <script src="/team.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <svg viewBox="28 30 210 210" aria-hidden="true">
+        <g transform="translate(133 132) scale(.94)" fill="none" stroke="#ff4a26" stroke-width="29" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M0 0V-50L43.30127 -75L86.60254 -50V-3"/>
+          <path transform="rotate(120)" d="M0 0V-50L43.30127 -75L86.60254 -50V-3"/>
+          <path transform="rotate(240)" d="M0 0V-50L43.30127 -75L86.60254 -50V-3"/>
+        </g>
+      </svg>
+      MAPLE Management Studio
+      <button id="theme">Dark mode</button>
+      <button id="logout" hidden>Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>Workspace activity</h1>
+      <button id="refresh" hidden>Refresh</button>
+    </div>
+    <form id="signin" method="post" autocomplete="off">
+      <p>Sign in to inspect team activity. Only the separate enterprise lab budget key can change limits.</p>
+      <label for="key">Studio key</label>
+      <input id="key" type="password" required autocomplete="off" spellcheck="false" aria-describedby="notice help">
+      <p id="help">Use the Studio key from your local launcher.</p>
+      <button id="login">Sign in</button>
+    </form>
+    <p id="notice" role="status"></p>
+    <section hidden id="report" aria-label="Activity report">
+      <h2 id="tenant"></h2>
+      <dl>
+        <div><dt>Events</dt><dd id="count"></dd></div>
+        <div><dt>Latency (p95)</dt><dd id="p95Ms"></dd></div>
+        <div><dt>Prompt tokens</dt><dd id="promptTokens"></dd></div>
+        <div><dt>Completion tokens</dt><dd id="completionTokens"></dd></div>
+        <div><dt>Estimated cost (USD)</dt><dd id="costNusd"></dd></div>
+      </dl>
+      <p id="coverage"></p>
+      <section id="policy" hidden aria-labelledby="budgetTitle">
+        <h2 id="budgetTitle">Specialist usage</h2>
+        <p id="policyRevision"></p>
+        <dl id="usage"></dl>
+        <p id="costDetails"></p>
+        <form id="limits" hidden autocomplete="off" method="post">
+          <h3>Update tenant limits</h3>
+          <p id="limitsHelp">Limits apply across both gateways. Zero pauses new work. Each run needs room for 8,192 tokens per specialist and 2,457,600 nanoUSD.</p>
+          <div class="limits">
+            <label>Tokens per specialist
+              <input id="tokens" type="number" min="0" max="10000000" required aria-describedby="limitsHelp">
+            </label>
+            <label>Total estimated cost (nanoUSD)
+              <input id="cost" type="number" min="0" max="3000000000" required aria-describedby="limitsHelp">
+            </label>
+            <button id="save">Save limits</button>
+          </div>
+        </form>
+      </section>
+      <h2>Audit log</h2>
+      <p>Latest 100 events · Local time · Read only</p>
+      <p id="empty">No activity yet. Refresh after an author asks a question.</p>
+      <div id="log" tabindex="0" role="region" aria-label="Audit events">
+        <table aria-label="Workspace events, newest first">
+          <thead><tr>
+            <th>Event</th><th>Time</th><th>Actor</th><th>Action</th><th>Revision</th>
+            <th>Trace</th><th>Latency</th><th>Model</th><th>Prompt tokens</th>
+            <th>Completion tokens</th><th>Est. USD</th>
+          </tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to view workspace activity.</noscript>
+  </main>
+</body>
+</html>

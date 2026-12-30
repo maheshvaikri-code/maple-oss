@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>MAPLE Enterprise Workspace</title>
+  <link rel="stylesheet" href="/enterprise.css">
+  <script type="module" src="/enterprise.js"></script>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <img src="/logo-light.png" id="logo" alt="MAPLE">
+      <strong>Workspace</strong>
+      <span id="role"></span>
+      <button id="refresh" hidden>Refresh</button>
+      <button id="logout" hidden>Sign out</button>
+      <button id="theme" aria-label="Dark theme" title="Dark theme" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to sign in.</noscript>
+    <section id="entry">
+      <h1>Agent workspace</h1>
+      <p>Ask specialists to find evidence, then send a draft to your team for review.</p>
+      <form id="signin" autocomplete="off" method="post" hidden>
+        <label id="access" for="key">Workspace key</label>
+        <input type="password" id="key" required autocomplete="off" spellcheck="false" aria-describedby="loginNote">
+        <button class="primary" id="login">Sign in</button>
+      </form>
+      <p id="loginNote" role="status">Checking sign-in options…</p>
+      <button id="retry" hidden>Retry</button>
+    </section>
+    <div id="desk" hidden>
+      <aside>
+        <div class="row">
+          <h2>Conversations</h2>
+          <button id="new">New</button>
+        </div>
+        <label for="search">Search history</label>
+        <input type="search" id="search" autocomplete="off" placeholder="Question, reply or source">
+        <select id="view" aria-label="Conversation list">
+          <option value="active">Active</option>
+          <option value="pending">Pending inbox</option>
+          <option value="archived">Archived</option>
+          <option value="all">All history</option>
+        </select>
+        <p id="count" role="status"></p>
+        <nav id="threads" aria-label="Conversations"></nav>
+        <p id="retention"></p>
+      </aside>
+      <article>
+        <p id="notice" role="alert"></p>
+        <p id="activity" role="status"></p>
+        <section id="runtime" aria-label="Durable workflow" hidden>
+          <div class="row">
+            <h2>Agent activity</h2>
+            <span id="model"></span>
+          </div>
+          <div id="pendingRun" hidden>
+            <p id="pendingText"></p>
+            <button id="resume" type="button">Resume request</button>
+          </div>
+          <ol id="stages" aria-label="Workflow stages">
+            <li>Router<strong id="router">Waiting</strong></li>
+            <li>Researcher<strong id="researcher">Waiting</strong></li>
+            <li>Evaluator<strong id="evaluator">Waiting</strong></li>
+          </ol>
+          <details id="trace" hidden>
+            <summary id="traceLabel">Run events</summary>
+            <ol id="events"></ol>
+          </details>
+        </section>
+        <section id="empty">
+          <h1 tabindex="-1" id="emptyTitle">No replies to review</h1>
+          <p id="emptyHint">New submissions appear automatically.</p>
+        </section>
+        <section id="detail">
+          <div class="row"><strong id="status"></strong><span id="revision"></span></div>
+          <h1 id="subject" tabindex="-1"></h1>
+          <details id="previous"><summary>Earlier questions</summary><ol id="history"></ol></details>
+          <p id="source"></p>
+          <div id="response">
+            <label id="draftLabel" for="draft">Reply</label>
+            <textarea id="draft" rows="5" maxlength="1500" autocomplete="off" aria-describedby="hint notice"></textarea>
+            <p id="hint"></p>
+            <div class="row">
+              <button id="submit" class="primary">Submit for review</button>
+              <button id="approve" class="primary">Approve</button>
+              <button id="reject">Reject</button>
+              <button id="archive">Archive</button>
+            </div>
+            <p id="receipt"></p>
+          </div>
+          <div id="held">
+            <label for="unsent">Unsent text in this tab</label>
+            <textarea id="unsent" readonly rows="3" autocomplete="off"></textarea>
+          </div>
+          <section id="steps" aria-label="Specialist results"></section>
+        </section>
+        <section id="compose">
+          <h1 id="newTitle">Draft a reply</h1>
+          <form id="prompt" autocomplete="off" method="post">
+            <label for="question" id="questionLabel">Question</label>
+            <input id="question" required maxlength="500" aria-describedby="notice tools" placeholder="What is the refund policy?">
+            <label for="file">Optional text file · UTF-8, up to 4,096 bytes</label>
+            <input type="file" id="file" accept=".txt,text/plain" aria-describedby="fileHint notice">
+            <p id="fileHint">Use sample data only. Your team can see saved excerpts.</p>
+            <button class="primary" id="ask">Find answer</button>
+          </form>
+          <p id="tools"></p>
+        </section>
+      </article>
+    </div>
+    <footer>Local preview · Sample data stays in the lab database. No replies are sent.</footer>
+  </main>
+</body>
+</html>

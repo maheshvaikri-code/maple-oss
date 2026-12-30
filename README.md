@@ -39,7 +39,7 @@ Choose a component by the job you need it to do. The Python runtime works on its
 | Design a process | [Graph Designer and workflows](#workflow-orchestration) | Typed routes, parallel steps, guardrails and human decisions |
 | Coordinate across hosts | [Distributed execution](#distributed-execution) · [Mailbox](#mailbox-and-federation) | Discovery, live messaging, domain addresses, worker pools and durable receipts |
 | Connect a business system | [Connect and adapters](#integrations) | Host-controlled operations, permissions, approvals and audit history |
-| Build a user-facing application | [Bot](#maple-bot) · [Web](#maple-web) | Local answers with citations, browser workers and embeddable components |
+| Build a user-facing application | [Workspace](#maple-workspace) · [Bot](#maple-bot) · [Web](#maple-web) | Reviewed replies, cited answers, browser workers and embeddable components |
 | Test agent behavior | [Harness](#give-an-agent-a-tool) · [Evals](#observe-and-evaluation) | Outcome, tool sequence, route coverage and recovery checks |
 | Operate a workspace | [Observe](#observe-and-evaluation) · [Management Studio](#management-studio) | Trace and cost reports, incident investigation, review queues and governance |
 
@@ -188,7 +188,7 @@ Each chapter adds one requirement. The Python examples run independently, so you
 | --- | --- | --- |
 | **Basics** | [Send a request](#quick-start) and read the reply | Python and Core |
 | **Building agents** | [Test a tool](#give-an-agent-a-tool), [retrieve a source](#give-the-agent-evidence) and [review a draft](#put-a-human-in-the-loop) | Core, no model key |
-| **Applications** | [Choose Bot, Web or Connect](#bring-the-workflow-into-an-application) | The relevant application or connector |
+| **Applications** | [Choose Workspace, Bot, Web or Connect](#bring-the-workflow-into-an-application) | The relevant application or connector |
 | **Distributed systems** | [Connect processes](#running-distributed-agents-from-this-checkout) and [address agents across domains](#mailbox-and-federation) | NATS for the live exchange |
 | **Recovery** | [Crash a worker and inspect the outcome](#rehearse-a-worker-crash) | PostgreSQL 17 tools and the durable extra |
 | **Operations** | [Evaluate a run](#observe-and-evaluation), [investigate in Studio](#management-studio) and [qualify a build](#enterprise-qualification) | A private development environment |
@@ -234,6 +234,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 | Mailbox | Domain-qualified addresses, structured packets, external references, duplicate suppression, delivery receipts and legacy translation. | [Federation](#mailbox-and-federation) · [Protocol](docs/mailbox.md) |
 | Durable exchange | Persist a single request and reply across disconnects. Bound queued work per workspace. | [Provision the exchange](docs/durable-exchange.md) · [Quotas](docs/exchange-quota.md) |
 | Resumable stream preview | Persist ordered chunks and advance a receiver cursor across restarts using a private SQLite file. | [Resume a stream](docs/resumable-streams.md) |
+| Time Travel | Inspect saved checkpoints, branch a synthetic procurement workflow and compare supplier, delivery and usage changes. | [Studio debugger and Python guide](docs/time-travel.md) |
 | Durable execution | Register workers, claim with leases, pin definitions, persist decisions, reconcile effects and replay receipts. | [Ticket exercise](docs/durable-runtime.md) · [Readiness](docs/durable-readiness.md) |
 | Shared context | Store workspace facts and recover conversation state. Scope access carefully because coordination participants can read workspace checkpoints. | [Shared context](docs/shared-context.md) · [Coordination](docs/coordination.md) |
 | Ownership recovery | Transfer an authorized checkpoint or recover it after removal of the previous owner’s grant. | [Continuity](docs/state-continuity.md) · [Succession](docs/succession.md) |
@@ -243,6 +244,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 
 | Component | Working structure | Guide or first exercise |
 | --- | --- | --- |
+| MAPLE Workspace | Cited replies, AG-UI tool and state events, restartable review receipts, shared PostgreSQL drafts, optional local Qwen and Studio usage reports. | [Private preview](docs/workspace.md) · [Team lab](docs/workspace-team.md) · [Enterprise lab](docs/workspace-enterprise.md) · [Durable workers](docs/workspace-runtime.md) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
 | MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
@@ -607,7 +609,30 @@ Choose the [static workflow compiler](docs/durable-graph.md) for vetted pure sta
 
 ## Integrations
 
-MAPLE Bot and MAPLE Web give users ways to interact with agents. Connect governs calls to configured systems. Protocol adapters translate between MAPLE and other runtimes. Pick the boundary that matches the application you already have.
+MAPLE Workspace, Bot and Web give users ways to interact with agents. Connect governs calls to configured systems. Protocol adapters translate between MAPLE and other runtimes. Pick the boundary that matches the application you already have.
+
+### Replay a checkpoint and try another decision
+
+Suppose the value agent recommended a $900 supplier with six-day delivery. What would a speed-first agent have selected from the same offers? Open [Time Travel](docs/time-travel.md) in a private terminal with the durable and security extras, Python 3.11+ and PostgreSQL 17 on PATH.
+
+```sh
+python -m tests.time_travel_lab
+```
+
+Use the printed URL and key. Select the offers checkpoint and create a branch with the speed agent. Studio compares the original with a $1,100 alternative that arrives three days sooner. Recorded steps are reused. The branch needs fresh review. No order is sent.
+
+```mermaid
+flowchart LR
+    A[Request] --> B[Recorded offers]
+    B --> C[Value agent] --> D[Alder · six days]
+    B --> E[Speed agent] --> F[Birch · three days]
+    D --> G[Compare in Studio]
+    F --> G
+```
+
+![Studio comparing Alder and Birch after branching from recorded offers](docs/qa/time-travel.png)
+
+The preview supports a fixed offline scenario. Use ordinary durable recovery to continue interrupted production work. See the [Python API and limits](docs/time-travel.md#python-api).
 
 ### Bring the workflow into an application
 
@@ -628,6 +653,54 @@ flowchart TD
     C -->|Refused| Audit[Audit outcome]
     Tool --> Audit
 ```
+
+### MAPLE Workspace
+
+Try the support workflow as both author and reviewer. With Core installed, start this private preview from the checkout in a private terminal.
+
+```sh
+python -m tools.workspace
+```
+
+Open the printed URL in two browser profiles and sign in with the separate author and reviewer keys. Ask **How do I reset my password?** as the author. Check the source, edit the reply and submit it. Refresh as reviewer and approve the displayed revision or return it for changes.
+
+![MAPLE Workspace showing a pending support reply and its revision](docs/qa/workspace.png)
+
+Before submission, ask a follow-up to see previous answers and the latest citation. Approval records a local receipt. No reply is sent. Sign out in each tab and press Enter in the launcher. By default, the server discards its state.
+
+To keep a synthetic review across restarts on macOS or Linux, [choose a private directory](docs/workspace.md#resume-after-restart) and launch with `--store`. Every launch issues fresh keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
+
+**Try a review across two processes.** In the [Workspace team lab](docs/workspace-team.md), Alice drafts a reply on one gateway and Robin reviews it on another. Both see the same decision after a restart. A separate Studio operator can check latency, model usage and estimated cost without seeing the conversation. The lab uses local PostgreSQL and synthetic identities. Qwen is optional.
+
+![Management Studio showing two Qwen turns followed by submission and approval in the red tenant](docs/qa/workspace48.png)
+
+**Investigate a question with three specialists.** The [Enterprise Workspace lab](docs/workspace-enterprise.md) routes a question to the handbook, a text attachment or a permitted local MCP inventory tool. A researcher retrieves evidence and an evaluator checks the draft before it reaches a human reviewer. Search earlier turns, inspect each handoff and restore archived conversations. Studio lets a separately authorized operator set synthetic token and cost limits.
+
+With Python 3.11+, the durable and security extras and PostgreSQL 17 tools on PATH, run the following as an unprivileged user in a private terminal.
+
+```sh
+python -m tests.workspace_enterprise_lab
+```
+
+![Workspace showing a returns question, editable answer and three specialist checks](docs/qa/workspace50-enterprise.png)
+
+The disposable launcher uses synthetic keys. The [local SSO guide](docs/workspace-enterprise.md#use-local-sso) explains how to bind the two gateways to a pinned OIDC provider. The [browser SDK 1.0.0](docs/workspace-sdk.md) provides a same-origin client and an interactive results component. This lab uses deterministic agents. No external accounts, real billing or delivery are required.
+
+
+
+**Watch agents work and recover an interrupted request.** Run `python -m tests.workspace_runtime_lab` with the same prerequisites. Two local gateways share PostgreSQL with three separate worker processes. Ask a handbook question, expand **Run events**, then review the saved answer through the other gateway. The [runtime guide](docs/workspace-runtime.md) covers worker restarts, author-only recovery and what to do when a model call has an uncertain outcome.
+
+![Workspace in dark mode with the router, researcher and evaluator complete](docs/qa/workspace50.png)
+
+**Investigate a blocked request.** In the [private incident lab](docs/workspace-operations.md), inspect the actual workflow, export its stages as Mermaid and close a failed reservation with a separate operator key. The durable failure stays visible. Both gateways refuse replay of the closed ID.
+
+| Local exercise | What to verify |
+|---|---|
+| [Route a question and recall the topic](docs/workspace-routes.md) | A fresh caller can follow up on the same tenant and thread. A different scope cannot recall that topic. |
+| [Compare handbook answers](docs/workspace-quality.md) | A rewrite can cite the right article and still give the wrong deadline. |
+| [Scale worker processes](docs/workspace-scale.md) | Compare one and two workers per stage with identical questions, cross-gateway replay and separate tenant totals. |
+
+The [capability audit](docs/capability-audit-51-57.md) maps the ecosystem to its implementation, tests and remaining qualification work. These tools run locally with synthetic data. The browser SDK remains unpublished at 1.0.0.
 
 ### MAPLE Bot
 
@@ -829,6 +902,8 @@ Start from the same prerequisites as the submissions exercise. Stop the previous
 | `--workbench` | [Comparison, graph builder and evaluation evidence](docs/studio-evidence.md) | Window coverage, two-worker receipts and graph export. |
 | `--workflow-review` | [Workflow approval queue](docs/studio-workbench.md) | A distinct workflow credential gates the synthetic review. |
 | `--submissions` | [Draft to execution](docs/studio-pilot.md) | Withdrawal, rejection, approval and decision recovery after a lost response. |
+
+The separate [Time Travel debugger](docs/time-travel.md) shows the recorded and branched states of a synthetic run. Start it with `python -m tests.time_travel_lab`.
 
 The [Control Center](docs/studio-control.md) compares up to eight clusters. It tracks error budgets and costs, retains incident history and exports a notification outbox. For reports that must continue when the browser closes, use the separate [fleet collector](docs/studio-distributed.md). Check delivery receipts, retries and quarantine independently of the dashboard.
 
