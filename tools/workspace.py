@@ -6,17 +6,22 @@ import argparse
 import json
 import secrets
 import sys
+from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from socket import socket
 from threading import BoundedSemaphore, Lock, Thread
 from time import time_ns
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from maple._http_contract import decode_object, json_length
+from maple.durable import DurableError
 from maple.observe import Event, summarize
 from tools._workspace_agui import answer, events, parse, parse_turn, turn_events
 from tools._workspace_state import Conflict, Workspace
+
+if TYPE_CHECKING:
+    from tools._workspace_team import Team
 
 _ROOT = Path(__file__).resolve().parents[1]
 _APP = _ROOT / "apps" / "maple-workspace"
@@ -63,13 +68,28 @@ class _Metrics:
 
 
 class Server(ThreadingHTTPServer):
-    """A single pair of roles and one bounded inbox per launcher."""
+    """One private listener. Team keys are bound to explicit tenant principals."""
 
     daemon_threads = False
 
-    def __init__(self, directory: Path | None = None) -> None:
-        self.tokens = {r: secrets.token_urlsafe(32) for r in ("author", "reviewer")}
-        self.persistent = directory is not None
+    def __init__(
+        self, directory: Path | None = None, *, team: Team | None = None
+    ) -> None:
+        self.team = team
+        self.tenant_metrics: dict[str, _Metrics] = {}
+        self.tokens: dict[str, str]
+        if team:
+            from tools._workspace_team import MEMBERS, TENANTS
+
+            if directory is not None:
+                raise ValueError("choose one store")
+            self.tokens = {
+                f"{t}.{m}": secrets.token_urlsafe(32) for t in TENANTS for m in MEMBERS
+            }
+            self.tenant_metrics = {t: _Metrics() for t in TENANTS}
+        else:
+            self.tokens = {r: secrets.token_urlsafe(32) for r in ("author", "reviewer")}
+        self.persistent = directory is not None or team is not None
         self.metrics = _Metrics()
         self.assets = {k: (mime, p.read_bytes()) for k, (mime, p) in _FILES.items()}
         self.slots = BoundedSemaphore(16)
@@ -141,7 +161,10 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._local():
             return self._json(403, {"error": "denied"})
         if self.path == "/mode":
-            return self._json(200, {"persistent": self.server.persistent})
+            mode = {"persistent": self.server.persistent}
+            if self.server.team:
+                mode["team"] = True
+            return self._json(200, mode)
         asset = self.server.assets.get(self.path)
         if not asset:
             return self._json(404, {"error": "invalid"})
@@ -160,6 +183,13 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _post(self) -> None:
         role = self._role()
+        team = self.server.team
+        tenant, _, actor = role.partition(".")
+        if team:
+            from tools._workspace_pg import _role
+
+            role = _role(actor)
+            self.metrics = self.server.tenant_metrics[tenant]
         size = json_length(self.headers, digits=5)
         if not 0 < size <= 16384:
             raise ValueError
@@ -169,12 +199,16 @@ class _Handler(BaseHTTPRequestHandler):
         body = decode_object(data, max_depth=8)
         workspace = self.server.workspace
         if self.path == "/metrics" and not body:
-            return self._json(200, self.server.metrics.snapshot())
+            return self._json(200, self.metrics.snapshot())
         if self.path == "/state" and not body:
-            return self._json(200, workspace.state(role))
+            return self._json(
+                200, team.read(tenant, actor) if team else workspace.state(role)
+            )
         if self.path == "/decision":
-            result = workspace.decide(role, body)
-            self.server.metrics.record("ok", False)
+            result = (
+                team.read(tenant, actor, body) if team else workspace.decide(role, body)
+            )
+            self.metrics.record("ok", False)
             return self._json(200, result)
         if self.path not in ("/agent", "/turn"):
             raise ValueError
@@ -185,12 +219,17 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             thread, run, question = parse(body)
             parent = None
-        self.lookup = True
-        item = workspace.create(role, thread, run, question, *answer(question), parent)
+        if team:
+            item, self.lookup = team.turn(tenant, actor, thread, run, question, parent)
+        else:
+            self.lookup = True
+            item = workspace.create(
+                role, thread, run, question, *answer(question), parent
+            )
         frames = tuple(
             turn_events(item, parent) if self.path == "/turn" else events(item)
         )
-        self.server.metrics.record("ok" if item["source"] else "miss", True)
+        self.metrics.record("ok" if item["source"] else "miss", self.lookup)
         self._headers(200, "text/event-stream")
         self.end_headers()
         for frame in frames:
@@ -198,6 +237,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
 
     def do_POST(self) -> None:
+        self.metrics = self.server.metrics
         self.lookup = False
         try:
             return self._post()
@@ -215,10 +255,10 @@ class _Handler(BaseHTTPRequestHandler):
             status, code = 429, "capacity"
         except (ConnectionError, TimeoutError):
             return
-        except OSError:
+        except (OSError, DurableError):
             status, code = 503, "unavailable"
         if self.path in ("/agent", "/turn", "/decision"):
-            self.server.metrics.record("error", self.lookup)
+            self.metrics.record("error", self.lookup)
         self._json(status, {"error": code})
 
 
@@ -229,28 +269,78 @@ def main() -> None:
         type=Path,
         help="Existing dedicated private POSIX directory (0700) for synthetic reviews",
     )
+    parser.add_argument(
+        "--team", action="store_true", help="Use the private PostgreSQL team lab"
+    )
+    parser.add_argument(
+        "--init-team", action="store_true", help="Install the team lab schema"
+    )
+    parser.add_argument(
+        "--qwen", action="store_true", help="Enable local Qwen3-8B for team replies"
+    )
+    parser.add_argument(
+        "--rates",
+        nargs=2,
+        type=int,
+        metavar=("INPUT", "OUTPUT"),
+        help="Estimated nanoUSD per token",
+    )
     args = parser.parse_args()
+    if (args.team and args.store is not None) or (
+        (args.init_team or args.qwen) and not args.team
+    ):
+        parser.error("team options require --team without --store")
+    if args.rates and (
+        not args.qwen or any(not 0 <= rate <= 1_000_000_000 for rate in args.rates)
+    ):
+        parser.error("rates require --qwen and values between 0 and 1000000000")
     try:
-        listener = Server(args.store)
-    except (OSError, ValueError):
-        raise SystemExit(
-            "Workspace unavailable. Check local port access and store ownership, "
-            "permissions, lock and contents."
-        ) from None
-    with listener as server:
-        worker = Thread(target=server.serve_forever)
-        worker.start()
-        try:
-            print(
-                json.dumps({"url": "http://" + server.host, **server.tokens}),
-                flush=True,
+        team = None
+        if args.team:
+            from tools._workspace_team import Team
+
+            team = Team.open(
+                args.init_team, args.qwen, tuple(args.rates) if args.rates else None
             )
+        with ExitStack() as stack:
+            server = stack.enter_context(Server(args.store, team=team))
+            details: dict[str, Any] = {"url": "http://" + server.host}
+            if team:
+                from tools._workspace_team import MEMBERS, TENANTS, Reader
+                from tools.management_studio import StudioServer
+
+                tenants = {}
+                for tenant in TENANTS:
+                    studio = stack.enter_context(
+                        StudioServer(Reader(team.store, tenant))
+                    )
+                    _start(stack, studio)
+                    tenants[tenant] = {
+                        **{
+                            member: server.tokens[f"{tenant}.{member}"]
+                            for member in MEMBERS
+                        },
+                        "studio": {"url": studio.origin, "key": studio.token},
+                    }
+                details["tenants"] = tenants
+            else:
+                details.update(server.tokens)
+            _start(stack, server)
+            print(json.dumps(details), flush=True)
             sys.stdin.readline()
-        except KeyboardInterrupt:
-            pass
-        finally:
-            server.shutdown()
-            worker.join()
+    except KeyboardInterrupt:
+        pass
+    except (OSError, ValueError, DurableError):
+        raise SystemExit(
+            "Workspace unavailable. Check the private store, database and local ports."
+        ) from None
+
+
+def _start(stack: ExitStack, listener: ThreadingHTTPServer) -> None:
+    worker = Thread(target=listener.serve_forever, args=(0.1,))
+    worker.start()
+    stack.callback(worker.join)
+    stack.callback(listener.shutdown)
 
 
 if __name__ == "__main__":

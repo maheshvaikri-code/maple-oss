@@ -135,7 +135,8 @@ def test_concurrent_retry_and_decision_evidence(store: TeamStore, db: Database) 
     )
     with db._transaction() as cur:
         cur.execute(
-            "SELECT draft_sha256 FROM maple_workspace_v1.events WHERE tenant='red' AND seq >= 2"
+            "SELECT draft_sha256 FROM maple_workspace_v1.events "
+            "WHERE tenant='red' AND seq >= 2"
         )
         assert [row[0] for row in cur.fetchall()] == [
             hashlib.sha256(b"submitted").hexdigest()

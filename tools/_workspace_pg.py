@@ -11,6 +11,7 @@ from tools._workspace_state import (
     _MAX_THREADS,
     Conflict,
     Workspace,
+    _decision,
     _item,
     _validate,
 )
@@ -82,8 +83,11 @@ def _load(
 ) -> tuple[Workspace, dict[str, str]]:
     _tenant(tenant)
     cur.execute(
-        "SELECT items, traces FROM maple_workspace_v1.tenants WHERE tenant=%s"
-        + (" FOR UPDATE" if lock else ""),
+        (
+            "SELECT items, traces FROM maple_workspace_v1.tenants WHERE tenant=%s FOR UPDATE"
+            if lock
+            else "SELECT items, traces FROM maple_workspace_v1.tenants WHERE tenant=%s"
+        ),
         (tenant,),
     )
     row = cur.fetchone()
@@ -233,6 +237,8 @@ class TeamStore:
 
     def decide(self, tenant: str, actor: str, body: dict[str, Any]) -> dict[str, Any]:
         role = _role(actor)
+        # PermissionError is an OSError. Reject wrong roles before DB error mapping.
+        _decision(role, body)
         with self._db._transaction() as cur:
             ws, traces = _load(cur, tenant, lock=True)
             state = ws.decide(role, body)
@@ -255,7 +261,8 @@ class TeamStore:
             cur.execute(
                 """SELECT seq, actor, action, revision, at_ms, trace, latency_ms,
                           prompt_tokens, completion_tokens, cost_nusd, model
-                   FROM maple_workspace_v1.events WHERE tenant=%s ORDER BY seq DESC LIMIT 100""",
+                   FROM maple_workspace_v1.events WHERE tenant=%s
+                   ORDER BY seq DESC LIMIT 100""",
                 (tenant,),
             )
             return [dict(zip(_FIELDS, row, strict=True)) for row in cur.fetchall()]

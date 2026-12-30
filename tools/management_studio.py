@@ -25,6 +25,7 @@ from tools._studio_lifecycle import Life
 from tools._studio_pg_scheduler import PgLedger
 from tools._studio_receiver import Receiver
 from tools._studio_workbench import compare_manifests, mailbox
+from tools._workspace_team import Reader
 from tools.studio_fleet import delivery_args, runtime_database
 
 _LIFE_REQUESTS = ("life_pause", "life_resume", "life_revoke", "life_rotate")
@@ -77,11 +78,13 @@ class StudioServer(ThreadingHTTPServer):
 
     def __init__(
         self,
-        data: StudioData | Admin,
+        data: StudioData | Admin | Reader,
         *,
         identity: Identity | None = None,
         control: Control | None = None,
     ) -> None:
+        if isinstance(data, Reader) and (identity is not None or control is not None):
+            raise ValueError("Isolated team report requires a dedicated listener")
         if isinstance(data, Admin) and identity is None:
             raise ValueError("Directory administration requires MFA")
         if identity is not None and identity.source is not data:
@@ -146,9 +149,23 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._local():
             self._send(403, b"{}")
             return
+        source = self.server.data
+        if isinstance(source, Reader):
+            asset = {
+                "/": ("team.html", "text/html"),
+                "/team.js": ("team.js", "text/javascript"),
+                "/team.css": ("team.css", "text/css"),
+            }.get(self.path)
+            if asset is None:
+                self._send(404, b"{}")
+                return
+            name, kind = asset
+            self._send(
+                200, (Path(__file__).parent / "studio" / name).read_bytes(), kind
+            )
+            return
         identity = self.server.identity
         if self.path == "/auth/mode":
-            source = self.server.data
             mode = dict(
                 mode=identity.mode if identity else "key",
                 role=source.role,
@@ -172,6 +189,9 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, (Path(__file__).parent / "studio" / name).read_bytes(), kind)
 
     def do_POST(self) -> None:
+        if isinstance(self.server.data, Reader) and self.path != "/api/snapshot":
+            self._send(403, b"{}")
+            return
         auth = self.headers.get_all("Authorization", [])
         identity = self.server.identity
         login = identity is not None and self.path in (
@@ -209,6 +229,9 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
                 self._send(200, b"{}")
+                return
+            if isinstance(self.server.data, Reader) and body:
+                self._send(400, b"{}")
                 return
             if self.path == "/api/submissions" and not self._submissions_enabled(
                 self.server.data
@@ -304,7 +327,7 @@ class _Handler(BaseHTTPRequestHandler):
         )
         return bool(self.access)
 
-    def _submissions_enabled(self, source: StudioData | Admin) -> bool:
+    def _submissions_enabled(self, source: StudioData | Admin | Reader) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -312,7 +335,7 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_submissions"))
         )
 
-    def _connect_enabled(self, source: StudioData | Admin) -> bool:
+    def _connect_enabled(self, source: StudioData | Admin | Reader) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -321,7 +344,7 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_connect_change"))
         )
 
-    def _lab_enabled(self, source: StudioData | Admin) -> bool:
+    def _lab_enabled(self, source: StudioData | Admin | Reader) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -331,6 +354,10 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _action(self, body: dict[str, Any]) -> object:
         source = self.server.data
+        if isinstance(source, Reader):
+            if self.path != "/api/snapshot" or body:
+                raise ValueError
+            return source.snapshot()
         if self.path == "/api/snapshot" and not body:
             result = source.snapshot()
             if self.access == "read":
