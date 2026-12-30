@@ -47,7 +47,7 @@ def post(
         assert res.getheader("Cache-Control") == "no-store"
         assert res.getheader("Access-Control-Allow-Origin") is None
         raw = res.read()
-        if status == 200 and path == "/agent":
+        if status == 200 and path in ("/agent", "/turn"):
             assert res.headers.get_content_type() == "text/event-stream"
             assert raw.endswith(b"\n\n")
             frames = raw.split(b"\n\n")[:-1]
@@ -142,3 +142,65 @@ def test_static(lab: Server) -> None:
             assert data and not any(key.encode() in data for key in lab.tokens.values())
         finally:
             conn.close()
+
+
+def test_followup_and_observe(lab: Server) -> None:
+    post(lab, "/metrics", {}, "unknown", 403)
+    post(lab, "/metrics", {"threadId": "t1"}, status=400)
+    assert post(lab, "/metrics", {}) == dict(requests=0, errors=0, lookups=0)
+    first = post(lab, "/turn", request())
+    assert first[-2]["type"] == "STATE_SNAPSHOT"
+    assert first[-2]["snapshot"]["revision"] == 1
+    second = dict(
+        request(),
+        runId="r2",
+        parentRunId="r1",
+        messages=[dict(id="m2", role="user", content="How do I track it?")],
+    )
+    follow = post(lab, "/turn", second)
+    assert follow[-2]["snapshot"]["source"] == "Order tracking"
+    assert follow[-2]["snapshot"]["revision"] == 2
+    assert post(lab, "/turn", second) == follow
+    assert post(lab, "/metrics", {}) == dict(requests=3, errors=0, lookups=3)
+    post(lab, "/turn", dict(second, runId="r3"), status=409)
+    post(lab, "/turn", second, "reviewer", 403)
+    post(lab, "/turn", dict(second, tools=[{"name": "send"}]), status=400)
+    assert post(lab, "/state", {}, "reviewer")["items"] == []
+    (item,) = post(lab, "/state", {})["items"]
+    assert item["history"][0]["runId"] == "r1"
+    assert item["revision"] == 2
+    post(
+        lab,
+        "/decision",
+        dict(action="submit", revision=1, threadId="t1", draft="old"),
+        status=409,
+    )
+    post(
+        lab,
+        "/decision",
+        dict(action="submit", revision=2, threadId="t1", draft="edited"),
+    )
+    (review,) = post(lab, "/state", {}, "reviewer")["items"]
+    assert not review.get("history") and review["draft"] == "edited"
+    post(lab, "/turn", dict(second, runId="r3", parentRunId="r2"), status=409)
+    assert post(lab, "/metrics", {}) == dict(requests=9, errors=5, lookups=5)
+    post(
+        lab, "/decision", dict(action="approve", revision=3, threadId="t1"), status=403
+    )
+    assert post(lab, "/metrics", {}, "reviewer") == dict(
+        requests=10, errors=6, lookups=5
+    )
+
+
+@pytest.mark.parametrize(
+    "failure", [OSError("private diagnostic"), PermissionError(13, "private path")]
+)
+def test_store_failure(
+    lab: Server, monkeypatch: pytest.MonkeyPatch, failure: OSError
+) -> None:
+    def fail(*args: Any) -> None:
+        raise failure
+
+    monkeypatch.setattr(lab.workspace, "create", fail)
+    assert post(lab, "/turn", request(), status=503) == {"error": "unavailable"}
+    assert post(lab, "/state", {})["items"] == []
