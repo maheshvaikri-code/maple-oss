@@ -68,14 +68,23 @@ async function inspect(page, label) {
   await page.setViewportSize({width:1280,height:900});
   await page.evaluate(()=>document.documentElement.style.zoom="200%");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  for (const width of [1280,1440]) {
-    await page.setViewportSize({width,height:900});
-    assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll("#stages li")).every(item=>{
-      const range=document.createRange();
-      range.selectNodeContents(item.firstChild);
-      return range.getClientRects().length===1;
-    })), "Each stage name fits on a single line at 200% zoom");
+  // Exercise both the platform font and wider fallback font metrics.
+  for (const spacing of ["normal", "0.14em"]) {
+    await page.locator("#stages").evaluate((el, value) => el.style.letterSpacing = value, spacing);
+    for (const width of [1280,1440]) {
+      await page.setViewportSize({width,height:900});
+      if (process.env.MAPLE_WORKSPACE_SHOTS && spacing === "normal") {
+        await page.screenshot({path:process.env.MAPLE_WORKSPACE_SHOTS+"/"+label+"zoom"+width+".png"});
+      }
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll("#stages li")).every(item=>{
+        const range=document.createRange();
+        range.selectNodeContents(item.firstChild);
+        return range.getClientRects().length===1;
+      })), "Each stage name fits on a single line at 200% zoom");
+    }
   }
+  await page.locator("#stages").evaluate(el => el.style.letterSpacing = "");
   await page.evaluate(()=>document.documentElement.style.zoom="");
 }
 

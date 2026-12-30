@@ -17,3 +17,12 @@ The owner authorized pushing and merging the outstanding branches into main. Sev
 The [Phase 49 regression](../qa/workspace49.md) recorded 7,110 passes with seven explained skips. The Phase 51–57 rechecks close the malformed submission blocker. The [final local qualification](../qa/time-travel.md) covers replay after field reordering and the subsequent focused regression.
 
 **Unanimous for the local preview.** No unresolved major findings, blockers, waivers or vetoes. Merge only after hosted checks pass on the PR head. No package release, tag, deployment or expansion of execution authority.
+
+## PR 48 browser correction
+
+The Linux application job exposed wrapping of the Researcher label at 200% zoom. Increasing letter spacing locally reproduced the exact failure before the fix. The stage list now switches to paired rows at a wider container threshold and keeps words intact. The existing one-line check still runs at 1280 and 1440 with an extra wide-spacing pass and overflow checks. No theme or execution changes.
+
+~~~text
+AssertionError [ERR_ASSERTION]: Each stage name fits on a single line at 200% zoom
+Runtime passed: three streamed worker stages, exact review, SDK 1.0.0, replay, abort, truncated and invalid frames, themes, zoom and logout.
+~~~

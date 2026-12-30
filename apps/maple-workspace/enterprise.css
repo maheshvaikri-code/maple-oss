@@ -126,7 +126,7 @@ progress { width: min(12vw, 10rem); margin-right: 12px; vertical-align: middle; 
 #runtime h2 { margin: 0; font-size: 1rem; }
 #model { margin-left: auto; color: var(--muted); font-size: .9375rem; }
 #stages { margin: 16px 0 8px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
-#stages li { display: grid; gap: 4px; color: var(--muted); font-size: .875rem; }
+#stages li { overflow-wrap: normal; display: grid; gap: 4px; color: var(--muted); font-size: .875rem; }
 #stages strong { color: var(--ink); border-top: 3px solid var(--line); padding-top: 8px; }
 #stages [data-kind=completed] { color: var(--good); border-color: currentColor; }
 #stages :is([data-kind=claimed],[data-kind=queued]) { color: var(--alert); border-color: currentColor; }
@@ -138,7 +138,7 @@ progress { width: min(12vw, 10rem); margin-right: 12px; vertical-align: middle; 
 }
 
 #runtime { container-type: inline-size; }
-@container (max-width: 18rem) {
+@container (max-width: 24rem) {
   #stages { grid-template-columns: 1fr; gap: 8px; }
   #stages li { grid-template-columns: 1fr 1fr; align-items: baseline; }
   #stages strong { border-top: none; padding-top: 0; text-align: end; }
