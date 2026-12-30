@@ -57,10 +57,19 @@ function runtimeView() {
 }
 let busy = false, stale = false, working = false;
 
-el("theme").onclick = () => {
-  const dark = document.documentElement.classList.toggle("dark");
+function theme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
   el("logo").src = dark ? "/logo-dark.png" : "/logo-light.png";
   el("theme").setAttribute("aria-pressed", String(dark));
+}
+try { theme(sessionStorage.getItem("workspaceTheme") === "dark"); } catch { theme(false); }
+el("theme").onclick = () => {
+  const dark = !document.documentElement.classList.contains("dark");
+  theme(dark);
+  try {
+    if (dark) sessionStorage.setItem("workspaceTheme", "dark");
+    else sessionStorage.removeItem("workspaceTheme");
+  } catch { /* Keep the in-memory preference if storage is disabled. */ }
 };
 
 function message(text, error = false) {

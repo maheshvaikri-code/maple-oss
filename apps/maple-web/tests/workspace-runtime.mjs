@@ -32,6 +32,17 @@ async function inspect(page, label) {
   if (process.env.MAPLE_AXE_PATH) await page.evaluate(readFileSync(process.env.MAPLE_AXE_PATH,"utf8"));
   for (const theme of ["light", "dark"]) {
     if (theme === "dark") await page.click("#theme");
+    const colors = await page.evaluate(()=>[
+      getComputedStyle(document.documentElement).backgroundColor,
+      getComputedStyle(document.querySelector("#desk")).backgroundColor,
+      getComputedStyle(document.querySelector("#submit")).backgroundColor,
+      getComputedStyle(document.querySelector("#submit")).color
+    ]);
+    assert.deepEqual(colors,[
+      theme==="dark" ? "rgb(20, 20, 21)" : "rgb(248, 247, 242)",
+      theme==="dark" ? "rgb(30, 30, 31)" : "rgb(255, 255, 255)",
+      "rgb(255, 74, 38)", "rgb(20, 20, 21)"
+    ]);
     for (const width of [1440, 1280, 640, 360]) {
       await page.setViewportSize({width, height: 900});
       await page.evaluate(async () => {
@@ -53,6 +64,14 @@ async function inspect(page, label) {
   await page.setViewportSize({width:1280,height:900});
   await page.evaluate(()=>document.documentElement.style.zoom="200%");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  for (const width of [1280,1440]) {
+    await page.setViewportSize({width,height:900});
+    assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll("#stages li")).every(item=>{
+      const range=document.createRange();
+      range.selectNodeContents(item.firstChild);
+      return range.getClientRects().length===1;
+    })), "Each stage name fits on a single line at 200% zoom");
+  }
   await page.evaluate(()=>document.documentElement.style.zoom="");
 }
 
@@ -129,6 +148,14 @@ try {
   assert.equal(await page.textContent("#evaluator"),"Complete");
   await page.click("#logout");
   assert.equal(await page.locator("#events li").count(),0);
+  await page.reload();
+  await page.waitForSelector("#login");
+  assert.equal(await page.getAttribute("#theme","aria-pressed"),"true");
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),"rgb(20, 20, 21)");
+  await page.click("#theme");
+  await page.reload();
+  await page.waitForSelector("#login");
+  assert.equal(await page.getAttribute("#theme","aria-pressed"),"false");
   assert.equal(errors,0);
   console.log("Runtime passed: three streamed worker stages, exact review, SDK 1.0.0, replay, abort, truncated and invalid frames, themes, zoom and logout.");
 } finally {
