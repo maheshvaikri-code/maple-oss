@@ -64,6 +64,23 @@ def reserve(
     existing = pending(cur, tenant)
     if existing and existing != (actor, body):
         raise Conflict
+    payload = submission(tenant, actor, body, history, model)
+    if not existing:
+        cur.execute(
+            "INSERT INTO maple_workspace_v1.pending VALUES (%s,%s,%s)",
+            (tenant, actor, json.dumps(body)),
+        )
+    return payload
+
+
+def submission(
+    tenant: str,
+    actor: str,
+    body: dict[str, Any],
+    history: list[dict[str, str]],
+    model: str | None,
+) -> dict[str, Any]:
+    """Rebuild the exact durable input for both admission and incident checks."""
     payload = dict(
         tenant=tenant,
         actor=actor,
@@ -77,9 +94,4 @@ def reserve(
     # Validate without any retrieval or inference before pinning the submission.
     handlers(tenant, model)["router"](payload, {}, "")
     encode(payload)
-    if not existing:
-        cur.execute(
-            "INSERT INTO maple_workspace_v1.pending VALUES (%s,%s,%s)",
-            (tenant, actor, json.dumps(body)),
-        )
     return payload

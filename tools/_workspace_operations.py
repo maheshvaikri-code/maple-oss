@@ -12,7 +12,7 @@ from maple.durable import Database
 from tools import _workspace_engine as engine
 from tools._workspace_enterprise import _active
 from tools._workspace_pg import _load, _tenant
-from tools._workspace_runtime import DATABASE, pending
+from tools._workspace_runtime import DATABASE, pending, submission
 from tools._workspace_state import Conflict
 
 # No changes to Core grants or durable outcomes. The trigger protects admission
@@ -162,7 +162,7 @@ def operate(
         auth = cur.fetchone()
         if not auth or not secrets.compare_digest(auth[0], _digest(key)):
             raise _Denied
-        _load(cur, tenant, lock=True)
+        ws, _ = _load(cur, tenant, lock=True)
         if incident is None:
             cur.execute(
                 """SELECT r.run_id,r.revision,r.state,c.closed_at IS NOT NULL
@@ -203,21 +203,19 @@ def operate(
             ):
                 raise Conflict
             actor, body = entry
-            expected = dict(
-                runId=run,
-                threadId=payload["thread"],
-                question=payload["question"],
-                document="",
-            )
-            if payload["parent"] is not None:
-                expected["parentRunId"] = payload["parent"]
+            fields = {"runId", "threadId", "question", "document"}
             if (
-                body != expected
-                or payload["actor"] != actor
-                or payload["tenant"] != tenant
-                or payload["run"] != run
-                or payload["model"] != model
+                not isinstance(body, dict)
+                or body.keys() not in (fields, fields | {"parentRunId"})
+                or body["document"] != ""
+                or body["runId"] != run
+                or not isinstance(body["threadId"], str)
+                or ("parentRunId" in body and not isinstance(body["parentRunId"], str))
             ):
+                raise Conflict
+            history = ws._items.get(body["threadId"], {}).get("runs", [])
+            expected = submission(tenant, actor, body, history, model)
+            if payload != expected:
                 raise Conflict
             cur.execute(
                 """INSERT INTO maple_workspace_v1.closures

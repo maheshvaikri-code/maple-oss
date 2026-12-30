@@ -224,3 +224,45 @@ def test_refuse_other_database(tmp_path: Path) -> None:
     ):
         with pytest.raises(PermissionError):
             operate(db, "red", "invalid")
+
+
+def test_malformed_durable_collision_cannot_retire_reservation() -> None:
+    """Even matching visible identifiers do not prove a matching submission."""
+    from maple.durable import DurableClient
+    from tools._workspace_engine import _plan
+    from tools._workspace_pg import TeamStore
+
+    pytest.importorskip("pg8000")
+    with cluster() as env, launch(env, initialize=True):
+        db = Database("owner", DATABASE, unix_sock=env["MAPLE_PG_SOCKET"])
+        key = provision(db)["red"]
+        client = DurableClient(db, "red")
+        bad = dict(
+            tenant="red",
+            actor="alice",
+            thread="sample",
+            run="blocked",
+            parent=None,
+            question="refund",
+            model=None,
+        )
+        uid = client.submit("blocked", "handbook", "v1-pure", bad, _plan(None))[
+            "run_id"
+        ]
+        with worker(
+            db, "red", None, "router", "test", handlers("red", None)["router"]
+        ) as agent:
+            deadline = monotonic() + 15
+            while client.status(uid)["state"] != "failed":
+                assert monotonic() < deadline
+                if not agent.run_once():
+                    sleep(0.05)
+        team = Enterprise(TeamStore(db), None, None, None, True)
+        body = dict(threadId="sample", runId="blocked", question="refund", document="")
+        with pytest.raises(Conflict):
+            team.work("red", "alice", body)
+        rev = client.status(uid)["revision"]
+        with pytest.raises(Conflict):
+            operate(db, "red", key, uid, close_revision=rev)
+        assert team.read("red", "alice")["runtime"]["pending"] == body
+        assert operate(db, "red", key, uid)["closure"] is None
