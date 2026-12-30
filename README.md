@@ -7,64 +7,68 @@
 
 # MAPLE · Multi Agent Protocol Language Engine
 
-**MAPLE is an open-source protocol and runtime for building, testing and operating multi-agent applications.** The protocol defines how agents exchange typed requests, replies and context. The Python runtime lets you combine ordinary functions, model-driven decisions and human approvals in a single workflow.
+**An open-source platform for distributed AI agents, durable workflows and enterprise orchestration.**
 
-You decide which steps follow fixed rules, where an agent can choose a tool and when a person must review the proposed action. For example, one agent can classify a support ticket, another can draft a reply from approved sources, and a reviewer can decide whether to send it.
+MAPLE lets teams build applications where AI agents, people and software services work together. Its protocol defines how agents exchange typed requests, replies and context. Its Python runtime coordinates the work, from a single tool call to a workflow that waits for approval and resumes after a worker restarts.
 
-Start in one Python process without a model key or server. As the application grows, use MAPLE Connect to control access to external systems, Harness to test agent decisions, and Observe and Management Studio to investigate runs, quality and cost. For distributed work, NATS carries live messages across hosts and PostgreSQL stores workflow progress and receipts so a replacement worker can recover after a restart.
+Start with two agents in one Python process. Add a model when a step needs judgment, a broker when agents run on different hosts, and durable storage when a result must survive a disconnect.
 
 [![Version](https://img.shields.io/badge/version-2.2.0-brightgreen)](VERSION)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 [![CI](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/maheshvaikri-code/maple-oss/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-[Quick Start](#quick-start) · [Capabilities](#features-and-capabilities) · [Architecture](#architecture) · [Observe](#observe-and-evaluation) · [Studio](#management-studio) · [Deployment](#deployment-guide) · [Runtime guide](docs/runtime-guide.md) · [Changelog](CHANGELOG.md)
+[Quick Start](#quick-start) · [Ecosystem](#maple-ecosystem) · [Architecture](#architecture) · [Capabilities](#features-and-capabilities) · [Studio](#management-studio) · [Deployment](#deployment-guide) · [Runtime guide](docs/runtime-guide.md) · [Roadmap](#roadmap-and-releases)
 
-**Quick-start languages**
+## Why MAPLE?
 
-[![English](https://img.shields.io/badge/English-175C51)](#installation)
-[![Español](https://img.shields.io/badge/Espa%C3%B1ol-175C51)](docs/quickstart/es.md)
-[![Français](https://img.shields.io/badge/Fran%C3%A7ais-175C51)](docs/quickstart/fr.md)
-[![Deutsch](https://img.shields.io/badge/Deutsch-175C51)](docs/quickstart/de.md)
-[![Português](https://img.shields.io/badge/Portugu%C3%AAs-175C51)](docs/quickstart/pt-BR.md)
-[![हिन्दी](https://img.shields.io/badge/%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-175C51)](docs/quickstart/hi.md)
-[![தமிழ்](https://img.shields.io/badge/%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D-175C51)](docs/quickstart/ta.md)
-[![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-175C51)](docs/quickstart/zh-Hans.md)
-[![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-175C51)](docs/quickstart/ja.md)
-[![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-175C51)](docs/quickstart/ko.md)
-[![العربية](https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-175C51)](docs/quickstart/ar.md)
+A support agent can draft a reply in seconds. The harder questions come next. Did it use an approved source? Who authorized the response? If the worker crashed after sending it, is it safe to try again?
 
-## How to read this guide
+- **Control what an agent can do.** Give each specialist a set of tools, restrict the context it receives and check policy before it acts.
+- **Keep people in the workflow.** Let a model propose a response while fixed rules decide when a reviewer must approve the exact draft.
+- **Recover interrupted work.** Persist progress and receipts in PostgreSQL. When an external update has an uncertain outcome, pause for reconciliation.
+- **Check how the result was reached.** Test tool order and refusal paths, then inspect workflow events, evaluation scores, token usage and cost.
 
-Follow one ticket through the system, from “I can’t sign in” to an approved response. The final exercise asks a harder question. If the ticket service saves the response but the worker crashes before recording success, how can its replacement avoid sending the same reply twice?
+## MAPLE ecosystem
 
-Each chapter adds one requirement. The Python examples run independently, so you can start at any chapter. They use synthetic data. The only updates in the recovery exercise go to a local test service.
+Choose a component by the job you need it to do. The Python runtime works on its own. Applications, network transports and operator tools have separate setup steps.
 
-| Level | Build or investigate | You will need |
+| What you want to do | Start here | What it provides |
 | --- | --- | --- |
-| **Basics** | [Send a request](#quick-start) and read the reply | Python and Core |
-| **Building agents** | [Test a tool](#give-an-agent-a-tool), [retrieve a source](#give-the-agent-evidence) and [review a draft](#put-a-human-in-the-loop) | Core, no model key |
-| **Applications** | [Choose Bot, Web or Connect](#bring-the-workflow-into-an-application) | The relevant application or connector |
-| **Distributed systems** | [Connect processes](#running-distributed-agents-from-this-checkout) and [address agents across domains](#mailbox-and-federation) | NATS for the live exchange |
-| **Recovery** | [Crash a worker and inspect the outcome](#rehearse-a-worker-crash) | PostgreSQL 17 tools and the durable extra |
-| **Operations** | [Evaluate a run](#observe-and-evaluation), [investigate in Studio](#management-studio) and [qualify a build](#enterprise-qualification) | A private development environment |
+| Build an agent or a team | [Core and Autonomy](#agent-development) | Typed messages, model adapters, tools, memory, retrieval and delegation |
+| Design a process | [Graph Designer and workflows](#workflow-orchestration) | Typed routes, parallel steps, guardrails and human decisions |
+| Coordinate across hosts | [Distributed execution](#distributed-execution) · [Mailbox](#mailbox-and-federation) | Discovery, live messaging, domain addresses, worker pools and durable receipts |
+| Connect a business system | [Connect and adapters](#integrations) | Host-controlled operations, permissions, approvals and audit history |
+| Build a user-facing application | [Bot](#maple-bot) · [Web](#maple-web) | Local answers with citations, browser workers and embeddable components |
+| Test agent behavior | [Harness](#give-an-agent-a-tool) · [Evals](#observe-and-evaluation) | Outcome, tool sequence, route coverage and recovery checks |
+| Operate a workspace | [Observe](#observe-and-evaluation) · [Management Studio](#management-studio) | Trace and cost reports, incident investigation, review queues and governance |
+
+This guide covers the **development checkout**. See [release status and qualification](#roadmap-and-releases) for the packaged Core baseline, private previews and remaining production checks.
+
+## Architecture
+
+The application decides which actions to expose. MAPLE routes live requests to agents or assigns recoverable work to a pool. Both paths can check policy before invoking a tool. The host can send execution events to Observe and give Studio scoped access to workflow records.
 
 ```mermaid
-flowchart LR
-    T[Ticket] --> C[Classify]
-    C --> L[Find a source]
-    L --> D[Draft response]
-    D --> R{Reviewer}
-    R -->|Revise| D
-    R -->|Approve| S[Post once]
-    S --> E[Verify receipt]
+flowchart TD
+    App[Application or service] --> Core[MAPLE Core]
+    Core -->|Live request| Broker[Memory, file or NATS broker]
+    Core -->|Durable submission| DB[(PostgreSQL)]
+    Broker --> Agent[Agent handler]
+    DB <-->|Claim and commit| Pool[Worker pool]
+    Agent --> Gate{Action policy}
+    Pool --> Gate
+    Gate -->|Allow| Tool[Registered tool or Connect operation]
+    Gate -->|Review| Human[Human decision]
+    Human -->|Approved draft| Tool
+    Gate -->|Deny| Stop[Stop before dispatch]
+    Agent -. Events .-> Observe[Observe]
+    Pool -. Events .-> Observe
+    DB -->|Scoped reads| Studio[Management Studio]
+    Observe -. Reports .-> Studio
 ```
 
-### Four concepts to start with
-
-An **agent** is a participant with an identity and handlers. A **message** carries a type, a payload and routing information. A **broker** moves messages between participants. A **workflow** defines which steps may run and in what order. The storage you choose determines how much of that work survives a restart.
-
-A Python function can handle a message on its own. Add a model when a step needs interpretation, such as turning a free-form description into a proposed category. Keep decisions such as who may post a response in explicit application policy.
+For a first run, use the in-memory path below. You can exercise it without a model key, database or network service.
 
 ## Installation
 
@@ -81,9 +85,26 @@ python -m maple.cli doctor --json
 
 On Windows activate with `.venv\Scripts\Activate.ps1`. The doctor runs offline. Look for `"ready": true`. It checks local capabilities, without probing a broker, database or model provider.
 
+<details>
+<summary>Quick-start languages</summary>
+
+[![English](https://img.shields.io/badge/English-175C51)](#installation)
+[![Español](https://img.shields.io/badge/Espa%C3%B1ol-175C51)](docs/quickstart/es.md)
+[![Français](https://img.shields.io/badge/Fran%C3%A7ais-175C51)](docs/quickstart/fr.md)
+[![Deutsch](https://img.shields.io/badge/Deutsch-175C51)](docs/quickstart/de.md)
+[![Português](https://img.shields.io/badge/Portugu%C3%AAs-175C51)](docs/quickstart/pt-BR.md)
+[![हिन्दी](https://img.shields.io/badge/%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-175C51)](docs/quickstart/hi.md)
+[![தமிழ்](https://img.shields.io/badge/%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D-175C51)](docs/quickstart/ta.md)
+[![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-175C51)](docs/quickstart/zh-Hans.md)
+[![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-175C51)](docs/quickstart/ja.md)
+[![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-175C51)](docs/quickstart/ko.md)
+[![العربية](https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-175C51)](docs/quickstart/ar.md)
+
+</details>
+
 ## Quick Start
 
-Save this as `echo_demo.py` and run `python echo_demo.py` to send one request and check who replied. Both agents share a broker in memory. No service, API key or model is required.
+After [installing Core](#installation), save this as `echo_demo.py` and run `python echo_demo.py` to send one request and check who replied. Both agents share a broker in memory. No service, API key or model is required.
 
 ```python
 from maple import Agent, Config, Message
@@ -137,6 +158,14 @@ sequenceDiagram
 
 For a second offline check run `python -m maple.cli harness test`. [Harness](docs/harness.md) checks the outcome and the attempted tool sequence, including denied and over-budget cases. The simulated ticket uses no external account. Use the Python API to set the allowlist, deadlines, declared costs and expected output. With the durable extra, [rehearse worker loss](docs/harness.md#exercise-recovery) or [inspect an existing receipt](docs/harness.md#inspect-a-real-receipt) before deciding whether to retry.
 
+## Core concepts
+
+### Four concepts to start with
+
+An **agent** is a participant with an identity and handlers. A **message** carries a type, a payload and routing information. A **broker** moves messages between participants. A **workflow** defines which steps may run and in what order. The storage you choose determines how much of that work survives a restart.
+
+A Python function can handle a message on its own. Add a model when a step needs interpretation, such as turning a free-form description into a proposed category. Keep decisions such as who may post a response in explicit application policy.
+
 ### Read the exchange
 
 The worker registers its handler before it starts. The caller asks the broker to deliver an `ECHO` request to `worker`. The worker returns a new message, and MAPLE correlates the reply with the waiting request. The caller also checks the sender and reply type before using the payload.
@@ -149,7 +178,83 @@ Try changing the text to `I cannot sign in`. The worker will echo those words. T
 | A matching reply arrived | The caller received a response for its request. | Inspect the application result before declaring success. |
 | The deadline expired | The caller lacks a timely answer. The worker may have acted. | Check the receipt or external record before repeating a write. |
 
-## Give an agent a tool
+### How to read this guide
+
+Follow one ticket through the system, from “I can’t sign in” to an approved response. The recovery exercise asks a harder question. If the ticket service saves the response but the worker crashes before recording success, how can its replacement avoid sending the same reply twice?
+
+Each chapter adds one requirement. The Python examples run independently, so you can start at any chapter. They use synthetic data. The only updates in the recovery exercise go to a local test service.
+
+| Level | Build or investigate | You will need |
+| --- | --- | --- |
+| **Basics** | [Send a request](#quick-start) and read the reply | Python and Core |
+| **Building agents** | [Test a tool](#give-an-agent-a-tool), [retrieve a source](#give-the-agent-evidence) and [review a draft](#put-a-human-in-the-loop) | Core, no model key |
+| **Applications** | [Choose Bot, Web or Connect](#bring-the-workflow-into-an-application) | The relevant application or connector |
+| **Distributed systems** | [Connect processes](#running-distributed-agents-from-this-checkout) and [address agents across domains](#mailbox-and-federation) | NATS for the live exchange |
+| **Recovery** | [Crash a worker and inspect the outcome](#rehearse-a-worker-crash) | PostgreSQL 17 tools and the durable extra |
+| **Operations** | [Evaluate a run](#observe-and-evaluation), [investigate in Studio](#management-studio) and [qualify a build](#enterprise-qualification) | A private development environment |
+
+```mermaid
+flowchart LR
+    T[Ticket] --> C[Classify]
+    C --> L[Find a source]
+    L --> D[Draft response]
+    D --> R{Reviewer}
+    R -->|Revise| D
+    R -->|Approve| S[Post once]
+    S --> E[Verify receipt]
+```
+
+## Features and capabilities
+
+Use this catalog to find the implementation and the next exercise. **Core** means code you can call from Python. **Optional** means you must supply additional configuration, packages or services. **Preview** and **lab** identify limited or private paths that need separate qualification. Each component guide describes its own support boundary.
+
+### Core, agents and workflow design
+
+| Component | How it works | Guide or first exercise |
+| --- | --- | --- |
+| Core messaging | Typed messages, handlers, direct requests, correlated replies, publish/subscribe and explicit error results. | [Quick Start](#quick-start) · [Result handling](docs/details_Result_Type.md) |
+| Protocol and types | Message structure, type conventions, payload validation and serialization across participants. | [Protocol specification](docs/Protocol_Language_Specification.txt) · [Types](docs/type-system.md) |
+| Resources and tasks | Negotiate CPU, memory, bandwidth, time and token needs. Track capacity, consumable budgets, task ownership and lease fencing. | [Resource primitives](docs/runtime-guide.md#resource-and-reliability-primitives) · [Task management](maple/task_management/) |
+| Autonomous agents | Synchronous and asynchronous reasoning loops, model routing, structured outputs, repair, cancellation and bounded turns. | [Agent execution](docs/runtime-guide.md#agent-execution-and-tools) · [Provider implementations](maple/llm/) |
+| Tools and delegation | Schema-bound calls, allowlists, timeouts, approval, agent-as-tool calls, specialist handoffs and limited context transfer. | [Tool walkthrough](#give-an-agent-a-tool) · [Team setup](docs/runtime-guide.md#multi-agent-orchestration) |
+| Graph workflows | Typed state, conditional routes, fork and join, nested workflows, bounded cycles, node retries and checkpointed resume. | [Graph Designer](docs/graph-designer.md) · [Portable Core and Web graphs](docs/workflow-interop.md) |
+| Human input and approval | Suspend work, collect validated responses, check actors and resume a matching revision. | [Review example](#put-a-human-in-the-loop) · [Human control](docs/runtime-guide.md#human-in-the-loop-hitl) |
+| Guardrails | Evaluate tenant and revision-specific rules around runs, model calls, tools, memory, handoffs and workflow stages. | [Define policy](docs/guardrails-foundation.md) · [Simulate faults](docs/guardrail-integrations.md) |
+| Sessions and artifacts | Compact histories, fork saved session data, checkpoint runs and retain code blocks as data. Trusted handlers require host control. | [Session recipes](docs/runtime-guide.md#sessions-events-and-code-blocks) · [Code block handling](docs/runtime-guide.md#code-blocks-remain-data) |
+| Retrieval and memory | Working and episodic memory, chunking, cursor ingestion, lexical and vector indexes, reranking and source citations. | [Cited lookup](#give-the-agent-evidence) · [Persistent retrieval](docs/retrieval-lifecycle.md) |
+| Harness | Replay synthetic tool plans, verify outcomes and order, enforce declared budgets and rehearse recovery. | [Harness API and CLI](docs/harness.md) |
+| Local RunServer and RunClient | Scope local workflow, agent, task, approval, handoff, event and checkpoint operations to authorized callers. | [Runtime capabilities](docs/runtime-guide.md#workflows-sessions-memory-and-human-control) · [HTTP contracts](docs/request-contracts.md) |
+
+### Communication, shared state and execution
+
+| Component | How it works | Guide or first exercise |
+| --- | --- | --- |
+| Brokers | In-memory scopes, a one-host file spool and optional live NATS messaging with bounded queuing. | [Transport selection](#running-distributed-agents-from-this-checkout) · [Reconnect behavior](docs/qa/nats-reconnect.md) |
+| Directed routing preview | Resolve registered peers and send scoped notices over a separately authenticated NATS channel. | [Routing](docs/secure-routing.md) · [Identity rotation](docs/identity-drill.md) |
+| Mailbox | Domain-qualified addresses, structured packets, external references, duplicate suppression, delivery receipts and legacy translation. | [Federation](#mailbox-and-federation) · [Protocol](docs/mailbox.md) |
+| Durable exchange | Persist a single request and reply across disconnects. Bound queued work per workspace. | [Provision the exchange](docs/durable-exchange.md) · [Quotas](docs/exchange-quota.md) |
+| Resumable stream preview | Persist ordered chunks and advance a receiver cursor across restarts using a private SQLite file. | [Resume a stream](docs/resumable-streams.md) |
+| Durable execution | Register workers, claim with leases, pin definitions, persist decisions, reconcile effects and replay receipts. | [Ticket exercise](docs/durable-runtime.md) · [Readiness](docs/durable-readiness.md) |
+| Shared context | Store workspace facts and recover conversation state. Scope access carefully because coordination participants can read workspace checkpoints. | [Shared context](docs/shared-context.md) · [Coordination](docs/coordination.md) |
+| Ownership recovery | Transfer an authorized checkpoint or recover it after removal of the previous owner’s grant. | [Continuity](docs/state-continuity.md) · [Succession](docs/succession.md) |
+| Scheduling labs | Match skills, enforce quotas, reserve work across controllers and test takeover and gateway recovery. | [Placement](docs/studio-orchestration.md) · [Scheduling](docs/studio-scheduler.md) · [Multi-site trial](docs/studio-multisite.md) |
+
+### Applications and integrations
+
+| Component | Working structure | Guide or first exercise |
+| --- | --- | --- |
+| MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
+| MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
+| MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
+| Management Studio | Browser sessions scoped to one tenant and workspace, capability search, workflows, agents, incidents, trends and policy reviews. | [Studio walkthrough](#management-studio) · [Coverage inventory](docs/studio-capabilities.md) |
+| Skills, hooks and plugins | The host selects visible registered tools, hooks and connector releases. Studio checks ownership, declared permissions, exact versions and approvals. Inspection installs nothing. | [Extension review](docs/studio-29.md#extension-review) · [Host binding](tools/_studio_extensions.py) |
+| Companion projects | Local adapter demonstrations, example workers and historical dashboard helpers. The n8n client module is missing, so only inspect its workflow exports. | [Examples](examples/README.md) · [Demos](demo/README.md) · [n8n inspection](n8n-integration/docs/README-DETAILED.md) |
+
+## Agent development
+
+Build the smallest useful specialist first. Give it one tool and a clear success condition. Once its decisions are reproducible, add a model, a source of evidence or a handoff to another agent.
+
+### Give an agent a tool
 
 A tool pairs a name and an argument schema with a handler supplied by the host. Start by testing the handler and its limits directly. That makes a routing mistake easy to reproduce, even if you later let a model choose which tool to call.
 
@@ -212,7 +317,7 @@ One agent can classify and draft. If account recovery and billing need different
 
 See the [bounded calculator tool](docs/runtime-guide.md#autonomous-agent-with-a-safe-local-tool) and [supervisor and specialist setup](docs/runtime-guide.md#multi-agent-orchestration). Keep provider credentials in the host environment. Harness cost units are declared by the application and are independent of provider billing.
 
-## Give the agent evidence
+### Give the agent evidence
 
 The accounts queue tells us **who** should help. The support policy tells us **what** we can say. Store the current goal in working memory and search an approved collection for the relevant passage. Keep its source with the draft so a reviewer can check it.
 
@@ -246,7 +351,11 @@ The URI `https://example.test/handbook/17` is metadata. This lookup reads only t
 | Workflow progress | Which draft is waiting for review | Choose a checkpoint store or the PostgreSQL runtime. |
 | External outcome | The ticket service accepted update 17 | Retain the service receipt and correlate it with the workflow. |
 
-## Put a human in the loop
+## Workflow orchestration
+
+The classifier can suggest a queue and the retriever can find a source. The workflow owns the sequence of decisions that turns those pieces into an approved response.
+
+### Put a human in the loop
 
 A draft can be accurate and still require approval. A graph defines the possible steps. A guardrail checks a proposed step against policy. In this example, a sensitive reply pauses at `node.enter` before the handler can append anything to a local list.
 
@@ -324,110 +433,9 @@ The built-in Harness ticket runs two tools, `classify` then `post`, each costing
 
 The approval flag applies to this simulation only. A valid approval cannot increase the budget. The [Harness guide](docs/harness.md) explains the allowlist, cooperative deadline and individual tool costs.
 
-## Bring the workflow into an application
+## Distributed execution
 
-For the ticket example, the support agent needs approved text, the reviewer needs a place to inspect a proposed response and the host needs a controlled way to call an external service. MAPLE supplies separate components for these jobs. You choose which ones to connect. Installing Core alone starts no browser, connector or monitoring service.
-
-```mermaid
-flowchart TD
-    User[User question] --> Bot[Bot lookup]
-    Corpus[Approved local documents] --> Bot
-    Bot --> Q[Quoted passage and source]
-    Browser[Web application] --> W[Browser workers]
-    W --> B[Local result and trace]
-    W -. Explicit pairing .-> G[Loopback gateway]
-    G --> Host[Python host]
-    Q -. Host integration .-> Host
-    Host --> C[Connect permission check]
-    C -->|Allowed| Tool[Configured handler]
-    C -->|Refused| Audit[Audit outcome]
-    Tool --> Audit
-```
-
-### MAPLE Bot
-
-Bot answers from documents you select. Start with the bundled returns policy. Run these commands from the repository root with your development environment active.
-
-```sh
-python -m pip install ./apps/maple-bot
-maple-bot --demo --ask "What is the returns policy?"
-```
-
-Look for a passage about returning unused items within 30 days and a filename with line numbers. Ask about a topic outside the sample and inspect the miss. A quote lets a human check the source. It does not establish that the source is current or that a reader is authorized to see it.
-
-Use the [Bot guide](apps/maple-bot/README.md) to choose files, understand matching and record optional Observe events. Curate a separate collection for each audience. Keep private material out of a public widget.
-
-### MAPLE Web
-
-The browser example demonstrates parallel work. Three workers inspect price, delivery and approval independently. Their combined result determines whether an offer qualifies. No order is placed.
-
-With Node.js 22+, npm and a browser that supports module workers, open a separate terminal at the repository root. Use a fresh copy of the app if you need to preserve an existing dependency directory.
-
-```sh
-cd apps/maple-web
-npm ci --ignore-scripts
-npm start
-```
-
-Open [the local comparison](http://127.0.0.1:4173/). At a $5,000 budget and seven days, Northstar Supply wins. Change delivery to 12 days and run again. Apex Industrial wins. Reduce the budget to $3,800 and run once more. **No match** is the correct result. Check the evaluation in MAPLE Observe, then stop the server with Ctrl+C.
-
-| Build next | How it works | Guide |
-| --- | --- | --- |
-| Embed a worker in a site | Register trusted modules, validate inputs and exchange structured packets. | [Web SDK](apps/maple-web/PLATFORM.md) |
-| Compose a browser network | Define routes, parallel branches and supervisor decisions. Build and verify a static site. | [Networks and deployment](apps/maple-web/NETWORKS.md) |
-| Pair with a local service | A loopback gateway mediates permitted requests. Keep provider secrets on the host. | [Connected runtime](apps/maple-web/CONNECTED.md) |
-| Submit work and reconnect | Store the browser submission and receipt locally. Reopen and sync to check server work. | [Durable jobs](apps/maple-web/README.md#submit-work-to-core) |
-| Inspect a page | The extension reads structured offers on the exact demo after a user gesture. A separate preview and confirmation allow one limits change within 30 seconds. | [Extension boundaries](apps/maple-web/README.md#change-the-limits-once) |
-
-### MAPLE Connect
-
-An operation name identifies what an agent wants to do. The host chooses the implementation, binds it to an actor and tenant, supplies credentials where needed and enforces grants. A catalog entry alone gives the agent no access.
-
-Try a read before configuring a write. This POSIX example creates a temporary synthetic inventory. Keep the directory private if you retain the history.
-
-```sh
-(
-    set -e
-    umask 077
-    work=$(mktemp -d) || exit 1
-    python -m maple.connect init "$work/desk"
-    python -m maple.connect call "$work/desk" inventory.lookup A1
-    python -m maple.connect history "$work/desk"
-)
-```
-
-The lookup returns item `A1`, a bolt with quantity 24. Find the request ID in history and match the start to the outcome. Run `python -m maple.connect inventory` for all **195 built-in operation contracts**. Several operations can refer to one service.
-
-| Family | Count | Scope and instructions |
-| --- | ---: | --- |
-| Local data | 3 | [CSV, JSON and SQLite lookups](docs/connect.md) |
-| Messaging | 17 | [Approved outbound notifications, email, chat, WhatsApp and Telegram](docs/connect-phase2.md) |
-| Engineering | 25 | [Developer and operations status checks](docs/connect-phase3.md) |
-| Data and cloud | 50 | [Metadata inspection without reading rows or object contents](docs/connect-phase4.md) |
-| Business | 50 | [CRM, ERP and finance metadata](docs/connect-phase5.md) |
-| Workplace | 50 | [Collaboration, productivity, HR and IT requests](docs/connect-phase6.md) |
-
-For one process, configure [grants, health, pausing and credential refresh](docs/connect-phase7.md). When workers share quotas and revocation state, use [distributed controls](docs/connect-phase8.md). The [regional operations preview](docs/connect-phase9.md) adds routing, a role-based console and a release catalog. Database failover remains an operator responsibility. Start with [nine offline qualification checks](docs/connect-qualification.md) before connecting a live handler.
-
-## Architecture
-
-The ticket example combines three decisions that applications can make independently. For live traffic, the broker routes a request. A policy determines whether the next step needs a reviewer. The durable backend records progress so a replacement worker can resume from committed state.
-
-```mermaid
-flowchart LR
-    A[Caller] --> B{Delivery}
-    B -->|Live message| C[Memory, file or NATS broker]
-    C --> D[Agent handler]
-    B -->|Recoverable job| E[(PostgreSQL)]
-    E <-->|Claim and settle| F[Worker pool]
-    D --> G[Guarded action]
-    F --> G
-    G -->|Review required| H[Human decision]
-    G -->|Allowed| I[Configured tool]
-    E --> J[Management Studio]
-    D -.-> K[Observe]
-    F -.-> K
-```
+Decide what the caller needs if the connection disappears. A live request is useful while both agents are online. For a result the caller can retrieve later, submit durable work and keep the receipt.
 
 ### Running distributed agents from this checkout
 
@@ -597,51 +605,94 @@ flowchart TB
 
 Choose the [static workflow compiler](docs/durable-graph.md) for vetted pure stages, [conditional workflows](docs/conditional-workflows.md) for data-dependent routing and the separate [distributed guardrail backend](docs/distributed-guardrails.md) for guarded transitions. A local approval object cannot be shared by copying it to another host.
 
-## Features and capabilities
+## Integrations
 
-Use this catalog to find the implementation and the next exercise. **Core** means code you can call from Python. **Optional** means you must supply additional configuration, packages or services. **Preview** and **lab** identify limited or private paths that need separate qualification. Each component guide describes its own support boundary.
+MAPLE Bot and MAPLE Web give users ways to interact with agents. Connect governs calls to configured systems. Protocol adapters translate between MAPLE and other runtimes. Pick the boundary that matches the application you already have.
 
-### Core, agents and workflow design
+### Bring the workflow into an application
 
-| Component | How it works | Guide or first exercise |
+For the ticket example, the support agent needs approved text, the reviewer needs a place to inspect a proposed response and the host needs a controlled way to call an external service.
+
+```mermaid
+flowchart TD
+    User[User question] --> Bot[Bot lookup]
+    Corpus[Approved local documents] --> Bot
+    Bot --> Q[Quoted passage and source]
+    Browser[Web application] --> W[Browser workers]
+    W --> B[Local result and trace]
+    W -. Explicit pairing .-> G[Loopback gateway]
+    G --> Host[Python host]
+    Q -. Host integration .-> Host
+    Host --> C[Connect permission check]
+    C -->|Allowed| Tool[Configured handler]
+    C -->|Refused| Audit[Audit outcome]
+    Tool --> Audit
+```
+
+### MAPLE Bot
+
+Bot answers from documents you select. Start with the bundled returns policy. Run these commands from the repository root with your development environment active.
+
+```sh
+python -m pip install ./apps/maple-bot
+maple-bot --demo --ask "What is the returns policy?"
+```
+
+Look for a passage about returning unused items within 30 days and a filename with line numbers. Ask about a topic outside the sample and inspect the miss. A quote lets a human check the source. It does not establish that the source is current or that a reader is authorized to see it.
+
+Use the [Bot guide](apps/maple-bot/README.md) to choose files, understand matching and record optional Observe events. Curate a separate collection for each audience. Keep private material out of a public widget.
+
+### MAPLE Web
+
+The browser example demonstrates parallel work. Three workers inspect price, delivery and approval independently. Their combined result determines whether an offer qualifies. No order is placed.
+
+With Node.js 22+, npm and a browser that supports module workers, open a separate terminal at the repository root. Use a fresh copy of the app if you need to preserve an existing dependency directory.
+
+```sh
+cd apps/maple-web
+npm ci --ignore-scripts
+npm start
+```
+
+Open [the local comparison](http://127.0.0.1:4173/). At a $5,000 budget and seven days, Northstar Supply wins. Change delivery to 12 days and run again. Apex Industrial wins. Reduce the budget to $3,800 and run once more. **No match** is the correct result. Check the evaluation in MAPLE Observe, then stop the server with Ctrl+C.
+
+| Build next | How it works | Guide |
 | --- | --- | --- |
-| Core messaging | Typed messages, handlers, direct requests, correlated replies, publish/subscribe and explicit error results. | [Quick Start](#quick-start) · [Result handling](docs/details_Result_Type.md) |
-| Protocol and types | Message structure, type conventions, payload validation and serialization across participants. | [Protocol specification](docs/Protocol_Language_Specification.txt) · [Types](docs/type-system.md) |
-| Resources and tasks | Negotiate CPU, memory, bandwidth, time and token needs. Track capacity, consumable budgets, task ownership and lease fencing. | [Resource primitives](docs/runtime-guide.md#resource-and-reliability-primitives) · [Task management](maple/task_management/) |
-| Autonomous agents | Synchronous and asynchronous reasoning loops, model routing, structured outputs, repair, cancellation and bounded turns. | [Agent execution](docs/runtime-guide.md#agent-execution-and-tools) · [Provider implementations](maple/llm/) |
-| Tools and delegation | Schema-bound calls, allowlists, timeouts, approval, agent-as-tool calls, specialist handoffs and limited context transfer. | [Tool walkthrough](#give-an-agent-a-tool) · [Team setup](docs/runtime-guide.md#multi-agent-orchestration) |
-| Graph workflows | Typed state, conditional routes, fork and join, nested workflows, bounded cycles, node retries and checkpointed resume. | [Graph Designer](docs/graph-designer.md) · [Portable Core and Web graphs](docs/workflow-interop.md) |
-| Human input and approval | Suspend work, collect validated responses, check actors and resume a matching revision. | [Review example](#put-a-human-in-the-loop) · [Human control](docs/runtime-guide.md#human-in-the-loop-hitl) |
-| Guardrails | Evaluate tenant and revision-specific rules around runs, model calls, tools, memory, handoffs and workflow stages. | [Define policy](docs/guardrails-foundation.md) · [Simulate faults](docs/guardrail-integrations.md) |
-| Sessions and artifacts | Compact histories, fork saved session data, checkpoint runs and retain code blocks as data. Trusted handlers require host control. | [Session recipes](docs/runtime-guide.md#sessions-events-and-code-blocks) · [Code block handling](docs/runtime-guide.md#code-blocks-remain-data) |
-| Retrieval and memory | Working and episodic memory, chunking, cursor ingestion, lexical and vector indexes, reranking and source citations. | [Cited lookup](#give-the-agent-evidence) · [Persistent retrieval](docs/retrieval-lifecycle.md) |
-| Harness | Replay synthetic tool plans, verify outcomes and order, enforce declared budgets and rehearse recovery. | [Harness API and CLI](docs/harness.md) |
-| Local RunServer and RunClient | Scope local workflow, agent, task, approval, handoff, event and checkpoint operations to authorized callers. | [Runtime capabilities](docs/runtime-guide.md#workflows-sessions-memory-and-human-control) · [HTTP contracts](docs/request-contracts.md) |
+| Embed a worker in a site | Register trusted modules, validate inputs and exchange structured packets. | [Web SDK](apps/maple-web/PLATFORM.md) |
+| Compose a browser network | Define routes, parallel branches and supervisor decisions. Build and verify a static site. | [Networks and deployment](apps/maple-web/NETWORKS.md) |
+| Pair with a local service | A loopback gateway mediates permitted requests. Keep provider secrets on the host. | [Connected runtime](apps/maple-web/CONNECTED.md) |
+| Submit work and reconnect | Store the browser submission and receipt locally. Reopen and sync to check server work. | [Durable jobs](apps/maple-web/README.md#submit-work-to-core) |
+| Inspect a page | The extension reads structured offers on the exact demo after a user gesture. A separate preview and confirmation allow one limits change within 30 seconds. | [Extension boundaries](apps/maple-web/README.md#change-the-limits-once) |
 
-### Communication, shared state and execution
+### MAPLE Connect
 
-| Component | How it works | Guide or first exercise |
-| --- | --- | --- |
-| Brokers | In-memory scopes, a one-host file spool and optional live NATS messaging with bounded queuing. | [Transport selection](#running-distributed-agents-from-this-checkout) · [Reconnect behavior](docs/qa/nats-reconnect.md) |
-| Directed routing preview | Resolve registered peers and send scoped notices over a separately authenticated NATS channel. | [Routing](docs/secure-routing.md) · [Identity rotation](docs/identity-drill.md) |
-| Mailbox | Domain-qualified addresses, structured packets, external references, duplicate suppression, delivery receipts and legacy translation. | [Federation](#mailbox-and-federation) · [Protocol](docs/mailbox.md) |
-| Durable exchange | Persist a single request and reply across disconnects. Bound queued work per workspace. | [Provision the exchange](docs/durable-exchange.md) · [Quotas](docs/exchange-quota.md) |
-| Resumable stream preview | Persist ordered chunks and advance a receiver cursor across restarts using a private SQLite file. | [Resume a stream](docs/resumable-streams.md) |
-| Durable execution | Register workers, claim with leases, pin definitions, persist decisions, reconcile effects and replay receipts. | [Ticket exercise](docs/durable-runtime.md) · [Readiness](docs/durable-readiness.md) |
-| Shared context | Store workspace facts and recover conversation state. Scope access carefully because coordination participants can read workspace checkpoints. | [Shared context](docs/shared-context.md) · [Coordination](docs/coordination.md) |
-| Ownership recovery | Transfer an authorized checkpoint or recover it after removal of the previous owner’s grant. | [Continuity](docs/state-continuity.md) · [Succession](docs/succession.md) |
-| Scheduling labs | Match skills, enforce quotas, reserve work across controllers and test takeover and gateway recovery. | [Placement](docs/studio-orchestration.md) · [Scheduling](docs/studio-scheduler.md) · [Multi-site trial](docs/studio-multisite.md) |
+An operation name identifies what an agent wants to do. The host chooses the implementation, binds it to an actor and tenant, supplies credentials where needed and enforces grants. A catalog entry alone gives the agent no access.
 
-### Applications and integrations
+Try a read before configuring a write. This POSIX example creates a temporary synthetic inventory. Keep the directory private if you retain the history.
 
-| Component | Working structure | Guide or first exercise |
-| --- | --- | --- |
-| MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
-| MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
-| MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
-| Management Studio | Browser sessions scoped to one tenant and workspace, capability search, workflows, agents, incidents, trends and policy reviews. | [Studio walkthrough](#management-studio) · [Coverage inventory](docs/studio-capabilities.md) |
-| Skills, hooks and plugins | The host selects visible registered tools, hooks and connector releases. Studio checks ownership, declared permissions, exact versions and approvals. Inspection installs nothing. | [Extension review](docs/studio-29.md#extension-review) · [Host binding](tools/_studio_extensions.py) |
-| Companion projects | Local adapter demonstrations, example workers and historical dashboard helpers. The n8n client module is missing, so only inspect its workflow exports. | [Examples](examples/README.md) · [Demos](demo/README.md) · [n8n inspection](n8n-integration/docs/README-DETAILED.md) |
+```sh
+(
+    set -e
+    umask 077
+    work=$(mktemp -d) || exit 1
+    python -m maple.connect init "$work/desk"
+    python -m maple.connect call "$work/desk" inventory.lookup A1
+    python -m maple.connect history "$work/desk"
+)
+```
+
+The lookup returns item `A1`, a bolt with quantity 24. Find the request ID in history and match the start to the outcome. Run `python -m maple.connect inventory` for all **195 built-in operation contracts**. Several operations can refer to one service.
+
+| Family | Count | Scope and instructions |
+| --- | ---: | --- |
+| Local data | 3 | [CSV, JSON and SQLite lookups](docs/connect.md) |
+| Messaging | 17 | [Approved outbound notifications, email, chat, WhatsApp and Telegram](docs/connect-phase2.md) |
+| Engineering | 25 | [Developer and operations status checks](docs/connect-phase3.md) |
+| Data and cloud | 50 | [Metadata inspection without reading rows or object contents](docs/connect-phase4.md) |
+| Business | 50 | [CRM, ERP and finance metadata](docs/connect-phase5.md) |
+| Workplace | 50 | [Collaboration, productivity, HR and IT requests](docs/connect-phase6.md) |
+
+For one process, configure [grants, health, pausing and credential refresh](docs/connect-phase7.md). When workers share quotas and revocation state, use [distributed controls](docs/connect-phase8.md). The [regional operations preview](docs/connect-phase9.md) adds routing, a role-based console and a release catalog. Database failover remains an operator responsibility. Start with [nine offline qualification checks](docs/connect-qualification.md) before connecting a live handler.
 
 ### Protocol and framework adapters
 
@@ -847,6 +898,10 @@ flowchart LR
 
 This exercise ends when the Job exits. A continuously available deployment still needs an operator-owned database, worker lifecycle management, secret delivery, network isolation, backups, monitoring and a rehearsed recovery procedure. No public endpoint or managed cloud service is created by this check.
 
+## Enterprise engineering
+
+Before admitting live work, assign an owner to each control, identify the evidence that demonstrates it works and test what happens when it fails. The following steps continue the deployment guide.
+
 ### 4. Secure and operate the deployment
 
 | Control | How to apply it | Guide |
@@ -871,7 +926,22 @@ A database backup can pass its integrity checks and still be older than the last
 
 Use [recovery assurance](docs/recovery-assurance.md) for synthetic failure scenarios. A successful local rehearsal cannot establish regional recovery objectives or prove the behavior of another storage system.
 
-## Find a familiar workflow
+### Enterprise qualification
+
+Run `python -m tools.enterprise_qualification` in a development checkout with the test dependencies installed. Three fresh interpreters each run 20 iterations of delivery, review, lifecycle and quality checks. Look for `"passed": true` and `"completed_batches": 3`. The report always keeps `"release_ready": false`.
+
+| Decision | Evidence |
+| --- | --- |
+| What can we reproduce locally? | [Phase 30–45 coverage and open gates](docs/enterprise-30-45.md) · [Phase 45 results](docs/qa/enterprise-qualification.md) |
+| Can we install, restore and recover? | [Operational checks](docs/enterprise-verification.md) · [Three-host pool trial](docs/qa/three-host-pools.md) |
+| How should we measure performance? | [Workflow benchmarks](docs/workflow-benchmarks.md) · [Supervised Studio pilot](docs/studio-pilot.md) |
+| How do we check a build? | [Evidence verification](docs/evidence-verification.md) · [Release history](CHANGELOG.md) |
+
+Production deployment, cross-host recovery under target conditions, independent assessment, representative benchmarks, the deferred 24-hour soak, operational sign-off and human release approval remain separate gates.
+
+## Ecosystem comparisons
+
+### Find a familiar workflow
 
 Use these categories to locate the part of MAPLE worth evaluating. Each row names a common use case. It makes no claim of API compatibility, feature parity or equivalent production performance.
 
@@ -889,27 +959,30 @@ Use these categories to locate the part of MAPLE worth evaluating. Each row name
 | Browser-native agents | Browser agent SDKs and web automation platforms | [MAPLE Web](apps/maple-web/README.md) |
 | Agent communication | A2A, MCP and messaging frameworks | [MAPLE Protocol and Mailbox](docs/mailbox.md) |
 
-## Changes in this checkout
+## Roadmap and releases
+
+[VERSION](VERSION) records the 2.2.0 Core release baseline. For a specific installation, compare its package version with the [changelog](CHANGELOG.md). For a source deployment, also record the Git revision.
+
+| Scope | Where to check status |
+| --- | --- |
+| Packaged Core | [Release history](CHANGELOG.md) and [package metadata](pyproject.toml) |
+| Development features and previews | [Unreleased changes](CHANGELOG.md#unreleased) and the [component catalog](#features-and-capabilities) |
+| Pilot and production decisions | [Enterprise qualification](#enterprise-qualification), [open gates by phase](docs/enterprise-30-45.md) and the [roadmap](docs/roadmap.md) |
+
+The roadmap records planned work. Use the linked verification reports to determine what has actually run in a given environment.
+
+### Changes in this checkout
 
 - **Workflows** gained [Core and Web migration checks](docs/workflow-interop.md) and a [worker recovery comparison](docs/workflow-benchmarks.md).
 - **Observe and Connect** gained [signed evaluation comparisons and budget checks](docs/observe-ai-controls.md) and [offline connector verification](docs/connect-qualification.md).
 - **Studio** added [incident investigation, historical trends and extension review](docs/studio-29.md). The [supervised pilot](docs/studio-pilot.md) covers rejected, withdrawn and approved drafts and a lost response.
 - **Release checks** now compare fixture evidence across fresh processes. See [Phase 45 results](docs/qa/enterprise-qualification.md) and the [full changelog](CHANGELOG.md).
 
-## Enterprise qualification
+## Community and support
 
-Run `python -m tools.enterprise_qualification` in a development checkout with the test dependencies installed. Three fresh interpreters each run 20 iterations of delivery, review, lifecycle and quality checks. Look for `"passed": true` and `"completed_batches": 3`. The report always keeps `"release_ready": false`.
+Browse the [source repository](https://github.com/maheshvaikri-code/maple-oss) or [report an issue](https://github.com/maheshvaikri-code/maple-oss/issues). Include the version or commit, a minimal example and the outcome you expected. Remove session keys, credentials and customer data before sharing logs.
 
-| Decision | Evidence |
-| --- | --- |
-| What can we reproduce locally? | [Phase 30–45 coverage and open gates](docs/enterprise-30-45.md) · [Phase 45 results](docs/qa/enterprise-qualification.md) |
-| Can we install, restore and recover? | [Operational checks](docs/enterprise-verification.md) · [Three-host pool trial](docs/qa/three-host-pools.md) |
-| How should we measure performance? | [Workflow benchmarks](docs/workflow-benchmarks.md) · [Supervised Studio pilot](docs/studio-pilot.md) |
-| How do we check a build? | [Evidence verification](docs/evidence-verification.md) · [Release history](CHANGELOG.md) |
-
-Production deployment, cross-host recovery under target conditions, independent assessment, representative benchmarks, the deferred 24-hour soak, operational sign-off and human release approval remain separate gates.
-
-## Explore the repository
+### Explore the repository
 
 - **Build** with the [API reference](docs/api-reference.md), [Core recipes](docs/runtime-guide.md#core-recipes), [examples](examples/README.md) and [protocol specification](docs/Protocol_Language_Specification.txt).
 - **Try** [adapter demos](demo/README.md) or the [standalone demo package](demo_package/README.md). The [n8n companion](n8n-integration/README.md) supports workflow inspection while its client module is missing.
@@ -927,7 +1000,7 @@ Production deployment, cross-host recovery under target conditions, independent 
 
 </details>
 
-## Contributing
+### Contributing
 
 For a development environment with the optional model and adapter dependencies, install the extras below. Use synthetic inputs and isolated services for integration tests. See [test prerequisites](docs/runtime-guide.md#testing-and-quality).
 
@@ -939,7 +1012,7 @@ python -m pytest tests/ -q
 Keep behavior changes covered by tests, preserve local versus hosted
 boundaries, and update the relevant docs, changelog, and review/QA artifact.
 
-## License and attribution
+### License and attribution
 
 This checkout uses the [Apache License 2.0](LICENSE). Earlier distributions retain their original terms. You can use it in open source projects, proprietary products and hosted services.
 [Enterprise support](COMMERCIAL_LICENSE.md) is optional.
