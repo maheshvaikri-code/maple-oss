@@ -224,6 +224,31 @@ jobs:
           python -m pip install -e ".[durable]"
           python -c 'import pg8000'
 
+      - name: Check macOS Workspace cold start without logging the session key
+        if: runner.os == 'macOS'
+        run: |
+          python - <<'PY'
+          import os, select, subprocess, sys
+          probe = """
+          import faulthandler, runpy, sys
+          faulthandler.dump_traceback_later(10)
+          sys.argv = ['tools.workspace']
+          runpy.run_module('tools.workspace', run_name='__main__')
+          """
+          with subprocess.Popen([sys.executable, "-c", probe],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                env={"PATH": os.environ["PATH"]}) as child:
+              try:
+                  if not select.select([child.stdout], [], [], 15)[0] or not child.stdout.readline():
+                      raise RuntimeError("Workspace startup failed")
+                  child.stdin.close()
+                  if child.wait(timeout=6):
+                      raise RuntimeError("Workspace shutdown failed")
+              finally:
+                  if child.poll() is None:
+                      child.kill()
+          PY
+
       - name: Run tests
         run: |
           python -m pytest tests/ -v --tb=short -q
