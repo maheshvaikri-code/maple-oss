@@ -18,6 +18,7 @@ from maple._http_contract import decode_object, json_length
 from maple.durable import DurableError
 from maple.observe import Event, summarize
 from tools._workspace_agui import answer, events, parse, parse_turn, turn_events
+from tools._workspace_engine import Uncertain
 from tools._workspace_enterprise import AgentReport, Enterprise
 from tools._workspace_state import Conflict, Workspace
 
@@ -149,6 +150,7 @@ class Server(ThreadingHTTPServer):
 
 class _Handler(BaseHTTPRequestHandler):
     server: Server
+    streaming: bool
     timeout = 5
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -255,6 +257,13 @@ class _Handler(BaseHTTPRequestHandler):
                 if identity:
                     identity.logout(self.headers["Authorization"][7:])
                 return self._json(200, {})
+            if self.path == "/work-stream" and team.runtime:
+
+                def progress(event: dict[str, Any]) -> None:
+                    self._frame(dict(event, type="progress"))
+
+                team.work(tenant, actor, body, self._role, progress)
+                return self._frame(dict(type="complete"))
             if self.path == "/work":
                 return self._json(200, team.work(tenant, actor, body, self._role))
             if self.path == "/archive":
@@ -300,7 +309,16 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.write(frame)
             self.wfile.flush()
 
+    def _frame(self, event: dict[str, Any]) -> None:
+        if not self.streaming:
+            self._headers(200, "text/event-stream")
+            self.end_headers()
+            self.streaming = True
+        self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
+        self.wfile.flush()
+
     def do_POST(self) -> None:
+        self.streaming = False
         self.metrics = self.server.metrics
         self.lookup = False
         try:
@@ -317,13 +335,20 @@ class _Handler(BaseHTTPRequestHandler):
             status, code = 409, "conflict"
         except OverflowError:
             status, code = 429, "capacity"
-        except (ConnectionError, TimeoutError):
+        except Uncertain:
+            status, code = 423, "reconciliation_required"
+        except TimeoutError:
+            status, code = 504, "pending"
+        except ConnectionError:
             return
         except (OSError, DurableError):
             status, code = 503, "unavailable"
         if self.path in ("/agent", "/turn", "/decision"):
             self.metrics.record("error", self.lookup)
-        self._json(status, {"error": code})
+        if self.streaming:
+            self._frame(dict(type="error", status=status))
+        else:
+            self._json(status, {"error": code})
 
 
 def main() -> None:
@@ -360,9 +385,18 @@ def main() -> None:
     parser.add_argument(
         "--mcp-port", type=int, help="Trusted synthetic inventory server"
     )
+    parser.add_argument(
+        "--runtime", action="store_true", help="Use dedicated durable handbook workers"
+    )
     args = parser.parse_args()
+    if args.runtime and (
+        not args.enterprise or args.rates or args.mcp_port is not None
+    ):
+        parser.error(
+            "--runtime requires --team --enterprise and fixed rates without MCP"
+        )
     if (
-        (args.enterprise and (not args.team or args.qwen))
+        (args.enterprise and (not args.team or (args.qwen and not args.runtime)))
         or ((args.oidc or args.mcp_port is not None) and not args.enterprise)
         or (args.mcp_port is not None and not 1 <= args.mcp_port <= 65535)
     ):
@@ -387,7 +421,9 @@ def main() -> None:
                 if len(raw) > 131072:
                     raise ValueError
                 identity = Identity(decode_object(raw, max_depth=4))
-            team = Enterprise.open_lab(args.init_team, args.mcp_port)
+            team = Enterprise.open_lab(
+                args.init_team, args.mcp_port, runtime=args.runtime, model=args.qwen
+            )
         elif args.team:
             from tools._workspace_team import Team
 

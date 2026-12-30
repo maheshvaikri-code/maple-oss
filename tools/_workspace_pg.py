@@ -260,6 +260,12 @@ class TeamStore:
         _decision(role, body)
         with self._db._transaction() as cur:
             ws, traces = _load(cur, tenant, lock=True)
+            if self._db.database == "maple_workspace_runtime":
+                from tools._workspace_runtime import pending
+
+                active = pending(cur, tenant)
+                if active and active[1]["threadId"] == body["threadId"]:
+                    raise Conflict
             state = ws.decide(role, body)
             _save(
                 cur,

@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from maple.durable import Database, DurableError
 from tools import _workspace_agents as agents
+from tools import _workspace_runtime as runtime_lab
 from tools._workspace_agui import _identifier, _question
 from tools._workspace_pg import TeamStore, _load, _preflight, _role, _save, _tenant
 from tools._workspace_state import Conflict, Workspace
@@ -131,11 +132,22 @@ def _snapshot(
 @dataclass(frozen=True)
 class Enterprise(Team):
     port: int | None
+    runtime: bool = False
 
     @classmethod
-    def open_lab(cls, initialize: bool, port: int | None) -> Enterprise:
+    def open_lab(
+        cls,
+        initialize: bool,
+        port: int | None,
+        *,
+        runtime: bool = False,
+        model: str | None = None,
+    ) -> Enterprise:
         db = Database.from_env()
-        if db.database != "maple_workspace_enterprise" or db.host or not db.unix_sock:
+        name = runtime_lab.DATABASE if runtime else "maple_workspace_enterprise"
+        if (runtime and port is not None) or (not runtime and model is not None):
+            raise ValueError
+        if db.database != name or db.host or not db.unix_sock:
             raise DurableError("PRIVATE_LAB_REQUIRED")
         store = TeamStore(db)
         if initialize:
@@ -147,7 +159,9 @@ class Enterprise(Team):
         with db._transaction() as cur:
             for tenant in ("red", "blue"):
                 _policy(cur, tenant)
-        return cls(store, None, None, port)
+        if runtime:
+            runtime_lab.configure(db, model, initialize)
+        return cls(store, model, None, port, runtime)
 
     def bind(self, fingerprint: str) -> None:
         """The first listener pins login mode and assignments across restarts."""
@@ -172,7 +186,17 @@ class Enterprise(Team):
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             ws, traces = _load(cur, tenant)
             result = _snapshot(cur, tenant, actor, ws, traces)
-        result["tools"] = agents.catalog(self.port) if role == "author" else []
+            if self.runtime:
+                entry = runtime_lab.pending(cur, tenant)
+                result["runtime"] = dict(
+                    model=self.model,
+                    pending=entry[1] if entry and entry[0] == actor else None,
+                )
+        result["tools"] = (
+            (["handbook.lookup"] if self.runtime else agents.catalog(self.port))
+            if role == "author"
+            else []
+        )
         return result
 
     def archive(self, tenant: str, actor: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -211,6 +235,7 @@ class Enterprise(Team):
         actor: str,
         body: dict[str, Any],
         authorize: Callable[[], str] | None = None,
+        notify: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         _tenant(tenant)
         if _role(actor) != "author":
@@ -228,7 +253,13 @@ class Enterprise(Team):
         document = body["document"]
         if not isinstance(document, str) or len(document.encode()) > 4096:
             raise ValueError
-        digest = hashlib.sha256(document.encode()).hexdigest()
+        if self.runtime:
+            if document or question == "/mcp" or question.startswith("/mcp "):
+                raise ValueError
+            body = dict(body, question=question)
+        digest = hashlib.sha256(
+            (actor if self.runtime else document).encode()
+        ).hexdigest()
         lease = uuid4().hex
         with self.store._db._transaction() as cur:
             ws, _ = _load(cur, tenant, lock=True)
@@ -251,6 +282,10 @@ class Enterprise(Team):
                     or policy["spentNusd"] + 3 * _MAX * _PRICE > policy["costNusd"]
                 ):
                     raise OverflowError
+                if self.runtime:
+                    payload = runtime_lab.reserve(
+                        cur, tenant, actor, body, history, self.model
+                    )
                 cur.execute(
                     """INSERT INTO maple_workspace_v1.jobs
                     VALUES (%s,%s,%s,%s,'router',
@@ -281,17 +316,29 @@ class Enterprise(Team):
 
         started = monotonic()
         try:
-            draft, source, steps = agents.execute(
-                tenant, actor, question, history, document, self.port, step
-            )
+            if self.runtime:
+
+                def progress(event: dict[str, Any]) -> None:
+                    check()
+                    if event["kind"] == "claimed":
+                        step(event["stage"])
+                    if notify:
+                        notify(event)
+
+                check()
+                result = runtime_lab.engine.drive(self.store._db, payload, progress)
+                draft, source, steps, stats = (
+                    result[k] for k in ("draft", "source", "steps", "stats")
+                )
+            else:
+                draft, source, steps = agents.execute(
+                    tenant, actor, question, history, document, self.port, step
+                )
+                stats = dict(
+                    promptTokens=None, completionTokens=None, costNusd=None, model=False
+                )
             check()
-            stats = dict(
-                latencyMs=int((monotonic() - started) * 1000),
-                promptTokens=None,
-                completionTokens=None,
-                costNusd=None,
-                model=False,
-            )
+            stats["latencyMs"] = int((monotonic() - started) * 1000)
             with self.store._db._transaction() as cur:
                 ws, traces = _load(cur, tenant, lock=True)
                 cur.execute(
@@ -301,6 +348,11 @@ class Enterprise(Team):
                 )
                 if not cur.fetchone():
                     raise Conflict
+                if self.runtime:
+                    cur.execute(
+                        "DELETE FROM maple_workspace_v1.pending WHERE tenant=%s",
+                        (tenant,),
+                    )
                 ws.create("author", thread, run, question, draft, source, parent)
                 _save(cur, tenant, ws, traces, thread, actor, "turn", stats)
                 cur.execute(
@@ -342,6 +394,10 @@ class AgentReport(Reader):
             _load(cur, self.tenant, lock=True)
             if (
                 _active(cur, self.tenant)
+                or (
+                    self.store._db.database == runtime_lab.DATABASE
+                    and runtime_lab.pending(cur, self.tenant)
+                )
                 or _policy(cur, self.tenant)["revision"] != body["revision"]
             ):
                 raise Conflict
