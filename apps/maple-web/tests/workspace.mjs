@@ -12,7 +12,14 @@ let browser, stage = "launch";
 let external = 0, errors = 0, approvals = 0;
 const capture = async (page, name) => {
   if (process.env.MAPLE_WORKSPACE_SHOTS) {
-    await page.screenshot({ path: process.env.MAPLE_WORKSPACE_SHOTS + "/" + name + ".png", fullPage: true });
+    const path = process.env.MAPLE_WORKSPACE_SHOTS + "/" + name;
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path + ".png" });
+    if (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.screenshot({ path: path + "-bottom.png" });
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
   }
 };
 const fit = async (page) => {
@@ -179,7 +186,7 @@ try {
   await fit(a);
   await capture(a,"conversation");
   await a.click("#theme");
-  await a.setViewportSize({width:360,height:1800});
+  await a.setViewportSize({width:360,height:820});
   await fit(a);
   await capture(a,"conversation-small");
   await a.fill("#followup","How do I reset my password?");
