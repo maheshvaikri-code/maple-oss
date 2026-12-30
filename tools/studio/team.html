@@ -29,7 +29,7 @@
       <button id="refresh" hidden>Refresh</button>
     </div>
     <form id="signin" method="post" autocomplete="off">
-      <p>Sign in for read-only access to your team’s audit log, latency and model usage.</p>
+      <p>Sign in to inspect team activity. Only the separate enterprise lab budget key can change limits.</p>
       <label for="key">Studio key</label>
       <input id="key" type="password" required autocomplete="off" spellcheck="false" aria-describedby="notice help">
       <p id="help">Use the Studio key from your local launcher.</p>
@@ -46,6 +46,25 @@
         <div><dt>Estimated cost (USD)</dt><dd id="costNusd"></dd></div>
       </dl>
       <p id="coverage"></p>
+      <section id="policy" hidden aria-labelledby="budgetTitle">
+        <h2 id="budgetTitle">Specialist usage</h2>
+        <p id="policyRevision"></p>
+        <dl id="usage"></dl>
+        <p id="costDetails"></p>
+        <form id="limits" hidden autocomplete="off" method="post">
+          <h3>Update tenant limits</h3>
+          <p id="limitsHelp">Limits apply across both gateways. Zero pauses new work. Each run needs room for 8,192 tokens per specialist and 2,457,600 nanoUSD.</p>
+          <div class="limits">
+            <label>Tokens per specialist
+              <input id="tokens" type="number" min="0" max="10000000" required aria-describedby="limitsHelp">
+            </label>
+            <label>Total estimated cost (nanoUSD)
+              <input id="cost" type="number" min="0" max="3000000000" required aria-describedby="limitsHelp">
+            </label>
+            <button id="save">Save limits</button>
+          </div>
+        </form>
+      </section>
       <h2>Audit log</h2>
       <p>Latest 100 events · Local time · Read only</p>
       <p id="empty">No activity yet. Refresh after an author asks a question.</p>

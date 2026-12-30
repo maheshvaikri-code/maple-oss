@@ -98,3 +98,10 @@ tbody tr:hover { background: var(--canvas) }
   dl { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
   dl div:last-child { grid-column: 1 / -1 }
 }
+
+#costDetails { margin-top: 12px; }
+#limits h3 { margin: 0 0 4px; }
+.limits { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; margin-top: 16px }
+.limits label { flex: 1 1 240px; margin: 0; min-width: 0 }
+.limits input { display: block; margin-top: 8px; font-variant-numeric: tabular-nums }
+#usage dd { font-size: 1.0625rem }

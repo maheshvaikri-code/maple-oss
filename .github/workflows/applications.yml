@@ -53,7 +53,9 @@ jobs:
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
           python -m pytest -q -o addopts= tests/test_workspace_team.py
+          python -m pytest -q -o addopts= tests/test_workspace_identity.py tests/test_workspace_agents.py tests/test_workspace_enterprise.py
           node apps/maple-web/tests/workspace-team.mjs
+          node apps/maple-web/tests/workspace-enterprise.mjs
           node apps/maple-web/tests/management-studio.mjs
           node apps/maple-web/tests/studio-workbench.mjs
           node apps/maple-web/tests/studio-evidence.mjs
