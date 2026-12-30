@@ -39,7 +39,7 @@ Choose a component by the job you need it to do. The Python runtime works on its
 | Design a process | [Graph Designer and workflows](#workflow-orchestration) | Typed routes, parallel steps, guardrails and human decisions |
 | Coordinate across hosts | [Distributed execution](#distributed-execution) · [Mailbox](#mailbox-and-federation) | Discovery, live messaging, domain addresses, worker pools and durable receipts |
 | Connect a business system | [Connect and adapters](#integrations) | Host-controlled operations, permissions, approvals and audit history |
-| Build a user-facing application | [Bot](#maple-bot) · [Web](#maple-web) | Local answers with citations, browser workers and embeddable components |
+| Build a user-facing application | [Workspace](#maple-workspace) · [Bot](#maple-bot) · [Web](#maple-web) | Reviewed replies, cited answers, browser workers and embeddable components |
 | Test agent behavior | [Harness](#give-an-agent-a-tool) · [Evals](#observe-and-evaluation) | Outcome, tool sequence, route coverage and recovery checks |
 | Operate a workspace | [Observe](#observe-and-evaluation) · [Management Studio](#management-studio) | Trace and cost reports, incident investigation, review queues and governance |
 
@@ -188,7 +188,7 @@ Each chapter adds one requirement. The Python examples run independently, so you
 | --- | --- | --- |
 | **Basics** | [Send a request](#quick-start) and read the reply | Python and Core |
 | **Building agents** | [Test a tool](#give-an-agent-a-tool), [retrieve a source](#give-the-agent-evidence) and [review a draft](#put-a-human-in-the-loop) | Core, no model key |
-| **Applications** | [Choose Bot, Web or Connect](#bring-the-workflow-into-an-application) | The relevant application or connector |
+| **Applications** | [Choose Workspace, Bot, Web or Connect](#bring-the-workflow-into-an-application) | The relevant application or connector |
 | **Distributed systems** | [Connect processes](#running-distributed-agents-from-this-checkout) and [address agents across domains](#mailbox-and-federation) | NATS for the live exchange |
 | **Recovery** | [Crash a worker and inspect the outcome](#rehearse-a-worker-crash) | PostgreSQL 17 tools and the durable extra |
 | **Operations** | [Evaluate a run](#observe-and-evaluation), [investigate in Studio](#management-studio) and [qualify a build](#enterprise-qualification) | A private development environment |
@@ -243,6 +243,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 
 | Component | Working structure | Guide or first exercise |
 | --- | --- | --- |
+| MAPLE Workspace | Local support desk, cited drafts, AG-UI text streaming, revision checks and synthetic approval receipts. | [Private preview](docs/workspace.md) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
 | MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
@@ -607,7 +608,7 @@ Choose the [static workflow compiler](docs/durable-graph.md) for vetted pure sta
 
 ## Integrations
 
-MAPLE Bot and MAPLE Web give users ways to interact with agents. Connect governs calls to configured systems. Protocol adapters translate between MAPLE and other runtimes. Pick the boundary that matches the application you already have.
+MAPLE Workspace, Bot and Web give users ways to interact with agents. Connect governs calls to configured systems. Protocol adapters translate between MAPLE and other runtimes. Pick the boundary that matches the application you already have.
 
 ### Bring the workflow into an application
 
@@ -628,6 +629,20 @@ flowchart TD
     C -->|Refused| Audit[Audit outcome]
     Tool --> Audit
 ```
+
+### MAPLE Workspace
+
+Try the support workflow as both author and reviewer. With Core installed, start this private preview from the checkout in a private terminal.
+
+```sh
+python -m tools.workspace
+```
+
+Open the printed URL in two browser profiles and sign in with the separate author and reviewer keys. Ask **How do I reset my password?** as the author. Check the source, edit the reply and submit it. Refresh as reviewer and approve the displayed revision or return it for changes.
+
+![MAPLE Workspace showing a pending support reply and its revision](docs/qa/workspace.png)
+
+Approval creates a local receipt. No reply is sent. Press Enter in the launcher to discard all data and both keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
 
 ### MAPLE Bot
 
