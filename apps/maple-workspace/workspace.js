@@ -10,6 +10,9 @@
   const edits = new Map();
   const backups = new Map();
   const followups = new Map();
+  const syncIntervalMs = 2000;
+  let polling;
+  let identity = "";
   let metricsRequest;
   let key = "";
   let role = "";
@@ -36,9 +39,9 @@
         credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000)
       });
       if (!response.ok) throw response;
-      const { persistent } = await response.json();
+      const { persistent, team } = await response.json();
       if (typeof persistent !== "boolean") throw new Error("Invalid mode");
-      el("mode").textContent = persistent ? "Saved locally across restarts."
+      el("mode").textContent = team ? "Shared team workspace · Local database." : persistent ? "Saved locally across restarts."
         : "Closing the launcher clears this workspace.";
     } catch {
       el("mode").textContent = "Storage mode unavailable.";
@@ -59,7 +62,7 @@
         if (!Number.isSafeInteger(n) || n < 0) throw new Error("Invalid count");
         return n + " " + (n === 1 ? name.slice(0, -1) : name);
       });
-      el("metrics").textContent = "Session · " + totals.join(" · ");
+      el("metrics").textContent = (identity ? "Tenant on this gateway · " : "Session · ") + totals.join(" · ");
     } catch {
       if (!controller.signal.aborted) el("metrics").textContent = "Session counts unavailable. Refresh to retry.";
     }
@@ -78,14 +81,20 @@
   function session() {
     el("entry").hidden = Boolean(role);
     el("desk").hidden = el("logout").hidden = el("refresh").hidden = !role;
-    el("role").textContent = role ? (role === "author" ? "Author" : "Reviewer") : "";
+    el("role").textContent = role ? (role === "author" ? "Author" : "Reviewer") + identity : "";
+    el("followHint").textContent = identity
+      ? "Follow-ups can use earlier questions and replies in this thread."
+      : "Each lookup uses only this question. Earlier replies stay in your history.";
+    el("reviewHint").textContent = identity
+      ? "Submitted replies appear here automatically." : "Refresh after an author submits a reply.";
   }
 
   function logout() {
     active?.abort();
     metricsRequest?.abort();
+    polling?.abort();
     active = undefined;
-    key = role = "";
+    key = role = identity = "";
     stale = false;
     items = [];
     current = undefined;
@@ -93,7 +102,7 @@
     backups.clear();
     followups.clear();
     for (const field of document.querySelectorAll("input, textarea")) field.value = "";
-    for (const id of ["threads", "picker", "count", "stream", "notice", "loginNote",
+    for (const id of ["threads", "picker", "count", "stream", "sync", "notice", "loginNote",
       "subject", "status", "revision", "source", "receipt", "hint", "metrics", "history"]) el(id).replaceChildren();
     session();
     controls();
@@ -117,6 +126,7 @@
       question.textContent = item.question;
       status.textContent = labels[item.status] + " · Revision " + item.revision;
       button.append(question, status);
+      button.value = item.threadId;
       button.onclick = () => select(item.threadId);
       if (item === current) button.setAttribute("aria-current", "true");
       el("threads").append(button);
@@ -234,6 +244,26 @@
           validAnswer(item) && typeof item.threadId === "string" && typeof item.receipt === "string" &&
           (item.history === undefined || (Array.isArray(item.history) && item.history.length < maxTurns &&
             item.history.every(validAnswer))))) throw new Error("Invalid snapshot");
+    const team = data.actor !== undefined || data.tenant !== undefined;
+    if (team && (!["red", "blue"].includes(data.tenant) ||
+        !(data.role === "author" ? ["alice", "bob"] : ["robin"]).includes(data.actor))) {
+      throw new Error("Invalid team");
+    }
+    const nextIdentity = team ? " · " + data.actor + " · " + data.tenant : "";
+    if (role && nextIdentity !== identity) throw new Error("Session changed");
+    if (controller === polling) {
+      if (JSON.stringify(data.items) === JSON.stringify(items)) return false;
+      const next = data.items.find(item => item.threadId === current?.threadId);
+      if (current && next?.revision !== current.revision &&
+          (!next || edits.has(current.threadId) || followups.get(current.threadId) ||
+           (current.status === "pending" && next.status === "pending") ||
+           ["draft", "followup"].includes(document.activeElement.id))) {
+        pauseSync(role === "reviewer" ? "This reply changed. Refresh to review the latest revision."
+          : "This reply changed. Refresh to see the latest revision and keep your unsent text.");
+        return false;
+      }
+    }
+    identity = nextIdentity;
     role = data.role;
     items = data.items;
     // Preserve divergent local wording without replacing the reviewed version.
@@ -248,8 +278,49 @@
       }
     }
     stale = false;
+    el("sync").textContent = "";
     session();
+    return true;
   }
+
+  function pauseSync(message) {
+    const focused = document.activeElement;
+    stale = true;
+    el("sync").textContent = message;
+    controls();
+    if (focused.disabled) el("refresh").focus();
+  }
+
+  async function sync() {
+    if (!identity || document.hidden || active || polling || stale) return;
+    const controller = new AbortController();
+    polling = controller;
+    try {
+      const changed = await read(controller);
+      if (!changed || controller.signal.aborted) return;
+      const focused = document.activeElement;
+      const thread = el("threads").contains(focused) ? focused.value : undefined;
+      const next = items.find(item => item.threadId === current?.threadId);
+      if (current && next?.revision === current.revision) {
+        current = next;
+        renderList();
+      } else if (!current && role === "author") {
+        renderList();
+      } else {
+        select(next?.threadId ?? items.find(item => item.status === "pending")?.threadId ??
+          items[0]?.threadId, false);
+      }
+      if (thread) Array.from(el("threads").children).find(b => b.value === thread)?.focus();
+      void loadMetrics();
+    } catch {
+      if (controller.signal.aborted) return;
+      pauseSync("Updates paused. Refresh to check the latest revision before continuing.");
+    } finally {
+      polling = undefined;
+    }
+  }
+  window.setInterval(sync, syncIntervalMs);
+  document.addEventListener("visibilitychange", sync);
 
   // The local producer emits one JSON data line per SSE frame (ADR 260).
   async function stream(controller, run) {
@@ -333,6 +404,7 @@
   async function perform(action, body) {
     if (active || (stale && action !== "refresh")) return;
     const controller = new AbortController();
+    polling?.abort();
     active = controller;
     controls();
     const asking = action === "ask";

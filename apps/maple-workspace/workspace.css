@@ -28,7 +28,7 @@
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-:is(#loginNote,#notice,#receipt):empty { display: none }
+:is(#loginNote,#sync,#notice,#receipt):empty { display: none }
 ::selection { background: var(--accent); color: var(--surface) }
 body {
   background: var(--canvas);
@@ -128,7 +128,8 @@ aside .row { min-height: 44px; margin: 0 8px 16px }
 #examples { margin-top: 36px }
 #examples h2 { margin-bottom: 12px }
 #examples button { font-weight: 500; color: var(--accent); border-radius: 0; border-top: 1px solid var(--line); padding-left: 0 }
-#notice { margin-bottom: 24px }
+#sync { color: var(--alert) }
+#sync,#notice { margin-bottom: 24px }
 .error,#reject { color: var(--error) }
 #emptyReview { text-align: center; padding-top: 100px }
 #emptyReview svg { width: 56px; height: 56px; margin-bottom: 20px; color: var(--muted) }
