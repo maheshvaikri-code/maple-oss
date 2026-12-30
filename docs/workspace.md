@@ -41,15 +41,41 @@ sequenceDiagram
     W-->>A: Same receipt
 ```
 
+## Resume after restart
+
+Use a new, private directory on a trusted local POSIX filesystem. For example, run this once from your checkout with Core installed.
+
+```sh
+mkdir -m 700 "$HOME/maple-support-lab" &&
+python -m tools.workspace --store "$HOME/maple-support-lab"
+```
+
+1. Ask **How can I track my order?** Then use **Follow-up question** to ask **Can I return it?** Each question searches the current wording independently. The author can read previous answers and citations. Only the latest reply can go to review.
+2. Submit that reply. Sign out and press Enter in the launcher. Run just the second command again with the same directory. Open the newly printed URL and use the **new reviewer key**. Confirm the pending wording and revision before approving.
+3. Sign out and restart once more. Compare the completed receipt with the one you saw before shutdown. An old key cannot open the new session.
+
+The store contains plaintext synthetic content. It holds up to 50 threads with eight questions each. Keep it outside the repository, cloud sync and shared folders. Use one launcher at a time. The operator owns retention and cleanup. No automatic expiry or migration is provided. Never use real customer information.
+
+The launcher checks private permissions and locks the directory. It writes a private staging file, flushes it, atomically replaces `workspace.json` and syncs the directory before acknowledging a change. The checksum detects accidental changes. Anyone controlling the OS account can still alter data. A crash before acknowledgment requires a fresh read. Opening a corrupt or busy store fails instead of silently creating a new session in memory. Preserve the directory for investigation if it fails to open.
+
+| What survives | With a store | Default |
+| --- | --- | --- |
+| Questions, retrieved replies and citations | Yes | No |
+| Latest submitted text, revision, status and approval receipt | Yes | No |
+| Unsubmitted browser edits, keys and session metrics | No | No |
+
 ## Private interaction contract
 
-One launcher owns one in-memory collection of up to 50 questions including misses. Only use synthetic data. Anyone with terminal access can see **both** keys. Roles exercise authorization checks without establishing two independent human identities. Never expose the port through a proxy, forward keys, save terminal output or use real credentials. Sign-out clears the page. The keys remain usable until shutdown.
+One launcher owns a collection of up to 50 threads including misses. Only use synthetic data. Anyone with terminal access can see **both** keys. Roles exercise authorization checks without establishing two independent human identities. Never expose the port through a proxy, forward keys, save terminal output or use real credentials. Sign-out clears the page. The keys remain usable until shutdown.
 
 Use the exact printed host and port. POST UTF-8 JSON objects with one Content-Length up to 16,384 bytes, Content-Type application/json and Authorization Bearer followed by the role key. Browser calls must be same-origin. The listener accepts up to 16 concurrent connections with a five-second socket timeout. The browser limits each request to 15 seconds.
 
 | Request | Who | Result |
 | --- | --- | --- |
 | POST `/agent` with the example below | Author | HTTP SSE assistant text. The same thread, run and trimmed question replay the original answer. Changing the question or reusing only one identifier conflicts. |
+| POST `/turn` with the same input | Author | Stream one lookup and reply. To continue a draft or miss, reuse the thread ID, choose a new run ID and add `"parentRunId":"r1"` for the current run. |
+| POST `/metrics` with `{}` | Both | Aggregate MAPLE Observe counts for this launcher. |
+| GET `/mode` | Local browser | Public boolean `persistent` inside a JSON object. No path or content. |
 | POST `/state` with `{}` | Both | JSON object with `role` and `items`, newest thread first. Reviewers see pending, rejected and completed items. Reads have no side effects. |
 | POST `/decision` with `{"threadId":"t1","revision":1,"action":"submit","draft":"Select Forgot password."}` | Author | Submit a draft or rejected reply of 1–1,500 trimmed characters. Returns the updated snapshot. |
 | POST `/decision` with `{"threadId":"t1","revision":2,"action":"approve"}` | Reviewer | Approve a pending revision once, or use `reject` to return it. Returns the updated snapshot. Decisions advance the revision. Stale retries conflict. |
@@ -64,9 +90,9 @@ Use the exact printed host and port. POST UTF-8 JSON objects with one Content-Le
 }
 ```
 
-Use fresh identifiers of 1–64 ASCII letters, digits, underscores or hyphens. Supply one user message of 1–500 trimmed characters. The four empty options and version can be omitted. The [AG-UI HTTP SSE](https://docs.ag-ui.com/spec/1.0/basic/transports/http-sse) preview emits `RUN_STARTED`, `TEXT_MESSAGE_START`, one or more `TEXT_MESSAGE_CONTENT` deltas, `TEXT_MESSAGE_END` and `RUN_FINISHED`. Run completion ends the answer. Review happens separately through private host controls. No multi-turn history, tools, arbitrary state, interrupts or full protocol conformance are claimed.
+Use fresh identifiers of 1–64 ASCII letters, digits, underscores or hyphens. Supply one user message of 1–500 trimmed characters. The four empty options and version can be omitted. The [AG-UI HTTP SSE](https://docs.ag-ui.com/spec/1.0/basic/transports/http-sse) preview emits `RUN_STARTED`, `TEXT_MESSAGE_START`, one or more `TEXT_MESSAGE_CONTENT` deltas, `TEXT_MESSAGE_END` and `RUN_FINISHED`. Run completion ends the answer. Review happens separately through private host controls. The browser uses `/turn`, which adds `TOOL_CALL_START`, `TOOL_CALL_ARGS`, `TOOL_CALL_END` and `TOOL_CALL_RESULT` before assistant text. The fixed `handbook_search` tool reports an empty argument object and a source label. A `STATE_SNAPSHOT` before completion carries threadId, runId, revision, status and source for that run. Exact replays return the original snapshot. Use `/state` for the latest review and author history. Send only one new user message per request, with empty client state. No arbitrary tools, transcript uploads, state patches or protocol-wide conformance are implied.
 
-The snapshot includes threadId, runId, question, draft, source, revision, status and receipt. The receipt is empty until approval. See [the frozen contract](plans/workspace.md), [decision record](adr/259-workspace.md) and [executable HTTP examples](../tests/test_workspace_http.py).
+The snapshot includes threadId, runId, question, draft, source, revision, status and receipt. The receipt is empty until approval. See [the continuation contract](plans/workspace47.md), [storage decision](adr/260-workspace-durability.md) and [executable HTTP examples](../tests/test_workspace_http.py).
 
 ## Handling interruptions
 
@@ -75,9 +101,14 @@ The snapshot includes threadId, runId, question, draft, source, revision, status
 | 400 invalid | Check JSON, size, fields and text. |
 | 403 denied | Check the exact URL and role key. |
 | 409 conflict | Refresh and inspect the current revision. |
-| 429 capacity | Finish reviewing existing replies. Restart only when ready to lose all data. |
+| 429 capacity | Start a new thread at eight turns. At 50 threads, choose a fresh lab directory or finish the session. |
+| 503 unavailable | Stop writing and inspect the store and permissions. Reopen and confirm state before further decisions. |
 | Lost connection or partial stream | Read state before deciding whether anything remains to do. The UI attempts a read after interrupted work and blocks writes if that fails. Never replay an approval blindly. |
-| Launcher exited | Server state and keys are gone. An open tab may still show its last snapshot and unsent edits. Sign out or reload to clear it. For a separate PostgreSQL recovery exercise see [distributed execution](../README.md#distributed-execution). |
+| Launcher exited | Keys expire. Only a selected persistent store retains server state. An open tab may still show its last snapshot and unsent edits. Sign out or reload to clear it. For a separate PostgreSQL recovery exercise see [distributed execution](../README.md#distributed-execution). |
+
+## Session metrics
+
+Both roles can view aggregate counts. MAPLE Observe counts attempts to use the answer and decision endpoints, including retries and failed requests. Lookups count actual handbook searches. An unmatched question is a miss. State reads, polling and static assets do not inflate the counts. No prompts, answers, bearer keys or client identifiers enter telemetry. Metrics reset at startup.
 
 ## Verification and removal
 

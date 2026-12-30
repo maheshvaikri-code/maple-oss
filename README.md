@@ -243,7 +243,7 @@ Use this catalog to find the implementation and the next exercise. **Core** mean
 
 | Component | Working structure | Guide or first exercise |
 | --- | --- | --- |
-| MAPLE Workspace | Local support desk, cited drafts, AG-UI text streaming, revision checks and synthetic approval receipts. | [Private preview](docs/workspace.md) |
+| MAPLE Workspace | Multi-turn support desk, cited replies, AG-UI tool and state events, Observe counts and restartable review receipts. | [Private preview](docs/workspace.md) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
 | MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
@@ -642,7 +642,9 @@ Open the printed URL in two browser profiles and sign in with the separate autho
 
 ![MAPLE Workspace showing a pending support reply and its revision](docs/qa/workspace.png)
 
-Approval creates a local receipt. No reply is sent. Sign out in each tab, then press Enter in the launcher to discard server state and invalidate both keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
+Before submission, ask a follow-up to see previous answers and the latest citation. Approval records a local receipt. No reply is sent. Sign out in each tab and press Enter in the launcher. By default, the server discards its state.
+
+To keep a synthetic review across restarts on macOS or Linux, [choose a private directory](docs/workspace.md#resume-after-restart) and launch with `--store`. Every launch issues fresh keys. See the [walkthrough and AG-UI subset](docs/workspace.md) for failure handling, limits and verification.
 
 ### MAPLE Bot
 
