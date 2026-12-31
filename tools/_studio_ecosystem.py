@@ -47,7 +47,14 @@ _EXERCISES = {
     "restore",
     "readiness",
 }
-_WORK = {
+_APPS = {"bot", "workspace", "web", "network"}
+_FEATURES = {
+    "applications": _APPS | {"applications"},
+    "scheduling": {"pool", "schedule", "advance", "placement"},
+    "staging": {"deploy", "smoke"},
+}
+_WORK = _APPS | {
+    "advance",
     "run",
     "team",
     "applications",
@@ -101,25 +108,25 @@ def _protocol() -> _Row:
         worker.stop()
 
 
-def _placement(fields: _Row) -> _Row:
-    if fields.keys() != {"slots", "outage"} or type(fields["outage"]) is not bool:
-        raise ValueError
-    limit = fields["slots"]
-    if type(limit) is not int or not 1 <= limit <= 4:
-        raise ValueError
-    hosts = {k: dict(tenant="lab", skill="square", slots=2) for k in ("east", "west")}
+def _bounded(value: object, maximum: int) -> bool:
+    return type(value) is int and 1 <= value <= maximum
+
+
+def _placement(pool: _Row, limit: int, outage: bool, count: int = 5) -> _Row:
+    hosts = {k: dict(tenant="lab", skill="square", slots=v) for k, v in pool.items()}
     policy = dict(hosts=hosts, quotas={"lab": limit}, attempts=2)
     jobs = [
-        dict(id=f"job{i}", tenant="lab", skill="square", value=i) for i in range(1, 6)
+        dict(id=f"job{i}", tenant="lab", skill="square", value=i)
+        for i in range(1, count + 1)
     ]
     state = advance(initial(policy, jobs), list(hosts), {})
     waves = []
-    for _ in range(8):
+    for _ in range(count + 1):
         active = {j["id"]: j["host"] for j in state["jobs"] if j["status"] == "running"}
         if not active:
             break
         waves.append(active)
-        failed = fields["outage"] and len(waves) == 1
+        failed = outage and len(waves) == 1
         state = advance(
             state,
             list(hosts),
@@ -145,24 +152,77 @@ def _applications(root: Path) -> _Row:
         None,
         lambda _: None,
     )
-    web: _Row = {"available": False}
-    if importlib.util.find_spec("mesh_host"):
-        with TemporaryDirectory(dir=root) as tmp:
-            host = importlib.import_module("mesh_host").Host(Path(tmp))
-            host.relay.register("red", "pat", "access", "partner.test")
-            job = host.relay.submit("red", "alice", str(uuid4()), "access")
-            accepted = host.relay.accept("red", "pat", job["id"], 0, "access")
-            pending = host.tick("red", job["id"], accepted["revision"])
-            if pending["state"] != "review":
-                raise RuntimeError("Review missing")
-            web = dict(
-                available=True, peer=job["peer"], state=pending["state"], released=False
-            )
+    web = (
+        _network(root, "access")
+        if importlib.util.find_spec("mesh_host")
+        else {"available": False}
+    )
     return dict(
         bot=bot,
         workspace=dict(evidence=text, source=source, stages=stages),
         network=web,
     )
+
+
+def _network(root: Path, topic: str) -> _Row:
+    with TemporaryDirectory(dir=root) as tmp:
+        host = importlib.import_module("mesh_host").Host(Path(tmp))
+        host.relay.register("red", "pat", topic, "partner.test")
+        job = host.relay.submit("red", "alice", str(uuid4()), topic)
+        accepted = host.relay.accept("red", "pat", job["id"], 0, topic)
+        pending = host.tick("red", job["id"], accepted["revision"])
+        if pending["state"] != "review":
+            raise Conflict("Review missing")
+        return dict(
+            available=True, peer=job["peer"], state=pending["state"], released=False
+        )
+
+
+def _text(value: object, maximum: int) -> str:
+    if type(value) is not str or not value.strip() or len(value.encode()) > maximum:
+        raise ValueError
+    return value
+
+
+def _application(root: Path, op: str, fields: _Row) -> _Row:
+    if op == "workspace" and fields.keys() == {"question", "document"}:
+        evidence, source, _ = execute(
+            "red",
+            "alice",
+            _text(fields["question"], 512),
+            [],
+            _text(fields["document"], 4096),
+            None,
+            lambda _: None,
+        )
+        return dict(evidence=evidence, source=source)
+    try:
+        if op == "bot" and fields.keys() == {"question"}:
+            result = sandbox(dict(op="bot", question=_text(fields["question"], 512)))
+            if not result["available"]:
+                raise Conflict("Offline bot unavailable")
+            return dict(answer=result["answer"])
+        if op == "network" and fields.keys() == {"topic"}:
+            topic = fields["topic"]
+            if topic not in ("access", "billing", "delivery"):
+                raise ValueError
+            network = _network(root, topic)
+            return dict(topic=topic, state=network["state"], released=False)
+        if op == "web" and fields.keys() == {"budgetCents", "maxDays"}:
+            if not _bounded(fields["budgetCents"], 1_000_000) or not _bounded(
+                fields["maxDays"], 365
+            ):
+                raise ValueError
+            offers = [
+                dict(cents=10000, days=5, approved=True),
+                dict(cents=12500, days=2, approved=True),
+                dict(cents=5000, days=1, approved=False),
+            ]
+            compare = importlib.import_module("delegation")._compare
+            return dict(winner=compare(dict(fields, offers=offers), {}, "studio"))
+    except ImportError as exc:
+        raise Conflict("Offline application unavailable") from exc
+    raise ValueError
 
 
 class Lab:
@@ -189,6 +249,11 @@ class Lab:
         self._lock = Lock()
         self._revision = 0
         self._audit: deque[_Row] = deque(maxlen=32)
+        self._controls: _Row = dict(
+            features=dict.fromkeys(_FEATURES, True),
+            pool=dict(east=2, west=2),
+            schedule=dict(interval=30, jobs=5, paused=False, minute=0, next=30, runs=0),
+        )
         self._count = 0
         self._quota = 32
         self._paused = False
@@ -220,6 +285,7 @@ class Lab:
             )
             if role == "author":
                 result.update(
+                    controls=self._controls,
                     intelligence=self.agents.snapshot(),
                     exercises=self.exercises.snapshot(),
                     result=self._last,
@@ -292,6 +358,40 @@ class Lab:
             )
         self._ledger.append([event])
 
+    def _scheduling(self, op: str, fields: _Row) -> _Row:
+        pool = self._controls["pool"]
+        schedule = self._controls["schedule"]
+        if op == "pool" and fields.keys() == {"east", "west"}:
+            if not all(_bounded(v, 4) for v in fields.values()):
+                raise ValueError
+            pool.update(fields)
+            return dict(pool)
+        if op == "placement" and fields.keys() == {"slots", "outage"}:
+            if not _bounded(fields["slots"], 4) or type(fields["outage"]) is not bool:
+                raise ValueError
+            return _placement(pool, fields["slots"], fields["outage"])
+        if op == "schedule" and fields.keys() == {"interval", "jobs", "paused"}:
+            if (
+                not _bounded(fields["interval"], 1440)
+                or not _bounded(fields["jobs"], 12)
+                or type(fields["paused"]) is not bool
+            ):
+                raise ValueError
+            schedule.update(fields, next=schedule["minute"] + fields["interval"])
+            return dict(schedule)
+        if op == "advance" and not fields:
+            if schedule["paused"]:
+                raise Conflict("Schedule paused")
+            jobs, minute = schedule["jobs"], schedule["next"]
+            result = _placement(pool, sum(pool.values()), False, jobs)
+            schedule.update(
+                minute=minute,
+                next=minute + schedule["interval"],
+                runs=schedule["runs"] + 1,
+            )
+            return dict(result, minute=minute, jobs=jobs)
+        raise ValueError
+
     def _submit(self, body: _Row) -> None:
         if (
             body.keys() != {"op", "revision", "fields"}
@@ -305,6 +405,10 @@ class Lab:
             raise Conflict("Reload the workspace")
         if op in _WORK and (self._paused or self._count >= self._quota):
             raise Conflict("Work paused or budget exhausted")
+        features = self._controls["features"]
+        for name, commands in _FEATURES.items():
+            if op in commands and not features[name]:
+                raise Conflict("Feature disabled")
         start = time.monotonic()
         if op in _AGENT:
             value = self.agents.apply(op, fields)
@@ -318,8 +422,20 @@ class Lab:
                     for row in connector_inventory()
                     if row["family"] == "messaging"
                 ]
-        elif op == "placement":
-            value = _placement(fields)
+        elif op == "feature":
+            if (
+                fields.keys() != {"name", "enabled"}
+                or type(fields["name"]) is not str
+                or fields["name"] not in features
+                or type(fields["enabled"]) is not bool
+            ):
+                raise ValueError
+            features[fields["name"]] = fields["enabled"]
+            value = dict(fields)
+        elif op in _FEATURES["scheduling"]:
+            value = self._scheduling(op, fields)
+        elif op in _APPS:
+            value = _application(self.root, op, fields)
         elif op == "settings":
             if (
                 fields.keys() != {"limit", "paused"}
