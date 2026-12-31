@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Run against two separate managed accounts in the disposable native Studio lab.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -10,7 +11,7 @@ const sample = (p) => p.waitForResponse((r) => r.url().endsWith("/api/control") 
 
 async function visit(p) {
   const result = sample(p);
-  await button(p, "Control Center").press("Enter");
+  await (await studioPage(p, "Infrastructure")).press("Enter");
   const reply = await result;
   assert.equal(reply.status(), 200);
   await p.getByRole("heading", {name:"Cluster comparison"}).waitFor();
@@ -243,7 +244,7 @@ export async function walkControl(a, r, shots) {
   await walkDelivery(a, r, shots);
   await walkLifecycle(a, r, initial.lifecycle, review, shots);
   for (const p of [a,r]) {
-    await button(p,"Overview").click();
+    await (await studioPage(p, "Overview")).click();
     await p.getByRole("heading",{name:"Overview",exact:true}).waitFor();
   }
   console.log("Control Center passed with two clusters, scoped history, keyboard, retry, dual approval, export, themes and zoom.");

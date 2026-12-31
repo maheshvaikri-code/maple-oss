@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Local disposable databases only. Never log launch output or credential values.
 import { walkBuilder } from "./studio-builder.mjs";
 import assert from "node:assert/strict";
@@ -34,7 +35,7 @@ try {
     await page.goto(url);
     await page.getByLabel("Session key").fill(token);
     await page.keyboard.press("Enter");
-    await button("Workbench").focus();
+    await (await studioPage(page, "Workbench")).focus();
     await page.keyboard.press("Enter");
     for (const name of ["comparison", "installed", "campaign"]) {
       for (const body of [{tenant:"other"}, {workspace:"other"}, {op:"start"}])

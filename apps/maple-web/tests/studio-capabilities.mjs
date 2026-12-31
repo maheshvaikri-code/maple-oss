@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Called after authenticating against the disposable PostgreSQL lab.
 import assert from "node:assert/strict";
 
@@ -7,7 +8,7 @@ export async function walkCapabilities(page, capture) {
   const scope = page.locator("#findScope");
   const count = page.locator("#found");
   const toggle = button("Switch theme");
-  await button("Capabilities").focus();
+  await (await studioPage(page, "Capabilities")).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "Capability map" }).waitFor();
   assert.equal(await page.locator("#results .gridrow").count(), 30);
@@ -67,7 +68,7 @@ export async function walkCapabilities(page, capture) {
   await button("Clear filters").focus();
   await reorder("agents");
   assert.ok(await button("Clear filters").evaluate(el => document.activeElement === el));
-  await button("Agents").click();
+  await (await studioPage(page, "Agents")).click();
   await query.fill("SUPPLIER");
   await scope.selectOption("Active");
   assert.equal(await count.innerText(), "1 of 4 agents");
@@ -91,8 +92,8 @@ export async function walkCapabilities(page, capture) {
   await page.getByRole("dialog").getByText("contract-review", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await button("Clear filters").click();
-  await button("Agents").click();
+  await (await studioPage(page, "Agents")).click();
   await button("Clear filters").click();
-  await button("Overview").click();
+  await (await studioPage(page, "Overview")).click();
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
 }

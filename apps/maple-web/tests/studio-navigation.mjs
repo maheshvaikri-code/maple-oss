@@ -45,6 +45,8 @@ try {
   const p = await login("author");
   const tree = p.locator(".studio-tree");
   const search = tree.getByLabel("Find a page");
+  assert.equal(await p.locator("#shortcuts, .desk > nav").count(),0);
+  assert.equal(await p.getByRole("navigation").count(),1);
   const labels = await tree.locator("a").allTextContents();
   assert.equal(await tree.locator("details").count(), 10);
   assert.equal(new Set(labels).size, 59);
@@ -104,6 +106,8 @@ try {
         await nav.locator("a[aria-current]").getAttribute("data-action"),
         "page:" + name,
       );
+      assert.equal(await page.locator("#shortcuts, .desk > nav").count(),0);
+      assert.equal(await nav.locator("[aria-current=page]").count(),1);
       if (await page.locator("#ecosystem").count()) {
         await page.locator(".eco-detail h2").waitFor();
         if (role === "reviewer")

@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 import { captureViews } from "./design-capture.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -40,7 +41,7 @@ try {
     await p.getByLabel("Session key").fill(key);
     await p.keyboard.press("Enter");
     await p.getByRole("heading", { name: "Overview", exact: true }).waitFor();
-    const nav = p.locator('nav [data-action="Ecosystem"]');
+    const nav = await studioPage(p, "Ecosystem");
     await nav.focus();
     await p.keyboard.press("Enter");
     await p.locator(".eco-list button").first().waitFor();
@@ -177,7 +178,7 @@ try {
       );
     } else assert.equal(pageName, label, id);
     opened++;
-    await p.locator('nav [data-action="Ecosystem"]').click();
+    await (await studioPage(p, "Ecosystem")).click();
     await p.locator(".eco-list button").first().waitFor();
   }
   assert.equal(opened, 22);
@@ -200,7 +201,7 @@ try {
     },
     { times: 1 },
   );
-  await p.locator('nav [data-action="Ecosystem"]').click();
+  await (await studioPage(p, "Ecosystem")).click();
   try {
     await p.getByText("Reading components…").waitFor();
     assert.equal(await p.locator(".eco-grid form").count(), 0);

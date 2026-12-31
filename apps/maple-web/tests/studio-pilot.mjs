@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // One disposable lab. Never print launch data, Playwright call logs or key values.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -51,7 +52,7 @@ async function session(browser, role, [url, token]) {
   ]);
   assert.equal(snapshot.status(), 200);
   stage = role + " workbench";
-  await button("Workbench").press("Enter");
+  await (await studioPage(page, "Workbench")).press("Enter");
   await button("Submissions").waitFor();
   const rows = async () => {
     const response = await page.request.post(endpoint, {

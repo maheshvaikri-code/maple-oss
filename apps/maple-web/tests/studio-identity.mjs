@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Local PostgreSQL, Chrome and a disposable HTTPS issuer. No site credentials.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -115,21 +116,21 @@ try {
   const response = await signedIn;
   assert.equal(response.status(), 200);
   const credential = (await response.json()).token;
-  await button(a, "Access policy").click();
+  await (await studioPage(a, "Access Policies")).click();
   await button(a, "Offboard mira").click();
   await button(a, "Review draft").click();
   await button(a, "Submit proposal").click();
   await a.getByText("Proposal submitted", { exact: true }).waitFor();
   const r = await open(reviewer, "oidc");
   await button(r, "Continue with single sign-on").press("Enter");
-  await button(r, "Review inbox").click();
+  await (await studioPage(r, "Human Approvals")).click();
   assert.ok(r.url() === reviewer.url + "/");
   await button(r, "Inspect").first().click();
   await r.getByRole("dialog").getByText(/mira/).waitFor();
   await button(r, "Approve").click();
   await button(r, "Confirm approval").click();
   await r.getByText("Proposal approved", { exact: true }).waitFor();
-  await button(a, "Access policy").click();
+  await (await studioPage(a, "Access Policies")).click();
   await button(a, "Refresh").click();
   await a.getByText("Policy v2", { exact: true }).waitFor();
   assert.equal(await a.getByText("mira", { exact: true }).count(), 0);

@@ -3,7 +3,7 @@ import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
 import { capabilities, destination, navigation } from "./capabilities.js";
 import { renderControl } from "./control.js";
-import { renderDirectory } from "./directory.js";
+import { renderDirectory, mountContext, mountAssurance } from "./directory.js";
 import { renderOperations, resetOperations } from "./operations.js";
 const $ = (selector) => document.querySelector(selector);
 const icons = {
@@ -255,7 +255,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
         const sample = await api(control ? "control" : "operations");
         if (!session || !root.isConnected) return;
         if (control) renderControl(root, sample, sendControl);
-        else renderOperations(root, sample);
+        else renderOperations(root, sample, route?.label);
         $("#stamp").textContent = "Sampled " + new Date(sample.at).toLocaleTimeString();
         message(success, !!success);
       } catch {
@@ -301,6 +301,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     }
   } finally {
     loading = false;
+    queueMicrotask(resumeNavigation);
     $("#refresh").disabled = false;
     if (guard) {
       main.inert = false;
@@ -315,7 +316,7 @@ $("#refresh").onclick = () => {
     $("#ecosystem").dispatchEvent(new Event("refresh-directory"));
     return;
   }
-  if (view === "Workbench")
+  if (view === "Workbench" && !route)
     benchView = $("#workbench .bench-tools [aria-pressed=true]")?.textContent;
   return refresh();
 };
@@ -337,7 +338,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return Boolean(main.querySelector(".scope-review")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -607,7 +608,9 @@ function filterResults() {
         count++;
         return row(control(a.id, "Agent"), chip(state, a.active ? "good" : "amber"),
           '<div class="wide">' + a.capabilities.map(escape).join(", ") + '</div>',
-          btn("Assigned runs", "assigned:" + i, "link", "arrow", "agent:" + a.id));
+          '<div class="agent-tools">' +
+          btn("Inspect agent", "agent:" + i, "link", "", "inspect-agent:" + a.id) +
+          btn("Assigned runs", "assigned:" + i, "link", "arrow", "agent:" + a.id) + "</div>");
       }).join("") || note(total ? "No matching agents. Change the filters." : "No registered agents."));
   } else {
     total = data.runs.length;
@@ -811,108 +814,6 @@ function access() {
   );
 }
 let route;
-function scopeView() {
-  const identity = {
-    key: "Session key",
-    local: "Password and authenticator",
-    oidc: "OpenID Connect",
-  }[mode];
-  const item = (label, value) =>
-    '<div class="scope-item">' +
-    control(label) +
-    "<span>" +
-    escape(value) +
-    "</span></div>";
-  const info = (title, body, detail) => panel(title, detail, body);
-  const tenant =
-    item("Organization", data.tenant) + item("Workspace", data.workspace);
-  const directory =
-    "Directory changes require a separate administrator session.";
-  switch (route.label) {
-    case "Organizations":
-      return info("Current organization", tenant, directory);
-    case "Users & Roles":
-      return (
-        info(
-          "Effective access",
-          tenant +
-            item("Workspace role", data.role) +
-            item("Policy version", data.version),
-          directory,
-        ) +
-        panel(
-          "Policy rules",
-          "Workspace grants and decisions",
-          note(
-            "Inspect policy grants independently from directory membership.",
-          ),
-          btn("View policies", "Access policy"),
-        )
-      );
-    case "Authentication":
-      return info(
-        "Current session",
-        item("Sign-in method", identity) +
-          item("Effective role", data.role) +
-          item("Service origin", location.origin),
-        "Use End session to sign out. Manage enrollment in the identity service.",
-      );
-    case "Infrastructure":
-      return panel(
-        "Control Center",
-        "Separate connection required",
-        note(
-          "This session has no cluster control source. Use a fleet-enabled session for infrastructure history.",
-        ),
-        btn("Workspace health", "Operations"),
-      );
-    case "Notifications": {
-      const failed = data.runs.filter((r) => r.state === "failed").length;
-      const expired = data.agents.filter((a) => !a.active).length;
-      return (
-        panel(
-          "Policy reviews",
-          pending() + " awaiting review",
-          note("Proposals retained for this tenant."),
-          btn("Review proposals", "Review inbox"),
-        ) +
-        panel(
-          "Failed workflows",
-          failed + " in recent runs",
-          note("Check the task history before taking recovery action."),
-          btn("Inspect runs", "Workflows"),
-        ) +
-        panel(
-          "Expired leases",
-          expired + " in the registration sample",
-          note("An expired lease can indicate a missed heartbeat."),
-          btn("Inspect agents", "Agents"),
-        )
-      );
-    }
-    case "Environments":
-      return info(
-        "Connected workspace",
-        tenant + item("Origin", location.origin) + item("Session", identity),
-        "A different environment requires its own connection.",
-      );
-    case "Feature Controls":
-      return info(
-        "Session capabilities",
-        [
-          ["Cluster monitoring", data.control],
-          ["Workflow review", data.labReview],
-          ["Governed submissions", data.labSubmissions],
-          ["Connector changes", data.labConnect],
-        ]
-          .map(([label, available]) =>
-            item(label, available ? "Attached" : "Unavailable in this session"),
-          )
-          .join(""),
-        "Read only. The host determines which controls are attached.",
-      );
-  }
-}
 function render() {
   if (data.role === "administrator") {
     const version = data.version;
@@ -956,21 +857,10 @@ function render() {
   $("#tenant").textContent = data.tenant;
   $("#initial").textContent = data.role[0].toUpperCase();
   $("#section").textContent = route ? route.group + " / " + route.label : view;
-  const activePage=route || destination(view === "Workflows" ? "Workflow Runs" : view,data);
+  const activePage = route || destination(pageFor(view), data) || { label: view };
   navigation($("aside nav"), activePage, pending(), icon, escape);
-  let shortcuts = $("#shortcuts");
-  if (!shortcuts) {
-    shortcuts = document.createElement("nav");
-    shortcuts.id = "shortcuts";
-    shortcuts.setAttribute("aria-label", "Workspace shortcuts");
-    $("header").after(shortcuts);
-  }
-  shortcuts.innerHTML = pages
-    .filter(name => name !== "Control Center" || data.control)
-    .map(name => `<button data-action="${name}" aria-label="${name}" ${view===name && (!route || route.label === name)?'aria-current="page"':""}>${name}${name==="Review inbox"&&pending()?'<span class="count">'+pending()+'</span>':""}</button>`)
-    .join("");
   const views = {
-    context: ["Current workspace · " + escape(data.role), scopeView],
+    context: ["Current workspace · " + escape(data.role) + " · Manual refresh", () => '<div id="context"></div>'],
     Workbench: [
       escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + " · Manual refresh",
       () => '<div id="workbench"></div>',
@@ -1051,6 +941,12 @@ function render() {
     "</div>" +
     (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
+  if (view === "context") mountContext($("#context"), data, mode, route.label, api);
+  if (["Compliance", "Guardrails", "Audit Logs"].includes(route?.label)) {
+    const assurance = document.createElement("div");
+    main.firstElementChild.after(assurance);
+    mountAssurance(assurance, data, route.label, api);
+  }
   if (view === "Ecosystem") mountEcosystem($("#ecosystem"), data, api, act, escape, route);
   if (view === "Workbench") {
     const workbench = $("#workbench");
@@ -1105,6 +1001,18 @@ function modal(title, body, buttons = "") {
   dialog.scrollTop = 0;
   dialog.querySelector("input,select,button")?.focus();
 }
+function agentDetail(agent) {
+  const assigned = data.runs.flatMap(run => run.tasks
+    .filter(task => task.agent === agent.id)
+    .map(task => ({run,task})));
+  modal("Agent details",
+    control(agent.id, agent.active ? "Active lease" : "Expired lease") +
+    "<h3>Capabilities</h3>" + note(agent.capabilities.join(", ") || "None advertised") +
+    "<h3>Assigned tasks</h3>" + note(assigned.length + " tasks in the recent run sample") +
+    assigned.map(({run,task}) => '<div class="record">' +
+      control(task.name, run.workflow + " · " + run.id.slice(0,8)) +
+      chip(escape(task.state),tone(task.state)) + "</div>").join(""));
+}
 function runDetail(run) {
   const stages = [...new Set(run.tasks.map((t) => t.stage))];
   modal(
@@ -1134,6 +1042,7 @@ function runDetail(run) {
         )
         .join(icon("arrow")) +
       "</div>",
+    btn("Export run", "export-run:" + data.runs.indexOf(run), "", "download"),
   );
 }
 const levels = ["public", "internal", "confidential", "restricted"];
@@ -1305,17 +1214,30 @@ function exportReport() {
     scope: "Retained decisions across versions",
     nodes: data.nodes,
   };
+  saveJSON(report,"maple-decisions.json");
+}
+function saveJSON(report, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
   );
-  a.download = "maple-decisions.json";
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+function pageFor(action) {
+  return ({
+    Workflows: "Workflow Runs", "Review inbox": "Human Approvals",
+    "Access policy": "Access Policies", Audit: "Audit Logs",
+    Operations: "Health", "Control Center": "Infrastructure",
+  })[action] || action;
+}
 let benchView;
 async function act(action) {
-  const nextRoute = action.startsWith("page:") ? destination(action.slice(5), data) : null;
+  // Page actions stay in the tree. Directory tools retain their full utilities.
+  const nextRoute = action.startsWith("page:")
+    ? destination(action.slice(5), data)
+    : route && pages.includes(action) ? destination(pageFor(action), data) : null;
   if(nextRoute) action=nextRoute.target;
   if (action === "Workbench" && view === "Workbench" && !route) return;
   if (action.startsWith("bench:")) {
@@ -1340,7 +1262,7 @@ async function act(action) {
     } else if (leavingOperations) {
       resetOperations();
       $("#stamp").textContent = "Updated " + lastRead;
-      if (view !== "Workbench") await refresh(false, "", true);
+      if (view !== "Workbench" && view !== "Ecosystem") await refresh(false, "", true);
     }
     return;
   }
@@ -1348,6 +1270,12 @@ async function act(action) {
   if (verb === "retry") return refresh();
   if (verb === "close") return dialog.close();
   if (verb === "export") return exportReport();
+  if (verb === "agent") return agentDetail(data.agents[key]);
+  if (verb === "export-run") {
+    const {id,workflow,state,created,tasks} = data.runs[key];
+    return saveJSON({id,workflow,state,created,tasks:tasks.map(({name,stage,state,agent}) =>
+      ({name,stage,state,agent}))}, "maple-run.json");
+  }
   if (verb === "assigned") {
     filters.Workflows = { text: "", scope: "", agent: data.agents[key].id };
     return act("Workflows");
@@ -1437,22 +1365,39 @@ async function act(action) {
     );
   }
 }
+// Only sidebar navigation can wait for an in-flight read. Never queue a mutation.
+let waitingPage;
+function resumeNavigation() {
+  if (!waitingPage || busy || loading) return;
+  const action = waitingPage;
+  waitingPage = undefined;
+  if (session && !document.querySelector("dialog[open]"))
+    dispatchAction(action);
+}
 document.addEventListener("click", async (event) => {
   const target = event.target.closest("[data-action]");
   if (target?.matches("a[data-action]")) event.preventDefault();
-  if (!target || busy || loading) return;
+  if (!target) return;
+  if (busy || loading) {
+    if (target.closest(".studio-tree")) waitingPage = target.dataset.action;
+    return;
+  }
+  await dispatchAction(target.dataset.action, target);
+});
+async function dispatchAction(action, target) {
   busy = true;
   const request = ["submit", "inspect", "decide"].includes(
-    target.dataset.action.split(":")[0],
+    action.split(":")[0],
   );
   if (request) target.disabled = true;
   try {
-    await act(target.dataset.action);
+    await act(action);
   } catch (error) {
     if (dialog.open) dialog.querySelector(".error").textContent = failed(error);
     else message(failed(error), false, true);
   } finally {
     busy = false;
     if (request) target.disabled = false;
+    resumeNavigation();
   }
-});
+}

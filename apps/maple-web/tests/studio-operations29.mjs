@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Local disposable databases only. Never log launch output or credential values.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -37,7 +38,7 @@ try {
     await page.goto(url);
     await page.getByLabel("Session key").fill(token);
     await page.keyboard.press("Enter");
-    await button("Workbench").focus();
+    await (await studioPage(page, "Workbench")).focus();
     await page.keyboard.press("Enter");
     async function verify(name) {
       for (const colorScheme of ["dark","light"]) {

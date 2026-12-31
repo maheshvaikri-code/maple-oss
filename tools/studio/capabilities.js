@@ -242,7 +242,12 @@ export function navigation(nav, active, count, icon, esc) {
  <summary>${icon(symbol)}${group}</summary>
  ${entries.map(([label]) => `<a href="#main" data-action="page:${esc(label)}" ${label === marker ? 'aria-current="page"' : ""}>${esc(label)}${label === "Human Approvals" && count ? `<span class="count" aria-label="${count} pending policy reviews">${count}</span>` : ""}</a>`).join("")}</details>`,
    )
-   .join("")}</div>
+   .join("")}
+   <div class="tree-tools" role="group" aria-label="Workspace tools">
+   <small>Workspace tools</small>
+   ${["Ecosystem","Workbench","Capabilities"].map(name =>
+     `<button data-action="${name}" ${name === marker ? 'aria-current="page"' : ""}>${icon(name)}${name}</button>`).join("")}
+   </div></div>
  <small role="status"></small></div>`;
   const toggle = nav.querySelector(".tree-toggle"),
     input = nav.querySelector("input"),
@@ -283,6 +288,14 @@ export function navigation(nav, active, count, icon, esc) {
         ? !!hits
         : group.querySelector("[aria-current]") !== null;
     }
+    const tools = nav.querySelector(".tree-tools");
+    let visible = 0;
+    for (const button of tools.querySelectorAll("button")) {
+      button.hidden = !button.textContent.toLowerCase().includes(term);
+      if (!button.hidden) visible++;
+    }
+    tools.hidden = !visible;
+    total += visible;
     nav.querySelector("[role=status]").textContent = term
       ? total
         ? total + " matches"
@@ -299,11 +312,11 @@ export function navigation(nav, active, count, icon, esc) {
         toggle.focus();
       }
     } else if (e.key === "Enter" && e.target === input) {
-      nav.querySelector("a:not([hidden])")?.click();
+      nav.querySelector("a:not([hidden]), .tree-tools button:not([hidden])")?.click();
     }
   };
   nav.onclick = (e) => {
-    if (e.target.closest("a")) {
+    if (e.target.closest("[data-action]")) {
       toggle.setAttribute("aria-expanded", "false");
       if (input.value) restore();
     }
