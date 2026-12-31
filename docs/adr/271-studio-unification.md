@@ -1,0 +1,3 @@
+# 271 · Reuse the Studio authority
+
+Add an ecosystem workspace to the existing shell and use the already authenticated server for its scoped requests. Reject an iframe farm and client-supplied target URLs. Do not pass tokens across origins or let UI selection choose the tenant. Server-owned catalog entries link to authorized native views, local exercises or explicit standalone commands. Normal workspaces can browse and use existing permitted tools. Isolate new execution in a disposable lab. Protect mutations with a monotonically increasing revision, finite budgets and an allowlist. On uncertain delivery fetch current state before retrying. Keep the dedicated high-authority profiles independently authenticated. No blanket single sign-on between security domains.

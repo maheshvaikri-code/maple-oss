@@ -1,0 +1,3 @@
+# MAPLE Studio unification · 127–150
+
+Operators need one role-aware location for all 50 functional areas, first-class access to existing tools, a shared context for synthetic exercises, and working standalone paths. Preserve the 30-task quick index and existing deep tools. Label delegated, unavailable and reporting-only capabilities. Never describe a declared integration as healthy without a probe. Keep independent reviewers, private storage, separate credentials and existing service boundaries. No external actions, secrets, live inference, partners or production mutation. New interfaces remain local.
