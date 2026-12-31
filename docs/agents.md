@@ -34,3 +34,59 @@ Treat Python handlers, model factories, middleware, embedding providers and rera
 Keep secrets out of templates, documents, results and traces. Derive tenant and session identifiers from authenticated host state. Keep local stores under a private directory. Memory contains application text. Host access controls, retention and backup procedures still apply. Apply source permissions before indexing and before passing evidence to a model. Treat retrieved text as untrusted content.
 
 For a process restart, recreate trusted registrations from reviewed code. Reopen only the intended memory scope. Use a fresh model factory for independent runs with stateful providers. Restoring a previous prompt changes future renders. It cannot undo a prior action.
+
+## Choose model and tools
+
+A `Gateway` maps an exact alias to a zero-argument factory that returns an existing `LLMProvider`. Choose the factory in trusted application configuration. This lets the host supply the same interface for a local provider or a hosted adapter without accepting endpoint URLs, account names or keys from a user. An unknown alias fails closed. Passing a provider directly reuses that object across calls.
+
+Decorate synchronous functions using `@tool`. Give each parameter an explicit scalar annotation (`str`, `bool`, `float` or `int`) and a descriptive docstring. The decorator builds a strict input model and a native Tool. Only explicitly supplied tools are registered. The host remains responsible for output size and side effects.
+
+Use `middleware=[check]` for a callback with two arguments. It receives `("before", goal)` on entry and `("after", response)` on return. Return exactly `True` to permit the next step. Exit checks run in reverse registration order. A denied exit withholds the response. Set `output_model` to a Pydantic model to validate a structured response before exit checks.
+
+## Manage context
+
+Keep a PromptBook per trusted workspace. Each save creates an immutable revision and activates it. Templates accept plain named fields. Supply exactly the names in the template and use doubled braces for literal braces. This history is in memory.
+
+```python
+book = PromptBook()
+first = book.save("lookup", "Find the {topic} policy.")
+book.save("lookup", "Check {topic} against the handbook.")
+book.rollback("lookup", first)
+assert book.render("lookup", topic="billing") == "Find the billing policy."
+
+kb = Knowledge()
+kb.add("handbook", "Billing disputes need a reference.", metadata={"region": "US"})
+hit, = kb.search("billing", metadata={"region": "US"})
+assert hit.citation == "handbook#1"
+```
+
+Use inline text or pass `format="csv"` or `format="json"`. Sources must be unique. Each document is limited to 64 KiB and an index holds up to 100 chunks. For larger systems use the [retrieval lifecycle](retrieval-lifecycle.md). With an embedding provider, Knowledge combines lexical and positive vector matches by reciprocal rank fusion. Metadata constraints filter both lists before fusion. An optional native reranker scores candidates before the result limit. Citations address chunks of the indexed representation.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "memory.sqlite"
+    memory = Memory(path, tenant="demo", session="case-7")
+    memory.remember("Billing review requested.")
+    reopened = Memory(path, tenant="demo", session="case-7")
+    assert reopened.recall("billing") == ("Billing review requested.",)
+```
+
+Use one writer. Memory retains the latest 64 events per tenant and session, each up to 1,024 bytes. Pass a trusted embedding provider for semantic recall. Recall reindexes that scope on demand. The application explicitly chooses which memories to retain and send to a model.
+
+## Compose text stages
+
+Each stage takes a string and returns a string or a native Result containing text. A failed Result stops downstream work. Trusted callables should sanitize their exceptions. Nested compositions allow 32 declared calls, eight workers and eight levels. These limits apply to the declared composition. They cannot bound work performed inside arbitrary host code. Parallel peers finish before the caller receives a result or error.
+
+| Builder | Execution |
+| --- | --- |
+| `serial(a, b)` | Pass the first result into the next stage |
+| `parallel(a, b)` | Run peers concurrently and join text in declaration order with newlines |
+| `conditional(test, yes, no)` | Use an explicit boolean to select one path |
+| `supervisor(route, workers)` | Route to one registered name |
+| `researcher(search, synthesize)` | Collect evidence and produce a synthesis |
+| `planner(plan, execute)` | Pass a plan to a trusted executor |
+| `critic(draft, review, revise)` | Revise once with the draft and review |
+| `swarm(a, b, decide=judge)` | Submit ordered proposals to one decision stage |
