@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict
 from uuid import uuid4
 
 from ._journal import Journal, _uid
+from ._mission_worker import QUOTES
 
 __all__ = ["HarnessWorkspace", "WorkspaceConflict"]
 
@@ -82,14 +83,25 @@ def _name(value: str) -> None:
 def _config(config: _Record) -> None:
     if (
         type(config) is not dict
-        or set(config) - {"reviewTools"}
+        or set(config) - {"reviewTools", "quotes"}
         != set(_LIMITS) | {"name", "strategy", "dataset", "tools"}
         or type(config.get("reviewTools", False)) is not bool
         or config["strategy"] not in ("balanced", "lowest_cost", "fastest")
-        or config["dataset"] not in ("standard", "missing_quote")
+        or config["dataset"] not in ("standard", "missing_quote", "custom")
         or type(config["tools"]) is not bool
     ):
         raise ValueError("invalid configuration")
+    if config["dataset"] == "custom":
+        quotes = config.get("quotes")
+        if type(quotes) is not dict or quotes.keys() != QUOTES.keys():
+            raise ValueError("expected all three synthetic quotes")
+        for quote in quotes.values():
+            if type(quote) is not list or len(quote) != 2:
+                raise ValueError("expected price and delivery days")
+            _integer(quote[0], 1, 100000)
+            _integer(quote[1], 1, 30)
+    elif "quotes" in config:
+        raise ValueError("quotes require the custom dataset")
     _name(config["name"])
     for field, bounds in _LIMITS.items():
         _integer(config[field], *bounds)

@@ -180,20 +180,21 @@ def _verify(work: dict[str, Any], tools: bool) -> bool:
     rules = work["rules"]
     files = work["files"]
     report = files["recommendation.md"]
+    quotes = rules.get("quotes", QUOTES)
     eligible = [
         name
         for name in rules["names"]
-        if QUOTES[name][0] <= rules["cost"] and QUOTES[name][1] <= rules["days"]
+        if quotes[name][0] <= rules["cost"] and quotes[name][1] <= rules["days"]
     ]
     winner = min(
         eligible,
-        key=lambda name: _score(rules["strategy"], *QUOTES[name]),
+        key=lambda name: _score(rules["strategy"], *quotes[name]),
         default=_NO_AWARD,
     )
     checks = {
         "All citations resolve to verified quotes": all(
             files.get(_file(name))
-            == analyze(name, "standard", rules["cost"], rules["days"])
+            == analyze(name, "custom", rules["cost"], rules["days"], list(quotes[name]))
             and f"[{_file(name)}]" in report
             for name in rules["names"]
         ),
@@ -256,6 +257,9 @@ def advance(run: dict[str, Any]) -> dict[str, Any]:
 
     if name == _PLAN:
         rules = _constraints(run["goal"], config)
+        if config["dataset"] == "custom":
+            rules["quotes"] = config["quotes"]
+            files["quotes.json"] = json.dumps(config["quotes"], sort_keys=True)
         work["rules"] = rules
         plan.extend(_task(f"Check {supplier}") for supplier in rules["names"])
         plan.extend([_task(_RANK), _task(_VERIFY)])
@@ -318,7 +322,13 @@ def advance(run: dict[str, Any]) -> dict[str, Any]:
     else:
         rules = work["rules"]
         suppliers = [item["name"].split()[1] for item in batch]
-        results = delegate(suppliers, config["dataset"], rules["cost"], rules["days"])
+        results = delegate(
+            suppliers,
+            config["dataset"],
+            rules["cost"],
+            rules["days"],
+            rules.get("quotes"),
+        )
         for item, supplier in zip(batch, suppliers):
             pid, correlation, result = results[supplier]
             item["status"] = "done"

@@ -23,7 +23,11 @@ _WORKER = str(Path(__file__).resolve().with_name("_mission_worker.py"))
 
 
 def delegate(
-    names: list[str], dataset: str, cost: int, days: int
+    names: list[str],
+    dataset: str,
+    cost: int,
+    days: int,
+    quotes: dict[str, list[int]] | None = None,
 ) -> dict[str, tuple[int, str, str]]:
     """Start every child before joining any. Reap the entire group on failure."""
     if (
@@ -32,12 +36,18 @@ def delegate(
         or any(name not in QUOTES for name in names)
     ):
         raise ValueError("Invalid work group")
+    quotes = quotes or {}
     requests = {
         name: Message(
             "CHECK_QUOTE",
             sender="supervisor",
             receiver=name,
-            payload={"dataset": dataset, "cost": cost, "days": days},
+            payload={
+                "dataset": dataset,
+                "cost": cost,
+                "days": days,
+                "quote": quotes.get(name),
+            },
         )
         for name in names
     }
@@ -76,7 +86,7 @@ def delegate(
                     "sender": name,
                     "receiver": "supervisor",
                     "correlationId": correlation,
-                    "result": analyze(name, dataset, cost, days),
+                    "result": analyze(name, dataset, cost, days, quotes.get(name)),
                 }:
                     raise ValueError("Invalid analyst result")
                 results[name] = (child.pid, correlation, response["result"])

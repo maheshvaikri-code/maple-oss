@@ -192,9 +192,14 @@ try {
   await status("review");
   assert.match(await control("events").innerText(), /Rebuilt citations/);
   assert.ok(!(await control("approve").isVisible()));
+  await control("config").locator("summary").click();
+  await panel.locator('[name="dataset"]').selectOption("custom");
+  await control("price-Atlas").fill("600");
+  const custom = await command("save");
+  assert.deepEqual(custom.definitions.at(-1).quotes.Atlas, [600, 5]);
   assert.deepEqual(failures, []);
   console.log(
-    "Harness workspace passed · definition, checkpoint, resume, automatic steps, separate approval, artifacts, branching, denial, cancellation, tool permission, citation repair, themes, reflow",
+    "Harness workspace passed · definition, checkpoint, resume, automatic steps, separate approval, artifacts, branching, denial, cancellation, tool permission, citation repair, custom quotes, themes, reflow",
   );
 } finally {
   lab.stdin.end("\n");

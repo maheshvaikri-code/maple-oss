@@ -5,15 +5,23 @@ from __future__ import annotations
 
 import json
 import sys
+from typing import Optional
 
 QUOTES = {"Atlas": (1050, 5), "Beacon": (850, 9), "Cedar": (1150, 3)}
 
 
-def analyze(name: str, dataset: str, cost: int, days: int) -> str:
-    price, lead = QUOTES[name]
+def analyze(
+    name: str, dataset: str, cost: int, days: int, quote: Optional[list[int]] = None
+) -> str:
+    if dataset == "custom":
+        if quote is None or len(quote) != 2 or any(type(v) is not int for v in quote):
+            raise ValueError("Invalid synthetic quote")
+        price, lead = quote
+    else:
+        price, lead = QUOTES[name]
     if dataset == "missing_quote" and name == "Beacon":
         return "missing"
-    if dataset not in ("standard", "missing_quote"):
+    if dataset not in ("standard", "missing_quote", "custom"):
         raise ValueError("Unknown catalog")
     reasons = []
     if price > cost:

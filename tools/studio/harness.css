@@ -220,3 +220,12 @@
   width: 100%;
   margin-top: 0.75rem;
 }
+#h-quotes {
+  margin: 0.75rem 0 0;
+  border: 1px solid var(--line);
+  min-width: 0;
+  padding: 0.75rem;
+}
+#h-quotes .h-fields + .h-fields {
+  margin-top: 0.75rem;
+}

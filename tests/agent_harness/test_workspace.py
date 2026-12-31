@@ -347,3 +347,38 @@ def test_tool_review_is_single_use_and_separate_from_release(
     child = write(ws, "branch", id=uid, goal="Compare prices")["selected"]
     write(ws, "step", id=child)
     assert write(ws, "step", id=child)["runs"][0]["status"] == "permission"
+
+
+def test_custom_quote_documents_pin_both_versions(ws: HarnessWorkspace) -> None:
+    quotes = {"Atlas": [700, 2], "Beacon": [850, 9], "Cedar": [1150, 3]}
+    uid = start(ws, dataset="custom", quotes=quotes)
+    quotes["Atlas"] = [1400, 2]
+    saved = write(ws, "save", config=dict(CONFIG, dataset="custom", quotes=quotes))
+    assert saved["definitions"][0]["quotes"]["Atlas"] == [700, 2]
+    second = write(ws, "submit", name="Pricing", version=2, goal="Find a supplier")[
+        "selected"
+    ]
+    for target, winner in [(uid, "Atlas"), (second, "Beacon")]:
+        for _ in range(4):
+            write(ws, "step", id=target)
+        run = next(r for r in ws.request("reviewer", {})["runs"] if r["id"] == target)
+        assert run["status"] == "review"
+        assert run["work"]["files"]["recommendation.md"].startswith(
+            "# Recommendation — " + winner
+        )
+        assert (
+            json.loads(run["work"]["files"]["quotes.json"]) == run["config"]["quotes"]
+        )
+
+
+@pytest.mark.parametrize(
+    "value", [None, [], [True, 2], [450, 0], [500, 31], [100001, 1], ["x", 1]]
+)
+def test_refuse_invalid_quote(ws: HarnessWorkspace, value: Any) -> None:
+    with pytest.raises(ValueError):
+        start(
+            ws,
+            dataset="custom",
+            quotes={"Atlas": value, "Beacon": [10, 2], "Cedar": [20, 3]},
+        )
+    assert ws.request("author", {})["revision"] == 0

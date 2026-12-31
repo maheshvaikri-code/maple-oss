@@ -12,6 +12,7 @@ const examples = [
   "Choose the fastest delivery. Exclude Atlas.",
   "Compare all three suppliers with a budget of $900.",
 ];
+const suppliers = { Atlas: [1050, 5], Beacon: [850, 9], Cedar: [1150, 3] };
 const editor = `
 <form id="h-editor" novalidate>
   <label>Saved version<select id="h-version"></select></label>
@@ -26,7 +27,18 @@ const editor = `
     <label>Evidence<select name="dataset">
       <option value="missing_quote">Missing Beacon quote</option>
       <option value="standard">All quotes available</option>
+      <option value="custom">Enter synthetic quotes</option>
     </select></label>
+    <fieldset id="h-quotes" hidden disabled><legend>Supplier quotes</legend>
+      ${Object.entries(suppliers)
+        .map(
+          ([name, [price, days]]) => `<div class="h-fields">
+        <label>${name} USD<input id="h-price-${name}" type="number" min="1" max="100000" value="${price}" required></label>
+        <label>${name} days<input id="h-days-${name}" type="number" min="1" max="30" value="${days}" required></label>
+      </div>`,
+        )
+        .join("")}
+    </fieldset>
     <div class="h-fields">${numbers
       .map(
         ([key, label, value, max, min = 1]) =>
@@ -132,6 +144,11 @@ export function mountHarness(root, scope, api, esc) {
     sequence = 0,
     dirty = false;
 
+  function syncQuotes() {
+    get("quotes").hidden = get("quotes").disabled =
+      form.elements.namedItem("dataset").value !== "custom";
+  }
+
   function loadConfig(config) {
     for (const key of [
       "name",
@@ -140,6 +157,13 @@ export function mountHarness(root, scope, api, esc) {
       ...numbers.map(([k]) => k),
     ])
       form.elements.namedItem(key).value = config[key];
+    for (const [name, [price, days]] of Object.entries(
+      config.quotes || suppliers,
+    )) {
+      get("price-" + name).value = price;
+      get("days-" + name).value = days;
+    }
+    syncQuotes();
     form.elements.namedItem("tools").checked = config.tools;
     form.elements.namedItem("reviewTools").checked = Boolean(
       config.reviewTools,
@@ -484,6 +508,7 @@ export function mountHarness(root, scope, api, esc) {
       controls();
     };
     get("config").oninput = () => {
+      syncQuotes();
       dirty = true;
       controls();
     };
@@ -497,6 +522,16 @@ export function mountHarness(root, scope, api, esc) {
       }
       if (busy || continuous || stale) return;
       const config = Object.fromEntries(new FormData(form));
+      if (config.dataset === "custom")
+        config.quotes = Object.fromEntries(
+          Object.keys(suppliers).map((name) => [
+            name,
+            [
+              get("price-" + name).valueAsNumber,
+              get("days-" + name).valueAsNumber,
+            ],
+          ]),
+        );
       config.tools = config.tools === "on";
       config.reviewTools = config.reviewTools === "on";
       for (const [key] of numbers) config[key] = Number(config[key]);
