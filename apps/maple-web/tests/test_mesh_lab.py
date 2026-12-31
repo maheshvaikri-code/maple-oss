@@ -85,6 +85,10 @@ def test_private_network_http() -> None:
             assert request(name, "snapshot")["jobs"][0]["frames"] == []
         frames = request("robin", "snapshot")["jobs"][0]["frames"]
         assert len(frames) == 3 and frames[0]["text"] == ARTICLES["Review access"]
+        assert (
+            frames[2]["text"]
+            == "Both records match the access handbook. No action was sent."
+        )
         decision = dict(id=uid, revision=4, approved=True)
         request("alice", "decide", 403, **decision)
         request("jules", "decide", 404, **decision)
@@ -178,3 +182,12 @@ def test_concurrent_sessions(host: Host) -> None:
     with host.relay._transaction("red", readonly=True) as db:
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert db.execute("SELECT COUNT(*) FROM lookups").fetchone()[0] == 32
+
+
+def test_verification_rejects_changed_history() -> None:
+    with pytest.raises(ValueError):
+        mesh_host._verify(
+            "Review access",
+            ARTICLES["Review access"]
+            + "\nPolicy verified (0 words). Request independent sign-off.",
+        )

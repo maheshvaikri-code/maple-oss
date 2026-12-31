@@ -8,10 +8,13 @@ from typing import Any
 from network_relay import Relay
 
 from maple.agent_harness import AgentHarness
-from maple.agent_harness._lab import ARTICLES, GRANTS, specialist
+from maple.agent_harness._lab import ARTICLES, GRANTS, _Offline, specialist
+from maple.autonomy.agent import AutonomousAgent
 from maple.autonomy.evaluation import EvalResult
 from maple.connect import Gateway
 from maple.connect.mcp import discover
+from maple.core.result import Result
+from maple.llm.types import ChatMessage, LLMResponse, TokenUsage
 from maple.observe import Event, eval_event
 
 _Record = dict[str, Any]
@@ -42,18 +45,67 @@ class _Handbook:
         return {"content": [{"type": "text", "text": guide}]}
 
 
+def _expected(goal: str) -> list[str]:
+    article = ARTICLES[goal]
+    words = len(article.split())
+    return [
+        article,
+        f"Policy verified ({words} words). Request independent sign-off.",
+        f"Both records match the {goal.split()[1]} handbook. No action was sent.",
+    ]
+
+
+def _verify(goal: str, memory: str) -> str:
+    # Independently recompute the word count from the canonical article.
+    if memory != "\n".join(_expected(goal)[:2]):
+        raise ValueError("unexpected handoff")
+    return "Cross-check both records."
+
+
+class _DeskModel(_Offline):
+    def complete(
+        self,
+        messages: list[ChatMessage],
+        tools: Any = None,
+        temperature: Any = None,
+        max_tokens: Any = None,
+        stop: Any = None,
+    ) -> Result[LLMResponse, dict[str, Any]]:
+        prompt = messages[-1].content
+        if (
+            isinstance(prompt, str)
+            and prompt.endswith("\nCross-check both records.")
+            and not tools
+        ):
+            goal = prompt.split("\n")[0]
+            return Result.ok(
+                LLMResponse(
+                    content=_expected(goal)[2],
+                    usage=TokenUsage(24, 12, 36),
+                    finish_reason="stop",
+                )
+            )
+        return super().complete(messages, tools, temperature, max_tokens, stop)
+
+
+def _specialist() -> AutonomousAgent:
+    agent = specialist()
+    agent.llm = _DeskModel(agent.autonomy_config.llm)
+    return agent
+
+
 def _team(root: Path, version: int) -> AgentHarness:
     return AgentHarness(
         root / f"team-{version}.sqlite",
         version=f"mesh-{version}",
         grants=GRANTS,
-        routes=(("offline", specialist),),
+        routes=(("offline", _specialist),),
         team=_TEAMS[version],
         budget=384,
         skills={
             "research": lambda *_: "Retrieve the policy.",
             "review": lambda *_: "Verify the policy.",
-            "verify": lambda *_: "Verify the policy.",
+            "verify": _verify,
         },
         hooks=(lambda stage, name, text: stage != "input" or text in ARTICLES,),
     )
@@ -167,9 +219,8 @@ class Host:
                 run
                 and ok
                 and run["status"] == state
-                and len(run["frames"]) == len(_TEAMS[release])
-                and run["frames"][0]["text"] == ARTICLES["Review " + job["topic"]]
-                and run["frames"][-1]["text"].startswith("Policy verified (")
+                and [frame["text"] for frame in run["frames"]]
+                == _expected("Review " + job["topic"])[: len(_TEAMS[release])]
             )
             metrics["passed"] += int(passed)
             if export:
