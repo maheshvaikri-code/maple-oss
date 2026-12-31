@@ -58,7 +58,7 @@ function focus(el) {
   el.focus();
 }
 
-export function mountWorkbench(root, data, api, initial = "Run history", queue) {
+export function mountWorkbench(root, data, api, initial = "Run history", queue, page) {
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
   toolbar.setAttribute("aria-label", "Workspace tools");
@@ -68,7 +68,7 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     ["Run history", el => history(el, data, api, queue)],
     ["Incidents", (el, id) => mountIncidents(el, body => api("incidents", body), id)],
     ["Timeline", el => investigation(el, data, api, id => select("Incidents", id))],
-    ["Trends", el => mountTrends(el, body => api("trends", body))],
+    ["Trends", el => mountTrends(el, body => api("trends", body), page === "Cost & Tokens" ? "tokens" : undefined)],
     ["Evals & Observe", el => scores(el, api)],
     ["Comparison", el => mountComparison(el, () => api("comparison"))],
     ["Campaign", el => campaign(el, api)],

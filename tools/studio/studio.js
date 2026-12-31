@@ -1,7 +1,7 @@
 import { mountEcosystem } from "./ecosystem.js";
 import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
-import { capabilities } from "./capabilities.js";
+import { capabilities, destination, navigation } from "./capabilities.js";
 import { renderControl } from "./control.js";
 import { renderDirectory } from "./directory.js";
 import { renderOperations, resetOperations } from "./operations.js";
@@ -810,6 +810,109 @@ function access() {
       : "")
   );
 }
+let route;
+function scopeView() {
+  const identity = {
+    key: "Session key",
+    local: "Password and authenticator",
+    oidc: "OpenID Connect",
+  }[mode];
+  const item = (label, value) =>
+    '<div class="scope-item">' +
+    control(label) +
+    "<span>" +
+    escape(value) +
+    "</span></div>";
+  const info = (title, body, detail) => panel(title, detail, body);
+  const tenant =
+    item("Organization", data.tenant) + item("Workspace", data.workspace);
+  const directory =
+    "Directory changes require a separate administrator session.";
+  switch (route.label) {
+    case "Organizations":
+      return info("Current organization", tenant, directory);
+    case "Users & Roles":
+      return (
+        info(
+          "Effective access",
+          tenant +
+            item("Workspace role", data.role) +
+            item("Policy version", data.version),
+          directory,
+        ) +
+        panel(
+          "Policy rules",
+          "Workspace grants and decisions",
+          note(
+            "Inspect policy grants independently from directory membership.",
+          ),
+          btn("View policies", "Access policy"),
+        )
+      );
+    case "Authentication":
+      return info(
+        "Current session",
+        item("Sign-in method", identity) +
+          item("Effective role", data.role) +
+          item("Service origin", location.origin),
+        "Use End session to sign out. Manage enrollment in the identity service.",
+      );
+    case "Infrastructure":
+      return panel(
+        "Control Center",
+        "Separate connection required",
+        note(
+          "This session has no cluster control source. Use a fleet-enabled session for infrastructure history.",
+        ),
+        btn("Workspace health", "Operations"),
+      );
+    case "Notifications": {
+      const failed = data.runs.filter((r) => r.state === "failed").length;
+      const expired = data.agents.filter((a) => !a.active).length;
+      return (
+        panel(
+          "Policy reviews",
+          pending() + " awaiting review",
+          note("Proposals retained for this tenant."),
+          btn("Review proposals", "Review inbox"),
+        ) +
+        panel(
+          "Failed workflows",
+          failed + " in recent runs",
+          note("Check the task history before taking recovery action."),
+          btn("Inspect runs", "Workflows"),
+        ) +
+        panel(
+          "Expired leases",
+          expired + " in the registration sample",
+          note("An expired lease can indicate a missed heartbeat."),
+          btn("Inspect agents", "Agents"),
+        )
+      );
+    }
+    case "Environments":
+      return info(
+        "Connected workspace",
+        tenant + item("Origin", location.origin) + item("Session", identity),
+        "A different environment requires its own connection.",
+      );
+    case "Feature Controls":
+      return info(
+        "Session capabilities",
+        [
+          ["Cluster monitoring", data.control],
+          ["Workflow review", data.labReview],
+          ["Governed submissions", data.labSubmissions],
+          ["Connector changes", data.labConnect],
+        ]
+          .map(([label, available]) =>
+            item(label, available ? "Attached" : "Unavailable in this session"),
+          )
+          .join(""),
+        "Read only. The host determines which controls are attached.",
+      );
+  }
+}
 function render() {
   if (data.role === "administrator") {
     const version = data.version;
@@ -852,28 +955,22 @@ function render() {
   $("#role").textContent = data.role;
   $("#tenant").textContent = data.tenant;
   $("#initial").textContent = data.role[0].toUpperCase();
-  $("#section").textContent = view;
-  $("nav").innerHTML = pages
+  $("#section").textContent = route ? route.group + " / " + route.label : view;
+  const activePage=route || destination(view === "Workflows" ? "Workflow Runs" : view,data);
+  navigation($("aside nav"), activePage, pending(), icon, escape);
+  let shortcuts = $("#shortcuts");
+  if (!shortcuts) {
+    shortcuts = document.createElement("nav");
+    shortcuts.id = "shortcuts";
+    shortcuts.setAttribute("aria-label", "Workspace shortcuts");
+    $("header").after(shortcuts);
+  }
+  shortcuts.innerHTML = pages
     .filter(name => name !== "Control Center" || data.control)
-    .map(
-      (name, i) =>
-        (i === 0 ? "<h2>Monitor</h2>" : name === "Access policy" ? "<h2>Governance</h2>" : "") +
-        '<button data-action="' +
-        name +
-        '" aria-label="' +
-        name +
-        '" ' +
-        (view === name ? 'aria-current="page"' : "") +
-        ">" +
-        icon(name) +
-        name +
-        (name === "Review inbox" && pending()
-          ? '<span class="count">' + pending() + "</span>"
-          : "") +
-        "</button>",
-    )
+    .map(name => `<button data-action="${name}" aria-label="${name}" ${view===name && (!route || route.label === name)?'aria-current="page"':""}>${name}${name==="Review inbox"&&pending()?'<span class="count">'+pending()+'</span>':""}</button>`)
     .join("");
   const views = {
+    context: ["Current workspace · " + escape(data.role), scopeView],
     Workbench: [
       escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + " · Manual refresh",
       () => '<div id="workbench"></div>',
@@ -946,20 +1043,27 @@ function render() {
   const queue = $("#workbench")?.dataset.queue;
   main.innerHTML =
     '<div class="title"><div><h1>' +
-    view +
+    escape(route?.label || view) +
     "</h1><p>" +
-    subtitle +
+    (route?.description ? escape(route.description) : subtitle) +
     "</p></div>" +
     (monitoring() ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
+    (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
-  if (view === "Ecosystem") mountEcosystem($("#ecosystem"), data, api, act, escape);
-  if (view === "Workbench") mountWorkbench($("#workbench"), data, api, benchView, queue);
+  if (view === "Ecosystem") mountEcosystem($("#ecosystem"), data, api, act, escape, route);
+  if (view === "Workbench") {
+    const workbench = $("#workbench");
+    workbench.classList.toggle("focused-workbench", Boolean(route));
+    mountWorkbench(workbench, data, api, benchView, queue, route?.label);
+  }
   if (view in filters) {
     const query = $("#findText");
     const scope = $("#findScope");
     query.value = filters[view].text;
-    scope.value = filters[view].scope;
+    const activeOnly = route?.label === "Running Agents";
+    scope.disabled = activeOnly;
+    scope.value = activeOnly ? "Active" : filters[view].scope;
     const update = () => {
       filters[view] = { ...filters[view], text: query.value, scope: scope.value };
       filterResults();
@@ -967,7 +1071,8 @@ function render() {
     query.oninput = scope.onchange = update;
     $("#clearFind").onclick = () => {
       delete filters[view].agent;
-      query.value = scope.value = "";
+      query.value = "";
+      scope.value = activeOnly ? "Active" : "";
       update();
       query.focus();
     };
@@ -979,7 +1084,7 @@ function render() {
     }
   }
   if (focused) {
-    const container = inMain ? main : $("nav");
+    const container = inMain ? main : $("#shell");
     const replacement = Array.from(container.querySelectorAll("[data-action]"))
       .find(el => (el.dataset.focusKey || el.dataset.action) === focused &&
         el.textContent === active.textContent);
@@ -1210,12 +1315,19 @@ function exportReport() {
 }
 let benchView;
 async function act(action) {
-  if (action === "Workbench" && view === "Workbench") return;
+  const nextRoute = action.startsWith("page:") ? destination(action.slice(5), data) : null;
+  if(nextRoute) action=nextRoute.target;
+  if (action === "Workbench" && view === "Workbench" && !route) return;
   if (action.startsWith("bench:")) {
     benchView = action.slice(6);
     action = "Workbench";
   } else if (pages.includes(action)) benchView = undefined;
-  if (pages.includes(action)) {
+  if (pages.includes(action) || action==="context") {
+    if (route?.label === "Running Agents") filters.Agents = {text:"",scope:""};
+    route = nextRoute;
+    if (action === "Agents" && route) {
+      filters.Agents = {text:"", scope:route.label === "Running Agents" ? "Active" : ""};
+    }
     const leavingOperations = monitoring();
     view = action;
     window.scrollTo(0, 0);
@@ -1292,6 +1404,7 @@ async function act(action) {
     await api("propose", { draft });
     draft = null;
     dialog.close();
+    if (route) route = destination("Human Approvals", data);
     view = "Review inbox";
     return refresh(false, "Proposal submitted");
   }
@@ -1326,6 +1439,7 @@ async function act(action) {
 }
 document.addEventListener("click", async (event) => {
   const target = event.target.closest("[data-action]");
+  if (target?.matches("a[data-action]")) event.preventDefault();
   if (!target || busy || loading) return;
   busy = true;
   const request = ["submit", "inspect", "decide"].includes(

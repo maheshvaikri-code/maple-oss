@@ -30,6 +30,29 @@ const panels = {
   travel: ["replay", "branch", "compare"],
   recovery: ["backup", "restore", "readiness", "smoke", "revert"],
 };
+// Keep the full operation list in the directory. Individual pages show
+// only related commands, and only within the host-projected panel.
+const pageActions = {
+  "Agent Playground": [
+    "configure",
+    "run",
+    "evaluate",
+    "deploy",
+    "smoke",
+    "revert",
+  ],
+  "Prompt Library": ["prompt", "rollback"],
+  Tools: ["configure", "run"],
+  "Models & Providers": ["configure", "run"],
+  "Model Gateway": ["configure", "run"],
+  "Knowledge Bases": ["search", "ingest"],
+  Documents: ["ingest", "search"],
+  "Retrieval & RAG": ["search", "run", "evaluate"],
+  Memory: ["remember", "recall"],
+  "Context & Sessions": ["recall", "remember"],
+  Backups: ["backup", "restore", "readiness"],
+  Deployment: ["readiness", "smoke", "revert"],
+};
 const defaults = {
   "prompt-engine": "prompt",
   knowledge: "ingest",
@@ -68,7 +91,8 @@ const modes = {
   setup: "Setup required",
   standalone: "Standalone",
 };
-export function mountEcosystem(root, scope, api, navigate, esc) {
+export function mountEcosystem(root, scope, api, navigate, esc, route) {
+  root.classList.toggle("eco-focused", Boolean(route?.component));
   root.innerHTML = `<div class="eco-bar"></div><div class="eco-grid">
  <section class="eco-index" aria-label="Component directory">
  <input type="search" aria-label="Find component" placeholder="Find a component">
@@ -111,6 +135,7 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
     const term = query.value.trim().toLowerCase();
     const found = current.components.filter(
       (c) =>
+        (!route?.component || c.id === route.component) &&
         (!group.value || c.group === group.value) &&
         [c.name, c.id, c.summary].some((s) => s.toLowerCase().includes(term)),
     );
@@ -217,14 +242,23 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
   }
   function detail() {
     if (!selected) {
-      body.innerHTML =
-        "<h2>No matches</h2><p>Clear your search or choose another group.</p>";
+      body.innerHTML = route?.component
+        ? "<h2>Component unavailable</h2><p>Refresh to check this session’s access or open Ecosystem.</p>"
+        : "<h2>No matches</h2><p>Clear your search or choose another group.</p>";
       return;
     }
     const { panel, target, mode, summary, name, standalone, id } = selected;
     const writable = panel && current.role === "author";
-    const ops = panels[panel] || [panel];
-    const first = defaults[id] || ops[0];
+    const available = panels[panel] || [panel];
+    const ops =
+      writable && pageActions[route?.label]
+        ? pageActions[route.label].filter((op) => available.includes(op))
+        : available;
+    const first = ops.includes(route?.op)
+      ? route.op
+      : ops.includes(defaults[id])
+        ? defaults[id]
+        : ops[0];
     const next = {
       run: "evaluate",
       evaluate: "deploy",
@@ -332,7 +366,10 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
         selected = result.components.find(
           (c) =>
             c.id ===
-            (result.role === "reviewer" ? "management-studio" : "agents-sdk"),
+            (route?.component ||
+              (result.role === "reviewer"
+                ? "management-studio"
+                : "agents-sdk")),
         );
       }
       current = result;
