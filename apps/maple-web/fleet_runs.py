@@ -11,6 +11,8 @@ import json
 from typing import Any
 from uuid import uuid4
 
+from fleet_access import record_change
+
 from maple.autonomy.workflow import (
     NodeHandler,
     NodeOutput,
@@ -176,6 +178,7 @@ class Runs:
     def get(self, tenant: str, uid: str) -> _Record:
         """Inspect native snapshots without calling any factory."""
         with self.db._transaction() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             job = _job(cur, tenant, uid)
             cur.execute(
                 """SELECT actor,approved,reviewed_digest FROM fleet_runs.requests
@@ -470,6 +473,14 @@ class Runs:
             )
             if not cur.fetchone():
                 raise RuntimeError("stale worker state")
+            record_change(
+                cur,
+                tenant,
+                actor,
+                "pause" if paused else "resume",
+                worker,
+                revision + 1,
+            )
 
     def advance(self, tenant: str, worker: str) -> _Record | None:
         """Claim one ready step. Uncertain dispatches are held without redispatch."""

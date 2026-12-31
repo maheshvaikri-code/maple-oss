@@ -82,7 +82,15 @@ def test_issuer_and_fleet_scope() -> None:
         assert post("snapshot", {}, other)["runs"] == []
         assert post("snapshot", {}, viewer)["audit"] == []
         assert post("snapshot", {}, ops)["audit"]
+        post("revoke", {"actor": "bob"}, ops, 400)
+        post("revoke", {"actor": codes["alice"]}, ops, 400)
         post("revoke", {"actor": "alice"}, ops)
+        changes = [
+            ev
+            for ev in post("snapshot", {}, ops)["audit"]
+            if ev["action"] == "revoke_actor"
+        ]
+        assert [(ev["actor"], ev["target"]) for ev in changes] == [("sam", "alice")]
         post("snapshot", {}, actor, 403)
         post("logout", {}, viewer)
         post("snapshot", {}, viewer, 403)
@@ -113,7 +121,10 @@ def test_dispatch_control_is_scoped_and_revision_checked() -> None:
         runner = call("exchange", dict(assertion=codes["alice"]))["token"]
         other = call("exchange", dict(assertion=codes["bob"]))["token"]
         deadline = monotonic() + 5
-        while not call("snapshot", {}, operator)["workers"]:
+        while not (
+            call("snapshot", {}, operator)["workers"]
+            and call("snapshot", {}, other)["workers"]
+        ):
             assert monotonic() < deadline
             sleep(0.1)
         pause = dict(worker="worker-1", paused=True, revision=0)
@@ -124,3 +135,9 @@ def test_dispatch_control_is_scoped_and_revision_checked() -> None:
         assert not call("snapshot", {}, other)["workers"][0]["paused"]
         call("dispatch", dict(pause, paused=False, revision=1), operator)
         assert not call("snapshot", {}, operator)["workers"][0]["paused"]
+        events = call("snapshot", {}, operator)["audit"]
+        assert [
+            (e["action"], e["actor"], e["target"], e["revision"])
+            for e in events
+            if e["action"] in ("pause", "resume")
+        ] == [("resume", "sam", "worker-1", 2), ("pause", "sam", "worker-1", 1)]

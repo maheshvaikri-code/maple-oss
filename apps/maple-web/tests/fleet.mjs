@@ -64,15 +64,40 @@ try {
   await snap(runner,"empty");
   await runner.locator("#topic").selectOption("delivery");
   await runner.locator("#units").fill("3");
+  // A committed submission must remain acknowledged if the subsequent read fails.
+  await runner.route("**/api/snapshot",route=>route.abort(),{times:1});
   await runner.locator("#submit").click();
+  await runner.locator("#status").filter({hasText:"without resubmitting"}).waitFor();
   const reviewer=await login("robin");
   const root=await until(reviewer,"interrupted");
   await inspect(reviewer,root.id);
   await reviewer.locator("#approve").waitFor();
   await snap(reviewer,"approval");
+  const decisions = [];
+  reviewer.on("request",r=>{
+    if (r.url().endsWith("/decide")) decisions.push(r.postDataJSON());
+  });
+  await reviewer.evaluate(()=>{
+    const request = window.fetch;
+    window.fetch = async (...args)=>{
+      const response=await request(...args);
+      if(response.ok && response.url.endsWith("/decide")){
+        window.fetch=request;
+        throw new TypeError("lost acknowledgement");
+      }
+      return response;
+    };
+  });
   await reviewer.locator("#approve").click();
+  await reviewer.locator("#retry").waitFor();
   const done=await until(runner,"completed");
   assert.equal(done.id,root.id);
+  await refresh(reviewer);
+  await reviewer.locator("#approve").waitFor({state:"hidden"});
+  await reviewer.locator("#retry").click();
+  await reviewer.locator("#retry").waitFor({state:"hidden"});
+  assert.equal(decisions.length,2);
+  assert.deepEqual(decisions[0],decisions[1]);
   await inspect(runner,root.id);
   await runner.locator("#branch").waitFor();
   await snap(runner,"complete");

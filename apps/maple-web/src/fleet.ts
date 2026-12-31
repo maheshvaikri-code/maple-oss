@@ -103,6 +103,8 @@ function snapshot(value: unknown) {
         tenant: text(event.tenant),
         actor: text(event.actor),
         action: text(event.action),
+        target: nullable(event.target),
+        revision: event.revision===null ? null : count(event.revision),
         outcome: text(event.outcome),
         at: text(event.at),
       };
@@ -191,7 +193,7 @@ export async function signIn(assertion: string) {
       id: string,
       digest: string,
       index: number,
-      changes: Partial<Context>,
+      changes: Context | Record<string, never>,
       key: string,
     ) => summary(await request("branch", { id, digest, index, changes, key })),
     revoke: async (actor: string) =>

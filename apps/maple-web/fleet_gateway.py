@@ -102,7 +102,11 @@ def server(
                 access.revoke(token)
                 return {"ok": True}
             if action == "revoke":
-                access.revoke_actor(tenant, body["actor"])
+                if not any(
+                    t == tenant and a == body["actor"] for t, a, _ in bindings.values()
+                ):
+                    raise ValueError
+                access.revoke_actor(tenant, body["actor"], operator=actor)
                 return {"ok": True}
 
             skills = registry(tenant, actor)

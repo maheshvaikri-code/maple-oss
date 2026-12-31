@@ -335,3 +335,24 @@ def test_parallel_step_atomic_at_join(db: Database, tenant: str, pause: bool) ->
         assert frame["state"] == dict(INPUT, left=1, right=2)
         assert Runs(db, spec).advance(tenant, "another")
         assert runs.get(tenant, uid)["frames"][-1]["state"]["total"] == 3
+
+
+def test_decision_and_job_share_snapshot(db: Database, tenant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import fleet_runs
+
+    queue = Runs(db, registry([]))
+    uid = queue.submit(tenant, "runner", "ticket", INPUT, "new")["id"]
+    queue.advance(tenant, "one")
+    queue.advance(tenant, "two")
+    original = fleet_runs._job
+
+    def interleave(cur: Any, tenant: str, uid: str) -> Record:
+        job = original(cur, tenant, uid)
+        monkeypatch.setattr(fleet_runs, "_job", original)
+        queue.decide(tenant, "reviewer", uid, job["digest"], True, "approve")
+        return job
+
+    monkeypatch.setattr(fleet_runs, "_job", interleave)
+    old = queue.get(tenant, uid)
+    assert old["status"] == "interrupted" and old["decision"] is None
+    assert queue.get(tenant, uid)["decision"]["approved"]

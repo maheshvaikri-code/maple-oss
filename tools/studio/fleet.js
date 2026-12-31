@@ -34,6 +34,8 @@ el("newtopic").replaceChildren(
 
 function reset() {
   client = snapshot = selected = pending = undefined;
+  show("empty", true);
+  show("retry", false);
   for (const id of [
     "logout",
     "refresh",
@@ -222,7 +224,7 @@ function render(data) {
       for (const value of [
         new Date(event.at).toLocaleString(),
         event.actor,
-        event.action,
+        [event.action, event.target, event.revision === null ? null : "v"+event.revision].filter(Boolean).join(" · "),
         event.outcome,
       ])
         row.append(node("span", value));
@@ -402,6 +404,10 @@ el("logout").onclick = () =>
     }
   }, "Signing out…");
 
+el("retry").onclick = () => {
+  if (pending) mutate(pending.action, ...pending.args);
+};
+
 function mutate(action, ...args) {
   act(async () => {
     const intent = JSON.stringify([action, args]);
@@ -412,18 +418,24 @@ function mutate(action, ...args) {
       );
       return;
     }
-    pending ??= { intent, key: crypto.randomUUID() };
+    pending ??= { intent, action, args, key: crypto.randomUUID() };
     let result;
     try {
       result = await client[action](...args, pending.key);
     } catch (error) {
-      if (error.status >= 400 && error.status < 500) pending = undefined;
+      if ([400,401,403,404,409].includes(error.status)) pending = undefined;
+      show("retry", !!pending);
       throw error;
     }
     pending = undefined;
-    await refresh(
-      "Queued " + result.id.slice(0, 8) + ". Refresh to check progress.",
-    );
+    show("retry", false);
+    const receipt = "Confirmed request for run " + result.id.slice(0, 8) + ". ";
+    try {
+      await refresh(receipt + "Refresh to check progress.");
+    } catch (error) {
+      if (error.status === 401) throw error;
+      announce(receipt + "History unavailable. Refresh without resubmitting.", true);
+    }
   }, "Sending request…");
 }
 el("new").onsubmit = (event) => {

@@ -49,6 +49,8 @@ _SCHEMA = (
         created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
         FOREIGN KEY (tenant, actor) REFERENCES fleet_access.actors
     )""",
+    "ALTER TABLE fleet_access.events ADD COLUMN IF NOT EXISTS target text",
+    "ALTER TABLE fleet_access.events ADD COLUMN IF NOT EXISTS revision bigint",
     "CREATE INDEX IF NOT EXISTS recent_events ON fleet_access.events (tenant, id DESC)",
 )
 
@@ -87,6 +89,23 @@ def _record(cur: Any, tenant: str, actor: str, action: str, outcome: str) -> Non
         "INSERT INTO fleet_access.events (tenant,actor,action,outcome) "
         "VALUES (%s,%s,%s,%s)",
         (tenant, actor, action, outcome),
+    )
+
+
+def record_change(
+    cur: Any,
+    tenant: str,
+    actor: str,
+    action: str,
+    target: str,
+    revision: int | None = None,
+) -> None:
+    """Record only committed administrative effects in the mutation transaction."""
+    cur.execute(
+        """INSERT INTO fleet_access.events
+           (tenant,actor,action,outcome,target,revision)
+           VALUES (%s,%s,%s,'allowed',%s,%s)""",
+        (tenant, actor, action, target, revision),
     )
 
 
@@ -209,7 +228,9 @@ class Access:
             if row := cur.fetchone():
                 _record(cur, row[0], row[1], "logout", "allowed")
 
-    def revoke_actor(self, tenant: str, actor: str) -> None:
+    def revoke_actor(
+        self, tenant: str, actor: str, *, operator: str | None = None
+    ) -> None:
         """Operator only. Disable existing and future logins in this lab."""
         _identifier(tenant)
         _identifier(actor)
@@ -220,18 +241,27 @@ class Access:
                    DO UPDATE SET disabled=true""",
                 (tenant, actor),
             )
-            _record(cur, tenant, actor, "revoke_actor", "allowed")
+            record_change(cur, tenant, operator or actor, "revoke_actor", actor)
 
-    def audit(self, tenant: str) -> list[dict[str, str]]:
+    def audit(self, tenant: str) -> list[dict[str, Any]]:
         """Newest 200 access decisions for a host-authorized tenant."""
         _identifier(tenant)
         with self._db._transaction() as cur:
             cur.execute(
-                """SELECT actor,action,outcome,created_at FROM fleet_access.events
+                """SELECT actor,action,outcome,created_at,target,revision
+                   FROM fleet_access.events
                    WHERE tenant=%s ORDER BY id DESC LIMIT 200""",
                 (tenant,),
             )
             return [
-                dict(tenant=tenant, actor=a, action=b, outcome=c, at=t.isoformat())
-                for a, b, c, t in cur.fetchall()
+                dict(
+                    tenant=tenant,
+                    actor=a,
+                    action=b,
+                    outcome=c,
+                    at=t.isoformat(),
+                    target=target,
+                    revision=rev,
+                )
+                for a, b, c, t, target, rev in cur.fetchall()
             ]
