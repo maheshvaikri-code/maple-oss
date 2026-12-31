@@ -182,3 +182,15 @@ def test_local_workloads(tmp_path: Path) -> None:
     assert all("east" not in w.values() for w in result["waves"][1:])
     result = submit(host, 2, "connectors")["result"]["data"]
     assert {"whatsapp.send", "telegram.send"} <= set(result["channels"])
+
+
+def test_full_journal_preserves_discovery_and_bounded_review(tmp_path: Path) -> None:
+    host = Lab(tmp_path, "org", "desk")
+    for n in range(256):
+        submit(host, n, "search", query="access")
+    before = host.request("org", "desk", "reviewer", {})
+    assert [row["revision"] for row in before["audit"]] == list(range(256, 224, -1))
+    with pytest.raises(Conflict):
+        submit(host, 256, "search", query="access")
+    assert host.request("org", "desk", "reviewer", {}) == before
+    assert len(host.request("org", "desk", "author", {})["components"]) == 50
