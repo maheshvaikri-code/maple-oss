@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Build → Agent Playground
+
+- [Compare managed agent versions](docs/studio-playground.md) using an isolated topic or a saved suite. Temporary model and tool changes, traces and eight recent experiments stay separate from release evidence.
+
 ### Build → Agents
 
 - Added [versioned instructions, custom source text, limits, refusal rules and test cases](docs/studio-agent-builder.md). Authors can preview an unsaved definition and qualify the saved version with up to eight cases. Staging requires all configured cases to match.
