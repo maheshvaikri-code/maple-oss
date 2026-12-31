@@ -45,15 +45,21 @@ async function login(actor) {
   await signIn(page, codes[actor]);
   return page;
 }
-async function capture(page, name) {
+async function capture(page, name, client) {
   await page.evaluate(async () => {
     scrollTo(0, 0);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
-  const client = await page.context().newCDPSession(page);
-  const { data } = await client.send("Page.captureScreenshot", { fromSurface: true });
-  writeFileSync(join(shots, name + ".png"), Buffer.from(data, "base64"));
-  await client.detach();
+  const [width, height, scale] = await page.evaluate(() =>
+    [innerWidth, document.documentElement.scrollHeight, devicePixelRatio]);
+  const { data } = await client.send("Page.captureScreenshot", {
+    fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width, height, scale: 1 },
+  });
+  const png = Buffer.from(data, "base64");
+  assert.equal(png.readUInt32BE(16), width * scale, name + " width");
+  assert.equal(png.readUInt32BE(20), height * scale, name + " height");
+  writeFileSync(join(shots, name + ".png"), png);
 }
 
 async function shot(page, name, width) {
@@ -62,8 +68,14 @@ async function shot(page, name, width) {
   if (shots) {
     // Capture one viewport to avoid stitching while keyboard focus has scrolled the page.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    await page.setViewportSize({ width, height });
-    await capture(page, name);
+    // Chrome can switch to the physical window width during capture if
+    // the override and screenshot are issued by different CDP sessions.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width, height, deviceScaleFactor: 1, mobile: false,
+    });
+    await capture(page, name, cdp);
+    await cdp.detach();
   }
 }
 
@@ -95,6 +107,9 @@ try {
   await shot(alice, "offline", 375);
   await alice.context().setOffline(false);
 
+  await button(alice, "Sync handoff").click();
+  await text(alice, "Handoff not accepted. Check that a peer is registered for this topic, then retry sync.");
+  await ready(alice);
   const pat = await login("pat");
   assert.equal(await pat.locator("#runner").isVisible(), false);
   await press(pat, "Register peer");
@@ -163,7 +178,7 @@ try {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 640, height, deviceScaleFactor: 2, mobile: false,
     });
-    await capture(alice, "zoom");
+    await capture(alice, "zoom", cdp);
   }
   await cdp.detach();
 

@@ -41,6 +41,10 @@ async function post(path, body = {}) {
     reset();
     throw new Notice("Sign in with a fresh one-time code.");
   }
+  if (response.status === 429) throw new Notice("Request limit reached. Wait a minute and refresh.");
+  if (response.status === 409 && path === "submit") {
+    throw new Notice("Handoff not accepted. Check that a peer is registered for this topic, then retry sync.");
+  }
   if (response.status === 409) throw new Notice("Network state changed. Refresh before retrying.");
   if (!response.ok) throw new Notice(path === "submit"
     ? "Handoff unconfirmed. Check for a registered peer and retry sync."
