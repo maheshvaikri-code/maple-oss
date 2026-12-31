@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### MAPLE Agents · Phases 113–126
+
+- Added an [opt-in Python SDK](docs/agents.md) over MAPLE Autonomy with explicit provider routing, simulated models, tool schemas, middleware, typed responses, correction limits and tenant admission.
+- Added prompt history and rollback, inline text, CSV and JSON ingestion, hybrid retrieval, citations, scoped memory, reusable pipelines and five team patterns.
+- Added synthetic playground previews for authenticated Studio runners. Existing queued work still requires independent review.
+
 ### Web Network · Phases 93–112
 
 - Added a [private Studio lab](apps/maple-web/NETWORK-LAB.md) with a visual workflow designer, offline browser checkpoints, explicit sync, scoped peer discovery, delegation and independent review.

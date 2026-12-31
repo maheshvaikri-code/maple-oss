@@ -326,6 +326,15 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 
 ## Agent development
 
+**Build an agent** with the [MAPLE Agents Python SDK](docs/agents.md). Start with a simulated model and a typed tool, add cited retrieval and scoped memory, then compose trusted stages. The [Studio playground](docs/agents.md#use-studio) previews three patterns on synthetic examples without submitting a job.
+
+```python
+from maple.agents import agent, simulated
+
+assistant = agent("desk", model=simulated(lambda goal: f"Received {goal}"))
+assert assistant.run("order 42").output == "Received order 42"
+```
+
 **Run agents** with the [MAPLE Agent Harness](docs/agent-harness.md). A local supervisor gives each synthetic specialist one bounded turn, saves its result and waits for an independent reviewer before releasing output. Reopen the private journal between steps, replay the evidence or start a new branch. Try the [Studio walkthrough](docs/agent-harness.md#run-studio).
 
 **Test agents** with the [MAPLE Test Harness](docs/harness.md). Use the existing `maple harness` commands to exercise tool policies, expected failures and recovery drills.

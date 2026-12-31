@@ -16,6 +16,39 @@ flowchart LR
     D -->|Policy or budget denied| J[Stop]
 ```
 
+## Run a local agent
+
+Use Python 3.10 or later in the checkout with MAPLE installed. The optional `maple.agents` namespace leaves `maple.agent` intact. This example runs offline. The simulated provider requests a real call to the trusted function, then receives its result.
+
+```python
+from maple.agents import Knowledge, Memory, PromptBook, agent, simulated, tool
+from maple.llm import ToolCall
+
+@tool
+def stock(sku: str) -> int:
+    """Look up a synthetic stock count."""
+    return {"demo": 42}[sku]
+
+def reply(message):
+    if message == "Check stock":
+        return ToolCall("one", "stock", {"sku": "demo"})
+    return "Available " + message
+
+worker = agent("inventory", model=simulated(reply), tools=[stock], max_steps=2)
+response = worker.run("Check stock")
+assert response.output == "Available 42"
+assert response.steps == 2
+print(response.output)
+```
+
+Simulation passes the latest message text to the callback. It counts words in that message and the synthetic answer, counting a tool request as one output unit. Use these values to check control flow only. No provider account, API key or browser session is required for the Python example.
+
+## Use Studio
+
+Run `PYTHONPATH="$PWD" python apps/maple-web/agent_lab.py` from the repository root in a private terminal. Open the printed loopback address and use a one-time runner code. In **Agent playground**, select a synthetic goal and choose Researcher, Planner or Critic. Select **Run preview**. Inspect the source citation, synthetic usage, model steps and stage trace. Switching selection clears the previous result. The preview never opens the team journal. The queue below it retains its own [review process](agent-harness.md#run-studio).
+
+The Studio endpoint accepts only these fixed choices from a runner. Arbitrary prompts, documents, models and handlers stay outside this endpoint. Sign out and press Return in the terminal to close the disposable lab.
+
 ## Pick the execution path
 
 | Need | Entry point |
@@ -42,6 +75,10 @@ A `Gateway` maps an exact alias to a zero-argument factory that returns an exist
 Decorate synchronous functions using `@tool`. Give each parameter an explicit scalar annotation (`str`, `bool`, `float` or `int`) and a descriptive docstring. The decorator builds a strict input model and a native Tool. Only explicitly supplied tools are registered. The host remains responsible for output size and side effects.
 
 Use `middleware=[check]` for a callback with two arguments. It receives `("before", goal)` on entry and `("after", response)` on return. Return exactly `True` to permit the next step. Exit checks run in reverse registration order. A denied exit withholds the response. Set `output_model` to a Pydantic model to validate a structured response before exit checks.
+
+Use `max_steps` (1–32) and `max_tokens` (1–1,000,000) to limit a goal. Invalid typed output fails immediately by default. Allow up to three corrections via `max_output_retries` with an output model and sufficient steps and tokens. A refused, invalid or failed run raises ValueError. Never automatically retry a tool with uncertain effects.
+
+For shared admission, pass `quota=Quota(private_path, {"tenant": 4096}, window_seconds=60)` and an authenticated `tenant` to agents using the same local quota database. Import Quota from maple.agents. The full configured token ceiling is charged at admission, including failed attempts. Rejects by input middleware occur before admission. This is a local admission limit. Provider-reported usage is a separate per-run check.
 
 ## Manage context
 

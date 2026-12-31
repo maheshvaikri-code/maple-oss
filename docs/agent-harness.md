@@ -38,6 +38,8 @@ The first line prints the delivery policy. The second prints `completed 72`. Tok
 
 ## Run Studio
 
+Use the [Agents playground](agents.md#use-studio) to preview a pattern on separate synthetic data. Queue a run below it to exercise the team review flow.
+
 From a private interactive terminal at the checkout root, run
 
 ```sh
