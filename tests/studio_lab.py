@@ -297,7 +297,10 @@ def main() -> None:
         "--review-receipts",
         type=Path,
         metavar="DIR",
-        help="Archive redacted decisions in a private POSIX directory (requires --submissions)",
+        help=(
+            "Archive redacted decisions in a private POSIX directory "
+            "(requires --submissions)"
+        ),
     )
     args = parser.parse_args()
     if args.unified:
@@ -319,7 +322,8 @@ def main() -> None:
             )
         except (ValueError, OSError):
             parser.error(
-                "--review-receipts requires an existing owner-only POSIX directory (0700)"
+                "--review-receipts requires an existing owner-only "
+                "POSIX directory (0700)"
             )
 
     from tools._studio_control import Control
