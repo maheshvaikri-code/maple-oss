@@ -16,7 +16,7 @@ Local execution only. Exercise a fresh lab and a private browser profile. Preser
 | 102 | Registered browser handlers and before/after predicates reject malformed or denied results. No uploaded code. |
 | 103 | One peer confirmation leads to one approved Connect invocation using a synthetic MCP client. Preserve content-free audit evidence. |
 | 104 | Browser handlers share only declared completed dependencies. Browsers can refresh the same tenant job revision. Credentials stay out of the journal. |
-| 105 | Work offline, reload the page, reconnect and retry using the original UUID. |
+| 105 | Reopen the engine offline with locally supplied assets. In Studio, reconnect to reload and sign in again, then retry sync with the original UUID. |
 | 106 | Operator pause blocks simulated worker ticks. Resume allows one advance. Closing a tab starts no background process. |
 | 107 | Inspect recorded browser frames and host evidence. A linked branch must earn its own approval. |
 | 108 | Foreign tenants, stale revisions, wrong roles, expired credentials and unknown fields cannot change protected state. |

@@ -166,11 +166,11 @@ try {
     return key;
   });
   await first.close();
-  await context.setOffline(false);
+  // Test assets are supplied in memory. No reconnect between page contexts.
   const second = await open();
   const third = await open();
-  await context.setOffline(true);
   await second.evaluate(async (key) => {
+    check(navigator.onLine === false, "expected offline recovery");
     const db = engine("alice", async ({ input, results, maxTokens }) => {
       check(
         results.left === "3" &&
