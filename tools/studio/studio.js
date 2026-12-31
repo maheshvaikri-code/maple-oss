@@ -1,3 +1,4 @@
+import { mountHarness } from "./harness.js";
 import { mountFleet, mountPlayground } from "./agent-fleet.js";
 import { mountEcosystem, mountAgentBuild } from "./ecosystem.js";
 import { tone } from "./states.js";
@@ -326,6 +327,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
 }
 $("#refresh").onclick = () => {
   if (view === "Ecosystem" && $("#ecosystem")) {
+    $("#harness-workspace")?.dispatchEvent(new Event("refresh-harness"));
     $("#managed-playground")?.dispatchEvent(new Event("refresh-agents"));
     $("#ecosystem").dispatchEvent(new Event("refresh-directory"));
     return;
@@ -998,6 +1000,15 @@ function render(keepDraft = null) {
     const assurance = document.createElement("div");
     main.firstElementChild.after(assurance);
     mountAssurance(assurance, data, route.label, api);
+  }
+  if (view === "Ecosystem" && route?.label === "Agent Harness" &&
+      ["author", "reviewer"].includes(data.role)) {
+    const panel = document.createElement("div"), exercise = $("#ecosystem");
+    panel.id = "harness-workspace";
+    exercise.before(panel);
+    panel.addEventListener("harness-work", () => exercise.dispatchEvent(new Event("refresh-directory")));
+    exercise.addEventListener("exercise-complete", () => panel.dispatchEvent(new Event("sync-harness-budget")));
+    mountHarness(panel, data, api, escape);
   }
   if (view === "Ecosystem" && route?.label === "Agent Playground" && data.role === "author") {
     const panel = document.createElement("div"), practice = $("#ecosystem");

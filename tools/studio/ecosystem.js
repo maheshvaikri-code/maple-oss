@@ -1289,6 +1289,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         }
       }
       if (command.op === "team" && harness) {
+        root.dispatchEvent(new Event("exercise-complete"));
         status.textContent =
           "Exercise finished · " + command.fields.goal + " · Output withheld";
       }
@@ -1362,7 +1363,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
   }
   let syncPending = false;
   root.addEventListener("refresh-directory", () => {
-    if (pending && route?.label === "Agent Playground") syncPending = true;
+    if (pending && (practice || harness)) syncPending = true;
     else void load();
   });
   load();
