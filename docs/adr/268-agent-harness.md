@@ -1,0 +1,5 @@
+# 268 · Keep the execution harness separate from the test driver
+
+Compose AutonomousAgent in a trusted host. Keep maple.harness and its CLI unchanged. Separate the pure model adapter, durable state machine and Studio. Select SQLite for a disposable single-machine journal and serialize claims in short write transactions. PostgreSQL distributed work remains in Durable. A per-step in-flight record fences unknown outcomes. Replaying recorded state must not invoke Python handlers. No automatic takeover of an uncertain effect.
+
+AI controls bound input, output, delegation, attempt count and reserved cost. Hosts supply reviewed factories. Data controls bind sessions to tenant and actor and keep synthetic text in a private temporary directory. Security controls reject browser-selected code, paths, credentials and identity claims. Local users controlling the process are trusted. Residual risks include unavailable workers and the lack of isolation for Python plugins. Treat the web interface as a disposable developer profile.
