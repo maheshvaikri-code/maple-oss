@@ -13,6 +13,7 @@ python -m pytest -q -o addopts= tests/test_web_runtime_gate.py
 cd apps/maple-web
 npm run extension
 ./node_modules/.bin/tsc --noEmit --strict --target es2022 --moduleResolution bundler tests/fleet-consumer.ts
+python agent_lab.py --check
 python tests/web_qualification.py
 node tests/engines.mjs
 python tests/fleet_trial.py

@@ -1,0 +1,171 @@
+// The local host driver supplies disposable codes through stdin.
+import assert from "node:assert/strict";
+import { readFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+
+const { origin, codes } = JSON.parse(readFileSync(0, "utf8"));
+assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+const shots = process.env.MAPLE_AGENT_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const browser = await chromium.launch({ channel: "chrome", args: ["--disable-gpu"] });
+const errors = [];
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const status = (page, text) => page.getByRole("status").filter({ hasText: text }).waitFor();
+const focused = async (control) => assert(await control.evaluate((el) => el === document.activeElement));
+
+async function open() {
+  const page = await browser.newPage({ reducedMotion: "reduce", colorScheme: "light" });
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (error) => errors.push(error.name));
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    errors.push("External request");
+    return route.abort();
+  });
+  await page.goto(origin);
+  return page;
+}
+
+async function login(page, code) {
+  await page.getByLabel("One-time code").fill(code);
+  await page.keyboard.press("Enter");
+  await status(page, "Runs updated.");
+  assert(await page.evaluate(() => !localStorage.length && !sessionStorage.length));
+  assert.equal(page.url(), origin + "/");
+}
+
+async function shot(page, name) {
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
+  if (!shots) return;
+  const size = page.viewportSize();
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: size.width, height });
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.scrollTo(0, 0);
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  await page.screenshot({ path: join(shots, name + ".png") });
+  await page.setViewportSize(size);
+}
+
+async function matrix(page) {
+  for (const scheme of ["light", "dark"]) {
+    for (const width of [1280, 1440, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await shot(page, scheme + "-" + width);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => (document.documentElement.style.zoom = "200%"));
+    await shot(page, scheme + "-zoom");
+    await page.evaluate(() => (document.documentElement.style.zoom = ""));
+    await button(page, scheme === "light" ? "Dark mode" : "Light mode").click();
+  }
+}
+
+try {
+  const runner = await open();
+  await shot(runner, "signin");
+  await login(runner, codes.alice);
+  await runner.getByText("No runs yet").waitFor();
+  await shot(runner, "empty");
+  const goal = runner.getByLabel("Goal", { exact: true });
+  await focused(goal);
+  await goal.selectOption({ label: "Review billing" });
+  await runner.keyboard.press("Tab");
+  await focused(button(runner, "Queue run"));
+
+  // Drop the reply after committing. Only an identical request may be retried.
+  const keys = [];
+  await runner.route("**/api/submit", async (route) => {
+    keys.push(route.request().postDataJSON().key);
+    if (keys.length > 1) return route.continue();
+    const response = await route.fetch();
+    assert(response.ok());
+    await route.abort();
+  });
+  await runner.keyboard.press("Enter");
+  await status(runner, /unconfirmed/i);
+  await focused(button(runner, "Retry request"));
+  assert.equal(await goal.inputValue(), "Review billing");
+  await shot(runner, "lost");
+  await button(runner, "Refresh").click();
+  await runner.getByText("Queued", { exact: true }).first().waitFor();
+  assert(await button(runner, "Queue run").isDisabled());
+  await button(runner, "Retry request").focus();
+  await runner.keyboard.press("Enter");
+  await status(runner, "Run queued.");
+  assert.equal(keys.length, 2);
+  assert(keys[0] && keys[0] === keys[1]);
+
+  let resume;
+  const pause = new Promise((resolve) => (resume = resolve));
+  await runner.route(
+    "**/api/step",
+    async (route) => {
+      await pause;
+      await route.fulfill({ status: 409 });
+    },
+    { times: 1 },
+  );
+  await button(runner, "Run research").click();
+  await status(runner, "Running research…");
+  assert(await button(runner, "Run research").isDisabled());
+  resume();
+  await status(runner, /stale/i);
+  assert(await button(runner, "Run research").isDisabled());
+  await shot(runner, "stale");
+  await runner.route("**/api/list", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await button(runner, "Refresh").click();
+  await status(runner, /refresh failed/i);
+  await button(runner, "Refresh").click();
+  await status(runner, "Runs updated.");
+  assert.equal(await runner.locator("#runs button").count(), 1);
+  for (const specialist of ["research", "review"]) {
+    const action = button(runner, "Run " + specialist);
+    await action.focus();
+    await runner.keyboard.press("Enter");
+    await runner
+      .locator("#frames pre")
+      .nth(specialist === "research" ? 0 : 1)
+      .waitFor();
+  }
+  assert.equal(await button(runner, "Approve").count(), 0);
+  const reviewer = await open();
+  await login(reviewer, codes.robin);
+  assert.equal(await reviewer.getByRole("button", { name: "Queue run" }).count(), 0);
+  await matrix(reviewer);
+  const evidence = await reviewer.locator("#frames pre").allTextContents();
+  assert.equal(evidence.length, 2);
+  assert(evidence.every((text) => text.trim()));
+  await button(reviewer, "Deny").click();
+  await reviewer.keyboard.press("Escape");
+  await focused(button(reviewer, "Deny"));
+  await button(reviewer, "Approve").click();
+  await button(reviewer, "Confirm approval").click();
+  await status(reviewer, "Run approved.");
+  await button(runner, "Refresh").click();
+  await button(runner, "Branch run").click();
+  await status(runner, "Branch queued.");
+  assert.equal(await runner.locator("#frames pre").count(), 0);
+  await shot(runner, "branch");
+  await runner.locator("#runs button").last().click();
+  assert.deepEqual(await runner.locator("#frames pre").allTextContents(), evidence);
+  await button(runner, "Sign out").click();
+  await status(runner, "Signed out.");
+  await focused(runner.getByLabel("One-time code"));
+  assert.equal(await runner.locator("#frames pre").count(), 0);
+  await reviewer.route("**/api/list", (route) => route.fulfill({ status: 401 }), { times: 1 });
+  await button(reviewer, "Refresh").click();
+  await status(reviewer, /session ended/i);
+  assert.equal(await reviewer.locator("#frames pre").count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Studio passed: sign-in, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix",
+  );
+} finally {
+  await browser.close();
+}
