@@ -13,7 +13,7 @@ jobs:
   applications:
     name: Applications (Web, Designer, Bot)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -48,6 +48,15 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends postgresql-17
           fi
+
+      - name: Install pinned Playwright browsers for Web qualification
+        working-directory: apps/maple-web
+        run: ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
+
+      - name: Qualify Web runtime on isolated PostgreSQL and loopback origins
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          bash tools/check_web_runtime.sh
 
       - name: Verify management workflows on isolated databases
         run: |

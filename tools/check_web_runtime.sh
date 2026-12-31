@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run after npm ci in apps/maple-web and installing the Playwright browsers.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ "${1:-}" == --help ]]; then
+  echo "Run synthetic Web qualification with PostgreSQL 17, Chrome and Playwright. Requires free loopback port 4173."
+  exit 0
+fi
+export PYTHON
+PYTHON=$(command -v python)
+export PYTHONPATH="$PWD/apps/maple-web:$PWD:$PWD/apps/maple-bot/src${PYTHONPATH:+:$PYTHONPATH}"
+python -m pytest -q -o addopts= tests/test_web_runtime_gate.py
+cd apps/maple-web
+npm run extension
+python tests/web_qualification.py
