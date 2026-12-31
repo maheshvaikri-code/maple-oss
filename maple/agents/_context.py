@@ -236,8 +236,13 @@ class Knowledge:
         metadata: Mapping[str, str] | None = None,
     ) -> None:
         """Index a unique source from inline data only."""
+        # A trailing whitespace-only suffix must not create another overlapping
+        # window after the last nonblank character. Keep leading offsets intact.
         doc = Document(
-            _text(source), _document(text, format), SourceRef(source), _tags(metadata)
+            _text(source),
+            _document(text, format).rstrip(),
+            SourceRef(source),
+            _tags(metadata),
         )
         chunks = _checked(self._lexical.add_document(doc), "document ingestion")
         if self._provider is not None:
@@ -348,6 +353,7 @@ class Memory:
         """Rank only this scope's retained entries."""
         _validate_query(query, limit)
         kb = Knowledge(embedding_provider=self._provider)
-        for index, text in enumerate(self.history()):
+        records = self.history()
+        for index, text in enumerate(records):
             kb.add(str(index), text)
-        return tuple(hit.text for hit in kb.search(query, limit))
+        return tuple(records[int(hit.source)] for hit in kb.search(query, limit))

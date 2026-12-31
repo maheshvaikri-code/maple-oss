@@ -172,3 +172,29 @@ def test_prompt_history_snapshot_survives_rollback_and_new_save() -> None:
     assert book.active("letter") == 3
     assert revisions == ("{name}", "Dear {name}")
     assert book.history("letter") == revisions + ("To {name}",)
+
+
+def test_terminal_whitespace_does_not_duplicate_evidence() -> None:
+    kb = Knowledge()
+    kb.add("note", "billing review\n")
+    assert [hit.text for hit in kb.search("review")] == ["billing review"]
+
+
+def test_full_memory_recalls_whole_records_after_reopen(tmp_path: Path) -> None:
+    path = tmp_path / "events.db"
+    memory = Memory(path, tenant="t", session="s")
+    records = [f"entry{i:02} " + "abc " * 254 for i in range(64)]
+    for record in records:
+        assert len(record.encode()) == 1024
+        memory.remember(record)
+    reopened = Memory(path, tenant="t", session="s")
+    assert reopened.history() == tuple(records)
+    assert reopened.recall("entry63") == (records[-1],)
+    assert sorted(reopened.recall("abc", limit=64)) == records
+
+
+def test_exact_json_depth_boundary() -> None:
+    kb = Knowledge()
+    kb.add("allowed", "[" * 32 + "1" + "]" * 32, format="json")
+    with pytest.raises(ValueError):
+        kb.add("refused", "[" * 33 + "1" + "]" * 33, format="json")
