@@ -337,7 +337,9 @@ def test_parallel_step_atomic_at_join(db: Database, tenant: str, pause: bool) ->
         assert runs.get(tenant, uid)["frames"][-1]["state"]["total"] == 3
 
 
-def test_decision_and_job_share_snapshot(db: Database, tenant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_decision_and_job_share_snapshot(
+    db: Database, tenant: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import fleet_runs
 
     queue = Runs(db, registry([]))
