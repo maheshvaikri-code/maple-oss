@@ -1,14 +1,14 @@
-# Web Network V2 · qualification on 30 December 2026
+# Web Network · qualification on 30 December 2026
 
-**Scope** — private single-machine simulation on macOS. See the [phase matrix](../plans/network-v2-qualification.md), [guide](../../apps/maple-web/NETWORK-LAB.md), [code review](../reviews/network-v2.md), [independent QA](network-v2-independent.md) and [security sign-off](network-v2-security.md).
+**Scope** — private single-machine simulation on macOS. See the [phase matrix](../plans/web-network-lab-qualification.md), [guide](../../apps/maple-web/NETWORK-LAB.md), [code review](../reviews/web-network-lab.md), [independent QA](web-network-lab-independent.md) and [security sign-off](web-network-lab-security.md).
 
 ## Work history
 
-1. Defined additive local contracts and the owner-selected simulation boundary. Confirmed the V1 comparison, network and signed-desk checks. Implemented the private graph engine, SQLite relay and Studio UI independently.
+1. Defined additive local contracts and the owner-selected simulation boundary. Confirmed the direct comparison, network and signed-desk checks. Implemented the private graph engine, SQLite relay and Studio UI independently.
 2. Connected one-use browser identities to the relay and pinned Agent Harness versions. A peer confirms a single lookup against an in-process MCP fixture through Connect. The operator advances a job manually. Review and approved replay use committed evidence.
 3. Exercised a lost sync acknowledgement, context reload, four browser identities in separate contexts, stale revision, denied disclosure, revoked session, version rollback, verified output and a fresh branch. Checked the independent Web SDK archive for private files.
 4. Review found that the original continuity test reconnected between pages. Changed the standalone engine probe to reopen while offline with test-supplied assets and assert offline status. Studio requires connectivity for page reload and reauthentication. The UI now explains missing registrations and rate limits. Fixed a screenshot capture width mismatch using one Chrome session and asserted actual PNG dimensions.
-5. Improved the third specialist to independently compare the prior two records and recompute word count. Reproduced failures before the change and verified altered histories are held. Reran the affected Web tests and review checks. No change to the public SDK, V1 graph, dependencies or extension.
+5. Improved the third specialist to independently compare the prior two records and recompute word count. Reproduced failures before the change and verified altered histories are held. Reran the affected Web tests and review checks. No change to the public SDK, direct graph, dependencies or extension.
 
 ## Observed results
 
@@ -35,7 +35,7 @@ Continuity Chrome PASS · offline restore, claim races, hooks, limits, branches,
 Mesh Chrome passed · offline resume, lost reply, independent approval, rollback, replay, branch, export and layouts
 ```
 
-The Web suite also checked the pre-existing local HTTPS fixture with Qwen disabled. The V2 scenario uses the in-process MCP fixture only. The separate [Web Fleet three-engine gate](web-enterprise.md) still lacks Firefox evidence. The V2 design checks cover Chrome on desktop with emulated widths and zoom, with no physical-device or manual assistive technology certification.
+The Web suite also checked the pre-existing local HTTPS fixture with Qwen disabled. The Studio scenario uses the in-process MCP fixture only. The separate [Web Fleet three-engine gate](web-enterprise.md) still lacks Firefox evidence. The Studio design checks cover Chrome on desktop with emulated widths and zoom, with no physical-device or manual assistive technology certification.
 
 A local load probe before the final release-two check used release 1. Six threads each shared the relay and completed 48 total delivery jobs. Every job produced two frames, one successful handbook receipt and two distinct terminal events.
 

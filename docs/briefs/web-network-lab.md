@@ -1,6 +1,6 @@
 # Web Network · 93–112
 
-Class L. A developer should be able to design an offline browser workflow, close and reopen it, hand work to another browser and inspect the evidence after a simulated fleet processes the handoff. Preserve V1 and existing SDK packages. The owner chose private interfaces and simulated federation and background execution. Local synthetic data only. No partner calls, remote hosts, live accounts, publication, extension expansion, persistent services or new dependencies.
+Class L. A developer should be able to design an offline browser workflow, close and reopen it, hand work to another browser and inspect the evidence after a simulated fleet processes the handoff. Share the direct graph format and keep the SDK private. The owner chose private interfaces and simulated federation and background execution. Local synthetic data only. No partner calls, remote hosts, live accounts, publication, extension expansion, persistent services or new dependencies.
 
 1. Resume a bounded graph from IndexedDB without retrying ambiguous dispatch. Enforce hook, budget and dependency limits.
 2. Sync a queued synthetic goal once across reply loss. Register, deliver and acknowledge work in a separate browser context, with tenant, version and trust checks. Simulate domains and scheduler ticks explicitly.

@@ -12,7 +12,7 @@
 
 - Added a [private Studio lab](apps/maple-web/NETWORK-LAB.md) with a visual workflow designer, offline browser checkpoints, explicit sync, scoped peer discovery, delegation and independent review.
 - Added simulated partner trust and manual scheduling, a versioned synthetic Agent Harness team, an in-process MCP fixture behind Connect and content-free Observe evaluations.
-- The public surface, existing Web SDK package, signed desk and extension permissions stay unchanged. [Qualification](docs/qa/network-v2.md) covers the local simulation.
+- Unified the signed desk, private SDK, workflow converter and Studio on [one graph format](apps/maple-web/NETWORKS.md). Studio enforces step budgets across checkpoints. Extension permissions stay unchanged. [Qualification](docs/qa/web-network-lab.md) covers the local simulation.
 
 ### MAPLE Agent Harness · Phases 81–92
 

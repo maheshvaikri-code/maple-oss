@@ -1,6 +1,15 @@
-# MAPLE Web Networks
+# MAPLE Web Network
 
-This guide covers the original signed network and SDK. For browser checkpoints, local peer discovery and supervised handoffs, see the separate [private V2 lab](NETWORK-LAB.md). The packaged SDK retains its existing contract.
+Define a graph once. The signed desk and private SDK run it directly. [Studio](NETWORK-LAB.md) checkpoints each completed wave in the browser for recovery and supervised handoff. Both paths validate the same fields and require a trusted handler for each capability. The graph contains no version selector.
+
+| Execution | Nodes and step budget | Token budget | Text limit | Timeout |
+| --- | ---: | ---: | ---: | --- |
+| Direct | 16 | 16,384 | 16,384 characters | 60 seconds per run |
+| Studio | 64 | 65,536 | 4,096 characters | 60 seconds per wave |
+
+A skipped node consumes no steps. If a ready wave exceeds the remaining step budget, no handler in that wave starts. Studio holds the run for inspection. For portability, stay within both sets of limits and register the same handlers.
+
+For older private fixtures, remove the graph’s `version` field and supply `maxSteps` if missing. Rebuild and re-sign signed sites. Start Studio in a fresh disposable profile because earlier checkpoints use a different shape. Keep existing signing and event metadata intact.
 
 Turn a data-only workflow into a self-contained browser application. The starter uses a local ticket classifier, a rule check and a deterministic draft. It has no account, order, sending or background privileges. Use synthetic examples. This private preview runs independently of the extension and the connected Core portal.
 
@@ -47,7 +56,6 @@ Edit the generated project’s `network.json`. The following is a complete start
 
 ```json
 {
-  "version": 1,
   "name": "support-desk",
   "timeoutMs": 15000,
   "maxSteps": 8,
@@ -101,7 +109,7 @@ Run `npm run pack:sdk`. The private archive in dist exposes `@maple/web/networks
 import { runNetwork } from "./networks.js";
 
 const network = {
-  version: 1, name: "greeting", timeoutMs: 1000, maxSteps: 1, maxTokens: 8,
+  name: "greeting", timeoutMs: 1000, maxSteps: 1, maxTokens: 8,
   nodes: [{ id: "hello", capability: "greet", after: [] }], output: "hello"
 };
 const registry = new Map([

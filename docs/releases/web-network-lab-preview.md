@@ -1,6 +1,6 @@
-# Web Network V2 · private development record
+# Web Network · private development record
 
-[Scope review](../reviews/network-v2-scope.md) approved entry for private development. [QA](../qa/network-v2.md) records the local runs and limits. [Launch instructions](../../apps/maple-web/NETWORK-LAB.md) use an ordinary POSIX account, a disposable browser profile and a private terminal.
+[Scope review](../reviews/web-network-lab-scope.md) approved entry for private development. [QA](../qa/web-network-lab.md) records the local runs and limits. [Launch instructions](../../apps/maple-web/NETWORK-LAB.md) use an ordinary POSIX account, a disposable browser profile and a private terminal.
 
 - Existing SDK versions and exports remain unchanged. The private engine and Studio launcher stay in the checkout.
 - A rollback in this lab changes future synthetic team selections. Existing jobs retain the original version. A job with unknown effects cannot be reclaimed.

@@ -1,10 +1,10 @@
-# Web Network V2 · private Studio lab
+# Web Network · private Studio lab
 
 Design a browser workflow, finish its checks offline and hand the result to a second browser for review. Follow a single job through peer acceptance, a supervised agent team and independent approval.
 
-**What actually runs** — browser handlers, IndexedDB checkpoints, separate browser contexts, an HTTP loopback gateway, a SQLite relay, [Agent Harness](../../docs/agent-harness.md), Connect policy checks and Observe events. **What is simulated** — partner domains, federation, background scheduling, model responses, MCP transport and deployment versions. No message leaves the computer. The existing [V1 network](NETWORKS.md) and private packaged SDK are unchanged.
+**What actually runs** — browser handlers, IndexedDB checkpoints, separate browser contexts, an HTTP loopback gateway, a SQLite relay, [Agent Harness](../../docs/agent-harness.md), Connect policy checks and Observe events. **What is simulated** — partner domains, federation, background scheduling, model responses, MCP transport and deployment versions. No message leaves the computer. Studio uses the [same graph and validation rules](NETWORKS.md) as the signed desk and private SDK.
 
-![Studio designer, saved browser checkpoints and the versioned queue](../../docs/qa/network-v2-designer.png)
+![Studio designer, saved browser checkpoints and the versioned queue](../../docs/qa/web-network-lab-designer.png)
 
 ## Start a private session
 
@@ -109,4 +109,4 @@ node apps/maple-web/tests/continuity.mjs
 python apps/maple-web/mesh_lab.py --check
 ```
 
-The standalone engine test supplies assets in memory to verify reopening during an outage. The integrated Studio test exercises real sign-in, offline advancement, lost replies, release pinning, review and export. See [qualification evidence](../../docs/qa/network-v2.md).
+The standalone engine test supplies assets in memory to verify reopening during an outage. The integrated Studio test exercises real sign-in, offline advancement, lost replies, release pinning, review and export. See [qualification evidence](../../docs/qa/web-network-lab.md).

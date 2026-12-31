@@ -1,8 +1,8 @@
-# Web Network V2 code review
+# Web Network code review
 
 G4 · Code Reviewer · 2026-12-30 · `3167c3c8..a0b96fad`
 
-Reviewed the [brief](../briefs/network-v2.md), [integration contract](../plans/network-v2.md), [qualification plan](../plans/network-v2-qualification.md) and [ADR 269](../adr/269-network-v2.md).
+Reviewed the [brief](../briefs/web-network-lab.md), [integration contract](../plans/web-network-lab.md), [qualification plan](../plans/web-network-lab-qualification.md) and [ADR 269](../adr/269-web-network-lab.md).
 
 ## Verdict
 

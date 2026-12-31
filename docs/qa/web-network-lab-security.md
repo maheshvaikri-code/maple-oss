@@ -1,4 +1,4 @@
-# Web Network V2 security review
+# Web Network security review
 
 G5 · Class L · Security Reviewer · 3167c3c8..a0b96fad
 

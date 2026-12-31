@@ -1,6 +1,6 @@
 # MAPLE Web
 
-[Web Network V2 in Studio](NETWORK-LAB.md) adds a private workflow designer, browser checkpoints, peer handoff and independent review. It simulates partner domains and background work on one machine.
+[Web Network in Studio](NETWORK-LAB.md) adds a private workflow designer, browser checkpoints, peer handoff and independent review. It simulates partner domains and background work on one machine.
 
 [Studio Agent Harness](../../docs/agent-harness.md#run-studio) lets two local users step through a synthetic agent team and review the result with a private SQLite journal.
 

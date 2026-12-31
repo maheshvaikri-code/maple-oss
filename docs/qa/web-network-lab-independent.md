@@ -6,7 +6,7 @@ QA Engineer · 2026-12-30 · 3167c3c8..a0b96fadbe66ffa0e5d4b70265dbddfb83a45c35
 
 | Phase | Executed checks | Outcome |
 |---|---|---|
-| 93, 95, 102, 104 | V1 network tests and Continuity Chrome. Invalid graphs, 64/65 nodes, 4096/4097 characters, 65536/65537 tokens, timeout bounds, corrupt storage, hooks, interrupted claims, concurrent writes and isolated scopes | Passed. Valid 64-node graph completed. Invalid graphs left no rows. |
+| 93, 95, 102, 104 | Direct network tests and Continuity Chrome. Invalid graphs, 64/65 nodes, 4096/4097 characters, 65536/65537 tokens, timeout bounds, corrupt storage, hooks, interrupted claims, concurrent writes and isolated scopes | Passed. Valid 64-node graph completed. Invalid graphs left no rows. |
 | 96–101, 105 | HTTP and Relay suites plus Chrome runner and peer. Reused code, lost submit reply, domain refusal, peer expiry, reassignment, stale acknowledgments and claim races | Passed. Original UUID reused, one offer, unauthorized peer rejected. |
 | 94, 103, 106–109, 111 | Harness and Connect fixture, restart and denial, bad fixture, wrong role, expired session, foreign tenant, pause, rollback, replay, linked branch, Observe export | Passed. Three frames withheld before approval. Release 2 stayed pinned and the new branch used release 1. Export trace matched job ID. |
 | 110 | Chrome sign-in and sign-out focus, keyboard actions, reduced motion, loading, stale response, retry, empty, offline and populated states | Passed. Inspected both themes at 1280, 1440 and 375 CSS pixels plus 640 CSS pixels at 2× scale to simulate 200% zoom. |

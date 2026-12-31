@@ -4,7 +4,7 @@ Local execution only. Exercise a fresh lab and a private browser profile. Preser
 
 | Phase | Observable acceptance |
 | --- | --- |
-| 93 | V1 fixtures stay green. Private V2 validates a larger DAG, rejects cycles and executes a ready wave within its assigned budget. |
+| 93 | Direct execution stays covered. Studio validates a larger DAG, rejects cycles and executes a ready wave within its assigned budget. |
 | 94 | Completing the relay handoff creates a real synthetic Agent Harness run. Its frame text follows the approval decision. |
 | 95 | A new page opens an existing checkpoint. An interrupted claim cannot be automatically dispatched again. |
 | 96 | One-use identities bind server-side grants. Topic registration and expiry determine which agents are discoverable. |
