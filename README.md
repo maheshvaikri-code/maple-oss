@@ -980,7 +980,7 @@ A missing token count is unknown. A priced subtotal excludes events without a ra
 
 ## Management Studio
 
-Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 59 destinations in ten groups. Build workflows, follow their execution and inspect results under Quality. Governance keeps human decisions and audit evidence together. The [page-by-page guide](docs/studio-actions.md) covers each task and its expected result. Try changing worker capacity, advancing a virtual schedule and reviewing assignments in the disposable lab.
+Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 59 destinations in ten groups. Build workflows, follow their execution and inspect results under Quality. Governance keeps human decisions and audit evidence together. In [Build → Agents](docs/studio-managed-agents.md), version an agent, test its bindings and promote an independently approved revision to an isolated offline release. The [page-by-page guide](docs/studio-actions.md) covers each task and its expected result. Try changing worker capacity, advancing a virtual schedule and reviewing assignments in the disposable lab.
 
 Open **[Ecosystem](docs/studio-ecosystem.md)** to find 50 functional areas, see which ones your role can open and find their standalone entry points. In the disposable lab, build an agent, run it against synthetic evidence, evaluate its answer and test a reversible offline deployment from Studio or the authenticated CLI.
 

@@ -18,7 +18,7 @@ The action you can perform depends on your session and the sources attached by t
 
 | Page | Try this | Result |
 | --- | --- | --- |
-| [Agents](studio-build-agents.md) | Edit, test, evaluate and stage the shared draft. Inspect registrations separately | Verify or revert the offline slot and check assigned runs |
+| [Agents](studio-managed-agents.md) | Create, clone, version, test, stage and promote an agent with independent review | Inspect pinned releases and usage, scale or roll back replicas, or open the [shared draft and registry](studio-build-agents.md) |
 | Agent Playground | Run the access example, evaluate it and stage a passing result | Inspect tool trace, citations, usage and the offline slot |
 | Agent Harness | Select a team goal and run it | Review the staged output and withheld approval |
 | Graph Designer | Define routes, check a branch and prepare a proposal | Inspect conditional paths and joins |

@@ -10,6 +10,8 @@
 
 ### Build → Agents
 
+- Added a [managed agent catalog](docs/studio-managed-agents.md) with immutable versions, clone and archive, local SDK bindings, test evidence and per-agent usage in the disposable lab. Authors can stage, request review, promote, stop, start, restart, scale and roll back local deployments. A separate reviewer session approves or rejects the exact version and requested release capacity.
+
 - Added [draft editing, test evidence, evaluation, staging preview and rollback](docs/studio-build-agents.md) to the Agents page in the offline lab. Registration counts and assigned runs remain independent. Registry polling preserves draft edits.
 
 ### Studio navigation

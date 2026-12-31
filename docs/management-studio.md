@@ -40,7 +40,7 @@ The workspace sidebar groups **59 destinations** by task. Choose a group or type
 | Governance | Organizations, Users & Roles, Authentication, Access Policies, Human Approvals, Audit Logs, Compliance |
 | Settings | Environments, Secrets, Quotas, Feature Controls |
 
-**Build → Workflows** opens the authoring tool for authors. **Execution → Workflow Runs** opens existing runs. **Running Agents** filters registrations to active leases. Use **Build → Agents** to include expired registrations. Notifications summarize the current policy, run and registration samples. They do not send messages.
+**Build → Agents** offers a [managed catalog](studio-managed-agents.md) for disposable deployments with separate author and reviewer controls, alongside the existing practice draft and registration list. **Build → Workflows** opens the authoring tool for authors. **Execution → Workflow Runs** opens existing runs. **Running Agents** filters registrations to active leases. Use **Build → Agents** to include expired registrations. Notifications summarize the current policy, run and registration samples. They do not send messages.
 
 Several destinations share a reporting source or a disposable exercise. For example, Benchmarks opens comparisons, Web Fleet opens browser evidence, Secrets opens binding metadata and Compliance opens retained policy counts. Directory changes still require a separate administrator session. A workspace session shows only its own signed-in scope. Feature Controls reports host attachments and lets synthetic lab authors change scheduling, application and staging availability. Production deployment, raw credentials and additional administration rights remain outside this interface.
 

@@ -1,4 +1,6 @@
-# Build → Agents
+# Build → Agents · Shared draft and registry
+
+For independent versions, deployment slots and reviewer controls, use [Managed agents](studio-managed-agents.md).
 
 An author can prepare one shared lab agent and verify a staged copy. An operator can see which runtime registrations have current leases and which tasks they have handled. These are separate records. An active lease does not establish that an agent is busy or ready for release.
 
