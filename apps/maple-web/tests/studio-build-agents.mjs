@@ -135,6 +135,9 @@ try {
   await p.locator("#refresh").click();
   await labPage.getByText(/Save or cancel/).waitFor();
   assert.equal(await p.getByLabel("Agent name").inputValue(), "Atlas-Lab");
+  await p.clock.fastForward(31000);
+  await button("Retry").waitFor({ state: "hidden" });
+  assert.equal(await p.getByLabel("Agent name").inputValue(), "Atlas-Lab");
   await p.getByLabel("Knowledge lookup").selectOption("disabled");
   await click("Save draft");
   await click("Run test");
