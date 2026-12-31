@@ -23,6 +23,29 @@ flowchart LR
 
 [Light preview](qa/studio-light.png) · [Dark preview](qa/studio-dark.png) · [Verification record](qa/management-studio.md)
 
+## Navigate by task
+
+The workspace sidebar groups **59 destinations** by task. Choose a group or type part of a name into **Find a page**. Enter opens the first match and Escape clears the filter. On a small screen, open **Browse Studio** first. The shortcut row retains the full Workbench, the 50-area Ecosystem directory and the existing Studio pages.
+
+| Group | Destinations |
+| --- | --- |
+| Home | Overview, Activity, Notifications |
+| Build | Agents, Agent Playground, Agent Harness, Graph Designer, Workflows, Prompt Library, Tools, Skills, Hooks & Plugins, Guardrails |
+| Intelligence | Models & Providers, Model Gateway, Knowledge Bases, Documents, Retrieval & RAG, Memory, Context & Sessions |
+| Execution | Running Agents, Workflow Runs, Distributed Runtime, Worker Pools, Schedules, Tasks & Queues, Durable State, Time Travel |
+| Integrations | Connectors, MCP Servers, Channels, Mailbox, Web Network, Adapters |
+| Applications | MAPLE Bot, MAPLE Workspace, MAPLE Web, Web Fleet |
+| Quality | Observe, Evals, Test Harness, Benchmarks, Cost & Tokens |
+| Operations | Infrastructure, Health, Incidents, Recovery, Backups, Deployment |
+| Governance | Organizations, Users & Roles, Authentication, Access Policies, Human Approvals, Audit Logs, Compliance |
+| Settings | Environments, Secrets, Quotas, Feature Controls |
+
+**Build → Workflows** opens the authoring tool for authors. **Execution → Workflow Runs** opens existing runs. **Running Agents** filters registrations to active leases. Use **Build → Agents** to include expired registrations. Notifications summarize the current policy, run and registration samples. They do not send messages.
+
+Several destinations share a reporting source or a disposable exercise. For example, Benchmarks opens comparisons, Web Fleet opens browser evidence, Secrets opens binding metadata and Compliance opens retained policy counts. Directory changes still require a separate administrator session. A workspace session shows only its own signed-in scope. Feature Controls reports the features attached by the host. Production deployment, raw credentials and additional administration rights remain outside this interface.
+
+[Light preview](qa/studio-navigation-light.png) · [Dark preview](qa/studio-navigation-dark.png) · [Verification](qa/studio-navigation.md)
+
 ## Choose a sign-in method
 
 The commands below use development session keys. For username, password and authenticator access run `python -m tests.studio_lab --local`. The [identity guide](studio-identity.md) covers enrollment, MFA, OIDC sign-in and session revocation.

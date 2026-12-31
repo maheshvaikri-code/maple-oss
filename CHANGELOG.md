@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Studio navigation
+
+- Added [ten workspace groups](docs/management-studio.md#navigate-by-task), 59 searchable destinations, keyboard shortcuts for page search and a mobile menu. Existing Studio shortcuts and administrator sign-in remain available.
+
 ### Studio ecosystem · Phases 127–150
 
 - Added a [role-aware component directory](docs/studio-ecosystem.md) with standalone paths, Workbench navigation and offline controls for synthetic workspaces.

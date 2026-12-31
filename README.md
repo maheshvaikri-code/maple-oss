@@ -980,6 +980,8 @@ A missing token count is unknown. A priced subtotal excludes events without a ra
 
 ## Management Studio
 
+Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 59 destinations in ten groups. Build workflows, follow their execution and inspect results under Quality. Governance keeps human decisions and audit evidence together.
+
 Open **[Ecosystem](docs/studio-ecosystem.md)** to find 50 functional areas, see which ones your role can open and find their standalone entry points. In the disposable lab, build an agent, run it against synthetic evidence, evaluate its answer and test a reversible offline deployment from Studio or the authenticated CLI.
 
 [Studio](docs/management-studio.md) is an internal browser console scoped to one tenant and workspace per operator process. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
