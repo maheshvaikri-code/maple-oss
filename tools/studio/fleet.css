@@ -1,0 +1,397 @@
+:root {
+  color-scheme: light;
+  --ground: #f8f7f2;
+  --panel: white;
+  --ink: #19191a;
+  --muted: #61615e;
+  --line: #deded8;
+  --edge: #888883;
+  --accent: #b42a0d;
+  --wash: #fff1eb;
+  --danger: #ae193b;
+  --attention: #815304;
+  --action: #ff4a26;
+  --pad: 24px;
+  font:
+    100%/1.5 system-ui,
+    sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: var(--edge) var(--ground);
+}
+:root.dark {
+  color-scheme: dark;
+  --ground: #141415;
+  --panel: #1e1e1f;
+  --ink: #fafaf8;
+  --muted: #bcbcb8;
+  --line: #38383a;
+  --edge: #838384;
+  --accent: #ff785d;
+  --wash: #392721;
+  --danger: #ff94a4;
+  --attention: #ffcd77;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden],
+.defs {
+  display: none !important;
+}
+::selection {
+  color: #141415;
+  background: #ffb6a6;
+}
+body {
+  container-type: inline-size;
+}
+body,
+h1,
+h2,
+p,
+dd {
+  margin: 0;
+}
+.wrap {
+  width: min(1160px, 92%);
+  margin-inline: auto;
+}
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.grow {
+  flex: 1 1 auto;
+}
+header {
+  background: #141415;
+  color: #fafaf8;
+  border-bottom: 1px solid #38383a;
+}
+header .row {
+  min-height: 68px;
+  padding-block: 8px;
+}
+header strong {
+  border-left: 1px solid #646465;
+  padding-left: 12px;
+  font-weight: 500;
+}
+#tenant {
+  margin-left: auto;
+  color: #ccc;
+}
+main {
+  padding-block: 32px 64px;
+}
+h1 {
+  font-size: 2rem;
+  letter-spacing: -0.035em;
+}
+h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+p,
+#lineage {
+  font-size: 0.9375rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+p:empty {
+  display: none;
+}
+label,
+button,
+summary,
+th {
+  font-weight: 600;
+}
+label,
+summary,
+th,
+td,
+dt,
+button,
+#tenant {
+  font-size: 0.875rem;
+}
+button,
+input,
+select {
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-height: 44px;
+  font-family: inherit;
+  max-width: 100%;
+}
+input,
+select {
+  font-size: 1rem;
+  caret-color: var(--accent);
+}
+label,
+label :is(input, select) {
+  display: block;
+  width: 100%;
+}
+label {
+  margin-top: 16px;
+}
+label :is(input, select) {
+  margin-top: 4px;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled {
+  cursor: wait;
+}
+button:disabled {
+  color: var(--muted);
+  background: var(--ground);
+}
+.primary {
+  background: var(--action);
+  color: #141415;
+  border-color: var(--action);
+  width: 100%;
+  margin-top: 20px;
+}
+header button {
+  background: transparent;
+  border-color: transparent;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+header :focus-visible {
+  outline-color: #ff785d;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button, select):enabled:hover {
+    border-color: var(--accent);
+  }
+  .primary:enabled:hover {
+    border-color: #141415;
+  }
+  header button:enabled:hover {
+    background: #2d2d2e;
+    border-color: transparent;
+  }
+  summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+button:enabled:active {
+  filter: brightness(0.88);
+}
+body {
+  overflow-wrap: anywhere;
+}
+#status {
+  margin-block: 16px;
+  color: var(--ink);
+}
+#status.error,
+.danger,
+[data-state="failed"] {
+  color: var(--danger);
+}
+.danger {
+  border-color: currentColor;
+}
+#login,
+section,
+nav,
+#new {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: var(--pad);
+  border-radius: 12px;
+}
+#login {
+  max-width: 420px;
+  margin: 64px auto;
+}
+h2 + p,
+#estimate {
+  margin-top: 8px;
+}
+h3 {
+  font-size: 1rem;
+  margin: 24px 0 8px;
+}
+.row .primary {
+  width: auto;
+  margin-top: 0;
+}
+.control {
+  align-items: flex-end;
+}
+.control label {
+  width: auto;
+}
+#units,
+#newunits {
+  width: 112px;
+}
+#edit {
+  width: 20px;
+  margin: 0 8px 0 0;
+  accent-color: var(--accent);
+}
+label.row {
+  display: flex;
+  gap: 0;
+}
+#review .row {
+  margin-top: 12px;
+}
+#metrics {
+  gap: 12px 28px;
+  margin-block: 20px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+#metrics strong {
+  color: var(--ink);
+  margin-right: 6px;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) 2fr;
+  gap: 20px;
+  align-items: start;
+}
+#runs {
+  margin: 12px -8px 0;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 4px;
+}
+#runs button {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-color: transparent;
+  border-bottom-color: var(--line);
+  border-radius: 4px;
+}
+#runs button[aria-pressed="true"] {
+  background: var(--wash);
+  box-shadow: inset 3px 0 var(--accent);
+}
+[data-state="completed"] {
+  color: #216340;
+}
+.dark [data-state="completed"] {
+  color: #99dcb0;
+}
+[data-state="interrupted"],
+[data-state="pending"] {
+  color: var(--attention);
+}
+small,
+code {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+code {
+  display: block;
+  margin-top: 8px;
+}
+summary {
+  padding-block: 12px;
+  min-height: 44px;
+}
+details,
+#audit div {
+  border-top: 1px solid var(--line);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  padding: 12px;
+  background: var(--ground);
+  border-radius: 6px;
+}
+#facts p {
+  margin-block: 8px;
+}
+#admin {
+  margin-top: 20px;
+}
+#audit div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  padding: 10px 0;
+  font-size: 0.875rem;
+}
+#changes label {
+  width: auto;
+}
+@media (max-width: 780px) {
+  :root {
+    --pad: 16px;
+  }
+  .split {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  #runs {
+    max-height: 40vh;
+  }
+  #tenant:not(:empty) {
+    order: 3;
+    width: 100%;
+  }
+  #audit div {
+    grid-template-columns: 1fr 1fr;
+  }
+  #metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  header .row {
+    gap: 4px;
+  }
+  header button {
+    padding-inline: 8px;
+  }
+  main {
+    padding-block: 20px;
+  }
+  .control > label:not(.row),
+  #changes label,
+  .control button,
+  #units,
+  #newunits {
+    width: 100%;
+  }
+  .control {
+    gap: 8px;
+  }
+  .control label {
+    margin-top: 8px;
+  }
+}

@@ -41,6 +41,7 @@ test("SDK packaging ignores source permissions", async (t) => {
     "wasm",
     "ticket-model",
     "sdk",
+    "fleet",
     "agents",
     "agent-worker",
     "outbox",
@@ -63,7 +64,22 @@ test("SDK packaging ignores source permissions", async (t) => {
   const entries = execFileSync("tar", ["-tzf", name], { encoding: "utf8" })
     .trim()
     .split(/\r?\n/);
-  for (const file of ["NETWORKS.md", "networks.js", "networks.d.ts"])
+  const manifest = JSON.parse(
+    execFileSync("tar", ["-xOzf", name, "package/package.json"], {
+      encoding: "utf8",
+    }),
+  );
+  assert.deepEqual(manifest.exports["./fleet"], {
+    types: "./fleet.d.ts",
+    import: "./fleet.js",
+  });
+  for (const file of [
+    "NETWORKS.md",
+    "networks.js",
+    "networks.d.ts",
+    "fleet.js",
+    "fleet.d.ts",
+  ])
     assert.ok(entries.includes("package/" + file), file);
   assert.ok(!entries.some((file) => /\.pem$|desk\.js$/.test(file)));
 });
