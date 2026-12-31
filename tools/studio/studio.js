@@ -1,3 +1,4 @@
+import { mountFleet } from "./agent-fleet.js";
 import { mountEcosystem, mountAgentBuild } from "./ecosystem.js";
 import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
@@ -236,7 +237,11 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     (auto && (!data || pollPaused()))
   )
     return;
-  if (!auto && $("#agent-build[aria-busy]")) return;
+  if (!auto && $("#agent-build[aria-busy], #agent-fleet[aria-busy=true]")) return;
+  if (!auto && $("#agent-fleet[data-dirty]")) {
+    message("Save or cancel managed agent edits before refreshing.");
+    return;
+  }
   if (!auto && $("#agent-build form[data-command=configure] .primary:enabled")) {
     $("#agent-build [role=status]").textContent = "Save or cancel your draft edits before refreshing.";
     return;
@@ -285,7 +290,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     if (auto && (dialog.open || draft || busy)) return;
     // Lease polling must not tear down a draft, confirmation or request in flight.
     const keepDraft = auto && ["tenant", "workspace", "role"].every(key => data[key] === next[key])
-      ? $("#agent-build") : null;
+      ? $("#agent-workspace") : null;
     const changed = JSON.stringify(data) !== JSON.stringify(next);
     data = next;
     lastRead = new Date().toLocaleTimeString();
@@ -896,7 +901,7 @@ function render(keepDraft = null) {
     Agents: route?.label === "Running Agents"
       ? ["First 100 registrations by ID in this workspace", finder]
       : [escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role),
-         () => '<div id="agent-build"></div>' + finder()],
+         () => '<div id="agent-workspace"><div id="agent-fleet"></div><div id="agent-build"></div></div>' + finder()],
     Workflows: ["Up to 50 recent runs, newest first", finder],
     Capabilities: ["Find a Studio view or see where to use another MAPLE tool", finder],
     "Access policy": [
@@ -963,10 +968,13 @@ function render(keepDraft = null) {
     "</div>" +
     (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
-  if (keepDraft && $("#agent-build")) {
-    $("#agent-build").replaceWith(keepDraft);
+  if (keepDraft && $("#agent-workspace")) {
+    $("#agent-workspace").replaceWith(keepDraft);
     if (draftFocus) active.focus({preventScroll:true});
-  } else if ($("#agent-build")) mountAgentBuild($("#agent-build"), data, api, escape);
+  } else if ($("#agent-workspace")) {
+    mountFleet($("#agent-fleet"), data, api, escape);
+    mountAgentBuild($("#agent-build"), data, api, escape);
+  }
   if (view === "context") mountContext($("#context"), data, mode, route.label, api);
   if (["Compliance", "Guardrails", "Audit Logs"].includes(route?.label)) {
     const assurance = document.createElement("div");
