@@ -164,3 +164,9 @@
     padding: 1rem;
   }
 }
+
+@container (min-width: 44rem) {
+  .mf-editor .mf-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

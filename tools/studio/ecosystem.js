@@ -1234,7 +1234,7 @@ export function mountAgentBuild(root, scope, api, esc) {
   root.className = "panel agent-build";
   if (scope.role !== "author") {
     root.innerHTML =
-      '<p class="pad">Registration access only. A lab author can edit and stage a shared draft.</p>';
+      '<p class="pad">Shared draft · Registration access only. A lab author can edit and stage this separate practice agent.</p>';
     return;
   }
   root.innerHTML =
@@ -1283,6 +1283,7 @@ export function mountAgentBuild(root, scope, api, esc) {
       revision,
     } = state;
     const template = i.prompts[i.active - 1];
+    s.used = Math.max(s.used, Number(root.parentElement.dataset.used || 0));
     const budget = s.paused || s.used >= s.limit;
     const staging = state.controls?.features.staging === true;
     const passed = result?.op === "evaluate" && result.data.passed;
@@ -1332,7 +1333,7 @@ export function mountAgentBuild(root, scope, api, esc) {
       ${budget ? "<p>Work paused or budget exhausted. Check Settings → Quotas.</p>" : ""}
       </section></div>${evidence()}`;
     }
-    body.innerHTML = `<div class="head"><h2>Shared draft</h2><span>Offline lab · Synthetic data only · ${s.used} / ${s.limit} work units · Revision ${revision}</span></div>${content}`;
+    body.innerHTML = `<div class="head"><h2>Shared draft</h2><span>Practice agent · <span data-agent-usage>${s.used}</span> / ${s.limit} shared work units · Revision ${revision}</span></div>${content}`;
     if (focus)
       body
         .querySelector(

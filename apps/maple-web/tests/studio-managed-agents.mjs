@@ -101,7 +101,10 @@ try {
   }
   const endpoint = (response) => response.url().endsWith("/api/agent-fleet");
   async function run(page, btn, status = 200) {
-    const result = page.waitForResponse(response => endpoint(response) && Boolean(response.request().postDataJSON().op));
+    const result = page.waitForResponse(
+      (response) =>
+        endpoint(response) && Boolean(response.request().postDataJSON().op),
+    );
     await btn.click();
     const reply = await result;
     assert.equal(reply.status(), status, btn.toString());
@@ -155,6 +158,11 @@ try {
   assert.equal(inspect(await run(p, operate("scale"))).release.replicas, 1);
   assert.ok(inspect(invoked).last.passed);
   assert.ok(inspect(invoked).metrics.tokens > 0);
+  assert.deepEqual(await p.locator("[data-agent-usage]").allTextContents(), [
+    "5",
+    "5",
+  ]);
+  await fleet.getByText("100.0%", { exact: true }).waitFor();
   await verify(p, "running");
   const stopped = await run(p, operate("stop"));
   assert.equal(inspect(stopped).release.running, false);
@@ -197,6 +205,12 @@ try {
   await click("Refresh agents");
   await op("stage").waitFor();
   assert.equal(delivered, 1);
+  await p
+    .getByRole("button", { name: "Inspect agent", exact: true })
+    .first()
+    .click();
+  await p.getByRole("dialog").getByText("Task outcomes").waitFor();
+  await p.keyboard.press("Escape");
   assert.deepEqual(errors, []);
   console.log(
     "Managed agents passed · create, test, stage, independent review, promotion, execution, stop/start/restart, immutable revision, restore, clone, archive, role boundaries and reflow",

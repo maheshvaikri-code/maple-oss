@@ -217,6 +217,12 @@ export function mountFleet(root, scope, api, esc) {
       ${Object.entries({
         Runs: m.runs,
         Failures: m.failures,
+        "Pass rate": m.runs
+          ? ((100 * (m.runs - m.failures)) / m.runs).toFixed(1) + "%"
+          : "No runs",
+        "Mean latency": m.runs
+          ? (m.totalMs / m.runs).toFixed(1) + " ms"
+          : "No runs",
         "Total time": m.totalMs + " ms",
         Tokens: m.tokens,
         "Estimated cost": cost(m.costMicros),
@@ -225,7 +231,7 @@ export function mountFleet(root, scope, api, esc) {
           ([key, value]) => `<div><dt>${key}</dt><dd>${esc(value)}</dd></div>`,
         )
         .join("")}</dl>
-      <small>USD 0.000001 per synthetic token. No charges.</small></div>
+      <small>Tests and invocations across all versions. USD 0.000001 per synthetic token. No charges.</small></div>
       <details><summary>Recent agent activity</summary>${
         snapshot.audit
           .filter((row) => row.id === item.id)
@@ -246,7 +252,7 @@ export function mountFleet(root, scope, api, esc) {
         .map(
           (item) =>
             `<button type="button" data-agent-id="${esc(item.id)}" aria-pressed="${item.id === selected}">
-        ${esc(current(item).name)}<small>v${item.versions.length} · ${item.archived ? "Archived" : item.review ? "Review " + esc(item.review.state) : item.staging ? "Staged" : "Draft"}</small></button>`,
+        ${esc(current(item).name)}<small>v${item.versions.length} · ${item.archived ? "Archived" : item.review?.state === "pending" ? "Review pending" : item.release ? "Release v" + esc(item.release.version) + (item.release.running ? " running" : " stopped") : item.staging ? "Staging v" + esc(item.staging.version) : "Draft"}</small></button>`,
         )
         .join("") || "<p>No matching agents.</p>";
   }
@@ -267,11 +273,15 @@ export function mountFleet(root, scope, api, esc) {
   function render() {
     delete root.dataset.dirty;
     const { limits, revision, agents } = snapshot;
+    limits.used = Math.max(
+      limits.used,
+      Number(root.parentElement.dataset.used || 0),
+    );
     find(".mf-new").innerHTML =
       author && agents.length < 16
         ? view("create", "New agent", !agents.length)
         : "";
-    body.innerHTML = `<div class="mf-meta">Revision ${esc(revision)} · ${agents.length}/16 agents · ${esc(limits.used)}/${esc(limits.limit)} work units used
+    body.innerHTML = `<div class="mf-meta">Revision ${esc(revision)} · ${agents.length}/16 agents · <span data-agent-usage>${esc(limits.used)}</span>/${esc(limits.limit)} shared work units used
       ${limits.paused ? " · Work paused" : limits.used >= limits.limit ? " · Budget exhausted" : ""}${limits.staging ? "" : " · Deployments disabled"}</div>
       <div class="mf-layout">${agents.length ? `<div class="mf-catalog"><label>Find managed agents<input type="text" value="${esc(query)}" autocomplete="off"></label><div class="mf-list"></div></div>` : ""}
       <div class="mf-detail" tabindex="-1">${detail()}</div></div>`;

@@ -972,8 +972,25 @@ function render(keepDraft = null) {
     $("#agent-workspace").replaceWith(keepDraft);
     if (draftFocus) active.focus({preventScroll:true});
   } else if ($("#agent-workspace")) {
-    mountFleet($("#agent-fleet"), data, api, escape);
-    mountAgentBuild($("#agent-build"), data, api, escape);
+    const workspace = $("#agent-workspace"), scope = data;
+    // Both editors spend from one monotonic lab counter. Keep their version
+    // fences independent and never refresh a form just to update its meter.
+    let used = 0;
+    const agentApi = async (path, command) => {
+      const result = await api(path, command);
+      const limits = path === "agent-fleet" ? result.limits : result.settings;
+      if (workspace.isConnected && Number.isSafeInteger(limits?.used) &&
+          ["tenant", "workspace", "role"].every(k => scope[k] === result[k])) {
+        used = Math.max(used, limits.used);
+        limits.used = used;
+        workspace.dataset.used = String(used);
+        for (const meter of workspace.querySelectorAll("[data-agent-usage]"))
+          meter.textContent = String(used);
+      }
+      return result;
+    };
+    mountFleet($("#agent-fleet"), scope, agentApi, escape);
+    mountAgentBuild($("#agent-build"), scope, agentApi, escape);
   }
   if (view === "context") mountContext($("#context"), data, mode, route.label, api);
   if (["Compliance", "Guardrails", "Audit Logs"].includes(route?.label)) {
@@ -1039,9 +1056,17 @@ function agentDetail(agent) {
   const assigned = data.runs.flatMap(run => run.tasks
     .filter(task => task.agent === agent.id)
     .map(task => ({run,task})));
+  const completed = assigned.filter(({task}) => task.state === "completed").length;
+  const failed = assigned.filter(({task}) => task.state === "failed").length;
+  const uncertain = assigned.filter(({task}) => task.state === "uncertain").length;
+  const decided = completed + failed;
+  const outcome = decided ? (100 * completed / decided).toFixed(1) + "% completed among completed and failed tasks" :
+    "No completed or failed tasks in this sample";
   modal("Agent details",
     control(agent.id, agent.active ? "Active lease" : "Expired lease") +
     "<h3>Capabilities</h3>" + note(agent.capabilities.join(", ") || "None advertised") +
+    (route?.label === "Running Agents" ? "" : "<h3>Task outcomes</h3>" +
+      note(completed + " completed · " + failed + " failed · " + uncertain + " uncertain. " + outcome)) +
     "<h3>Assigned tasks</h3>" + note(assigned.length + " tasks in the recent run sample") +
     assigned.map(({run,task}) => '<div class="record">' +
       control(task.name, run.workflow + " · " + run.id.slice(0,8)) +
