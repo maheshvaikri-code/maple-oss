@@ -141,6 +141,31 @@ try {
   );
   await reviewer.getByText(/Recent workspace activity/).click();
   await reviewer.getByText(/#1 · Save agent/).waitFor();
+  const ids = await p
+    .locator(".eco-list button")
+    .evaluateAll((items) => items.map((item) => item.dataset.id));
+  let opened = 0;
+  for (const id of ids) {
+    await select(id);
+    await p.locator(".eco-path code").waitFor();
+    if (!(await p.locator(".eco-open").count())) continue;
+    const label = (await p.locator(".eco-open").textContent()).slice(5, -2);
+    await p.locator(".eco-open").click();
+    const pageName = await p.locator("main h1").textContent();
+    if (pageName === "Workbench") {
+      assert.equal(
+        await p
+          .locator("#workbench > .bench-tools > [aria-pressed=true]")
+          .textContent(),
+        label,
+        id,
+      );
+    } else assert.equal(pageName, label, id);
+    opened++;
+    await p.locator('nav [data-action="Ecosystem"]').click();
+    await p.locator(".eco-list button").first().waitFor();
+  }
+  assert.equal(opened, 22);
   await select("graph-designer");
   await p.locator(".eco-open").click();
   await p.locator("#workbench").waitFor();
@@ -148,15 +173,33 @@ try {
     await p.locator(".bench-tools [aria-pressed=true]").textContent(),
     "Routes",
   );
-  await p.route("**/api/ecosystem", (r) =>
-    r.fulfill({ status: 503, body: "{}" }),
+  let respond;
+  const delayed = new Promise((resolve) => {
+    respond = resolve;
+  });
+  await p.route(
+    "**/api/ecosystem",
+    async (r) => {
+      await delayed;
+      await r.fulfill({ status: 503, body: "{}" });
+    },
+    { times: 1 },
   );
   await p.locator('nav [data-action="Ecosystem"]').click();
+  try {
+    await p.getByText("Reading components…").waitFor();
+    assert.equal(await p.locator(".eco-grid form").count(), 0);
+    assert.ok(await p.getByLabel("Find component").isDisabled());
+  } finally {
+    respond();
+  }
   await p.getByText(/Could not confirm workspace state/).waitFor();
   assert.equal(await p.locator(".eco-grid form").count(), 0);
+  await p.locator("#refresh").click();
+  await p.locator(".eco-grid form").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Studio ecosystem passed · 50 entries, 24 operations, conflict, reviewer, navigation, failure, themes and reflow",
+    "Studio ecosystem passed · 50 entries, 24 operations, conflict, reviewer, 22 shortcuts, loading, failure recovery, themes and reflow",
   );
 } finally {
   lab.stdin.end("\n");
