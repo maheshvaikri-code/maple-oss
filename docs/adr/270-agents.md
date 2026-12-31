@@ -1,0 +1,3 @@
+# 270 · Compose native agent capabilities
+
+Reuse AutonomousAgent, existing Tool contracts, retrieval indexes and the Studio lab session boundary. A separate framework would duplicate dispatch and policy. A root-level agent function would shadow maple.agent. Keep composition in a separate opt-in namespace. Hosts own trusted model factories and tools. Only fixed offline fixtures can be selected by Studio. Explicit memory scopes, bounded work, schema checks and sanitized events protect the local exercise. Python callbacks are trusted code, never sandboxed. Local quotas are not cluster-wide enforcement.
