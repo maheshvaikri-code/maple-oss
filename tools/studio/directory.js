@@ -780,3 +780,557 @@ export function renderDirectory(data, save) {
   main.append(panel);
   restore(focused);
 }
+
+// Workspace views receive only the signed-in projection, never directory commands.
+function reviewPanel(root, title, description, ...children) {
+  root.replaceChildren(
+    element(
+      "section",
+      "panel scope-review",
+      element(
+        "div",
+        "head",
+        element("div", "", element("h2", "", title), text(description)),
+      ),
+      ...children,
+    ),
+  );
+}
+
+function openRecord(label, action) {
+  const node = element("button", "", label);
+  node.type = "button";
+  node.dataset.action = action;
+  return node;
+}
+
+function facts(...entries) {
+  return element(
+    "div",
+    "scope-facts",
+    ...entries.map(([name, detail]) => value(name, detail)),
+  );
+}
+
+function records(root, title, description, filterName, groups, items) {
+  const filter = select(
+    "group",
+    [["", "All"], ...groups.map((g) => [g, g])],
+    "",
+  );
+  filter.required = false;
+  const find = Object.assign(document.createElement("input"), {
+    type: "search",
+    maxLength: 128,
+  });
+  const list = element("ul", "");
+  const count = element("p", "");
+  count.role = "status";
+  function update() {
+    const term = find.value.trim().toLowerCase();
+    const matches = items.filter(
+      ({ group, name, detail }) =>
+        (!filter.value || filter.value === group) &&
+        [group, name, detail].some((s) => s.toLowerCase().includes(term)),
+    );
+    count.textContent = matches.length + " of " + items.length + " records";
+    list.replaceChildren(
+      ...matches.map(({ name, group, detail, action }) =>
+        element(
+          "li",
+          "scope-record",
+          element("div", "", element("strong", "", name), text(detail)),
+          element("bdi", "", group),
+          ...(action ? [action] : []),
+        ),
+      ),
+    );
+    if (!matches.length)
+      list.append(
+        element(
+          "li",
+          "scope-record",
+          items.length
+            ? "No matches. Change the filters."
+            : "No records in this sample.",
+        ),
+      );
+  }
+  filter.onchange = find.oninput = update;
+  reviewPanel(
+    root,
+    title,
+    description,
+    element(
+      "div",
+      "scope-filters",
+      element("label", "", filterName, filter),
+      element("label", "", "Search records", find),
+      count,
+    ),
+    list,
+  );
+  update();
+}
+
+function notifications(root, d) {
+  const items = [];
+  d.changes.forEach((c, i) => {
+    if (c.status === "pending")
+      items.push({
+        group: "Policy review",
+        name: c.author + " · " + c.id,
+        detail:
+          "Base v" +
+          c.base +
+          (c.base !== d.version
+            ? " · Stale proposal"
+            : " · Awaiting independent review"),
+        action: openRecord("Inspect proposal", "inspect:" + i),
+      });
+  });
+  d.runs.forEach((r, i) => {
+    if (
+      ["failed", "needs_reconciliation", "awaiting_approval"].includes(r.state)
+    )
+      items.push({
+        group: "Workflow",
+        name: r.workflow + " · " + r.id,
+        detail: r.state.replaceAll("_", " ") + " · " + r.created,
+        action: openRecord("Inspect run", "run:" + i),
+      });
+  });
+  d.agents.forEach((a, i) => {
+    if (!a.active)
+      items.push({
+        group: "Lease",
+        name: a.id,
+        detail: "Expired lease · " + a.capabilities.join(", "),
+        action: openRecord("Assigned runs", "assigned:" + i),
+      });
+  });
+  records(
+    root,
+    "Needs attention",
+    "Up to 100 retained proposals, 50 recent runs and 100 agent registrations.",
+    "Source",
+    ["Policy review", "Workflow", "Lease"],
+    items,
+  );
+}
+
+function grants(root, d) {
+  records(
+    root,
+    "Published grants",
+    "Your workspace role is " +
+      d.role +
+      ". Directory membership changes require a separate administrator session.",
+    "Grant role",
+    [...new Set(d.grants.map((g) => g.role))],
+    d.grants.map((g) => {
+      const rules = d.rules.filter(
+        (r) => r.role === g.role && r.purpose === g.purpose,
+      );
+      const expires = g.expires_at * 1000;
+      return {
+        group: g.role,
+        name: g.subject + " · " + g.client_id,
+        detail: [
+          g.purpose,
+          g.clearance,
+          expires <= Date.now()
+            ? "Expired"
+            : expires > 8640000000000000
+              ? "Expiry beyond date range"
+              : "Expires " + localTime(g.expires_at),
+          "Same role and purpose: " +
+            (rules
+              .map(
+                (r) =>
+                  r.method + " /" + r.path.join("/") + " (" + r.scope + ")",
+              )
+              .join(", ") || "no rules"),
+        ].join(" · "),
+      };
+    }),
+  );
+}
+
+const features = [
+  ["control", "Cluster monitoring", "Fleet health and infrastructure history"],
+  [
+    "labReview",
+    "Workflow review",
+    "Inspect workflow decisions with a review credential",
+  ],
+  [
+    "labSubmissions",
+    "Governed submissions",
+    "Inspect submitted drafts before independent review",
+  ],
+  [
+    "labConnect",
+    "Connector changes",
+    "Review connector configuration in the local lab",
+  ],
+];
+
+function liveCheck(root, title, description, summary, label, read) {
+  const result = element("div", "");
+  const status = element("p", "");
+  status.role = "status";
+  const run = button(
+    label,
+    async () => {
+      if (run.ariaDisabled === "true") return;
+      run.ariaDisabled = "true";
+      status.textContent = "Checking…";
+      try {
+        const output = await read();
+        if (!root.isConnected || !root.contains(result)) return;
+        result.replaceChildren(output);
+        status.textContent = "Checked at " + new Date().toLocaleTimeString();
+      } catch {
+        status.textContent =
+          "Check failed. " +
+          (result.childElementCount ? "Previous result shown. " : "") +
+          "Check the connection and try again.";
+      } finally {
+        run.ariaDisabled = "false";
+      }
+    },
+    "primary",
+  );
+  reviewPanel(
+    root,
+    title,
+    description,
+    summary,
+    element("div", "foot", run, status),
+    result,
+  );
+}
+
+export function mountContext(root, data, mode, label, api) {
+  const d = data;
+  const method =
+    {
+      key: "Session key",
+      local: "Password and authenticator",
+      oidc: "OpenID Connect",
+    }[mode] || "Unknown";
+  const scope = d.tenant + " / " + d.workspace;
+  switch (label) {
+    case "Notifications":
+      return notifications(root, d);
+    case "Users & Roles":
+      return grants(root, d);
+    case "Organizations":
+      return records(
+        root,
+        scope,
+        "Retained decisions, up to 100 agents and 50 recent runs. Directory changes require a separate administrator session.",
+        "Source",
+        ["Tenant policy", "Workspace agents", "Workspace workflows"],
+        [
+          ...Object.entries(d.nodes).map(([name, n]) => ({
+            name,
+            group: "Tenant policy",
+            detail: n.allowed + " allowed · " + n.denied + " denied",
+          })),
+          ...d.agents.map((a, i) => ({
+            name: a.id,
+            group: "Workspace agents",
+            detail:
+              (a.active ? "Active" : "Expired") +
+              " · " +
+              a.capabilities.join(", "),
+            action: openRecord("Assigned runs", "assigned:" + i),
+          })),
+          ...d.runs.map((r, i) => ({
+            name: r.workflow,
+            group: "Workspace workflows",
+            detail: r.state + " · " + r.id,
+            action: openRecord("Inspect run", "run:" + i),
+          })),
+        ],
+      );
+    case "Feature Controls":
+      return records(
+        root,
+        "Host attachments",
+        "Read only · " +
+          d.role +
+          ". Attachments do not grant permission to make changes.",
+        "Availability",
+        ["Attached", "Unavailable"],
+        features.map(([key, name, detail]) => ({
+          name,
+          detail,
+          group: d[key] ? "Attached" : "Unavailable",
+        })),
+      );
+    case "Infrastructure":
+      return liveCheck(
+        root,
+        "Workspace sources",
+        "No cluster controller attached. Check runtime, policy and observation sources for " +
+          scope +
+          ".",
+        facts(
+          ["Registered agents in sample", d.agents.length],
+          ["Active leases in sample", d.agents.filter((a) => a.active).length],
+        ),
+        "Sample sources",
+        async () => {
+          const sample = await api("operations");
+          return facts(
+            ...sample.sources.map((s) => [
+              s.name,
+              [
+                s.status,
+                s.latency_ms == null
+                  ? "Latency unavailable"
+                  : s.latency_ms + " ms",
+                s.retries + " retries",
+              ].join(" · "),
+            ]),
+          );
+        },
+      );
+    case "Authentication":
+      return liveCheck(
+        root,
+        "Current session",
+        "Verify access with a fresh workspace read. Use End session to sign out.",
+        facts(
+          ["Sign-in method", method],
+          ["Effective role", d.role],
+          ["Service origin", location.origin],
+        ),
+        "Verify session",
+        async () => {
+          const next = await api("snapshot");
+          return facts([
+            "Authenticated read",
+            next.role === d.role &&
+            next.tenant === d.tenant &&
+            next.workspace === d.workspace
+              ? "Confirmed · " + scope + " · " + d.role
+              : "Access changed. Refresh before continuing.",
+          ]);
+        },
+      );
+    case "Environments": {
+      const profile = (s) => [
+        ["Organization", s.tenant],
+        ["Workspace", s.workspace],
+        ["Role", s.role],
+        ["Policy version", s.version],
+        ...features.map(([key, name]) => [
+          name,
+          s[key] ? "Attached" : "Unavailable",
+        ]),
+      ];
+      const baseline = profile(d);
+      return liveCheck(
+        root,
+        "Connected environment",
+        location.origin +
+          " · " +
+          method +
+          " · Compare this snapshot with the same host.",
+        facts(...baseline),
+        "Check for changes",
+        async () => {
+          const changes = profile(await api("snapshot")).flatMap(
+            ([key, current], i) =>
+              current === baseline[i][1]
+                ? []
+                : [[key, baseline[i][1] + " → " + current]],
+          );
+          return changes.length
+            ? facts(...changes)
+            : facts(["Comparison", "No changes in the listed settings."]);
+        },
+      );
+    }
+  }
+}
+
+function guardrails(root, d) {
+  const rule = select(
+    "operation",
+    d.rules.map((r, i) => [
+      String(i),
+      r.method +
+        " /" +
+        r.path.join("/") +
+        " · " +
+        r.scope +
+        " · " +
+        r.role +
+        " · " +
+        r.purpose,
+    ]),
+    "0",
+  );
+  const horizon = select(
+    "horizon",
+    [
+      ["0", "Now"],
+      ["7", "In 7 days"],
+      ["30", "In 30 days"],
+    ],
+    "0",
+  );
+  const result = element("div", "");
+  result.setAttribute("aria-live", "polite");
+  function compare() {
+    const r = d.rules[rule.selectedIndex];
+    if (!r)
+      return result.replaceChildren(
+        element("p", "pad", "No published rules to check."),
+      );
+    const now = Date.now() / 1000;
+    const cutoff = now + Number(horizon.value) * 86400;
+    const levels = ["public", "internal", "confidential", "restricted"];
+    const matches = d.grants.filter(
+      (g) => g.role === r.role && g.purpose === r.purpose,
+    );
+    result.replaceChildren(
+      facts(
+        ["Operation", r.method + " /" + r.path.join("/")],
+        ["Scope", r.scope],
+        ["Classification", r.classification],
+        [r.role + " · " + r.purpose, matches.length + " matching grants"],
+      ),
+      ...matches.map((g) =>
+        element(
+          "div",
+          "scope-record",
+          element("strong", "", g.subject + " · " + g.client_id),
+          element(
+            "span",
+            "",
+            g.expires_at <= now
+              ? "Expired"
+              : g.expires_at <= cutoff
+                ? "Expires before check date"
+                : levels.indexOf(g.clearance) < levels.indexOf(r.classification)
+                  ? "Insufficient clearance"
+                  : "Meets clearance",
+          ),
+        ),
+      ),
+    );
+  }
+  rule.onchange = horizon.onchange = compare;
+  rule.disabled = !d.rules.length;
+  reviewPanel(
+    root,
+    "Check grant coverage",
+    "Published v" +
+      d.version +
+      " only. Matching grants still require runtime authorization.",
+    element(
+      "div",
+      "scope-filters",
+      element("label", "", "Operation rule", rule),
+      element("label", "", "Check coverage", horizon),
+    ),
+    result,
+  );
+  compare();
+}
+
+export function mountAssurance(root, data, label, api) {
+  const d = data;
+  if (label === "Guardrails") return guardrails(root, d);
+  if (label === "Compliance") {
+    const now = Date.now() / 1000;
+    const items = d.grants.map((g) => ({
+      name: g.subject + " · " + g.client_id,
+      group:
+        g.expires_at <= now
+          ? "Expired"
+          : g.expires_at - now <= 7 * 86400
+            ? "Due within 7 days"
+            : "Later",
+      detail:
+        g.role +
+        " · " +
+        g.purpose +
+        " · " +
+        (g.expires_at > 8640000000000
+          ? "Expiry beyond date range"
+          : localTime(g.expires_at)),
+    }));
+    for (const change of d.changes)
+      if (change.status === "pending" && change.base !== d.version)
+        items.push({
+          group: "Stale proposal",
+          name: change.id,
+          detail:
+            change.author +
+            " · Base v" +
+            change.base +
+            " · Published v" +
+            d.version,
+        });
+    return records(
+      root,
+      "Review deadlines",
+      "Published grants and stale pending proposals for " +
+        d.tenant +
+        ". Local clock at page load. This check cannot certify compliance.",
+      "Review window",
+      ["Expired", "Due within 7 days", "Later", "Stale proposal"],
+      items,
+    );
+  }
+  if (label === "Audit Logs") {
+    const entries = Object.entries(d.nodes);
+    const node = select(
+      "node",
+      [["", "All nodes"], ...entries.map(([name]) => [name, name])],
+      "",
+    );
+    const result = element("div", "");
+    result.setAttribute("aria-live", "polite");
+    function summarize() {
+      const rows = entries.filter(
+        ([name]) => !node.value || node.value === name,
+      );
+      const allowed = rows.reduce((sum, [, r]) => sum + r.allowed, 0);
+      const denied = rows.reduce((sum, [, r]) => sum + r.denied, 0);
+      const total = allowed + denied;
+      result.replaceChildren(
+        rows.length
+          ? facts(
+              ["Allowed", allowed],
+              ["Denied", denied],
+              ["Decisions", total],
+              [
+                "Denial rate",
+                total
+                  ? ((100 * denied) / total).toFixed(2) + "%"
+                  : "No decisions",
+              ],
+            )
+          : element("p", "pad", "No retained decisions."),
+      );
+    }
+    node.required = false;
+    node.onchange = summarize;
+    reviewPanel(
+      root,
+      "Analyze denials",
+      "Retained tenant decisions. The export below always includes all nodes.",
+      element("label", "scope-filters", "Policy node", node),
+      result,
+    );
+    summarize();
+  }
+}
