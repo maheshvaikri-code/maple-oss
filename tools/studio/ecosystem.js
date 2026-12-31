@@ -271,7 +271,11 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
     if (!writable) return;
     const selector = $("#eco-op"),
       form = $("form");
+    form.oninput = (event) => {
+      if (event.target !== selector) form.dataset.edited = "true";
+    };
     selector.onchange = () => {
+      delete form.dataset.edited;
       $(".eco-help").textContent = hints[selector.value] || "";
       $(".eco-fields").innerHTML = fields(selector.value);
       $(".primary").textContent = actions[selector.value];
@@ -298,6 +302,14 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
   }
   async function load(command = {}) {
     if (pending) return;
+    // Keep drafts local to this mount. Never submit as a side effect of a refresh.
+    const form = $("form");
+    const draft = !command.op &&
+      form && {
+        id: selected.id,
+        action: $("#eco-op").value,
+        fields: form.dataset.edited ? new FormData(form) : null,
+      };
     pending = true;
     root.setAttribute("aria-busy", "true");
     status.textContent = command.op
@@ -333,6 +345,25 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
       status.textContent = command.op
         ? `${actions[command.op]} completed · Revision ${current.revision}`
         : "";
+      const selector = $("#eco-op");
+      if (
+        draft &&
+        draft.id === selected?.id &&
+        selector &&
+        [...selector.options].some((option) => option.value === draft.action)
+      ) {
+        selector.value = draft.action;
+        selector.onchange();
+        if (draft.fields) {
+          for (const field of $(".eco-fields").querySelectorAll("[name]")) {
+            const value = draft.fields.get(field.name);
+            if (typeof value === "string") field.value = value;
+          }
+          $("form").dataset.edited = "true";
+          status.textContent =
+            "Draft retained. Check the latest result and configuration before submitting.";
+        }
+      }
       if (command.op) {
         status.tabIndex = -1;
         status.focus();
@@ -351,5 +382,6 @@ export function mountEcosystem(root, scope, api, navigate, esc) {
         el.disabled = blocked && el.matches(".primary");
     }
   }
+  root.addEventListener("refresh-directory", () => load());
   load();
 }

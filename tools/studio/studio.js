@@ -311,6 +311,10 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
   }
 }
 $("#refresh").onclick = () => {
+  if (view === "Ecosystem" && $("#ecosystem")) {
+    $("#ecosystem").dispatchEvent(new Event("refresh-directory"));
+    return;
+  }
   if (view === "Workbench")
     benchView = $("#workbench .bench-tools [aria-pressed=true]")?.textContent;
   return refresh();

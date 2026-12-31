@@ -111,9 +111,24 @@ try {
   await run("recall");
   const stale = await login("author");
   assert.ok((await run("run")).tokens > 0);
+  await stale.locator('[data-id="knowledge"]').click();
+  await stale.locator("#eco-op").selectOption("remember");
+  await stale.getByLabel("Session note").fill("Keep this draft");
   await stale.locator(".eco-body .primary").click();
   await stale.getByText(/Check the revision/).waitFor();
   assert.ok(await stale.locator(".eco-body .primary").isDisabled());
+  await stale.locator("#refresh").click();
+  await stale.locator(".eco-bar").getByText("Revision 8 ·").waitFor();
+  assert.equal(
+    await stale.locator(".eco-detail h2").textContent(),
+    "Knowledge",
+  );
+  assert.equal(await stale.locator("#eco-op").inputValue(), "remember");
+  assert.equal(
+    await stale.getByLabel("Session note").inputValue(),
+    "Keep this draft",
+  );
+  assert.ok(await stale.locator(".eco-body .primary").isEnabled());
   await stale.close();
   assert.ok((await run("evaluate")).passed);
   await run("deploy");
@@ -197,9 +212,27 @@ try {
   assert.equal(await p.locator(".eco-grid form").count(), 0);
   await p.locator("#refresh").click();
   await p.locator(".eco-grid form").waitFor();
+  const commands = [];
+  await p.route("**/api/ecosystem", async (route) => {
+    const body = route.request().postDataJSON();
+    if (!body.op) return route.continue();
+    commands.push(body.op);
+    const reply = await route.fetch();
+    assert.equal(reply.status(), 200);
+    await route.abort("failed");
+  });
+  await p.locator("#eco-op").selectOption("remember");
+  await p.getByLabel("Session note").fill("Reply lost");
+  await p.locator(".eco-body .primary").click();
+  await p.getByText(/Could not confirm workspace state/).waitFor();
+  await p.locator("#refresh").click();
+  await p.getByText(/Draft retained/).waitFor();
+  assert.equal(await p.getByLabel("Session note").inputValue(), "Reply lost");
+  await p.locator(".eco-bar").getByText("Revision 25 ·").waitFor();
+  assert.deepEqual(commands, ["remember"]);
   assert.deepEqual(errors, []);
   console.log(
-    "Studio ecosystem passed · 50 entries, 24 operations, conflict, reviewer, 22 shortcuts, loading, failure recovery, themes and reflow",
+    "Studio ecosystem passed · 50 entries, 24 operations, conflict, reviewer, 22 shortcuts, lost reply, loading, failure recovery, themes and reflow",
   );
 } finally {
   lab.stdin.end("\n");
