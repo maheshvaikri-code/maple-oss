@@ -36,6 +36,16 @@ with TemporaryDirectory() as directory:
 
 The first line prints the delivery policy. The second prints `completed 72`. Token counts are synthetic. The temporary directory is deleted when the example ends. To reproduce a crash, see [the process-loss test](../tests/agent_harness/test_host.py).
 
+## Management Studio
+
+In the disposable Management Studio lab, open **Build → Agent Harness** as an author. Select access, billing or delivery and choose **Run agent team**. Each exercise uses one shared work unit. Research retrieves the policy, then Review checks the handoff. The receipt shows measured duration, synthetic token usage, and whether output was withheld.
+
+The exercise ends at the human checkpoint and its temporary journal closes. **Use goal** fills the form without spending work. The page keeps the last eight receipts it has seen. Leaving clears that list. The latest exercise remains in the lab, and recent workspace activity can supply its revision and duration. After an interrupted response, refresh and check the revision before starting another exercise.
+
+For an independent decision or a branch, start a fresh run in the [standalone lab](#run-studio). The closed exercise cannot be promoted.
+
+![Management Studio exercise and history](qa/studio-harness-exercise.png)
+
 ## Run Studio
 
 Use the [Agents playground](agents.md#use-studio) to preview a pattern on separate synthetic data. Queue a run below it to exercise the team review flow.

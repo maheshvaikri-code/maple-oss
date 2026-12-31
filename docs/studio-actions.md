@@ -20,7 +20,7 @@ The action you can perform depends on your session and the sources attached by t
 | --- | --- | --- |
 | [Agents](studio-managed-agents.md) | Create, clone, version, test, stage and promote an agent with independent review | Inspect pinned releases and usage, scale or roll back replicas, or open the [shared draft and registry](studio-build-agents.md) |
 | Agent Playground | [Compare managed previews](studio-playground.md) or run and stage the shared practice agent | Inspect expected and observed outcomes, trace, usage and the offline slot |
-| Agent Harness | Select a team goal and run it | Review the staged output and withheld approval |
+| Agent Harness | [Run a two-specialist exercise](agent-harness.md#management-studio) and reuse a recent goal | Check token usage and the withheld output at the review checkpoint |
 | Graph Designer | Define routes, check a branch and prepare a proposal | Inspect conditional paths and joins |
 | Workflows | Create stages and preview the draft | Download the proposal or submit to the attached review lab |
 | Prompt Library | Add a template with one `{topic}` and activate a prior revision | Check the active template and retained revisions |

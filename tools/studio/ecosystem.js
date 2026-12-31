@@ -121,7 +121,7 @@ const hints = {
   compare: "Create an offline branch first. The original run stays unchanged.",
   restore:
     "Back up first. Verify a separate copy without changing the current run.",
-  team: "The synthetic team stops for independent review.",
+  team: "Two offline specialists · One shared work unit per exercise",
   settings:
     "The work limit cannot be lower than usage. Existing Studio services keep their own limits.",
   applications:
@@ -136,6 +136,9 @@ const modes = {
 export function mountEcosystem(root, scope, api, navigate, esc, route) {
   const practice = route?.label === "Agent Playground";
   let practiceTopic = "access";
+  const harness = route?.label === "Agent Harness";
+  const trials = [];
+  root.classList.toggle("eco-harness", harness);
   root.classList.toggle("eco-practice", practice);
   root.classList.toggle("eco-focused", Boolean(route?.component));
   root.innerHTML = `<div class="eco-bar"></div><div class="eco-grid">
@@ -218,6 +221,10 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     "Model Gateway": "model",
   }[route?.label];
   const task = {
+    "Agent Harness": [
+      "One-shot exercise",
+      "Research retrieves a policy. Review verifies the handoff. The journal closes at the human review checkpoint, so this exercise cannot be resumed or approved.",
+    ],
     "Agent Playground": [
       "Shared practice agent",
       "This agent uses shared documents and session notes. Managed agent references and overrides stay separate.",
@@ -358,11 +365,12 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           practice ? practiceTopic : "access",
         );
       case "team":
-        return field("goal", "Team goal", "Review access", [
-          "Review access",
-          "Review billing",
-          "Review delivery",
-        ]);
+        return field(
+          "goal",
+          "Team goal",
+          current.exercises.receipts.team?.goal ?? "Review access",
+          ["Review access", "Review billing", "Review delivery"],
+        );
       case "placement":
         return (
           field("slots", "Slots (1–4)", 2) +
@@ -578,17 +586,24 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         case "Agent Harness": {
           const team = receipts.team;
           return section(
-            "Independent review",
+            "Latest exercise",
             team
               ? rows([
                   ["Goal", team.goal],
                   ["Stages", team.steps.join(" → ")],
-                  ["Spent", team.spent],
-                  ["Status", team.status],
+                  ["Synthetic tokens", team.spent],
+                  [
+                    "Checkpoint",
+                    team.status === "review"
+                      ? "Human review reached"
+                      : team.status,
+                  ],
                   ["Approved", team.approved ? "Yes" : "No"],
                   ["Output", team.output],
                 ])
-              : note("Run the team to inspect its stages and review status."),
+              : note(
+                  "Choose a goal and run the team to see its stages and token use.",
+                ),
           );
         }
         case "Worker Pools":
@@ -910,6 +925,19 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     }
     return report() + context();
   }
+  // Only pair a goal with a revision while the matching audit entry still exists.
+  function exerciseLog() {
+    if (!trials.length) return "";
+    return `<div class="team-log"><h3>Exercise history</h3>
+      <p>Last eight receipts seen on this page. Choosing a goal does not run it.</p>
+      <ol>${trials
+        .map(
+          ({ revision, goal, spent, durationMs }) =>
+            `<li><span>#${esc(revision)} · ${esc(goal)}</span><span>${esc(spent)} tokens · ${esc(durationMs)} ms</span>
+        <button type="button" data-trial="${esc(revision)}" aria-label="Use goal from exercise ${esc(revision)}">Use goal</button></li>`,
+        )
+        .join("")}</ol></div>`;
+  }
   function detail() {
     if (!selected) {
       body.innerHTML = route?.component
@@ -997,6 +1025,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         task || [name, summary];
       body.innerHTML = `<h2 tabindex="-1">${esc(title)}</h2><p>${esc(description)}</p>
       ${writable ? `<div class="eco-task">${editor}<div class="eco-evidence">${evidence(ops)}</div></div>` : `<p>${current.lab ? "Read-only access. Only authors can run this exercise." : "This workspace has no lab attached."}</p>`}
+      ${harness && writable ? exerciseLog() : ""}
       <details><summary>Recent activity (${activity.length})</summary>${activity.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${a.durationMs} ms</p>`).join("") || "<p>No recent activity for this page.</p>"}</details>`;
     } else
       body.innerHTML = `<small>${esc(selected.group)} · ${modes[mode]}</small><h2 tabindex="-1">${esc(name)}</h2><p>${esc(summary)}</p>
@@ -1014,6 +1043,18 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     if (!writable) return;
     const selector = $("#eco-op"),
       form = $("form");
+    if (harness)
+      for (const btn of body.querySelectorAll("[data-trial]")) {
+        btn.onclick = () => {
+          const trial = trials.find(
+            (t) => String(t.revision) === btn.dataset.trial,
+          );
+          const goal = form.elements.namedItem("goal");
+          goal.value = trial.goal;
+          form.dataset.edited = "true";
+          goal.focus();
+        };
+      }
     form.oninput = (event) => {
       if (event.target !== selector) form.dataset.edited = "true";
     };
@@ -1196,6 +1237,23 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
                 : "agents-sdk")),
         );
       }
+      if (harness && result.role === "author" && result.lab) {
+        const team = result.exercises.receipts.team;
+        const entry = result.audit.find((row) => row.op === "team");
+        if (
+          team &&
+          entry &&
+          !trials.some((t) => t.revision === entry.revision)
+        ) {
+          trials.unshift({
+            revision: entry.revision,
+            durationMs: entry.durationMs,
+            goal: team.goal,
+            spent: team.spent,
+          });
+          if (trials.length > 8) trials.pop();
+        }
+      }
       current = result;
       if (command.op && practice)
         root.dispatchEvent(new Event("practice-complete"));
@@ -1229,6 +1287,10 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           status.textContent =
             "Draft retained. Check the latest result and configuration before submitting.";
         }
+      }
+      if (command.op === "team" && harness) {
+        status.textContent =
+          "Exercise finished · " + command.fields.goal + " · Output withheld";
       }
       if (command.op && focused && selector) {
         if (
@@ -1271,16 +1333,20 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         } else status.focus();
       }
     } catch (err) {
-      blocked = err.message !== "400";
-      status.textContent = blocked
-        ? err.message === "409"
-          ? ["bot", "workspace", "network", "web"].includes(command.op)
-            ? "Check the local application, feature settings and work limit. Refresh before submitting again."
-            : "Check the revision, pause state and work limit. Refresh before submitting again."
-          : "Could not confirm workspace state. Refresh before continuing."
-        : ["bot", "workspace", "network", "web"].includes(command.op)
-          ? "Check the application inputs and text limits, then try again."
-          : "Check the fields and prerequisites. Evaluate immediately after a run and stage only a passing evaluation.";
+      blocked = (harness && !command.op) || err.message !== "400";
+      status.textContent = harness
+        ? blocked
+          ? "Exercise state unconfirmed. Refresh and check the latest receipt before running again."
+          : "Choose one of the listed team goals."
+        : blocked
+          ? err.message === "409"
+            ? ["bot", "workspace", "network", "web"].includes(command.op)
+              ? "Check the local application, feature settings and work limit. Refresh before submitting again."
+              : "Check the revision, pause state and work limit. Refresh before submitting again."
+            : "Could not confirm workspace state. Refresh before continuing."
+          : ["bot", "workspace", "network", "web"].includes(command.op)
+            ? "Check the application inputs and text limits, then try again."
+            : "Check the fields and prerequisites. Evaluate immediately after a run and stage only a passing evaluation.";
     } finally {
       pending = false;
       root.removeAttribute("aria-busy");

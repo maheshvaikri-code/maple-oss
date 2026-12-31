@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Build → Agent Harness
+
+- [Run a team exercise](docs/agent-harness.md#management-studio), inspect the review checkpoint and reuse goals from up to eight recent receipts. Lost responses require refreshing before another run.
+
 ### Build → Agent Playground
 
 - Aligned the Playground panels and kept the shared practice topic editable after each run. Authors can evaluate the last response directly and see how to recover when a citation is missing.

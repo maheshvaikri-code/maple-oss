@@ -211,3 +211,61 @@
 .eco-task .eco-fields label:has([name="question"]) {
   grid-column: 1 / -1;
 }
+
+#ecosystem.eco-harness .eco-detail {
+  max-width: none;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.eco-harness .eco-body h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.09rem;
+  letter-spacing: -0.022em;
+}
+.eco-harness .eco-task {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.eco-harness .eco-task label {
+  margin: 0;
+}
+.eco-harness .eco-grid dl > div {
+  grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+}
+@media (max-width: 1050px) {
+  .eco-harness .eco-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.team-log {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.team-log ol {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+.team-log li {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.team-log li + li {
+  border-top: 1px solid var(--line);
+}
+.team-log li span + span {
+  color: var(--sub);
+}
+@media (max-width: 700px) {
+  .team-log li {
+    grid-template-columns: 1fr auto;
+  }
+  .team-log li button {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+}
