@@ -121,12 +121,46 @@ try {
     .getByRole("button", { name: "New agent", exact: true })
     .press("Enter");
   await fleet.locator("[name=name]").fill("Desk");
+  let prompted = false;
+  p.once("dialog", async (dialog) => {
+    prompted = dialog.message().includes("Discard");
+    await dialog.dismiss();
+  });
+  await open(p);
+  assert.ok(prompted);
+  assert.equal(await fleet.locator("[name=name]").inputValue(), "Desk");
   await verify(p, "configure");
   const created = await run(p, op("create"));
   assert.equal(created.agents.length, 1);
   const id = created.agents[0].id;
   const inspect = (data) => data.agents.find((a) => a.id === id);
-  const tested = await run(p, op("test"));
+  // Delay a successful response after the server has spent the work unit.
+  let unlock;
+  const gate = new Promise((resolve) => {
+    unlock = resolve;
+  });
+  await p.route(
+    path,
+    async (route) => {
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const inFlight = run(p, op("test"));
+  await fleet
+    .locator("[role=status]")
+    .filter({ hasText: /Applying agent change/ })
+    .waitFor();
+  try {
+    await (await studioPage(p, "Overview")).click();
+    await p.getByText(/Wait for the agent change/).waitFor();
+    assert.equal(await p.locator("main h1").innerText(), "Agents");
+  } finally {
+    unlock();
+  }
+  const tested = await inFlight;
   assert.equal(inspect(tested).test.passed, true);
   await run(p, op("stage"));
   await fleet.getByLabel("Release replicas", { exact: true }).fill("2");

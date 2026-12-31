@@ -291,6 +291,7 @@ export function mountFleet(root, scope, api, esc) {
   async function load(command = {}) {
     if (busy) return;
     busy = true;
+    root.toggleAttribute("data-submitting", Boolean(command.op));
     root.setAttribute("aria-busy", "true");
     body.inert = true;
     status.className = "";
@@ -363,6 +364,7 @@ export function mountFleet(root, scope, api, esc) {
     } finally {
       body.inert = false;
       busy = false;
+      root.removeAttribute("data-submitting");
       root.removeAttribute("aria-busy");
       if (status.className || command.op) status.focus();
     }

@@ -1298,6 +1298,13 @@ async function act(action) {
     ? destination(action.slice(5), data)
     : route && pages.includes(action) ? destination(pageFor(action), data) : null;
   if(nextRoute) action=nextRoute.target;
+  if (pages.includes(action) || action === "context" || action.startsWith("bench:")) {
+    if ($("#agent-fleet[data-submitting]")) {
+      $("#agent-fleet [role=status]").textContent = "Wait for the agent change to finish before leaving.";
+      return;
+    }
+    if ($("#agent-fleet[data-dirty]") && !confirm("Discard unsaved definition changes?")) return;
+  }
   if (action === "Workbench" && view === "Workbench" && !route) return;
   if (action.startsWith("bench:")) {
     benchView = action.slice(6);
