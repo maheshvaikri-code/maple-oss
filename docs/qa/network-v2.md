@@ -6,7 +6,7 @@
 
 1. Defined additive local contracts and the owner-selected simulation boundary. Confirmed the V1 comparison, network and signed-desk checks. Implemented the private graph engine, SQLite relay and Studio UI independently.
 2. Connected one-use browser identities to the relay and pinned Agent Harness versions. A peer confirms a single lookup against an in-process MCP fixture through Connect. The operator advances a job manually. Review and approved replay use committed evidence.
-3. Exercised a lost sync acknowledgement, context reload, two browser identities in separate contexts, stale revision, denied disclosure, revoked session, version rollback, verified output and a fresh branch. Checked the independent Web SDK archive for private files.
+3. Exercised a lost sync acknowledgement, context reload, four browser identities in separate contexts, stale revision, denied disclosure, revoked session, version rollback, verified output and a fresh branch. Checked the independent Web SDK archive for private files.
 4. Review found that the original continuity test reconnected between pages. Changed the standalone engine probe to reopen while offline with test-supplied assets and assert offline status. Studio requires connectivity for page reload and reauthentication. The UI now explains missing registrations and rate limits. Fixed a screenshot capture width mismatch using one Chrome session and asserted actual PNG dimensions.
 5. Improved the third specialist to independently compare the prior two records and recompute word count. Reproduced failures before the change and verified altered histories are held. Reran the affected Web tests and review checks. No change to the public SDK, V1 graph, dependencies or extension.
 
