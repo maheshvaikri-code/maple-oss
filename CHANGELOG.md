@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Web Network · Phases 93–112
+
+- Added a [private Studio lab](apps/maple-web/NETWORK-LAB.md) with a visual workflow designer, offline browser checkpoints, explicit sync, scoped peer discovery, delegation and independent review.
+- Added simulated partner trust and manual scheduling, a versioned synthetic Agent Harness team, an in-process MCP fixture behind Connect and content-free Observe evaluations.
+- The public surface, existing Web SDK package, signed desk and extension permissions stay unchanged. [Qualification](docs/qa/network-v2.md) covers the local simulation.
+
 ### MAPLE Agent Harness · Phases 81–92
 
 - Added an opt-in [Python supervisor and Studio profile](docs/agent-harness.md) for trusted synthetic agents. The existing `maple harness` test commands retain their behavior.

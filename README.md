@@ -841,6 +841,8 @@ Use the [Bot guide](apps/maple-bot/README.md) to choose files, understand matchi
 
 ### MAPLE Web
 
+Use the [private Web Network V2 lab](apps/maple-web/NETWORK-LAB.md) to design a browser workflow, recover saved steps and hand off work to another browser. A local operator advances the simulated worker. A separate reviewer controls release of the agent output. Federation and scheduling are simulated.
+
 The browser example demonstrates parallel work. Three workers inspect price, delivery and approval independently. Their combined result determines whether an offer qualifies. No order is placed.
 
 With Node.js 22+, npm and a browser that supports module workers, open a separate terminal at the repository root. Use a fresh copy of the app if you need to preserve an existing dependency directory.

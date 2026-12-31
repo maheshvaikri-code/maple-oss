@@ -1,5 +1,7 @@
 # MAPLE Web Networks
 
+This guide covers the original signed network and SDK. For browser checkpoints, local peer discovery and supervised handoffs, see the separate [private V2 lab](NETWORK-LAB.md). The packaged SDK retains its existing contract.
+
 Turn a data-only workflow into a self-contained browser application. The starter uses a local ticket classifier, a rule check and a deterministic draft. It has no account, order, sending or background privileges. Use synthetic examples. This private preview runs independently of the extension and the connected Core portal.
 
 ## Build your first desk
