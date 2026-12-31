@@ -191,6 +191,20 @@ try {
     await readOnly.textContent(),
     /90 days|wire transfer|Give a short|trains/,
   );
+  // Native implicit submit must never select a quota-consuming preview.
+  for (const cases of [false, true]) {
+    await root.getByRole("button", { name: "New agent", exact: true }).click();
+    await field("name").fill(cases ? "Sample" : "Empty");
+    if (cases) await action("sample").click();
+    const reply = p.waitForResponse((r) =>
+      r.url().endsWith("/api/agent-fleet"),
+    );
+    await field("name").press("Enter");
+    const created = await reply;
+    assert.equal(created.request().postDataJSON().op, "create");
+    assert.equal(created.status(), 200);
+    await root.locator("[data-fleet-action=test]").waitFor();
+  }
   assert.deepEqual(failures, []);
   console.log(
     "Builder passed · isolated preview, failed assertion, correction, four-case staging gate, role redaction, themes, zoom and mobile",

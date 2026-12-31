@@ -119,7 +119,7 @@ ${esc(settings.reference ?? "")}</textarea></label>
           <span class="mf-count"></span></div>
         <div class="mf-prompt"><strong>Rendered prompt</strong> <span class="mf-source"></span>
           <div class="mf-text"></div></div>
-        <div class="mf-row">${submit("preview", "Preview draft")}<span class="mf-budget mf-grow"></span></div>
+        <div class="mf-row"><button type="button" data-fleet-action="preview">Preview draft</button><span class="mf-budget mf-grow"></span></div>
         <p>Each case starts with empty memory. Preview leaves saved versions unchanged. Run the suite after saving to qualify for staging.</p>
         <div class="mf-preview" tabindex="-1"></div>
       </section>`;
@@ -700,6 +700,10 @@ ${esc(config.prompt)}</textarea></label>
     const button = event.target.closest("button");
     if (!button || button.disabled || busy) return;
     const { fleetView, agentId, fleetAction } = button.dataset;
+    // Only an explicit preview may spend work units in the definition editor.
+    if (fleetAction === "preview") {
+      return sendForm(button.form, button);
+    }
     if (fleetAction === "jump-cases") {
       const heading = find(".mf-test-heading");
       heading.focus();
@@ -764,7 +768,9 @@ ${esc(config.prompt)}</textarea></label>
   };
   root.onsubmit = (event) => {
     event.preventDefault();
-    const { target, submitter } = event;
+    sendForm(event.target, event.submitter);
+  };
+  function sendForm(target, submitter) {
     if (!submitter || submitter.disabled || busy || stale) return;
     const op = submitter.dataset.fleetAction;
     const fields = Object.fromEntries(new FormData(target));
@@ -834,6 +840,6 @@ ${esc(config.prompt)}</textarea></label>
       id: op === "create" ? "" : selected,
       fields,
     });
-  };
+  }
   return load();
 }
