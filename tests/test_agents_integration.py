@@ -6,8 +6,17 @@ from pathlib import Path
 import pytest
 
 from maple.agent_harness._lab import ARTICLES
+from maple.agents import (
+    Knowledge,
+    Memory,
+    PromptBook,
+    agent,
+    simulated,
+    supervisor,
+    tool,
+)
 from maple.agents._demo import preview
-from maple.agents._sdk import Knowledge, Memory, PromptBook, supervisor
+from maple.llm import ToolCall
 
 
 @pytest.mark.parametrize("goal", ARTICLES)
@@ -53,3 +62,33 @@ def test_retrieve_route_and_reopen(tmp_path: Path) -> None:
     Memory(path, tenant="a", session="one").remember(result)
     assert Memory(path, tenant="a", session="one").recall("billing") == (result,)
     assert Memory(path, tenant="b", session="one").history() == ()
+
+
+def test_opt_in_tool_example() -> None:
+    import maple.agent
+
+    @tool
+    def stock(sku: str) -> int:
+        """Look up a synthetic stock count."""
+        return {"demo": 42}[sku]
+
+    def reply(message: str) -> str | ToolCall:
+        if message == "Check stock":
+            return ToolCall("one", "stock", {"sku": "demo"})
+        return "Available " + message
+
+    worker = agent("inventory", model=simulated(reply), tools=[stock])
+    for _ in range(2):
+        response = worker.run("Check stock")
+        assert (response.output, response.steps, response.tokens) == (
+            "Available 42",
+            2,
+            6,
+        )
+    assert maple.agent.__name__ == "maple.agent"
+
+
+def test_simulated_rejects_invalid_response() -> None:
+    for invalid in ("", " " * 10, "x" * 65537):
+        with pytest.raises(ValueError):
+            agent("sample", model=simulated(lambda _: invalid)).run("check")

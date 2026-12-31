@@ -6,10 +6,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from maple.core.result import Result
-from maple.llm import ChatMessage, LLMConfig, LLMProvider, LLMResponse, TokenUsage
-
-from ._sdk import Gateway, Knowledge, PromptBook, agent, critic, planner, researcher
+from . import (
+    Gateway,
+    Knowledge,
+    PromptBook,
+    agent,
+    critic,
+    planner,
+    researcher,
+    simulated,
+)
 
 _CASES = {
     "Review delivery": "Delivery claims need a parcel ID.",
@@ -18,40 +24,16 @@ _CASES = {
 }
 
 
-class _Fixture(LLMProvider):
-    """Deterministic text transformation with synthetic word-based usage."""
-
-    def complete(
-        self,
-        messages: list[ChatMessage],
-        tools: Any = None,
-        temperature: Any = None,
-        max_tokens: Any = None,
-        stop: Any = None,
-    ) -> Result[LLMResponse, dict[str, Any]]:
-        request = messages[-1].content
-        if tools or not isinstance(request, str):
-            raise ValueError
-        action, evidence = request.split("\n", 1)
-        if action == "Summarize":
-            answer = evidence
-        elif action == "Plan":
-            answer = (
-                f"1. Check the requirement. {evidence}\n2. Ask for missing details."
-            )
-        elif action == "Revise":
-            draft, note = evidence.split("\n", 1)
-            answer = f"{draft} {note}"
-        else:
-            raise ValueError
-        before, after = len(request.split()), len(answer.split())
-        return Result.ok(
-            LLMResponse(
-                content=answer,
-                finish_reason="stop",
-                usage=TokenUsage(before, after, before + after),
-            )
-        )
+def _answer(request: str) -> str:
+    action, evidence = request.split("\n", 1)
+    if action == "Summarize":
+        return evidence
+    if action == "Plan":
+        return f"1. Check the requirement. {evidence}\n2. Ask for missing details."
+    if action == "Revise":
+        draft, note = evidence.split("\n", 1)
+        return f"{draft} {note}"
+    raise ValueError
 
 
 def preview(goal: str, pattern: str) -> dict[str, Any]:
@@ -68,7 +50,7 @@ def preview(goal: str, pattern: str) -> dict[str, Any]:
         knowledge.add("sample-" + name.split()[-1], sample)
     book = PromptBook()
     book.save("turn", "{action}\n{evidence}")
-    gateway = Gateway({"offline": lambda: _Fixture(LLMConfig("offline", "studio"))})
+    gateway = Gateway({"offline": lambda: simulated(_answer)})
     worker = agent(
         pattern, model="offline", gateway=gateway, max_steps=1, max_tokens=96
     )

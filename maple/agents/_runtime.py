@@ -22,7 +22,14 @@ from maple.autonomy.agent import (
 from maple.autonomy.tools import Tool, ToolRegistry
 from maple.core.result import Result
 from maple.llm.provider import LLMProvider
-from maple.llm.types import ChatMessage, LLMConfig, LLMResponse, ToolCall, ToolResult
+from maple.llm.types import (
+    ChatMessage,
+    LLMConfig,
+    LLMResponse,
+    TokenUsage,
+    ToolCall,
+    ToolResult,
+)
 from maple.operations.quota import Quota
 
 _Label = re.compile(r"[a-zA-Z0-9_.-]{1,64}")
@@ -34,6 +41,43 @@ def _label(value: str) -> str:
     if type(value) is not str or not _Label.fullmatch(value):
         raise ValueError("invalid agent, model, tool or tenant label")
     return value
+
+
+def simulated(reply: Callable[[str], str | ToolCall]) -> LLMProvider:
+    """Build an offline model from a trusted function of the last text message.
+
+    Synthetic usage counts words in that message and answer. A tool request
+    counts as one output unit. These numbers are for tests, never billing.
+    """
+    if not callable(reply):
+        raise ValueError("expected a reply function")
+
+    class Offline(LLMProvider):
+        def complete(
+            self,
+            messages: list[ChatMessage],
+            tools: Any = None,
+            temperature: Any = None,
+            max_tokens: Any = None,
+            stop: Any = None,
+        ) -> Result[LLMResponse, dict[str, Any]]:
+            request = messages[-1].content
+            if not isinstance(request, str):
+                raise ValueError("expected text")
+            value = reply(request)
+            if isinstance(value, ToolCall):
+                response = LLMResponse(tool_calls=[value], finish_reason="tool_calls")
+                after = 1
+            elif isinstance(value, str) and value.strip() and len(value) <= 65536:
+                response = LLMResponse(content=value, finish_reason="stop")
+                after = len(value.split())
+            else:
+                raise ValueError("invalid simulated reply")
+            before = len(request.split())
+            response.usage = TokenUsage(before, after, before + after)
+            return Result.ok(response)
+
+    return Offline(LLMConfig(provider="offline", model="simulated"))
 
 
 class Gateway:
