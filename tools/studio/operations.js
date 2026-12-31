@@ -74,7 +74,7 @@ function incidents(data) {
 
 function workspace(runtime) {
   if (!runtime)
-    return panel("Workspace", "Runtime unavailable", empty("Agent and workflow counts are unavailable."));
+    return panel("Project", "Runtime unavailable", empty("Agent and workflow counts are unavailable."));
   const { active, agents } = runtime;
   const states = [
     ["Running", runtime.running],
@@ -86,7 +86,7 @@ function workspace(runtime) {
     ["Succeeded", runtime.succeeded],
   ];
   return panel(
-    "Workspace",
+    "Project",
     "All retained runs",
     box(
       "ops-row ops-line",
@@ -151,7 +151,7 @@ function observe(data) {
     const disabled = data.sources.some((s) => s.name === "observe" && s.status === "disabled");
     return panel("Observe", disabled ? "Not connected" : "Unavailable",
       empty(disabled
-        ? "Connect a workspace ledger to inspect traces, usage and capacity."
+        ? "Connect a project ledger to inspect traces, usage and capacity."
         : "The ledger could not be read. Refresh to check again."));
   }
   const values = [

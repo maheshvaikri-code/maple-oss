@@ -453,7 +453,7 @@ export function mountHarness(root, scope, api, esc) {
       if (!snapshot) get("meter").textContent = "Local journal unavailable";
       get("error").textContent =
         (error.message === "409"
-          ? "The workspace changed."
+          ? "The project changed."
           : write
             ? "Command outcome unconfirmed. Check the journal before trying again."
             : "The journal could not be updated.") +

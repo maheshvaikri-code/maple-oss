@@ -52,7 +52,7 @@ try {
   await p.locator("dialog[open]").waitFor();
   await p.keyboard.press("Escape");
   await visit("Organizations");
-  await filter.selectOption("Workspace workflows");
+  await filter.selectOption("Project workflows");
   await find.fill("supplier-screening");
   await button("Inspect run").click();
   await p.locator("dialog[open]").waitFor();

@@ -61,7 +61,7 @@ function focus(el) {
 export function mountWorkbench(root, data, api, initial = "Run history", queue, page) {
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
-  toolbar.setAttribute("aria-label", "Workspace tools");
+  toolbar.setAttribute("aria-label", "Project tools");
   const outlet = node("div");
   root.append(toolbar, outlet);
   const views = new Map([
@@ -271,7 +271,7 @@ async function preview(area,id,api,complete) {
 }
 
 async function scores(el,api) {
-  const progress = status("Sampling workspace sources…");
+  const progress = status("Sampling project sources…");
   el.append(progress);
   try {
     const sample = await api("operations");
@@ -281,7 +281,7 @@ async function scores(el,api) {
     el.replaceChildren(info);
     const observe = sample.observe;
     if (!observe) {
-      info.append(status("No Observe sample. Check the dedicated workspace ledger and its reporting permissions."));
+      info.append(status("No Observe sample. Check the dedicated project ledger and its reporting permissions."));
       return;
     }
     const box = panel("Evaluation results", (observe.partial ? "Partial coverage" : "Last 15 minutes") +
@@ -359,7 +359,7 @@ function installationCheck(op,api) {
       const item = report?.operations.find(item => item.operation === op.operation);
       result.textContent = item ? [item.enabled ? "Enabled" : "Disabled",item.compatibility,
         item.actors + " actors",item.condition].join(" · ") :
-        !report ? "No workspace manager." : report.truncated ? "Not in partial snapshot." : "Not installed.";
+        !report ? "No project manager." : report.truncated ? "Not in partial snapshot." : "Not installed.";
     } catch {
       result.textContent = "Installation unavailable. Retry the check.";
     } finally {
@@ -606,7 +606,7 @@ async function campaign(el, api) {
     }
     box.append(detail);
   } catch {
-    message.textContent = "Campaign unavailable. Check workspace access and refresh.";
+    message.textContent = "Campaign unavailable. Check project access and refresh.";
   }
 }
 

@@ -93,12 +93,12 @@ export function mountDistributed(el, request, change) {
       if (!panel.isConnected) return;
       refresh.textContent = "Refresh connectors";
       if (report === null) {
-        status.textContent = result + "No distributed manager configured for this workspace.";
+        status.textContent = result + "No distributed manager configured for this project.";
         return;
       }
       const {operations, lab, version, truncated} = report;
       const writable = lab === true && change && version && operations.length === 1;
-      status.textContent = result + (lab ? "Synthetic lab" : "Workspace manager") +
+      status.textContent = result + (lab ? "Synthetic lab" : "Project manager") +
         (writable ? " · Changes stay local." : " · Read only.") +
         (!operations.length ? " No operations installed." : "") +
         (truncated ? " Showing the first " + operations.length + " operations." : "");
@@ -108,7 +108,7 @@ export function mountDistributed(el, request, change) {
     } catch {
       status.textContent = body && !result ?
         "Change unconfirmed. Refresh to check for newer state before trying again." :
-        result + "Connector state unavailable. Check workspace access and retry.";
+        result + "Connector state unavailable. Check project access and retry.";
       refresh.textContent = "Retry refresh";
     } finally {
       refresh.removeAttribute("aria-disabled");

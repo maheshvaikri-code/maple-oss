@@ -6,7 +6,7 @@ export function capabilities({ role, control }) {
   return [
     ["Agents", "Agent registry", "Find agents by ID, advertised capability or lease status.", "Agents"],
     ["Workflows", "Run history", "Inspect execution stages, approval queues and older runs.", "Workbench"],
-    ["Operations", "Workspace monitoring", "Investigate health, incidents and monitoring sources.", "Operations"],
+    ["Operations", "Project monitoring", "Investigate health, incidents and monitoring sources.", "Operations"],
     ["Observe", "Traces and usage", "Inspect retained spans, tokens and cost when a ledger is configured.", "Operations"],
     ["Governance", "Access policy", policy, "Access policy"],
     ["Governance", "Human review", review, "Review inbox"],
@@ -140,7 +140,7 @@ const sections = [
       [
         "Benchmarks",
         "bench:Comparison",
-        "Compare recorded results from the workspace.",
+        "Compare recorded results from the project.",
       ],
       [
         "Cost & Tokens",
@@ -243,8 +243,8 @@ export function navigation(nav, active, count, icon, esc) {
  ${entries.map(([label]) => `<a href="#main" data-action="page:${esc(label)}" ${label === marker ? 'aria-current="page"' : ""}>${esc(label)}${label === "Human Approvals" && count ? `<span class="count" aria-label="${count} pending policy reviews">${count}</span>` : ""}</a>`).join("")}</details>`,
    )
    .join("")}
-   <div class="tree-tools" role="group" aria-label="Workspace tools">
-   <small>Workspace tools</small>
+   <div class="tree-tools" role="group" aria-label="Project tools">
+   <small>Project tools</small>
    ${["Ecosystem","Workbench","Capabilities"].map(name =>
      `<button data-action="${name}" ${name === marker ? 'aria-current="page"' : ""}>${icon(name)}${name}</button>`).join("")}
    </div></div>

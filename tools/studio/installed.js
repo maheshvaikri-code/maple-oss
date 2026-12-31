@@ -33,7 +33,7 @@ export function mountInstalled(el, request) {
   const head = node("div", "", "head");
   const intro = node("div");
   intro.append(node("h2", "Installed operations"),
-    node("p", "Workspace manager snapshot. Health reflects prior calls. See Connect for the full catalog."));
+    node("p", "Project manager snapshot. Health reflects prior calls. See Connect for the full catalog."));
   const refresh = node("button", "Refresh installation");
   refresh.type = "button";
   head.append(intro, refresh);
@@ -61,11 +61,11 @@ export function mountInstalled(el, request) {
       if (!panel.isConnected) return;
       refresh.textContent = "Refresh installation";
       if (report === null) {
-        status.textContent = "No connector manager configured. Ask the workspace host to bind one.";
+        status.textContent = "No connector manager configured. Ask the project host to bind one.";
         return;
       }
       const {operations, revision, lab, truncated} = report;
-      const source = (lab ? "Synthetic lab" : "Workspace manager") + " · Revision " + revision + " · ";
+      const source = (lab ? "Synthetic lab" : "Project manager") + " · Revision " + revision + " · ";
       if (!operations.length) {
         status.textContent = source + "No operations installed.";
         return;
@@ -81,7 +81,7 @@ export function mountInstalled(el, request) {
       query.oninput();
       query.disabled = false;
     } catch {
-      status.textContent = "Installation unavailable. Check workspace access and retry.";
+      status.textContent = "Installation unavailable. Check project access and retry.";
       refresh.textContent = "Retry installation";
     } finally {
       refresh.removeAttribute("aria-disabled");

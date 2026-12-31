@@ -1,3 +1,4 @@
+import { mountProjects } from "./projects.js";
 import { mountHarness } from "./harness.js";
 import { mountFleet, mountPlayground } from "./agent-fleet.js";
 import { mountEcosystem, mountAgentBuild } from "./ecosystem.js";
@@ -85,6 +86,7 @@ const clone = structuredClone;
 const main = $("#main"),
   dialog = $("dialog"),
   status = $("#status");
+let projectScope = "", projectsEnabled = false;
 let session = "",
   data,
   view = "Overview",
@@ -172,6 +174,7 @@ async function post(path, body, authenticated = true) {
     headers: {
       "Content-Type": "application/json",
       ...(authenticated && { Authorization: "Bearer " + session }),
+      ...(authenticated && projectScope && { "X-Maple-Project": projectScope }),
     },
     body: JSON.stringify(body),
     cache: "no-store",
@@ -256,7 +259,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
   }
   loading = true;
   $("#refresh").disabled = true;
-  if (data && !auto) message("Refreshing workspace…");
+  if (data && !auto) message("Refreshing project…");
   try {
     if (monitoring()) {
       const control = view === "Control Center";
@@ -357,6 +360,7 @@ function pollPaused() {
   return Boolean(main.querySelector(".scope-review")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
+  if ($("#project-dialog")?.open) return;
   if (mode === "key" || !pollPaused())
     return refresh(true);
   // Validate the session without interrupting an edit or extending idle time.
@@ -404,7 +408,28 @@ async function signIn(callback) {
       return;
     }
     if (typeof session !== "string" || !session) throw Error("Missing token");
+    let catalog;
+    if (projectsEnabled) {
+      projectScope = "";
+      catalog = await api("projects");
+      if (!catalog.last) throw Error("no-project");
+      projectScope = catalog.last;
+    }
     await refresh();
+    if (catalog) {
+      const picker = $("#project-picker");
+      $(".scope").hidden = true;
+      picker.hidden = false;
+      mountProjects(picker, { ...catalog, active: projectScope },
+        async (body) => {
+          const updated = await api("projects", body);
+          if (updated.active !== projectScope) {
+            clearStudio();
+            throw Error("403");
+          }
+          return updated;
+        }, () => clearStudio(), () => !draft || confirm("Discard the unsent draft and switch projects?"));
+    }
     main.focus({ preventScroll: true });
     setInterval(poll, 30_000);
     if (mode !== "key") {
@@ -418,7 +443,9 @@ async function signIn(callback) {
     submit.disabled = false;
     submit.textContent = label;
     loginError.textContent =
-      error.message === "429" || mode === "key"
+      error.message === "no-project"
+        ? "No authorized project is connected. Ask the project owner to grant access."
+        : error.message === "429" || mode === "key"
         ? failed(error)
         : mode === "local"
           ? "Sign-in failed. Check your username and password and enter a new code."
@@ -458,6 +485,7 @@ async function initialize() {
     if (!response.ok) throw Error(String(response.status));
     const config = await response.json();
     mode = config.mode;
+    projectsEnabled = config.projects === true && mode === "key";
     if (
       !["key", "local", "oidc"].includes(mode) ||
       (callback && mode !== "oidc")
@@ -510,7 +538,7 @@ async function initialize() {
 initialize();
 function topology() {
   const agents = data.agents.slice(0, 4);
-  if (!agents.length) return note("No agents registered for this workspace.");
+  if (!agents.length) return note("No agents registered for this project.");
   const lines = agents
     .map(
       (_, i) =>
@@ -527,7 +555,7 @@ function topology() {
     '</svg><div class="hub"><span class="tile">' +
     icon("Agents") +
     "</span>" +
-    control(data.workspace, "Workspace") +
+    control(data.workspace, "Project") +
     "</div><div>" +
     agents
       .map(
@@ -686,7 +714,7 @@ function workflows(limit, matches) {
   return panel(
     limit ? "Recent workflows" : "Workflow executions",
     "Newest runs first",
-    rows || note(matches ? "No matching runs. Change the filters." : "No runs in this workspace."),
+    rows || note(matches ? "No matching runs. Change the filters." : "No runs in this project."),
     limit ? btn("All workflows", "Workflows", "link", "arrow") : "",
   );
 }
@@ -707,7 +735,7 @@ function overview() {
   const totals = Object.values(data.nodes);
   const denied = totals.reduce((n, r) => n + r.denied, 0);
   return (
-    '<section class="metrics" aria-label="Workspace summary">' +
+    '<section class="metrics" aria-label="Project summary">' +
     metric(
       "Agents",
       "Active agents",
@@ -737,7 +765,7 @@ function overview() {
     '</section><div class="split">' +
     panel(
       "Agent topology",
-      "Workspace and registered capabilities",
+      "Project and registered capabilities",
       topology(),
       btn("All agents", "Agents", "link", "arrow"),
     ) +
@@ -886,7 +914,7 @@ function render(keepDraft = null) {
   const activePage = route || destination(pageFor(view), data) || { label: view };
   navigation($("aside nav"), activePage, pending(), icon, escape);
   const views = {
-    context: ["Current workspace · " + escape(data.role) + " · Manual refresh", () => '<div id="context"></div>'],
+    context: ["Current project · " + escape(data.role) + " · Manual refresh", () => '<div id="context"></div>'],
     Workbench: [
       escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + " · Manual refresh",
       () => '<div id="workbench"></div>',
@@ -896,13 +924,13 @@ function render(keepDraft = null) {
       () => '<div id="control"><p role="status">Reading cluster history…</p></div>',
     ],
     Operations: [
-      "Workspace health and incident investigation",
+      "Project health and incident investigation",
       () => '<div id="operations" aria-live="off"><p role="status">Reading monitoring sources…</p></div>',
     ],
     Ecosystem: [escape(data.tenant) + " / " + escape(data.workspace) + " · Manual refresh", () => '<div id="ecosystem"></div>'],
     Overview: ["Live activity and access decisions", overview],
     Agents: route?.label === "Running Agents"
-      ? ["First 100 registrations by ID in this workspace", finder]
+      ? ["First 100 registrations by ID in this project", finder]
       : [escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role),
          () => '<div id="agent-workspace"><div id="agent-fleet"></div><div id="agent-build"></div></div>' + finder()],
     Workflows: ["Up to 50 recent runs, newest first", finder],

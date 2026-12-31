@@ -231,7 +231,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     ],
     "Models & Providers": [
       "Model selection",
-      "Choose the response style for this workspace’s simulated agent.",
+      "Choose the response style for this project’s simulated agent.",
     ],
     "Model Gateway": [
       "Model routing",
@@ -1011,7 +1011,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           ],
           "MAPLE Bot": [
             "Local question",
-            "Search the sample corpus in this workspace.",
+            "Search the sample corpus in this project.",
           ],
           "Web Network": [
             "Peer review",
@@ -1024,7 +1024,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         }[route.label]) ||
         task || [name, summary];
       body.innerHTML = `<h2 tabindex="-1">${esc(title)}</h2><p>${esc(description)}</p>
-      ${writable ? `<div class="eco-task">${editor}<div class="eco-evidence">${evidence(ops)}</div></div>` : `<p>${current.lab ? "Read-only access. Only authors can run this exercise." : "This workspace has no lab attached."}</p>`}
+      ${writable ? `<div class="eco-task">${editor}<div class="eco-evidence">${evidence(ops)}</div></div>` : `<p>${current.lab ? "Read-only access. Only authors can run this exercise." : "This project has no lab attached."}</p>`}
       ${harness && writable ? exerciseLog() : ""}
       <details><summary>Recent activity (${activity.length})</summary>${activity.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${a.durationMs} ms</p>`).join("") || "<p>No recent activity for this page.</p>"}</details>`;
     } else
@@ -1033,10 +1033,10 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
  ${link ? `<button class="eco-related">Open ${link} →</button>` : ""}
  ${mode === "setup" ? "<p>Unavailable for this role or installation.</p>" : ""}
  ${editor}
- ${current.result ? `<details open><summary>Last workspace result · ${esc(actions[current.result.op])}</summary>${describe(current.result.data)}${ops.includes(next) ? `<button class="eco-next">Prepare · ${actions[next]}</button>` : ""}</details>` : ""}
+ ${current.result ? `<details open><summary>Last project result · ${esc(actions[current.result.op])}</summary>${describe(current.result.data)}${ops.includes(next) ? `<button class="eco-next">Prepare · ${actions[next]}</button>` : ""}</details>` : ""}
  ${more ? `<details><summary>Current configuration and evidence</summary>${describe(more)}</details>` : ""}
  <div class="eco-path"><small>Standalone entry point</small><code>${esc(standalone)}</code></div>
- ${current.lab ? `<details><summary>Recent workspace activity (${current.audit.length})</summary>${current.audit.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${esc(a.actor)} · ${a.durationMs} ms</p>`).join("")}</details>` : ""}`;
+ ${current.lab ? `<details><summary>Recent project activity (${current.audit.length})</summary>${current.audit.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${esc(a.actor)} · ${a.durationMs} ms</p>`).join("")}</details>` : ""}`;
     if (!focused && link)
       $(".eco-related").onclick = () => navigate("bench:" + link);
     if (!focused && target) $(".eco-open").onclick = () => navigate(target);
@@ -1344,7 +1344,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
             ? ["bot", "workspace", "network", "web"].includes(command.op)
               ? "Check the local application, feature settings and work limit. Refresh before submitting again."
               : "Check the revision, pause state and work limit. Refresh before submitting again."
-            : "Could not confirm workspace state. Refresh before continuing."
+            : "Could not confirm project state. Refresh before continuing."
           : ["bot", "workspace", "network", "web"].includes(command.op)
             ? "Check the application inputs and text limits, then try again."
             : "Check the fields and prerequisites. Evaluate immediately after a run and stage only a passing evaluation.";

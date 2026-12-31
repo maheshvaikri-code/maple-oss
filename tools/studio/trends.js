@@ -167,7 +167,7 @@ export function mountTrends(el, request, initialMetric = "quality_bp") {
       const report = await request(query);
       if (version !== revision || !panel.isConnected) return;
       status.textContent = report ? render(view, report, metric, plot) :
-        "Observe is not connected. Ask a workspace administrator to attach a ledger.";
+        "Observe is not connected. Ask a project administrator to attach a ledger.";
       submit.textContent = "Apply filters";
     } catch {
       if (version !== revision) return;

@@ -155,7 +155,7 @@ try {
       "Access requires review",
     ),
   );
-  await reviewer.getByText(/Recent workspace activity/).click();
+  await reviewer.getByText(/Recent project activity/).click();
   await reviewer.getByText(/#1 · Save agent/).waitFor();
   const ids = await p
     .locator(".eco-list button")
@@ -209,7 +209,7 @@ try {
   } finally {
     respond();
   }
-  await p.getByText(/Could not confirm workspace state/).waitFor();
+  await p.getByText(/Could not confirm project state/).waitFor();
   assert.equal(await p.locator(".eco-grid form").count(), 0);
   await p.locator("#refresh").click();
   await p.locator(".eco-grid form").waitFor();
@@ -225,7 +225,7 @@ try {
   await p.locator("#eco-op").selectOption("remember");
   await p.getByLabel("Session note").fill("Reply lost");
   await p.locator(".eco-body .primary").click();
-  await p.getByText(/Could not confirm workspace state/).waitFor();
+  await p.getByText(/Could not confirm project state/).waitFor();
   await p.locator("#refresh").click();
   await p.getByText(/Draft retained/).waitFor();
   assert.equal(await p.getByLabel("Session note").inputValue(), "Reply lost");

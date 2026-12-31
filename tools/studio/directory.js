@@ -448,7 +448,7 @@ function approvalsView(data, save) {
         "",
         value(assign ? "User" : "Role", assign ? target.username : target.name),
         value("Organization", org.name),
-        value("Workspace", org.workspace),
+        value("Project", org.workspace),
       ),
       assign
         ? element(
@@ -522,7 +522,7 @@ function view(data, org, save) {
   if (page === "Approvals") return approvalsView(data, save);
   if (page === "Organizations")
     return {
-      note: "Each organization manages one workspace.",
+      note: "This directory binds each organization to one project.",
       empty: "Add an organization to set up users, teams and roles.",
       add: button(
         "Add organization",
@@ -530,10 +530,10 @@ function view(data, org, save) {
           edit(
             save,
             "Add organization",
-            "The workspace cannot be changed later. Use letters, numbers, underscores or hyphens.",
+            "The project cannot be changed later. Use letters, numbers, underscores or hyphens.",
             [
               input("Organization name", "name"),
-              input("Workspace", "workspace", "", "[A-Za-z0-9_\\-]+", 100),
+              input("Project", "workspace", "", "[A-Za-z0-9_\\-]+", 100),
             ],
             "Add organization",
             (form) => ({
@@ -547,7 +547,7 @@ function view(data, org, save) {
       rows: data.organizations.map(({ name, workspace, id }) =>
         row(
           identity(name, id),
-          value("Workspace", workspace),
+          value("Project", workspace),
           value(
             "Users",
             data.users.filter((user) => user.org === id && !user.retired)
@@ -560,7 +560,7 @@ function view(data, org, save) {
                 edit(
                   save,
                   "Rename organization",
-                  "Workspace · " + workspace,
+                  "Project · " + workspace,
                   [input("Organization name", "name", name)],
                   "Rename organization",
                   (form) => ({
@@ -627,7 +627,7 @@ function view(data, org, save) {
     return { note: "No workspaces configured.", rows: [], empty: "Contact an administrator." };
   if (!org)
     return {
-      note: "Set up a workspace first.",
+      note: "Set up a project first.",
       rows: [],
       empty: "Go to Organizations to add your first organization.",
     };
@@ -923,7 +923,7 @@ function grants(root, d) {
   records(
     root,
     "Published grants",
-    "Your workspace role is " +
+    "Your project role is " +
       d.role +
       ". Directory membership changes require a separate administrator session.",
     "Grant role",
@@ -1124,7 +1124,7 @@ function labControls(root, scope, api) {
         (command ? "Saved · " : "") +
         "Revision " +
         revision +
-        " · Disposable workspace only";
+        " · Disposable project only";
       rows.inert = false;
       if (command)
         rows
@@ -1171,7 +1171,7 @@ export function mountContext(root, data, mode, label, api) {
         scope,
         "Retained decisions, up to 100 agents and 50 recent runs. Directory changes require a separate administrator session.",
         "Source",
-        ["Tenant policy", "Workspace agents", "Workspace workflows"],
+        ["Tenant policy", "Project agents", "Project workflows"],
         [
           ...Object.entries(d.nodes).map(([name, n]) => ({
             name,
@@ -1180,7 +1180,7 @@ export function mountContext(root, data, mode, label, api) {
           })),
           ...d.agents.map((a, i) => ({
             name: a.id,
-            group: "Workspace agents",
+            group: "Project agents",
             detail:
               (a.active ? "Active" : "Expired") +
               " · " +
@@ -1189,7 +1189,7 @@ export function mountContext(root, data, mode, label, api) {
           })),
           ...d.runs.map((r, i) => ({
             name: r.workflow,
-            group: "Workspace workflows",
+            group: "Project workflows",
             detail: r.state + " · " + r.id,
             action: openRecord("Inspect run", "run:" + i),
           })),
@@ -1215,7 +1215,7 @@ export function mountContext(root, data, mode, label, api) {
     case "Infrastructure":
       return liveCheck(
         root,
-        "Workspace sources",
+        "Project sources",
         "No cluster controller attached. Check runtime, policy and observation sources for " +
           scope +
           ".",
@@ -1244,7 +1244,7 @@ export function mountContext(root, data, mode, label, api) {
       return liveCheck(
         root,
         "Current session",
-        "Verify access with a fresh workspace read. Use End session to sign out.",
+        "Verify access with a fresh project read. Use End session to sign out.",
         facts(
           ["Sign-in method", method],
           ["Effective role", d.role],
@@ -1266,7 +1266,7 @@ export function mountContext(root, data, mode, label, api) {
     case "Environments": {
       const profile = (s) => [
         ["Organization", s.tenant],
-        ["Workspace", s.workspace],
+        ["Project", s.workspace],
         ["Role", s.role],
         ["Policy version", s.version],
         ...features.map(([key, name]) => [

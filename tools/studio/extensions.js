@@ -127,7 +127,7 @@ export function mountExtensions(el, request) {
     query.oninput = () => {
       const term = query.value.trim().toLowerCase();
       const matches = items.filter(item => identity(item).toLowerCase().includes(term));
-      status.textContent = (report.lab ? "Synthetic lab" : "Workspace registries") + " · " +
+      status.textContent = (report.lab ? "Synthetic lab" : "Project registries") + " · " +
         (!items.length ? "No extensions listed." : matches.length ?
           matches.length + " of " + items.length + " extensions" : "No matching extensions.") +
         (report.truncated ? " Only displayed entries are searchable." : "");
@@ -152,10 +152,10 @@ export function mountExtensions(el, request) {
       refresh.textContent = "Refresh extensions";
       if (report === null) {
         selected.clear();
-        status.textContent = "No extension registries configured. Ask the workspace host to bind them.";
+        status.textContent = "No extension registries configured. Ask the project host to bind them.";
       } else render(report);
     } catch {
-      status.textContent = "Extensions unavailable. Check workspace access and retry.";
+      status.textContent = "Extensions unavailable. Check project access and retry.";
       refresh.textContent = "Retry extensions";
     } finally {
       refresh.removeAttribute("aria-disabled");
