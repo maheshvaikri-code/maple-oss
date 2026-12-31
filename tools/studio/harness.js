@@ -34,7 +34,8 @@ const editor = `
       )
       .join("")}</div>
     <label class="h-tools"><input type="checkbox" name="tools" checked>Allow local tools</label>
-    <small>Beacon’s missing quote requires a tool lookup.</small>
+    <label class="h-tools"><input type="checkbox" name="reviewTools">Review archive lookup</label>
+    <small>Beacon’s missing quote requires a tool lookup. Final release always needs review.</small>
   </details>
   <button id="h-save" type="button">Save version</button>
   <label>Goal<textarea id="h-goal" maxlength="512" rows="3" aria-describedby="h-help">Compare Atlas, Beacon and Cedar. Recommend a supplier within 10 days.</textarea></label>
@@ -74,7 +75,7 @@ export function mountHarness(root, scope, api, esc) {
   root.classList.add("panel");
   root.innerHTML = `
     <div class="h-bar">
-      <div><h2>Procurement lab</h2><p id="h-meter">Reading local journal…</p></div>
+      <div><h2>Agent supervisor · Procurement</h2><p id="h-meter">Reading local journal…</p></div>
       <button id="h-refresh">Refresh runs</button>
     </div>
     <p id="h-error" role="alert" tabindex="-1"></p>
@@ -108,6 +109,7 @@ export function mountHarness(root, scope, api, esc) {
             }
           </div>
           <p id="h-summary"></p>
+          ${author ? "" : `<div class="h-controls"><button id="h-allow" class="primary">Allow one lookup</button><button id="h-refuse" class="danger">Deny lookup</button></div>`}
           <div class="h-trace">
             <div><h3>Plan</h3><ol id="h-plan"></ol></div>
             <div><h3>Events</h3><ol id="h-events" aria-label="Events by turn" tabindex="0"></ol></div>
@@ -139,6 +141,9 @@ export function mountHarness(root, scope, api, esc) {
     ])
       form.elements.namedItem(key).value = config[key];
     form.elements.namedItem("tools").checked = config.tools;
+    form.elements.namedItem("reviewTools").checked = Boolean(
+      config.reviewTools,
+    );
     dirty = false;
   }
 
@@ -177,8 +182,13 @@ export function mountHarness(root, scope, api, esc) {
       toggle("step", queued && !continuous, exhausted);
       toggle("pause", queued);
       toggle("resume", status === "paused");
-      toggle("cancel", queued || status === "paused" || status === "review");
+      toggle(
+        "cancel",
+        queued || ["paused", "review", "permission"].includes(status),
+      );
     }
+    toggle("allow", status === "permission");
+    toggle("refuse", status === "permission");
     toggle(
       "approve",
       status === "review" && Object.keys(run.work.files).length > 0,
@@ -252,7 +262,9 @@ export function mountHarness(root, scope, api, esc) {
               `<details${name === "recommendation.md" ? " open" : ""}><summary>${esc(name)}</summary><pre>${esc(text)}</pre></details>`,
           )
           .join("") ||
-        "<p>Files remain private until independent approval.</p>";
+        (["cancelled", "denied", "failed", "held"].includes(status)
+          ? "<p>No files released.</p>"
+          : "<p>Files remain private until independent approval.</p>");
     }
   }
 
@@ -263,6 +275,9 @@ export function mountHarness(root, scope, api, esc) {
     get("body").hidden = false;
     get("meter").textContent =
       `Synthetic data · ${limits.used} / ${limits.limit} shared units used` +
+      (data.observationGaps
+        ? " · Missing Observe records: " + data.observationGaps
+        : "") +
       (limits.paused
         ? " · Lab paused"
         : limits.used >= limits.limit
@@ -442,6 +457,7 @@ export function mountHarness(root, scope, api, esc) {
             step: continuous ? "pause" : "step",
             cancel: "status",
             decide: "status",
+            authorize: "status",
             replay: "history",
           }[body.op];
           const target = next && get(next);
@@ -482,6 +498,7 @@ export function mountHarness(root, scope, api, esc) {
       if (busy || continuous || stale) return;
       const config = Object.fromEntries(new FormData(form));
       config.tools = config.tools === "on";
+      config.reviewTools = config.reviewTools === "on";
       for (const [key] of numbers) config[key] = Number(config[key]);
       request({ op: "save", config });
     };
@@ -525,6 +542,13 @@ export function mountHarness(root, scope, api, esc) {
         request({ op, id: run.id });
       };
   } else if (scope.role === "reviewer") {
+    for (const id of ["allow", "refuse"])
+      get(id).onclick = () => {
+        if (document.hidden || run?.status !== "permission") return;
+        if (id === "refuse" && !confirm("Deny this lookup and close the run?"))
+          return;
+        request({ op: "authorize", id: run.id, approved: id === "allow" });
+      };
     get("approve").onclick = () => {
       request({ op: "decide", id: run.id, approved: true });
     };

@@ -321,6 +321,10 @@ class Lab:
                 **result,
             )
 
+    def _reserve_harness(self) -> None:
+        # The lab lock covers quota validation, durable claim and dispatch.
+        self._count += 1
+
     def harness_request(
         self, tenant: str, workspace: str, role: str, body: _Row
     ) -> _Row:
@@ -336,42 +340,41 @@ class Lab:
                     role,
                     body,
                     allow_step=not self._paused and self._count < self._quota,
+                    on_claim=self._reserve_harness,
                 )
             except WorkspaceConflict as error:
                 raise Conflict("Refresh the harness workspace") from error
-            if reply.pop("_units"):
-                self._count += 1
-                if self._ledger is not None:
-                    run = next(r for r in reply["runs"] if r["id"] == reply["selected"])
-                    checks = run["work"]["checks"]
-                    evaluated = run["status"] == "review" and checks
-                    score = 10000 if evaluated else None
-                    duration = round(1000 * (time.monotonic() - started))
-                    try:
-                        self._ledger.append(
-                            [
-                                Event(
-                                    tenant,
-                                    "studio",
-                                    f"harness-{reply['revision']}",
-                                    run["id"],
-                                    int(time.time() * 1000),
-                                    "eval" if evaluated else "agent",
-                                    (
-                                        "error"
-                                        if run["status"] in ("failed", "held")
-                                        else "ok"
-                                    ),
-                                    "procurement",
-                                    duration_ms=duration,
-                                    workflow="agent-harness",
-                                    score_bp=score,
-                                )
-                            ]
-                        )
-                    except ValueError:
-                        # A failed telemetry write cannot undo a committed turn.
-                        self._harness_gaps += 1
+            if reply.pop("_units") and self._ledger is not None:
+                run = next(r for r in reply["runs"] if r["id"] == reply["selected"])
+                checks = run["work"]["checks"]
+                evaluated = run["status"] == "review" and checks
+                score = 10000 if evaluated else None
+                duration = round(1000 * (time.monotonic() - started))
+                try:
+                    self._ledger.append(
+                        [
+                            Event(
+                                tenant,
+                                "studio",
+                                f"harness-{reply['revision']}",
+                                run["id"],
+                                int(time.time() * 1000),
+                                "eval" if evaluated else "agent",
+                                (
+                                    "error"
+                                    if run["status"] in ("failed", "held")
+                                    else "ok"
+                                ),
+                                "procurement",
+                                duration_ms=duration,
+                                workflow="agent-harness",
+                                score_bp=score,
+                            )
+                        ]
+                    )
+                except ValueError:
+                    # A failed telemetry write cannot undo a committed turn.
+                    self._harness_gaps += 1
             return dict(
                 tenant=tenant,
                 workspace=workspace,

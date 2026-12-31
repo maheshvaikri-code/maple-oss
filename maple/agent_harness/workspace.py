@@ -10,7 +10,7 @@ import sqlite3
 from copy import deepcopy
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict
+from typing import Any, Callable, Dict
 from uuid import uuid4
 
 from ._journal import Journal, _uid
@@ -45,6 +45,7 @@ _FIELDS = {
     "cancel": {"id"},
     "branch": {"id", "goal"},
     "decide": {"id", "approved"},
+    "authorize": {"id", "approved"},
 }
 _LIMITS = {
     "maxDays": (1, 30),
@@ -81,7 +82,9 @@ def _name(value: str) -> None:
 def _config(config: _Record) -> None:
     if (
         type(config) is not dict
-        or set(config) != set(_LIMITS) | {"name", "strategy", "dataset", "tools"}
+        or set(config) - {"reviewTools"}
+        != set(_LIMITS) | {"name", "strategy", "dataset", "tools"}
+        or type(config.get("reviewTools", False)) is not bool
         or config["strategy"] not in ("balanced", "lowest_cost", "fastest")
         or config["dataset"] not in ("standard", "missing_quote")
         or type(config["tools"]) is not bool
@@ -107,7 +110,7 @@ def _parse(role: str, body: _Record) -> str:
         or set(body) != _FIELDS[op] | {"op", "revision", "key"}
     ):
         raise ValueError("invalid command")
-    if (role == "reviewer") != (op == "decide"):
+    if (role == "reviewer") != (op in ("decide", "authorize")):
         raise PermissionError("role cannot perform this action")
     _integer(body["revision"], 0, 2**53 - 1)
     if type(body["key"]) is not str or not _KEY.fullmatch(body["key"]):
@@ -126,7 +129,7 @@ def _parse(role: str, body: _Record) -> str:
     if op == "submit":
         _name(body["name"])
         _integer(body["version"], 1, 128)
-    if op == "decide" and type(body["approved"]) is not bool:
+    if op in ("decide", "authorize") and type(body["approved"]) is not bool:
         raise ValueError("expected approval boolean")
     return op
 
@@ -164,6 +167,14 @@ def _project(work: _Record, visible: bool) -> _Record:
 
 def _status(run: _Record, status: str) -> None:
     run["status"] = status
+    message = {
+        "completed": "Independently approved. Report available in this lab.",
+        "denied": "Request denied. No files released.",
+        "cancelled": "Run cancelled. No further work will be dispatched.",
+        "held": "Turn outcome uncertain. Automatic retry is blocked.",
+    }.get(status)
+    if message and run["work"]:
+        run["work"]["summary"] = message
     run["events"].append(dict(kind="status", message=status, turn=run["turns"]))
 
 
@@ -176,12 +187,19 @@ def _advance(run: _Record) -> _Record:
 def _outcome(run: _Record) -> _Record:
     result = _advance(deepcopy(run))
     status, work, events = result["status"], result["work"], result["events"]
-    if status not in ("queued", "failed", "review") or type(work) is not dict:
+    if (
+        status not in ("queued", "failed", "review", "permission")
+        or type(work) is not dict
+    ):
         raise ValueError("invalid outcome")
     if type(events) is not list or len(events) > 32:
         raise ValueError("invalid events")
     _integer(result["tokens"], 0, run["config"]["tokenLimit"] - run["spent"])
     _project(work, True)
+    if status == "permission" and not (
+        run["config"]["tools"] and run["config"].get("reviewTools")
+    ):
+        raise ValueError("invalid tool checkpoint")
     if status == "review" and (
         not work["plan"]
         or any(item["status"] != "done" for item in work["plan"])
@@ -276,7 +294,8 @@ def _apply(db: sqlite3.Connection, body: _Record) -> str:
     allowed = {
         "pause": ("queued",),
         "resume": ("paused",),
-        "cancel": ("paused", "queued", "review"),
+        "cancel": ("paused", "queued", "review", "permission"),
+        "authorize": ("permission",),
         "decide": ("review",),
         "step": ("queued",),
     }
@@ -288,7 +307,20 @@ def _apply(db: sqlite3.Connection, body: _Record) -> str:
         "cancel": "cancelled",
         "decide": "completed" if body.get("approved") else "denied",
         "step": "running",
+        "authorize": "queued" if body.get("approved") else "denied",
     }
+    if op == "authorize":
+        if body["approved"]:
+            run["work"]["archiveGrant"] = True
+            run["work"]["summary"] = "Lookup approved. The author can continue."
+        decision = "allowed" if body["approved"] else "denied"
+        run["events"].append(
+            dict(
+                kind="permission",
+                turn=run["turns"],
+                message=f"Reviewer {decision} archive.quote for Beacon.",
+            )
+        )
     if op == "step":
         run["claim"] = uuid4().hex
     if len(run["events"]) >= 1024 and op == "pause":
@@ -354,10 +386,19 @@ class HarnessWorkspace:
             _units=units,
         )
 
-    def request(self, role: str, body: _Record, *, allow_step: bool = True) -> _Record:
+    def request(
+        self,
+        role: str,
+        body: _Record,
+        *,
+        allow_step: bool = True,
+        on_claim: Callable[[], None] | None = None,
+    ) -> _Record:
         """Read via {}, replay by ID or issue a revision-fenced UUIDv4 intent.
 
         Exact retries return current role-filtered state at zero cost.
+        A trusted host may charge its budget in on_claim. This runs once after
+        claim commit and before dispatch, even if receipt storage later fails.
         Invalid requests raise ValueError, unauthorized roles PermissionError
         and state or budget conflicts WorkspaceConflict.
         """
@@ -403,6 +444,8 @@ class HarnessWorkspace:
                     self._active.add(claim)
             # No database lock while dispatching. Only a matching receipt
             # can close this claim, even if another workspace opens the file.
+            if on_claim is not None:
+                on_claim()
             run["status"] = "queued"
             try:
                 outcome = _outcome(run)

@@ -122,7 +122,13 @@
   & [data-state="denied"] {
     color: var(--danger);
   }
-  & :is([data-state="paused"], [data-state="review"], [data-state="held"]) {
+  &
+    :is(
+      [data-state="paused"],
+      [data-state="review"],
+      [data-state="held"],
+      [data-state="permission"]
+    ) {
     color: var(--warn);
   }
   & #h-empty {

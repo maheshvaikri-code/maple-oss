@@ -169,3 +169,68 @@ def test_cross_role_release_quota_and_conflicts(tmp_path: Path) -> None:
         assert "Compare suppliers" not in str(trace)
         assert "Beacon" not in str(trace)
         assert any(event.kind == "eval" and event.score_bp == 10000 for event in trace)
+
+
+def test_failed_observation_preserves_commit_and_charge(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "small.db", "org", capacity=1)
+    lab = Lab(tmp_path, "org", "desk", ledger=ledger)
+
+    def send(data: bytes) -> _Row:
+        return lab.harness_request("org", "desk", "author", json.loads(data))
+
+    saved = send(encode("save", 0, config=_PROFILE))
+    queued = send(
+        encode(
+            "submit",
+            saved["revision"],
+            name="Orders",
+            version=1,
+            goal="Compare suppliers",
+        )
+    )
+    uid = queued["selected"]
+    planned = send(encode("step", queued["revision"], id=uid))
+    step = encode("step", planned["revision"], id=uid)
+    worked = send(step)
+    assert worked["observationGaps"] == 1 and worked["limits"]["used"] == 2
+    assert worked["runs"][0]["turns"] == 2
+    assert send(step) == worked
+
+
+def test_lost_receipt_storage_keeps_reserved_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sqlite3
+
+    from maple.agent_harness.workspace import HarnessWorkspace
+    from tools._studio_directory import Conflict
+
+    lab = Lab(tmp_path, "org", "desk")
+    submit(lab, 0, "settings", limit=1, paused=False)
+
+    def send(data: bytes) -> _Row:
+        return lab.harness_request("org", "desk", "author", json.loads(data))
+
+    saved = send(encode("save", 0, config=_PROFILE))
+    queued = send(
+        encode("submit", saved["revision"], name="Orders", version=1, goal="Compare")
+    )
+    step = encode("step", queued["revision"], id=queued["selected"])
+
+    def disk_full(*args: Any, **kwargs: Any) -> None:
+        raise sqlite3.OperationalError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(HarnessWorkspace, "_snapshot", disk_full)
+        with pytest.raises(sqlite3.OperationalError):
+            send(step)
+    state = send(step)
+    assert state["runs"][0]["status"] == "held"
+    assert state["limits"]["used"] == 1
+    another = send(
+        encode(
+            "submit", state["revision"], name="Orders", version=1, goal="Compare again"
+        )
+    )
+    with pytest.raises(Conflict):
+        send(encode("step", another["revision"], id=another["selected"]))

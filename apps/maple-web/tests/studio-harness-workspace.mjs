@@ -130,15 +130,18 @@ try {
   assert.doesNotMatch(await panel.innerText(), /\[atlas.txt\]/i);
   await status("review", reviewer);
   await control("files", reviewer)
-    .getByText("recommendation.md", {exact:true})
+    .getByText("recommendation.md", { exact: true })
     .waitFor();
   assert.ok(!(await control("approve").isVisible()));
-  assert.match(await control("files",reviewer).innerText(),/Recommendation — Beacon/);
+  assert.match(
+    await control("files", reviewer).innerText(),
+    /Recommendation — Beacon/,
+  );
   await inspect(reviewer, "review", area(reviewer));
   const approved = await command("approve", "decide", reviewer);
   assert.equal(approved.runs[0].status, "completed");
   await status("completed");
-  assert.match(await control("files").innerText(),/Recommendation — Beacon/);
+  assert.match(await control("files").innerText(), /Recommendation — Beacon/);
   await inspect(p, "released", panel);
   await control("goal").fill("Find the fastest supplier. Exclude Atlas.");
   const branch = await command("branch");
@@ -151,19 +154,47 @@ try {
     .waitFor({ state: "attached" });
   await control("history", reviewer).selectOption(branch.selected);
   await status("review", reviewer);
-  assert.match(await control("files",reviewer).innerText(),/Recommendation — Cedar/);
+  assert.match(
+    await control("files", reviewer).innerText(),
+    /Recommendation — Cedar/,
+  );
   const denied = await command("deny", "decide", reviewer);
   assert.equal(denied.runs[0].status, "denied");
   await status("denied");
-  assert.doesNotMatch(await control("files").innerText(),/Recommendation — Cedar/);
+  assert.doesNotMatch(
+    await control("files").innerText(),
+    /Recommendation — Cedar/,
+  );
   await control("goal").fill("Review a new order");
   await command("submit");
   await status("queued");
   await command("cancel");
   await status("cancelled");
+  await control("config").locator("summary").click();
+  await panel.getByLabel("Review archive lookup").check();
+  await panel.getByLabel("Context (bytes)").fill("128");
+  const newer = await command("save");
+  assert.equal(newer.definitions.at(-1).version, 2);
+  await control("goal").fill("Compare quotes with budget $900");
+  const gated = await command("submit");
+  await status("queued");
+  await command("run", "step");
+  await status("permission");
+  await control("history", reviewer)
+    .locator('option[value="' + gated.selected + '"]')
+    .waitFor({ state: "attached" });
+  await control("history", reviewer).selectOption(gated.selected);
+  await status("permission", reviewer);
+  assert.ok(!(await control("approve", reviewer).isVisible()));
+  await command("allow", "authorize", reviewer);
+  await status("queued");
+  await command("run", "step");
+  await status("review");
+  assert.match(await control("events").innerText(), /Rebuilt citations/);
+  assert.ok(!(await control("approve").isVisible()));
   assert.deepEqual(failures, []);
   console.log(
-    "Harness workspace passed · definition, checkpoint, resume, automatic steps, separate approval, artifacts, branching, denial, cancellation, themes, reflow",
+    "Harness workspace passed · definition, checkpoint, resume, automatic steps, separate approval, artifacts, branching, denial, cancellation, tool permission, citation repair, themes, reflow",
   );
 } finally {
   lab.stdin.end("\n");

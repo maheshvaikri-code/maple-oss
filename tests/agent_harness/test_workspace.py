@@ -303,3 +303,47 @@ def test_long_control_history(ws: HarnessWorkspace) -> None:
     events = ws.request("author", {})["runs"][0]["events"]
     assert len(events) == 128 and events[0]["kind"] == "history"
     assert events[-1]["message"] == "queued"
+
+
+@pytest.mark.parametrize("allow", [False, True])
+def test_tool_review_is_single_use_and_separate_from_release(
+    ws: HarnessWorkspace, allow: bool
+) -> None:
+    uid = start(ws, reviewTools=True)
+    for _ in range(2):
+        state = write(ws, "step", id=uid)
+    pending = state["runs"][0]
+    assert pending["status"] == "permission"
+    assert not any(e["kind"] == "tool" for e in pending["events"])
+    operation = command(ws, "authorize", id=uid, approved=allow)
+    with pytest.raises(PermissionError):
+        ws.request("author", operation)
+    with pytest.raises(WorkspaceConflict):
+        write(ws, "step", id=uid)
+    with pytest.raises(WorkspaceConflict):
+        write(ws, "decide", id=uid, approved=True)
+    result = ws.request("reviewer", operation)
+    assert result["runs"][0]["work"]["files"] == {}
+    if not allow:
+        assert result["runs"][0]["status"] == "denied"
+        with pytest.raises(WorkspaceConflict):
+            write(ws, "step", id=uid)
+        return
+    assert result["runs"][0]["status"] == "queued"
+    state = write(ws, "step", id=uid)
+    assert ws.request("reviewer", operation)["revision"] == state["revision"]
+    with pytest.raises(WorkspaceConflict):
+        ws.request("reviewer", command(ws, "authorize", id=uid, approved=True))
+    while state["runs"][0]["status"] == "queued":
+        state = write(ws, "step", id=uid)
+    awaiting = state["runs"][0]
+    assert awaiting["status"] == "review" and not awaiting["work"]["files"]
+    assert (
+        sum("MCP archive.quote verified" in e["message"] for e in awaiting["events"])
+        == 1
+    )
+    released = write(ws, "decide", id=uid, approved=True)
+    assert "approved" in released["runs"][0]["work"]["summary"]
+    child = write(ws, "branch", id=uid, goal="Compare prices")["selected"]
+    write(ws, "step", id=child)
+    assert write(ws, "step", id=child)["runs"][0]["status"] == "permission"

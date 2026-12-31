@@ -270,6 +270,8 @@ def advance(run: dict[str, Any]) -> dict[str, Any]:
             emit("policy", "MCP access denied by profile.")
             return finish("failed", "Missing evidence requires tools.", 0)
         rules = work["rules"]
+        if config.get("reviewTools") and work.pop("archiveGrant", None) is not True:
+            raise PermissionError("Missing archive approval")
         quote, receipt = recover()
         evidence = analyze("Beacon", "standard", rules["cost"], rules["days"])
         if not evidence.startswith(quote + " | "):
@@ -336,5 +338,17 @@ def advance(run: dict[str, Any]) -> dict[str, Any]:
     ):
         emit("limit", "Run budget exhausted.")
         return finish("failed", "Budget exhausted before evaluation.", charge)
+    if (
+        config.get("reviewTools")
+        and config["tools"]
+        and next(item["name"] for item in plan if item["status"] == "pending")
+        == _RECOVER
+    ):
+        emit("permission", "Requested a read of the synthetic Beacon quote.")
+        return finish(
+            "permission",
+            "Reviewer permission required for local MCP archive.quote (Beacon).",
+            charge,
+        )
     completed = sum(item["status"] == "done" for item in plan)
     return finish("queued", f"{completed} of {len(plan)} tasks complete.", charge)
