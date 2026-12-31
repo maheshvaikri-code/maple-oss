@@ -18,7 +18,7 @@ The action you can perform depends on your session and the sources attached by t
 
 | Page | Try this | Result |
 | --- | --- | --- |
-| Agents | Inspect a registration and select Assigned runs | Check lease status, capabilities and related work |
+| [Agents](studio-build-agents.md) | Edit, test, evaluate and stage the shared draft. Inspect registrations separately | Verify or revert the offline slot and check assigned runs |
 | Agent Playground | Run the access example, evaluate it and stage a passing result | Inspect tool trace, citations, usage and the offline slot |
 | Agent Harness | Select a team goal and run it | Review the staged output and withheld approval |
 | Graph Designer | Define routes, check a branch and prepare a proposal | Inspect conditional paths and joins |

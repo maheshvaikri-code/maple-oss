@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Build → Agents
+
+- Added [draft editing, test evidence, evaluation, staging preview and rollback](docs/studio-build-agents.md) to the Agents page in the offline lab. Registration counts and assigned runs remain independent. Registry polling preserves draft edits.
+
 ### Studio navigation
 
 - Moved workspace tools into the sidebar, removed the duplicate page bar and preserved pending page selections during updates. Added a [guide to 59 destinations](docs/studio-actions.md).
