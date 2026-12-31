@@ -128,6 +128,8 @@ def _serve(
     authenticate: Callable[[str], Dispatch | None],
     assets: dict[str, tuple[str, str]],
     routes: tuple[str, ...],
+    *,
+    fleet_exchange: Dispatch | None = None,
 ) -> ThreadingHTTPServer:
     calls: deque[float] = deque()
     lock = Lock()
@@ -182,6 +184,10 @@ def _serve(
             self, code: int, message: str | None = None, explain: str | None = None
         ) -> None:
             status = HTTPStatus(405 if code == 501 else code)
+            if fleet_exchange is not None:
+                return self._respond(
+                    status, json.dumps({"error": status.name}).encode()
+                )
             error = {"code": status.name, "message": status.phrase, "details": {}}
             self._respond(status, json.dumps({"error": error}).encode())
 
@@ -224,11 +230,16 @@ def _serve(
             if self.headers.get_all("Origin") != [f"http://{host}"]:
                 return self.send_error(403)
             auth = self.headers.get_all("Authorization", [])
-            if len(auth) != 1 or not re.fullmatch("Bearer [a-f0-9]{64}", auth[0]):
-                return self.send_error(401)
-            token = auth[0][7:]
-            if authenticate(token) is None:
-                return self.send_error(401)
+            exchange = fleet_exchange if self.path == "/api/exchange" else None
+            if exchange is not None:
+                if auth:
+                    return self.send_error(401)
+            else:
+                if len(auth) != 1 or not re.fullmatch("Bearer [a-f0-9]{64}", auth[0]):
+                    return self.send_error(401)
+                token = auth[0][7:]
+                if authenticate(token) is None:
+                    return self.send_error(401)
             if self._operation is not None and not self._operation.admit("gateway"):
                 return self.send_error(self._operation.status)
             if not admit():
@@ -248,7 +259,7 @@ def _serve(
                 body = _parse(data)
             except (ValueError, RecursionError):
                 return self.send_error(400)
-            dispatch = authenticate(token)
+            dispatch = exchange if exchange is not None else authenticate(token)
             if dispatch is None:
                 return self.send_error(401)
             if not workers.acquire(blocking=False):
@@ -259,6 +270,12 @@ def _serve(
                 return self.send_error(403)
             except ValueError:
                 return self.send_error(400)
+            except TimeoutError:
+                return self.send_error(429 if fleet_exchange is not None else 503)
+            except LookupError:
+                return self.send_error(404 if fleet_exchange is not None else 503)
+            except RuntimeError:
+                return self.send_error(409 if fleet_exchange is not None else 503)
             except Exception:
                 return self.send_error(503)
             finally:
