@@ -1,5 +1,7 @@
 # MAPLE Agents
 
+[Python example](#run-a-local-agent) · [Studio](#use-studio) · [Context](#manage-context) · [Patterns](#compose-text-stages) · [Qualification](qa/agents-126.md)
+
 Build a bounded agent on top of MAPLE Autonomy. Start with an explicit model and a small set of trusted functions. Use a pipeline when you know the order of work and an agent when a model should decide whether it needs a tool.
 
 ```mermaid

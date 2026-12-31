@@ -4,7 +4,9 @@ Code Reviewer · 2026-12-31 · `16012c80..c25a97e7`
 
 Reviewed against the [brief](../briefs/agents.md), [work packages](../plans/agents.md) and [acceptance matrix](../plans/agents-qualification.md).
 
-## Verdict
+**Final verdict — G4 passed.** The recall issue was resolved in `c5d06582` and Studio was rechecked at `b5724a15`. Both rechecks are recorded below.
+
+## Initial verdict at `c25a97e7`
 
 Return to G3. One open blocker affects phases 118–120.
 
