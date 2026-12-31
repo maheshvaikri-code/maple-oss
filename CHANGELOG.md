@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Studio projects
+
+- [Choose organization, project and environment](docs/studio-projects.md) under the logo. Create, clone, archive and restore projects. Grant reviewer access, manage lab budgets and alias names, share templates and inspect recent changes.
+- Connect a private persistent catalog to explicitly configured local PostgreSQL databases for read-only reporting. The unified lab isolates agent state and approvals per environment. Existing fixed-scope launchers and MAPLE Workspace remain available.
+
 ### Build → Agent Harness
 
 - [Supervise synthetic procurement](docs/harness-workspace.md) in the unified lab. Save versioned evidence and constraints, run independent local workers, inspect tool receipts and evaluation checks, and pause, cancel, replay or branch runs. Reviewers can authorize a local archive lookup and decide report release separately.

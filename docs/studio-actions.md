@@ -1,8 +1,10 @@
-# Operating a Studio workspace
+# Operating a Studio project
+
+[Create or switch projects](studio-projects.md) from the selector below the logo in a project-enabled session.
 
 Use **Browse Studio** on a small screen or the left sidebar on desktop. Type a page name and press Enter to open the first match. Escape clears the search. The sidebar also provides **Ecosystem** for the component directory, **Workbench** for the full collection of tools and **Capabilities** for task lookup. These are utilities, not additional services. Use [the local launcher](studio-ecosystem.md#start-a-private-exercise) for the synthetic lab.
 
-The action you can perform depends on your session and the sources attached by the host. A workspace author cannot take over a directory administrator's session. Independent review is still required for policy and workflow approvals. Changes in the unified lab disappear when its launcher stops. No provider, messaging account or production credential is needed for this walkthrough.
+The action you can perform depends on your session and the sources attached by the host. A project author cannot take over a directory administrator's session. Independent review is still required for policy and workflow approvals. Changes in the unified lab disappear when its launcher stops. No provider, messaging account or production credential is needed for this walkthrough.
 
 ## Tasks by destination
 

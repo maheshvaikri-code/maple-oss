@@ -984,7 +984,7 @@ Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 5
 
 Open **[Ecosystem](docs/studio-ecosystem.md)** to find 50 functional areas, see which ones your role can open and find their standalone entry points. In the disposable lab, build an agent, run it against synthetic evidence, evaluate its answer and test a reversible offline deployment from Studio or the authenticated CLI.
 
-[Studio](docs/management-studio.md) is an internal browser console scoped to one tenant and workspace per operator process. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
+[Studio](docs/management-studio.md) is an internal browser console. In the unified lab or persistent local launcher, [select a project](docs/studio-projects.md) under the logo to manage organizations, switch environments, grant reviewer access and share templates. Business data stays read-only in the persistent project launcher. The single-project server retains its fixed scope. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
 
 [![Studio workspace overview with the task sidebar and recent workflows](docs/qa/studio-actions-light.png)](docs/studio-actions.md)
 

@@ -4,8 +4,7 @@
 
 See [Studio 29](studio-29.md) for incident investigation, historical trends, extension governance and the separate workflow review lab. See the [Workbench guide](studio-workbench.md) for history, evaluation, integration and recovery tools. See the [enterprise inventory and pending work](studio-capabilities.md) for the capability finder, theme toggle and agent-to-run investigation.
 
-Internal browser console for an operator managing one tenant and one
-workflow workspace. It uses real database reads and the existing
+Use the [project selector](studio-projects.md) below the logo in the unified lab or persistent local project launcher. Each tab operates in one organization, project and environment. The original single-project console keeps its fixed binding. It uses real database reads and the existing
 [governance approval workflow](governance-ops.md). No public service, browser
 extension permission or database migration is required.
 
@@ -25,7 +24,7 @@ flowchart LR
 
 ## Navigate by task
 
-The workspace sidebar groups **59 destinations** by task. Choose a group or type part of a name into **Find a page**. Enter opens the first match and Escape clears the filter. On a small screen, open **Browse Studio** first. Find Workbench, Ecosystem and Capabilities under **Workspace tools** in the same sidebar. The [page guide](studio-actions.md) lists a task and expected result for each destination.
+The Studio sidebar groups **59 destinations** by task. Choose a group or type part of a name into **Find a page**. Enter opens the first match and Escape clears the filter. On a small screen, open **Browse Studio** first. Find Workbench, Ecosystem and Capabilities under **Project tools** in the same sidebar. The [page guide](studio-actions.md) lists a task and expected result for each destination.
 
 | Group | Destinations |
 | --- | --- |
@@ -42,7 +41,7 @@ The workspace sidebar groups **59 destinations** by task. Choose a group or type
 
 **Build → Agents** offers a [managed catalog](studio-managed-agents.md) for disposable deployments with separate author and reviewer controls, alongside the existing practice draft and registration list. **Build → Workflows** opens the authoring tool for authors. **Execution → Workflow Runs** opens existing runs. **Running Agents** filters registrations to active leases. Use **Build → Agents** to include expired registrations. Notifications summarize the current policy, run and registration samples. They do not send messages.
 
-Several destinations share a reporting source or a disposable exercise. For example, Benchmarks opens comparisons, Web Fleet opens browser evidence, Secrets opens binding metadata and Compliance opens retained policy counts. Directory changes still require a separate administrator session. A workspace session shows only its own signed-in scope. Feature Controls reports host attachments and lets synthetic lab authors change scheduling, application and staging availability. Production deployment, raw credentials and additional administration rights remain outside this interface.
+Several destinations share a reporting source or a disposable exercise. For example, Benchmarks opens comparisons, Web Fleet opens browser evidence, Secrets opens binding metadata and Compliance opens retained policy counts. Directory changes still require a separate administrator session. A project session shows only its own signed-in scope. Feature Controls reports host attachments and lets synthetic lab authors change scheduling, application and staging availability. Production deployment, raw credentials and additional administration rights remain outside this interface.
 
 [Light preview](qa/studio-actions-light.png) · [Dark preview](qa/studio-actions-dark.png) · [Verification](qa/studio-actions.md)
 
