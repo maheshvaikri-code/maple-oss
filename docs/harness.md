@@ -1,5 +1,7 @@
 # MAPLE Harness
 
+This is the **test harness**. To supervise synthetic specialists, persist their turns and approve the result in Studio, use the [Agent Harness](agent-harness.md).
+
 Use Harness to answer two questions before giving an agent real tools.
 Did it attempt the right actions within its limits? After a crash, can a
 replacement finish without duplicating an update?

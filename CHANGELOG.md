@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### MAPLE Agent Harness · Phases 81–92
+
+- Added an opt-in [Python supervisor and Studio profile](docs/agent-harness.md) for trusted synthetic agents. The existing `maple harness` test commands retain their behavior.
+- Added bounded handoffs, skill and policy callbacks, preflight routing, token reservations, fixed local artifact checks and a private SQLite journal. Uncertain attempts stay blocked.
+- Added independent review and server-side withholding of runner output until approval, including on replay and duplicate requests. Branches start with a separate budget and decision. See [local qualification](docs/qa/agent-harness.md).
+
 ### MAPLE Web · Phases 66–80
 
 - Added the [Web Fleet lab](apps/maple-web/FLEET.md) with disposable tenant access, PostgreSQL checkpoints, independent human review, branching, offline Connect reads and functional evaluations.

@@ -326,6 +326,10 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 
 ## Agent development
 
+**Run agents** with the [MAPLE Agent Harness](docs/agent-harness.md). A local supervisor gives each synthetic specialist one bounded turn, saves its result and waits for an independent reviewer before releasing output. Reopen the private journal between steps, replay the evidence or start a new branch. Try the [Studio walkthrough](docs/agent-harness.md#run-studio).
+
+**Test agents** with the [MAPLE Test Harness](docs/harness.md). Use the existing `maple harness` commands to exercise tool policies, expected failures and recovery drills.
+
 Build the smallest useful specialist first. Give it one tool and a clear success condition. Once its decisions are reproducible, add a model, a source of evidence or a handoff to another agent.
 
 ### Give an agent a tool
