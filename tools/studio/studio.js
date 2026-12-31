@@ -236,9 +236,14 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     (auto && (!data || pollPaused()))
   )
     return;
+  if (!auto && $("#agent-build[aria-busy]")) return;
+  if (!auto && $("#agent-build form[data-command=configure] .primary:enabled")) {
+    $("#agent-build [role=status]").textContent = "Save or cancel your draft edits before refreshing.";
+    return;
+  }
   // Retry clears its error message before the new snapshot arrives. Keep
   // the visible draft read-only until the loading guard will accept actions.
-  const guard = fromMonitor || (!auto && data && view === "Access policy");
+  const guard = fromMonitor || (!auto && data && (view === "Access policy" || $("#agent-build")));
   if (guard) {
     main.inert = true;
     main.setAttribute("aria-busy", "true");
@@ -278,6 +283,9 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     }
     const next = await api("snapshot");
     if (auto && (dialog.open || draft || busy)) return;
+    // Lease polling must not tear down a draft, confirmation or request in flight.
+    const keepDraft = auto && ["tenant", "workspace", "role"].every(key => data[key] === next[key])
+      ? $("#agent-build") : null;
     const changed = JSON.stringify(data) !== JSON.stringify(next);
     data = next;
     lastRead = new Date().toLocaleTimeString();
@@ -286,7 +294,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     $("#shell").hidden = false;
     if (stale || !auto) message(success, !!success);
     stale = false;
-    if (changed || !auto || view === "Access policy") render();
+    if (changed || !auto || view === "Access policy") render(keepDraft);
   } catch (error) {
     if (!data) {
       session = "";
@@ -312,11 +320,6 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
   }
 }
 $("#refresh").onclick = () => {
-  if ($("#agent-build[aria-busy]")) return;
-  if ($("#agent-build form[data-command=configure] .primary:enabled")) {
-    $("#agent-build [role=status]").textContent = "Save or cancel your draft edits before refreshing.";
-    return;
-  }
   if (view === "Ecosystem" && $("#ecosystem")) {
     $("#ecosystem").dispatchEvent(new Event("refresh-directory"));
     return;
@@ -343,7 +346,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return Boolean(main.querySelector(".scope-review, #agent-build[data-author]")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return Boolean(main.querySelector(".scope-review")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -829,7 +832,7 @@ function access() {
   );
 }
 let route;
-function render() {
+function render(keepDraft = null) {
   if (data.role === "administrator") {
     const version = data.version;
     renderDirectory(data, async (command) => {
@@ -949,6 +952,7 @@ function render() {
   };
   const [subtitle, content] = views[view];
   const queue = $("#workbench")?.dataset.queue;
+  const draftFocus = keepDraft?.contains(active);
   main.innerHTML =
     '<div class="title"><div><h1>' +
     escape(route?.label || view) +
@@ -959,7 +963,10 @@ function render() {
     "</div>" +
     (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
-  if ($("#agent-build")) mountAgentBuild($("#agent-build"), data, api, escape);
+  if (keepDraft && $("#agent-build")) {
+    $("#agent-build").replaceWith(keepDraft);
+    if (draftFocus) active.focus({preventScroll:true});
+  } else if ($("#agent-build")) mountAgentBuild($("#agent-build"), data, api, escape);
   if (view === "context") mountContext($("#context"), data, mode, route.label, api);
   if (["Compliance", "Guardrails", "Audit Logs"].includes(route?.label)) {
     const assurance = document.createElement("div");

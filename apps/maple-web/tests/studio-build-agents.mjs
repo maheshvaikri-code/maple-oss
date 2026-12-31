@@ -37,6 +37,7 @@ try {
     p.setDefaultTimeout(8000);
     p.on("pageerror", (e) => errors.push(e.message));
     const [url, key] = keys[role];
+    await p.clock.install();
     await p.goto(url);
     await p.getByLabel("Session key").fill(key);
     await p.keyboard.press("Enter");
@@ -101,6 +102,36 @@ try {
   await capture("start");
   await button("Edit draft").press("Enter");
   await p.getByLabel("Agent name").fill("Atlas-Lab");
+  const first = await p.locator("#results .gridrow b").first().textContent();
+  await p.route(
+    "**/api/snapshot",
+    async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.agents.reverse();
+      await route.fulfill({ response, json });
+    },
+    { times: 1 },
+  );
+  await p.clock.fastForward(31000);
+  await p.waitForFunction(
+    (id) => document.querySelector("#results .gridrow b")?.textContent !== id,
+    first,
+  );
+  assert.equal(await p.evaluate(() => document.activeElement.name), "name");
+  // Restore the server order before comparing the registry across lab operations.
+  await p.clock.fastForward(31000);
+  await p.waitForFunction(
+    (id) => document.querySelector("#results .gridrow b")?.textContent === id,
+    first,
+  );
+  await p.route("**/api/snapshot", (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  });
+  await p.clock.fastForward(31000);
+  await click("Retry");
+  await labPage.getByText(/Save or cancel/).waitFor();
+  assert.equal(await p.getByLabel("Agent name").inputValue(), "Atlas-Lab");
   await p.locator("#refresh").click();
   await labPage.getByText(/Save or cancel/).waitFor();
   assert.equal(await p.getByLabel("Agent name").inputValue(), "Atlas-Lab");
@@ -125,6 +156,28 @@ try {
   await click("Test staged agent");
   await see("Smoke test passed");
   await capture("staged");
+  await see("Matches staging");
+  await click("Edit draft");
+  await p.getByLabel("Agent name").fill("Atlas-Replacement");
+  await click("Save draft");
+  await see("Differs from staging");
+  await p.getByLabel("Test topic").fill("access");
+  await click("Run test");
+  await click("Evaluate run");
+  await click("Review staging");
+  await click("Confirm staging");
+  await labPage
+    .locator("strong")
+    .filter({ hasText: /Atlas-Replacement/ })
+    .waitFor();
+  await click("Revert staging");
+  await labPage.getByText(/After confirmation · Atlas-Lab/).waitFor();
+  await click("Confirm revert");
+  await labPage
+    .locator("strong")
+    .filter({ hasText: /Atlas-Lab/ })
+    .waitFor();
+  await see("Differs from staging");
   await click("Revert staging");
   await click("Confirm revert");
   await see("Empty slot");
@@ -141,7 +194,7 @@ try {
   await labPage.getByText(/changed elsewhere/).waitFor();
   assert.equal(await p.getByLabel("Agent name").inputValue(), "Stale");
   await click("Reload draft");
-  await see("Atlas-Lab");
+  await see("Atlas-Replacement");
   await p.route(
     "**/api/ecosystem",
     async (route) => {

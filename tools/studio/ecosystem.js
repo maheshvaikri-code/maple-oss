@@ -1237,7 +1237,6 @@ export function mountAgentBuild(root, scope, api, esc) {
       '<p class="pad">Registration access only. A lab author can edit and stage a shared draft.</p>';
     return;
   }
-  root.dataset.author = "";
   root.innerHTML =
     '<div class="draft-body"></div><div class="draft-message" role="status" tabindex="-1"></div>';
   const body = root.firstElementChild,
@@ -1303,6 +1302,8 @@ export function mountAgentBuild(root, scope, api, esc) {
       <p>${review ? "Copies configuration and prompt only. Runs a fresh access check before replacing the slot." : "This uses the single rollback point. The shared draft stays unchanged."}</p>
       <div class="actions">${button(review ? "deploy" : "revert", review ? "Confirm staging" : "Confirm revert", true)}${button("cancel", "Cancel")}</div>`;
     } else {
+      const matchesSlot = active && active.template === template &&
+        Object.entries(i.config).every(([key, value]) => active.config[key] === value);
       const phase = passed
         ? "Evaluation passed"
         : evaluate
@@ -1310,7 +1311,7 @@ export function mountAgentBuild(root, scope, api, esc) {
           : result?.op === "evaluate"
             ? "Evaluation failed"
             : active
-              ? "Staged copy available"
+              ? matchesSlot ? "Matches staging" : "Differs from staging"
               : "Draft";
       const next = canStage
         ? button("review", "Review staging", true)
