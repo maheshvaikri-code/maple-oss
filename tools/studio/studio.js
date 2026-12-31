@@ -1,3 +1,4 @@
+import { mountEcosystem } from "./ecosystem.js";
 import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
 import { capabilities } from "./capabilities.js";
@@ -10,6 +11,7 @@ const icons = {
   Capabilities: "M3 4h18v16H3z M3 9h18 M9 9v11 M13 13h4 M13 16h3",
   "Control Center": "M3 3h7v7H3z M14 3h7v7h-7z M6 10v5h12v-5 M12 15v6",
   Operations: "M2 12h5l3-8 4 16 3-8h5",
+  Ecosystem: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 17h7 M17.5 14v7",
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Agents: "M9 2h6v6H9z M2 16h6v6H2z M16 16h6v6h-6z M12 8v4 M5 16v-4h14v4",
   Workflows:
@@ -148,6 +150,7 @@ $("#exit").onclick = async () => {
 };
 const pages = [
   "Overview",
+  "Ecosystem",
   "Agents",
   "Workflows",
   "Workbench",
@@ -330,7 +333,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -879,6 +882,7 @@ function render() {
       "Workspace health and incident investigation",
       () => '<div id="operations" aria-live="off"><p role="status">Reading monitoring sources…</p></div>',
     ],
+    Ecosystem: [escape(data.tenant) + " / " + escape(data.workspace) + " · Manual refresh", () => '<div id="ecosystem"></div>'],
     Overview: ["Live activity and access decisions", overview],
     Agents: ["First 100 registrations by ID in this workspace", finder],
     Workflows: ["Up to 50 recent runs, newest first", finder],
@@ -945,6 +949,7 @@ function render() {
     (monitoring() ? "" : chip("Policy v" + data.version, "blue")) +
     "</div>" +
     content();
+  if (view === "Ecosystem") mountEcosystem($("#ecosystem"), data, api, act, escape);
   if (view === "Workbench") mountWorkbench($("#workbench"), data, api, benchView, queue);
   if (view in filters) {
     const query = $("#findText");
