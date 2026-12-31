@@ -29,6 +29,12 @@ _TENANT_LIMIT = 100_000
 _SCHEMA = """
 CREATE SCHEMA IF NOT EXISTS fleet_runs;
 REVOKE ALL ON SCHEMA fleet_runs FROM PUBLIC;
+CREATE TABLE IF NOT EXISTS fleet_runs.workers (
+    tenant text NOT NULL, worker text NOT NULL, paused boolean NOT NULL DEFAULT false,
+    heartbeat timestamptz NOT NULL DEFAULT clock_timestamp(),
+    revision bigint NOT NULL DEFAULT 0, changed_by text,
+    PRIMARY KEY (tenant,worker)
+);
 CREATE TABLE IF NOT EXISTS fleet_runs.jobs (
     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tenant text NOT NULL, id uuid NOT NULL, actor text NOT NULL,
@@ -417,6 +423,54 @@ class Runs:
             )
         return timeline.run(name, job["inputs"], key=key)
 
+    def workers(self, tenant: str) -> list[_Record]:
+        with self.db._transaction() as cur:
+            cur.execute(
+                """SELECT worker,paused,revision,heartbeat,changed_by,
+                   clock_timestamp() - heartbeat > interval '15 seconds'
+                FROM fleet_runs.workers WHERE tenant=%s ORDER BY worker LIMIT 100""",
+                (_label(tenant),),
+            )
+            return [
+                dict(
+                    worker=w,
+                    paused=p,
+                    revision=r,
+                    heartbeat=t.isoformat(),
+                    changedBy=a,
+                    stale=s,
+                )
+                for w, p, r, t, a, s in cur.fetchall()
+            ]
+
+    def dispatch(
+        self, tenant: str, actor: str, worker: str, paused: bool, revision: int
+    ) -> None:
+        """Wait for an existing step, then change claims in the same tenant."""
+        if (
+            type(paused) is not bool
+            or type(revision) is not int
+            or not 0 <= revision < 2**53
+        ):
+            raise ValueError("invalid control")
+        with self.db._transaction() as cur:
+            cur.execute(
+                """UPDATE fleet_runs.workers
+                SET paused=%s, revision=revision+1, changed_by=%s
+                WHERE tenant=%s AND worker=%s AND revision=%s AND paused<>%s
+                RETURNING revision""",
+                (
+                    paused,
+                    _label(actor),
+                    _label(tenant),
+                    _label(worker),
+                    revision,
+                    paused,
+                ),
+            )
+            if not cur.fetchone():
+                raise RuntimeError("stale worker state")
+
     def advance(self, tenant: str, worker: str) -> _Record | None:
         """Claim one ready step. Uncertain dispatches are held without redispatch."""
         _label(worker)
@@ -424,6 +478,23 @@ class Runs:
             raise PermissionError("worker registry tenant mismatch")
         failure = None
         with self.db._transaction() as cur:
+            # Hold the row lock through the step. A concurrent pause takes
+            # effect before the next claim and never cancels in-flight work.
+            cur.execute(
+                """INSERT INTO fleet_runs.workers (tenant,worker)
+                VALUES (%s,%s) ON CONFLICT (tenant,worker) DO UPDATE
+                SET heartbeat=clock_timestamp()
+                WHERE fleet_runs.workers.heartbeat <
+                    clock_timestamp() - interval '3 seconds'""",
+                (_label(tenant), worker),
+            )
+            cur.execute(
+                """SELECT paused FROM fleet_runs.workers
+                         WHERE tenant=%s AND worker=%s FOR SHARE""",
+                (tenant, worker),
+            )
+            if cur.fetchone()[0]:
+                return None
             cur.execute(
                 """SELECT to_jsonb(j) FROM fleet_runs.jobs j
               WHERE tenant=%s AND status IN ('queued','running')

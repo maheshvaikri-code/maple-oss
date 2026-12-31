@@ -395,3 +395,27 @@ pre {
     margin-top: 8px;
   }
 }
+
+#pool {
+  background: var(--panel);
+  padding: var(--pad);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+#workers .row {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+#workers small { display:block; color:var(--muted); }
+#facts dl {
+  display:grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+}
+#facts dt {color:var(--muted);}
+#facts dd {margin:0; font-weight:600;}
+#facts .changed {color:var(--accent);}
+#audit {max-height:28rem;overflow:auto;}

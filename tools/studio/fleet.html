@@ -54,7 +54,7 @@
       <h1 class="grow">Web Fleet</h1>
       <button id="refresh" hidden>Refresh</button>
     </div>
-    <p>Local simulation · Synthetic workflows and estimated token costs</p>
+    <p>Local simulation · Latest 100 runs · Estimated token usage</p>
     <p id="status" role="status" tabindex="-1"></p>
     <form id="login" autocomplete="off">
       <h2>Sign in to Studio</h2>
@@ -74,6 +74,14 @@
         <p id="estimate"></p>
       </form>
       <div id="metrics" class="row"></div>
+      <section id="pool" hidden>
+        <div class="row">
+          <h2 class="grow">Worker pool</h2>
+          <button id="export">Export Observe events</button>
+        </div>
+        <p>Pausing stops new work after the current step. Refresh to check the latest heartbeat.</p>
+        <div id="workers"></div>
+      </section>
       <div class="split">
         <nav aria-label="Run history">
           <h2>Run history</h2>

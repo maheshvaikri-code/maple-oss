@@ -41,6 +41,7 @@ function reset() {
     "detail",
     "new",
     "admin",
+    "pool",
     "review",
     "fork",
   ])
@@ -51,6 +52,7 @@ function reset() {
     "runs",
     "facts",
     "audit",
+    "workers",
     "frames",
     "workflow",
     "question",
@@ -135,6 +137,26 @@ function render(data) {
   show("workspace", true);
   show("new", role === "runner");
   show("admin", role === "operator");
+  show("pool", role === "operator");
+  el("workers").replaceChildren(...data.workers.map(w => {
+    const row = node("div", "");
+    row.className = "row";
+    const info = node("div", "");
+    info.className = "grow";
+    const status = w.paused ? "Paused" : "Accepting work";
+    const heading = node("strong", w.worker + " · " + status);
+    info.append(heading, node("small", (w.stale ? "Stale heartbeat" : "Last heartbeat") +
+      " · " + new Date(w.heartbeat).toLocaleTimeString()));
+    const change = node("button", w.paused ? "Resume" : "Pause");
+    change.setAttribute("aria-label", change.textContent + " " + w.worker);
+    change.onclick = () => act(async () => {
+      await client.dispatch(w.worker, !w.paused, w.revision);
+      await refresh(w.worker + (w.paused ? " resumed." : " paused."));
+    });
+    row.append(info, change);
+    return row;
+  }));
+  if (!data.workers.length) el("workers").textContent = "No worker has reported yet.";
   if (role === "runner") {
     const previous = el("workflow").value;
     el("workflow").replaceChildren(
@@ -281,11 +303,31 @@ async function inspect(id) {
   }
   if (run.digest) facts.append(node("code", "Digest " + run.digest));
   const frame = run.frames.at(-1);
-  if (frame)
-    facts.append(
-      node("h3", "Latest state"),
-      node("pre", JSON.stringify(frame.state, null, 2)),
-    );
+  if (frame) {
+    const state = frame.state;
+    const prior = parent?.frames.at(-1)?.state;
+    const info = node("dl", "");
+    for (const [field, title] of Object.entries({
+      topic:"Topic", units:"Units", team:"Team", article:"Policy",
+      priority:"Priority", outcome:"Outcome",
+    })) {
+      if (!Object.hasOwn(state,field)) continue;
+      const value = String(state[field]);
+      const changed = prior && Object.hasOwn(prior,field) && prior[field] !== state[field];
+      const description = node("dd", changed ? prior[field]+" → "+value : value);
+      if (changed) description.className = "changed";
+      info.append(node("dt",title), description);
+    }
+    if (run.decision)
+      info.append(node("dt","Review"),node("dd",(run.decision.approved ? "Approved" : "Denied")+" by "+run.decision.actor));
+    if (state.score !== undefined)
+      info.append(node("dt","Evaluation"),node("dd",state.score===10000 ? "Passed" : "Failed"));
+    facts.append(info);
+    if (state.guide) facts.append(node("p",state.guide));
+    const raw = node("details", "");
+    raw.append(node("summary","Inspect state and tool receipts"),node("pre",JSON.stringify(state,null,2)));
+    facts.append(raw);
+  }
   if (run.status === "pending")
     facts.append(
       node(
@@ -427,3 +469,13 @@ el("disable").onsubmit = (event) => {
     await refresh("Access revoked for " + actor + ".");
   }, "Revoking access…");
 };
+
+el("export").onclick = () => act(async () => {
+  const events = await client.events();
+  const link = node("a", "");
+  link.download = "fleet-observe.json";
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(events)], {type:"application/json"}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  announce("Exported " + events.length + " Observe events.");
+});

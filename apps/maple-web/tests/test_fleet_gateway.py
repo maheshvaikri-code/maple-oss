@@ -86,3 +86,41 @@ def test_issuer_and_fleet_scope() -> None:
         post("snapshot", {}, actor, 403)
         post("logout", {}, viewer)
         post("snapshot", {}, viewer, 403)
+
+
+def test_dispatch_control_is_scoped_and_revision_checked() -> None:
+    from time import monotonic, sleep
+
+    with lab(workers=1) as (origin, codes):
+
+        def call(
+            route: str, body: dict[str, Any], token: str = "", status: int = 200
+        ) -> dict[str, Any]:
+            http = HTTPConnection(origin.removeprefix("http://"), timeout=10)
+            headers = {"Origin": origin, "Content-Type": "application/json"}
+            if token:
+                headers["Authorization"] = "Bearer " + token
+            try:
+                http.request("POST", "/api/" + route, json.dumps(body), headers)
+                response = http.getresponse()
+                assert response.status == status
+                result: dict[str, Any] = json.loads(response.read())
+                return result
+            finally:
+                http.close()
+
+        operator = call("exchange", dict(assertion=codes["sam"]))["token"]
+        runner = call("exchange", dict(assertion=codes["alice"]))["token"]
+        other = call("exchange", dict(assertion=codes["bob"]))["token"]
+        deadline = monotonic() + 5
+        while not call("snapshot", {}, operator)["workers"]:
+            assert monotonic() < deadline
+            sleep(0.1)
+        pause = dict(worker="worker-1", paused=True, revision=0)
+        call("dispatch", pause, runner, 403)
+        call("dispatch", pause, operator)
+        call("dispatch", pause, operator, 409)
+        assert call("snapshot", {}, operator)["workers"][0]["paused"]
+        assert not call("snapshot", {}, other)["workers"][0]["paused"]
+        call("dispatch", dict(pause, paused=False, revision=1), operator)
+        assert not call("snapshot", {}, operator)["workers"][0]["paused"]

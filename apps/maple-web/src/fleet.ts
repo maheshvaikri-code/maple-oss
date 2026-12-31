@@ -72,6 +72,16 @@ function snapshot(value: unknown) {
     role,
     context: context as Partial<Context>,
     runs: array(s.runs, summary),
+    workers: array(s.workers, (v) => {
+      const w = record(v);
+      check(typeof w.paused === "boolean" && typeof w.stale === "boolean");
+      return {
+        worker: text(w.worker),
+        heartbeat: text(w.heartbeat),
+        paused: w.paused, stale: w.stale,
+        revision: count(w.revision),
+      };
+    }),
     metrics: {
       completed: count(m.completed),
       failed: count(m.failed),
@@ -149,11 +159,21 @@ export async function signIn(assertion: string) {
   }
   return Object.freeze({
     snapshot: async () => snapshot(await request("snapshot", {})),
+    events: async () => array((await request("events", {})).events, record),
+    dispatch: async (worker: string, paused: boolean, revision: number) =>
+      acknowledged(await request("dispatch", { worker, paused, revision })),
     async get(id: string) {
       const data = await request("get", { id });
       check(data.id === id);
+      const decision = data.decision === null ? null : record(data.decision);
+      if (decision) check(typeof decision.approved === "boolean");
       return {
         ...summary(data),
+        decision: decision && {
+          actor: text(decision.actor),
+          approved: decision.approved,
+          digest: text(decision.digest),
+        },
         frames: array(data.frames, record),
         branchable: array(data.branchable, count),
         rerunnable: array(data.rerunnable, count),

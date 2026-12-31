@@ -55,13 +55,13 @@ def test_exchange_rejects_untrusted_identity_and_redacts_errors(db: Database) ->
     [
         ("runner", {"read", "submit", "branch"}),
         ("reviewer", {"read", "decide"}),
-        ("operator", {"read", "revoke"}),
+        ("operator", {"read", "revoke", "dispatch"}),
     ],
 )
 def test_only_explicit_role_actions(db: Database, role: str, allowed: set[str]) -> None:
     access = Access(db)
     token = login(access, role, role)
-    for action in ("read", "submit", "branch", "decide", "revoke", token):
+    for action in ("read", "submit", "branch", "decide", "revoke", "dispatch", token):
         if action in allowed:
             assert access.authenticate(token, action) == (role, "sam", role)
         else:

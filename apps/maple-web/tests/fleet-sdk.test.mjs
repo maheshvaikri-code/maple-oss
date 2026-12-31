@@ -29,6 +29,8 @@ test("fleet confines the bearer to same-origin calls and clears it on logout", a
       token,
       ...run,
       frames: [],
+      decision: null,
+      events: [],
       branchable: [],
       rerunnable: [],
       ok: true,
@@ -41,6 +43,8 @@ test("fleet confines the bearer to same-origin calls and clears it on logout", a
   await client.get("run");
   await client.decide("run", "hash", false, "k2");
   await client.branch("run", "hash", 0, context, "k3");
+  await client.dispatch("worker-1", true, 0);
+  assert.deepEqual(await client.events(), []);
   await client.revoke("alice");
   await client.logout();
   await assert.rejects(client.snapshot(), { status: 401 });
@@ -53,6 +57,8 @@ test("fleet confines the bearer to same-origin calls and clears it on logout", a
       "/api/branch",
       { id: "run", digest: "hash", index: 0, changes: context, key: "k3" },
     ],
+    ["/api/dispatch", { worker: "worker-1", paused: true, revision: 0 }],
+    ["/api/events", {}],
     ["/api/revoke", { actor: "alice" }],
     ["/api/logout", {}],
   ]);

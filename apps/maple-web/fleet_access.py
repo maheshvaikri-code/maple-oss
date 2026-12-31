@@ -12,7 +12,7 @@ _Grant = tuple[str, str, str]
 _ACTIONS = {
     "runner": ("read", "submit", "branch"),
     "reviewer": ("read", "decide"),
-    "operator": ("read", "revoke"),
+    "operator": ("read", "revoke", "dispatch"),
 }
 _KNOWN = frozenset(action for actions in _ACTIONS.values() for action in actions)
 

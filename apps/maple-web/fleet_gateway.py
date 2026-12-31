@@ -32,6 +32,7 @@ _FIELDS = {
     "branch": {"id", "digest", "index", "changes", "key"},
     "revoke": {"actor"},
     "logout": set(),
+    "dispatch": {"worker", "paused", "revision"},
 }
 _READ = {"snapshot", "events", "get", "logout"}
 _LIMIT = 100
@@ -106,6 +107,11 @@ def server(
 
             skills = registry(tenant, actor)
             runs = Runs(db, skills)
+            if action == "dispatch":
+                runs.dispatch(
+                    tenant, actor, body["worker"], body["paused"], body["revision"]
+                )
+                return {"ok": True}
             if action == "get":
                 return runs.get(tenant, body["id"])
             if action == "submit":
@@ -145,6 +151,7 @@ def server(
                 actor=actor,
                 role=role,
                 runs=recent,
+                workers=runs.workers(tenant),
                 skills=[
                     dict(name=name, revision=skill["revision"], budget=skill["budget"])
                     for name, skill in skills.items()
