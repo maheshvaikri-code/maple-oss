@@ -44,6 +44,7 @@ class AgentHarness:
         self._grants = dict(grants)
         if not self._grants:
             raise ValueError("missing grants")
+        identities: set[tuple[str, str]] = set()
         for principal, grant in self._grants.items():
             _label(principal)
             if type(grant) is not tuple or len(grant) != 3:
@@ -51,6 +52,9 @@ class AgentHarness:
             tenant, actor, role = grant
             _label(tenant)
             _label(actor)
+            if (tenant, actor) in identities:
+                raise ValueError("ambiguous identity")
+            identities.add((tenant, actor))
             if role not in ("runner", "reviewer"):
                 raise ValueError("invalid role")
         if type(team) is not tuple or not 1 <= len(team) <= 8:
@@ -91,11 +95,26 @@ class AgentHarness:
             raise PermissionError("unauthorized")
         return grant[0], grant[1]
 
+    def _view(self, principal: str, run: _Detail) -> _Detail:
+        """Only reviewers can inspect unreleased text, even on idempotent retries."""
+        if run["status"] == "completed" or self._grants[principal][2] == "reviewer":
+            return run
+        return dict(
+            run,
+            frames=[
+                dict(frame, text="Output withheld until approval.")
+                for frame in run["frames"]
+            ],
+        )
+
     def submit(self, principal: str, goal: str, key: str) -> _Detail:
         """Queue once per tenant, actor and request key."""
         tenant, actor = self._grant(principal, "runner")
-        return self._store.submit(
-            tenant, actor, key, goal, list(self._team), self._budget, self._reserve
+        return self._view(
+            principal,
+            self._store.submit(
+                tenant, actor, key, goal, list(self._team), self._budget, self._reserve
+            ),
         )
 
     def step(self, principal: str, uid: str, revision: int) -> _Detail:
@@ -105,7 +124,7 @@ class AgentHarness:
             raise PermissionError("owner required")
         run = self._store.claim(tenant, uid, revision)
         if run["status"] != "running":
-            return run
+            return self._view(principal, run)
         cursor = run["revision"]
         try:
             history = [frame["text"] for frame in run["frames"]]
@@ -114,8 +133,8 @@ class AgentHarness:
             )
         except Exception:
             # Plugin exceptions can contain inputs or credentials.
-            return self._store.fail(tenant, uid, cursor)
-        return self._store.finish(tenant, uid, cursor, result)
+            return self._view(principal, self._store.fail(tenant, uid, cursor))
+        return self._view(principal, self._store.finish(tenant, uid, cursor, result))
 
     def decide(
         self, principal: str, uid: str, revision: int, approved: bool
@@ -126,11 +145,14 @@ class AgentHarness:
 
     def replay(self, principal: str, uid: str) -> _Detail:
         """Read recorded frames without invoking any agent or tool."""
-        return self._store.get(self._grant(principal)[0], uid)
+        return self._view(principal, self._store.get(self._grant(principal)[0], uid))
 
     def history(self, principal: str) -> list[_Detail]:
         """Return the newest 50 submissions in the principal's tenant."""
-        return self._store.history(self._grant(principal)[0])
+        return [
+            self._view(principal, run)
+            for run in self._store.history(self._grant(principal)[0])
+        ]
 
     def branch(
         self, principal: str, uid: str, key: str, *, goal: str | None = None
@@ -138,13 +160,16 @@ class AgentHarness:
         """Start a linked, independent run. No prior approval carries over."""
         tenant, actor = self._grant(principal, "runner")
         prior = self._store.get(tenant, uid)
-        return self._store.submit(
-            tenant,
-            actor,
-            key,
-            prior["goal"] if goal is None else goal,
-            list(self._team),
-            self._budget,
-            self._reserve,
-            uid,
+        return self._view(
+            principal,
+            self._store.submit(
+                tenant,
+                actor,
+                key,
+                prior["goal"] if goal is None else goal,
+                list(self._team),
+                self._budget,
+                self._reserve,
+                uid,
+            ),
         )

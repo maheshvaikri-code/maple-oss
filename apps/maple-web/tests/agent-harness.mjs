@@ -134,12 +134,17 @@ try {
       .waitFor();
   }
   assert.equal(await button(runner, "Approve").count(), 0);
+  assert.deepEqual(await runner.locator("#frames pre").allTextContents(), [
+    "Output withheld until approval.",
+    "Output withheld until approval.",
+  ]);
   const reviewer = await open();
   await login(reviewer, codes.robin);
   assert.equal(await reviewer.getByRole("button", { name: "Queue run" }).count(), 0);
   await matrix(reviewer);
   const evidence = await reviewer.locator("#frames pre").allTextContents();
   assert.equal(evidence.length, 2);
+  assert.match(evidence[0], /invoice/);
   assert(evidence.every((text) => text.trim()));
   await button(reviewer, "Deny").click();
   await reviewer.keyboard.press("Escape");

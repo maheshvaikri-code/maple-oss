@@ -35,6 +35,7 @@ def test_host(path: Path, goal: str) -> None:
     detail = host.step("alice", uid, 2)
     assert detail["status"] == "review"
     assert detail["spent"] == 72
+    detail = host.replay("robin", uid)
     assert detail["frames"][0]["text"] == ARTICLES[goal]
     assert "words" in detail["frames"][1]["text"]
     with pytest.raises(PermissionError):
@@ -128,3 +129,29 @@ def test_concurrent_reviewed_sessions(path: Path) -> None:
     with ThreadPoolExecutor(4) as pool:
         assert list(pool.map(exercise, range(16))) == ["denied"] * 16
     assert len(host.history("robin")) == 16
+
+
+def test_disclosure_requires_approval_including_redelivery(path: Path) -> None:
+    host = AgentHarness.synthetic(path)
+    goal = "Review access"
+    uid = host.submit("alice", goal, "one")["id"]
+
+    def withheld(record: dict) -> None:
+        assert record["frames"]
+        for frame in record["frames"]:
+            assert frame["text"] == "Output withheld until approval."
+
+    withheld(host.step("alice", uid, 0))
+    withheld(host.step("alice", uid, 2))
+    withheld(host.history("alice")[0])
+    withheld(host.submit("alice", goal, "one"))
+    assert host.replay("robin", uid)["frames"][0]["text"] == ARTICLES[goal]
+    host.decide("robin", uid, 4, True)
+    assert host.replay("alice", uid)["frames"][0]["text"] == ARTICLES[goal]
+    branch = host.branch("alice", uid, "two")["id"]
+    host.step("alice", branch, 0)
+    host.step("alice", branch, 2)
+    host.decide("robin", branch, 4, False)
+    withheld(host.branch("alice", uid, "two"))
+    withheld(host.replay("alice", branch))
+    withheld(host.history("alice")[0])
