@@ -1,0 +1,5 @@
+# 269 · Separate private browser and host evidence
+
+Preserve the V1 data-only runtime. Build V2 as an internal module omitted from the packaged SDK. Use IndexedDB for offline work, storing synthetic labels without tokens. Treat browser results as untrusted hints. The trusted gateway binds a one-use identity to grants and revalidates every request. Separate browser contexts communicate through a shared local SQLite relay. Simulate two trust domains with a fixed allowlist and a manually advanced worker. Do not open remote connections or schedule background work. A client may never select credentials, Python, shell, URLs or executable modules.
+
+Bind the synthetic host to the existing Agent Harness. Local steps use stable request identity and exact revisions. On unknown outcomes stop and inspect. Review and history follow the existing disclosure policy. Restrict operations to a single private POSIX lab. Model and usage figures are simulated. Any production promotion, external trust, deployment or plugin loading needs separate review.
