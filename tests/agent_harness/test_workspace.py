@@ -382,3 +382,23 @@ def test_refuse_invalid_quote(ws: HarnessWorkspace, value: Any) -> None:
             quotes={"Atlas": value, "Beacon": [10, 2], "Cedar": [20, 3]},
         )
     assert ws.request("author", {})["revision"] == 0
+
+
+def test_quotes_frozen_before_persistence(
+    ws: HarnessWorkspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from maple.agent_harness import workspace
+
+    quotes = {"Atlas": [600, 5], "Beacon": [850, 9], "Cedar": [1150, 3]}
+    original = workspace._apply
+
+    def mutate(db: Any, body: dict[str, Any]) -> str:
+        quotes["Atlas"][0] = -10
+        quotes["Beacon"] = [1, 31]
+        return original(db, body)
+
+    monkeypatch.setattr(workspace, "_apply", mutate)
+    config = dict(CONFIG, dataset="custom", quotes=quotes)
+    saved = write(ws, "save", config=config)["definitions"][0]
+    assert saved["quotes"]["Atlas"] == [600, 5]
+    assert saved["quotes"]["Beacon"] == [850, 9]

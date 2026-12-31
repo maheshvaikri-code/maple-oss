@@ -419,7 +419,13 @@ class HarnessWorkspace:
             raise ValueError("expected an object")
         body = body.copy()
         if type(body.get("config")) is dict:
-            body["config"] = body["config"].copy()
+            config = body["config"] = body["config"].copy()
+            quotes = config.get("quotes")
+            if type(quotes) is dict:
+                config["quotes"] = {
+                    name: value.copy() if type(value) is list else value
+                    for name, value in quotes.copy().items()
+                }
         op = _parse(role, body)
         if op in ("read", "replay"):
             with self._journal._connect() as db:
