@@ -8,12 +8,16 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from xml.etree import ElementTree
+from xml.parsers import expat
 
 from tests.studio_lab import _cluster
 
 WEB = Path(__file__).resolve().parents[1]
 MODULES = {
+    "fleet_access",
+    "fleet_runs",
+    "fleet_skills",
+    "fleet_gateway",
     "delegation",
     "enterprise",
     "gateway",
@@ -48,16 +52,36 @@ BROWSERS = {
 
 def check_report(report: Path, modules: set[str]) -> None:
     # pytest 9 counts successful subtests without emitting individual XML nodes.
-    suite = ElementTree.parse(report).find("testsuite")
-    if suite is None or any(
-        suite.get(k) != "0" for k in ("errors", "failures", "skipped")
-    ):
-        raise ValueError("Expected Web pytest evidence with no failures or skips")
-    passed = {
-        (Path(case.attrib["file"]).name, case.attrib["name"])
-        for case in suite.findall("testcase")
-        if not len(case)
-    }
+    with report.open("rb") as stream:
+        data = stream.read(16 * 1024 * 1024 + 1)
+    if len(data) > 16 * 1024 * 1024 or b"<!DOCTYPE" in data or b"\0" in data:
+        raise ValueError("Expected bounded UTF-8 pytest output without a DTD")
+    passed: set[tuple[str, str]] = set()
+    suite = False
+    stack: list[str] = []
+
+    def start(name: str, attrs: dict[str, str]) -> None:
+        nonlocal suite
+        if name == "testsuites" and not stack:
+            pass
+        elif name == "testsuite" and stack == ["testsuites"] and not suite:
+            suite = True
+            if any(attrs.get(k) != "0" for k in ("errors", "failures", "skipped")):
+                raise ValueError(
+                    "Expected Web pytest evidence with no failures or skips"
+                )
+        elif name == "testcase" and stack == ["testsuites", "testsuite"]:
+            passed.add((Path(attrs["file"]).name, attrs["name"]))
+        else:
+            raise ValueError("Unexpected test evidence")
+        stack.append(name)
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = start
+    parser.EndElementHandler = lambda _: stack.pop()
+    parser.Parse(data.decode("utf-8"), True)
+    if not suite:
+        raise ValueError("Missing test suite")
     missing = modules - {file for file, _ in passed}
     if missing or REQUIRED - passed:
         raise ValueError(
@@ -84,7 +108,7 @@ def main() -> None:
         for k, v in os.environ.items()
         if not k.startswith(("MAPLE_", "TRIAL_", "PG", "PYTEST_"))
     }
-    with TemporaryDirectory(dir="/tmp", prefix="web-") as tmp, ExitStack() as stack:
+    with TemporaryDirectory(prefix="web-") as tmp, ExitStack() as stack:
         owner = _cluster(Path(tmp) / "db", stack)
         if not owner.unix_sock:
             raise RuntimeError("Expected disposable database socket")

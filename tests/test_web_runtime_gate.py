@@ -27,6 +27,8 @@ def test_application_job_requires_web_runtime() -> None:
     assert script.index("set -euo pipefail") < script.index(
         "python tests/web_qualification.py"
     )
+    assert "node tests/engines.mjs" in script
+    assert "python tests/fleet_trial.py" in script
     assert set(gate.BROWSERS) >= {
         "inference",
         "observe",
@@ -71,3 +73,14 @@ def test_browser_exit_zero_without_required_action_fails() -> None:
             "MV3 passed:",
             "Chrome actions passed:",
         )
+
+
+def test_report_refuses_declarations_and_multiple_suites(tmp_path: Path) -> None:
+    report = tmp_path / "web.xml"
+    for data in (
+        "<!DOCTYPE testsuites><testsuites/>",
+        "<testsuites><testsuite/><testsuite/></testsuites>",
+    ):
+        report.write_text(data)
+        with pytest.raises(ValueError):
+            gate.check_report(report, set())
