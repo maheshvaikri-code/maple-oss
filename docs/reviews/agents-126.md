@@ -46,3 +46,26 @@ The diff keeps the opt-in package separate from maple.agent, reuses native execu
 ```text
 Studio passed: sign-in, playground, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix
 ```
+
+## G4 recheck at `c5d06582`
+
+**Pass.** The blocker above is resolved. No open blockers or major findings remain. This verdict supersedes the initial return to G3.
+
+Reviewed `868a63cc..c5d06582`. Knowledge strips trailing whitespace before chunking. Memory uses the ranked source index to return the original stored string. The regression tests include full-size records, reopening a complete history, single-hit retrieval and JSON depth limits. The diff passed `git diff --check`.
+
+Reran the original probe. Each input yielded exactly one hit matching its right-trimmed text. The stored newline survived recall. After adding 64 copies of `"abc " * 256` and reopening the database, all 64 records matched the original byte for byte at limit 64. The final two lines show the history count and default recall lengths.
+
+```text
+15 ['billing review']
+1024 ok
+1023 ok
+('billing review\n',)
+64
+[1024, 1024, 1024]
+```
+
+`.venv/bin/python -m pytest --no-cov -q tests/test_agents_*.py` emitted the same asyncio deprecation warning and finished with
+
+```text
+============================== 71 passed in 0.16s ==============================
+```
