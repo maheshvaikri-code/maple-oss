@@ -228,7 +228,7 @@ export const types = {
   ".sig": "application/octet-stream",
 };
 
-async function serve(files, port) {
+export async function serve(files, port) {
   const host = "127.0.0.1";
   const routes = new Map([
     ["/", "index.html"],
