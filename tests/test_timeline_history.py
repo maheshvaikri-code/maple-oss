@@ -236,3 +236,34 @@ def test_retained_interruption_parallel_and_failure() -> None:
     assert b"hidden" not in raw
     frames = parse("east", raw, ())["frames"]
     assert frames[-1]["status"] == "failed" and frames[-1]["state"] == {}
+
+
+@pytest.mark.parametrize(
+    "extra,join",
+    [
+        ([f"b{i}" for i in range(65)], "join"),
+        (["b", "b"], "join"),
+        (["add"], "join"),
+        (["b"], "b"),
+        (["b"], None),
+    ],
+)
+def test_invalid_parallel_commit(extra: list[str], join: str | None) -> None:
+    frames = _history()
+    doc = json.loads(sanitize("east", "batch", frames, _FIELDS))
+    for frame in (frames[-1], doc["frames"][-1]):
+        frame["completed_nodes"].extend(extra)
+        frame["next_node"] = join
+        frame["status"] = "running" if join else "completed"
+    with pytest.raises(ValueError):
+        sanitize("east", "batch", frames, _FIELDS)
+    with pytest.raises(ValueError):
+        parse("east", _reseal(doc), _FIELDS)
+
+
+def test_full_parallel_commit() -> None:
+    frames = _history()
+    frames[-1]["completed_nodes"].extend(f"b{i}" for i in range(64))
+    frames[-1].update(next_node="join", status="running")
+    data = sanitize("east", "batch", frames, _FIELDS)
+    assert parse("east", data, _FIELDS)["frames"][-1]["next_node"] == "join"

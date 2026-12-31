@@ -101,6 +101,7 @@ def _timestamp(value: Any) -> None:
 
 def _transition(previous: _Record, frame: _Record) -> None:
     completed = previous["completed_nodes"]
+    added = frame["completed_nodes"][len(completed) :]
     delta = frame["step_count"] - previous["step_count"]
     if (
         frame["version"] != previous["version"] + 1
@@ -121,6 +122,12 @@ def _transition(previous: _Record, frame: _Record) -> None:
             raise ValueError("History changed without a committed step")
     elif (
         delta != 1
+        or len(added) > 65
+        or len(added) != len(set(added))
+        or (
+            len(added) > 1
+            and (frame["status"] != "running" or frame["next_node"] in added)
+        )
         or frame["status"] not in ("running", "completed")
         or frame["completed_nodes"][: len(completed) + 1]
         != [*completed, previous["next_node"]]
@@ -192,7 +199,8 @@ def sanitize(
     for item in frames:
         if (
             type(item) is not dict
-            or item.keys() - {"initial_digest", "_child"} != _NATIVE_KEYS
+            or item.keys() - {"initial_digest", "_child", "_route_source"}
+            != _NATIVE_KEYS
         ):
             raise ValueError("Expected native workflow checkpoints")
         _timestamp(item["created_at"])
