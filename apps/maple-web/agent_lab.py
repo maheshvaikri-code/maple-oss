@@ -19,6 +19,7 @@ from gateway import Dispatch, _serve
 
 from maple.agent_harness import AgentHarness
 from maple.agent_harness._lab import ARTICLES, GRANTS
+from maple.agents._demo import preview
 
 _ASSETS = {
     "/": ("../../tools/studio/agents.html", "text/html"),
@@ -29,6 +30,7 @@ _REQUESTS = {
     "exchange": {"code"},
     "list": set(),
     "submit": {"goal", "key"},
+    "preview": {"goal", "pattern"},
     "step": {"id", "revision"},
     "decide": {"id", "revision", "approved"},
     "branch": {"id", "key"},
@@ -96,6 +98,10 @@ class _Sessions:
                 if parsed.version != 4 or str(parsed) != key:
                     raise ValueError
             actor = session[0]
+            if action == "preview":
+                if GRANTS[actor][2] != "runner":
+                    raise PermissionError
+                return preview(body["goal"], body["pattern"])
             if action == "list":
                 return {"runs": self._host.history(actor)}
             if action == "submit":

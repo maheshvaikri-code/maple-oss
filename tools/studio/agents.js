@@ -28,8 +28,8 @@ el("theme").onclick = () => theme(!document.documentElement.classList.contains("
 function controls() {
   el("retry").hidden = !pending;
   for (const control of document.querySelectorAll("button:not(#theme), input, select")) {
-    const mutates = control.closest("#actions, #new");
-    control.disabled = busy || Boolean(mutates && (stale || pending));
+    const needsFreshState = control.closest("#actions, #new, #playground");
+    control.disabled = busy || Boolean(needsFreshState && (stale || pending));
   }
 }
 
@@ -37,7 +37,9 @@ function reset() {
   session = selected = pending = undefined;
   runs = [];
   stale = false;
-  for (const id of ["workspace", "refresh", "logout", "new"]) el(id).hidden = true;
+  for (const id of ["workspace", "refresh", "logout", "new", "playground"]) el(id).hidden = true;
+  el("playground").reset();
+  clearPreview();
   for (const id of [
     "tenant",
     "runs",
@@ -56,10 +58,32 @@ function reset() {
   el("login").reset();
 }
 
-function fact(name, value) {
+function fact(name, value, list = el("facts")) {
   const group = node("div", "");
   group.append(node("dt", name), node("dd", value));
-  el("facts").append(group);
+  list.append(group);
+}
+
+function clearPreview() {
+  el("preview-result").hidden = true;
+  el("preview-result").replaceChildren();
+}
+
+function renderPreview({ output, source, tokens, steps, trace }) {
+  const text = (value) => typeof value === "string" && value.trim().length > 0;
+  if (!text(output) || !text(source) || !count(tokens) || !count(steps) ||
+      tokens < 1 || steps < 1 || !Array.isArray(trace) || trace.length < 1 ||
+      trace.length > 8 || !trace.every(text)) throw new Error("Invalid preview");
+  const facts = node("dl", "");
+  fact("Source", source, facts);
+  fact("Synthetic tokens", tokens, facts);
+  fact("Model steps", steps, facts);
+  const events = node("ol", "");
+  for (const event of trace) events.append(node("li", event));
+  const panel = el("preview-result");
+  panel.replaceChildren(node("h3", "Preview output"), node("pre", output), facts,
+    node("strong", "Trace"), trace.length ? events : node("p", "No events recorded."));
+  panel.hidden = false;
 }
 
 function action(name, fn, style = "primary") {
@@ -243,6 +267,7 @@ async function request(route, payload = {}) {
     {
       exchange: "Signing in…",
       list: "Refreshing runs…",
+      preview: "Running preview…",
       submit: "Queuing run…",
       step: "Running " + step?.team[step.frames.length] + "…",
       decide: "Saving decision…",
@@ -272,6 +297,12 @@ async function request(route, payload = {}) {
       announce("Loading runs…");
     }
     const result = await post(route, payload);
+    if (route === "preview") {
+      renderPreview(result);
+      focus = "preview";
+      announce("Preview complete.");
+      return;
+    }
     if (route === "logout") {
       reset();
       focus = "code";
@@ -301,6 +332,7 @@ async function request(route, payload = {}) {
       );
     }
     el("workspace").hidden = false;
+    el("playground").hidden = session.role !== "runner";
     render();
   } catch (error) {
     if (!session || error.status === 401 || route === "logout") {
@@ -314,6 +346,11 @@ async function request(route, payload = {}) {
             : "Session ended. Sign in with a new code.",
         true,
       );
+    } else if (route === "preview") {
+      focus = "preview";
+      announce(error.status === 429
+        ? "Preview limit reached. Wait one minute and try again."
+        : "Preview failed. Try Run preview again.", true);
     } else if (
       payload.key &&
       (!error.status || error.status >= 500 || (pending && error.status === 429))
@@ -357,6 +394,17 @@ el("login").onsubmit = (event) => {
 el("new").onsubmit = (event) => {
   event.preventDefault();
   if (!stale && !pending) request("submit", { goal: el("goal").value, key: crypto.randomUUID() });
+};
+for (const option of el("goal").options) el("preview-goal").append(option.cloneNode(true));
+el("playground").onchange = () => {
+  clearPreview();
+  if (!busy && !pending && !stale) announce("Ready to preview.");
+};
+el("playground").onsubmit = (event) => {
+  event.preventDefault();
+  if (busy || stale || pending || session?.role !== "runner") return;
+  clearPreview();
+  request("preview", { goal: el("preview-goal").value, pattern: el("pattern").value });
 };
 el("refresh").onclick = () => request("list");
 el("retry").onclick = () => request(pending.route, pending.payload);

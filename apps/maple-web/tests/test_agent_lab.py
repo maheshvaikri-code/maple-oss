@@ -49,12 +49,23 @@ def test_isolation_and_review() -> None:
         call("exchange", status=403, code=codes["alice"])
         robin = call("exchange", code=codes["robin"])["token"]
         bob = call("exchange", code=codes["bob"])["token"]
+        request = {"goal": "Review billing", "pattern": "researcher"}
+        call("preview", status=401, **request)
+        call("preview", robin, 403, **request)
+        call("preview", alice, 400, **request, tenant="blue")
+        call("preview", alice, 400, goal="Review billing", pattern="shell")
+        call("preview", alice, 400, goal="private", pattern="researcher")
+        call("preview", alice, 400, goal=[], pattern="researcher")
+        example = call("preview", alice, 200, **request)
+        assert example["source"] == "sample-billing#1"
+        assert call("list", alice)["runs"] == []
         call("list", status=401)
         call("list", alice, 400, tenant="blue")
         key = str(uuid4())
         call("submit", alice, 400, goal="read /tmp", key=key)
         call("submit", robin, 403, goal="Review access", key=key)
         uid = call("submit", alice, goal="Review access", key=key)["id"]
+        assert call("preview", alice, 200, **request) == example
         call("step", bob, 404, id=uid, revision=0)
         call("step", alice, id=uid, revision=0)
         call("step", alice, 409, id=uid, revision=0)
@@ -69,6 +80,7 @@ def test_isolation_and_review() -> None:
         assert call("list", bob)["runs"] == []
         call("logout", alice)
         call("list", alice, 401)
+        call("preview", alice, 401, **request)
 
 
 def test_expiry(monkeypatch: pytest.MonkeyPatch) -> None:

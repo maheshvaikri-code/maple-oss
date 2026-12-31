@@ -184,6 +184,7 @@ header :focus-visible {
   color: var(--positive);
 }
 #login,
+#playground,
 #workspace,
 dialog {
   background: var(--panel);
@@ -211,6 +212,45 @@ dialog::backdrop {
 }
 dialog p {
   margin-block: 12px 24px;
+}
+#playground {
+  margin-bottom: 16px;
+  padding: var(--pad);
+}
+#playground .row {
+  align-items: end;
+}
+#playground .field {
+  display: grid;
+  gap: 4px;
+}
+#playground select {
+  font-weight: 400;
+}
+#playground p,
+#playground label,
+#preview-result ol {
+  font-size: 0.9375rem;
+}
+#preview-result {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#preview-result h3,
+#preview-result ol {
+  margin: 0;
+}
+#preview-result ol {
+  padding-left: 0;
+  display: flex;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  list-style-position: inside;
+}
+#preview-result li::marker {
+  color: var(--accent);
+  font-weight: 650;
 }
 #workspace {
   display: grid;
@@ -264,10 +304,13 @@ article h2 {
 #summary {
   margin-top: 4px;
 }
-#facts {
+#facts,
+#preview-result dl {
   display: flex;
   flex-wrap: wrap;
   gap: 16px 32px;
+}
+#facts {
   padding-block: 20px;
   border-block: 1px solid var(--line);
   margin: 24px 0;
@@ -309,6 +352,12 @@ pre {
 @container (max-width: 820px) {
   main {
     --pad: 16px;
+  }
+  #playground .grow {
+    flex-basis: 100%;
+  }
+  #playground .field {
+    flex: 1 1 180px;
   }
   #workspace {
     grid-template-columns: 1fr;
@@ -354,6 +403,9 @@ pre {
 }
 
 @container (max-width: 520px) {
+  #playground .row {
+    display: grid;
+  }
   header .row {
     display: grid;
     grid-template-columns: auto 1fr auto;

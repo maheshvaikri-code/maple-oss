@@ -52,18 +52,71 @@ async function shot(page, name) {
   await page.setViewportSize(size);
 }
 
-async function matrix(page) {
+async function matrix(page, prefix = "") {
   for (const scheme of ["light", "dark"]) {
     for (const width of [1280, 1440, 360]) {
       await page.setViewportSize({ width, height: 900 });
-      await shot(page, scheme + "-" + width);
+      await shot(page, prefix + scheme + "-" + width);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.evaluate(() => (document.documentElement.style.zoom = "200%"));
-    await shot(page, scheme + "-zoom");
+    await shot(page, prefix + scheme + "-zoom");
     await page.evaluate(() => (document.documentElement.style.zoom = ""));
     await button(page, scheme === "light" ? "Dark mode" : "Light mode").click();
   }
+}
+
+async function playground(page) {
+  const goal = page.getByLabel("Preview goal");
+  const pattern = page.getByLabel("Pattern", { exact: true });
+  const preview = button(page, "Run preview");
+  await goal.selectOption("Review access");
+  await goal.focus();
+  await page.keyboard.press("Tab");
+  await focused(pattern);
+  await pattern.selectOption("planner");
+  await page.keyboard.press("Tab");
+  await focused(preview);
+  let release;
+  const pause = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/preview", async (route) => {
+    await pause;
+    await route.fulfill({ status: 503 });
+  }, { times: 1 });
+  await page.keyboard.press("Enter");
+  await status(page, "Running preview…");
+  assert(await preview.isDisabled());
+  await shot(page, "preview-loading");
+  release();
+  await status(page, /Preview failed/);
+  await focused(preview);
+  assert.equal(await goal.inputValue(), "Review access");
+  assert.equal(await pattern.inputValue(), "planner");
+  await shot(page, "preview-failed");
+  await page.route("**/api/preview", (route) => route.fulfill({ json: { output: "partial" } }), { times: 1 });
+  await page.keyboard.press("Enter");
+  await status(page, /Preview failed/);
+  assert(await page.locator("#preview-result").isHidden());
+  const response = page.waitForResponse("**/api/preview");
+  await page.keyboard.press("Enter");
+  const reply = await response;
+  assert.deepEqual(reply.request().postDataJSON(), { goal: "Review access", pattern: "planner" });
+  assert(reply.ok());
+  const result = await reply.json();
+  await status(page, "Preview complete.");
+  await focused(preview);
+  const panel = page.locator("#preview-result");
+  assert.equal(await panel.locator("pre").textContent(), result.output);
+  assert.deepEqual(await panel.locator("li").allTextContents(), result.trace);
+  assert.deepEqual(await panel.locator("dd").allTextContents(), [result.source, String(result.tokens), String(result.steps)]);
+  await matrix(page, "preview-");
+  await pattern.selectOption("critic");
+  assert(await panel.isHidden());
+  await preview.click();
+  await status(page, "Preview complete.");
+  await button(page, "Refresh").click();
+  await status(page, "Runs updated.");
+  assert.equal(await page.locator("#runs button").count(), 0);
 }
 
 try {
@@ -74,6 +127,8 @@ try {
   await shot(runner, "empty");
   const goal = runner.getByLabel("Goal", { exact: true });
   await focused(goal);
+  await playground(runner);
+  await goal.focus();
   await goal.selectOption({ label: "Review billing" });
   await runner.keyboard.press("Tab");
   await focused(button(runner, "Queue run"));
@@ -95,6 +150,7 @@ try {
   await button(runner, "Refresh").click();
   await runner.getByText("Queued", { exact: true }).first().waitFor();
   assert(await button(runner, "Queue run").isDisabled());
+  assert(await button(runner, "Run preview").isDisabled());
   await button(runner, "Retry request").focus();
   await runner.keyboard.press("Enter");
   await status(runner, "Run queued.");
@@ -116,6 +172,7 @@ try {
   assert(await button(runner, "Run research").isDisabled());
   resume();
   await status(runner, /stale/i);
+  assert(await button(runner, "Run preview").isDisabled());
   assert(await button(runner, "Run research").isDisabled());
   await shot(runner, "stale");
   await runner.route("**/api/list", (route) => route.fulfill({ status: 503 }), { times: 1 });
@@ -140,6 +197,7 @@ try {
   ]);
   const reviewer = await open();
   await login(reviewer, codes.robin);
+  assert.equal(await button(reviewer, "Run preview").count(), 0);
   assert.equal(await reviewer.getByRole("button", { name: "Queue run" }).count(), 0);
   await matrix(reviewer);
   const evidence = await reviewer.locator("#frames pre").allTextContents();
@@ -161,6 +219,7 @@ try {
   assert.deepEqual(await runner.locator("#frames pre").allTextContents(), evidence);
   await button(runner, "Sign out").click();
   await status(runner, "Signed out.");
+  assert.equal(await runner.locator("#preview-result").textContent(), "");
   await focused(runner.getByLabel("One-time code"));
   assert.equal(await runner.locator("#frames pre").count(), 0);
   await reviewer.route("**/api/list", (route) => route.fulfill({ status: 401 }), { times: 1 });
@@ -169,7 +228,7 @@ try {
   assert.equal(await reviewer.locator("#frames pre").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Studio passed: sign-in, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix",
+    "Studio passed: sign-in, playground, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix",
   );
 } finally {
   await browser.close();

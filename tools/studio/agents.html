@@ -68,6 +68,28 @@
       <input id="code" type="password" autocomplete="one-time-code" aria-describedby="hint" required maxlength="256">
       <button class="primary">Sign in</button>
     </form>
+    <form id="playground" hidden aria-labelledby="playground-title">
+      <div class="row">
+        <div class="grow">
+          <h2 id="playground-title">Agent playground</h2>
+          <p>Preview a synthetic response offline without queuing a run.</p>
+        </div>
+        <div class="field">
+          <label for="preview-goal">Preview goal</label>
+          <select id="preview-goal"></select>
+        </div>
+        <div class="field">
+          <label for="pattern">Pattern</label>
+          <select id="pattern">
+            <option value="researcher">Researcher</option>
+            <option value="planner">Planner</option>
+            <option value="critic">Critic</option>
+          </select>
+        </div>
+        <button class="primary" id="preview">Run preview</button>
+      </div>
+      <div id="preview-result" hidden></div>
+    </form>
     <section id="workspace" hidden aria-label="Local runs">
       <aside>
         <form id="new" hidden>
