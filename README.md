@@ -335,7 +335,7 @@ assistant = agent("desk", model=simulated(lambda goal: f"Received {goal}"))
 assert assistant.run("order 42").output == "Received order 42"
 ```
 
-**Run agents** with the [MAPLE Agent Harness](docs/agent-harness.md). A local supervisor gives each synthetic specialist one bounded turn, saves its result and waits for an independent reviewer before releasing output. Reopen the private journal between steps, replay the evidence or start a new branch. Try the [Studio walkthrough](docs/agent-harness.md#run-studio).
+**Run agents** with the [MAPLE Agent Harness](docs/agent-harness.md). A local supervisor gives each synthetic specialist one bounded turn, saves its result and waits for an independent reviewer before releasing output. Reopen the private journal between steps, replay the evidence or start a new branch. In [Build → Agent Harness](docs/harness-workspace.md), edit synthetic supplier quotes, compare strategies, delegate checks to local processes and gate the archive lookup separately from report release.
 
 **Test agents** with the [MAPLE Test Harness](docs/harness.md). Use the existing `maple harness` commands to exercise tool policies, expected failures and recovery drills.
 

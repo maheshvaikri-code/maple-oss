@@ -10,6 +10,9 @@
 
 ### Build → Agent Harness
 
+- [Supervise synthetic procurement](docs/harness-workspace.md) in the unified lab. Save versioned evidence and constraints, run independent local workers, inspect tool receipts and evaluation checks, and pause, cancel, replay or branch runs. Reviewers can authorize a local archive lookup and decide report release separately.
+- Reserve shared work before dispatch. Interrupted turns remain held and exact duplicate commands cannot repeat the work.
+
 - [Run a team exercise](docs/agent-harness.md#management-studio), inspect the review checkpoint and reuse goals from up to eight recent receipts. Lost responses require refreshing before another run.
 
 ### Build → Agent Playground

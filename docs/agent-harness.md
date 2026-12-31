@@ -38,6 +38,8 @@ The first line prints the delivery policy. The second prints `completed 72`. Tok
 
 ## Management Studio
 
+Open the [resumable supervisor](harness-workspace.md) for versioned planning, local workers, a permission checkpoint and independent release. For a quick single-turn demonstration, use the separate team exercise below the supervisor.
+
 In the disposable Management Studio lab, open **Build → Agent Harness** as an author. Select access, billing or delivery and choose **Run agent team**. Each exercise uses one shared work unit. Research retrieves the policy, then Review checks the handoff. The receipt shows measured duration, synthetic token usage, and whether output was withheld.
 
 The exercise ends at the human checkpoint and its temporary journal closes. **Use goal** fills the form without spending work. The page keeps the last eight receipts it has seen. Leaving clears that list. The latest exercise remains in the lab, and recent workspace activity can supply its revision and duration. After an interrupted response, refresh and check the revision before starting another exercise.
