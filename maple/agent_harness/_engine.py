@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Single-turn execution for reviewed, local synthetic providers only."""
 
 from __future__ import annotations

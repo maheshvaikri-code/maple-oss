@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """A synchronous supervisor. Callers authenticate principals before entry."""
 
 from __future__ import annotations

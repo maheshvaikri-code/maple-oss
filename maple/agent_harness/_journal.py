@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Private, disposable SQLite journal for a trusted local host."""
 
 from __future__ import annotations

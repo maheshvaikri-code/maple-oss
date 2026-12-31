@@ -1,3 +1,5 @@
+# MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
+
 """Synthetic specialists with fixed, offline artifact processing."""
 
 from __future__ import annotations
