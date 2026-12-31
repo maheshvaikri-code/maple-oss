@@ -93,3 +93,21 @@ Run inside the same database context. Imports are inspection-only even if names 
 Use a dedicated non-production journal. The host authenticates callers, binds tenant, actor and role and protects database access. The default reader can see active state across its tenant. The runner adds execution and the archivist manages installation, imports and retention. These Python roles are privileged host configuration. Never pass caller-selected roles, factories or database parameters through an endpoint. Registered Python runs in process with host privileges. Use only reviewed, synthetic, side-effect-free simulations and the explicit loopback model exception. Keep secrets and real customer data out of states, decisions, errors and prompts.
 
 See [the qualification matrix](qa/workflow-time-travel.md) and [ADR 266](adr/266-workflow-time-travel.md). Live multi-host operation and production recovery remain outside this lab.
+
+## Troubleshoot a missing result
+
+1. Use `lookup(key)` from the original tenant. If the request is absent, confirm the tenant, database and archive view with an archivist before considering another submission.
+2. If `pending` is true, the reservation committed. The handler may still be running or may have exited at any point before the result committed. Check the worker and correlate the request ID with `audit()`. Do not issue a fresh key as an automatic fallback. Pending reservations survive the retention sweep.
+3. For a finished request use `get(id)` and inspect the last frame's status. A recorded failure is a finished request. Retrying the same request returns that recorded failure. Unresolved or failed frames cannot seed new execution.
+4. If the digest is stale, refetch the original and verify which record you meant to branch from. If the workflow revision is missing, load the reviewed registration for that revision. Never relabel newer code to force acceptance.
+5. If the parent is archived, an archivist can review it using `get(id, archived=True)` and restore it if appropriate. History and lookup use the same exclusive archived view.
+
+## Limits to plan for
+
+| Resource | Limit or behavior |
+| --- | --- |
+| Native segment | 4 MiB serialized journal payload including frame history. Native state budgets also apply. A late overflow can leave a pending request. |
+| Nested workflows | Use fresh in-memory child stores. Ordinary nested approvals preserve interrupted child progress on explicit resume. Rerunning the parent step can run child preparation again. Nested parallel interruption resume is refused. |
+| Import v1 | Up to 1,024 contiguous frames, 1 MiB canonical JSON and 64 approved scalar fields. Strings up to 1,024 UTF-8 bytes, signed 64-bit integers, finite floats, booleans and null are supported. Private child snapshots and interrupt metadata are omitted. |
+| Tenant, actor and request key | Each uses 1–256 printable UTF-8 bytes with no surrounding whitespace. Import identifiers have a narrower identifier syntax. Use short identifiers such as `lab` for interchange. |
+| Retention | Age starts at reservation. The journal serializes writes per tenant. History and audit return complete lists. Limit the size of long-lived labs and monitor storage independently. |

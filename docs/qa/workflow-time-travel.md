@@ -102,3 +102,102 @@ python -m pytest -q -o addopts= tests/test_timeline_*.py tests/test_workflow_tim
 ```
 
 The network test creates a private PostgreSQL endpoint on loopback with temporary credentials and a temporary certificate. Independent processes compete for one branch and a new reader checks the result. This is a local network test only. Live multi-host qualification is deferred.
+
+## Local evidence
+
+The opt-in Qwen trial used only the fixed synthetic returns question. It captured one upstream invocation, one offline answer and one live answer. Reading the result and retrying the completed child made no extra inference request. The latency below is a single observation. A separate stubbed HTTP 503 test verifies failure recording without redispatch. No model quality or speed ranking is implied.
+
+```text
+$ python -m tests.workflow_timeline_lab --model qwen3-1.7b
+{"calls": ["prepare", "offline", "qwen3-1.7b"], "usage": {"latencyMs": 784, "promptTokens": 91, "completionTokens": 34, "costNusd": null, "model": true}, "identicalRetry": true}
+```
+
+The [Python guide](../workflow-time-travel.md) ran on a disposable cluster, including the import, hold, archive, restore and audit example. Selected output
+
+```text
+{'units': 2, 'amount': 20}
+['amount', 'tax']
+```
+
+At 563d387c the focused regression included both timeline profiles, native workflow, Durable graph and application gate checks. Black, isort, Flake8, mypy and Bandit at medium severity or higher ran on the changed files. The environment lacked a local build backend and advisory scanner. An isolated build using the declared backend and a separate pip-audit 2.10.1 environment completed both checks. The dependency report covered the lab's 72 installed third-party packages. The wheel import probe ran outside the checkout. Nothing was published.
+
+```text
+201 passed in 17.59s
+13 files would be left unchanged.
+0
+Success: no issues found in 13 source files
+No known vulnerabilities found
+Python audit covered 72 packages.
+Successfully built maple-oss
+Successfully installed maple-oss-2.2.0
+maple.timetravel._timeline maple.timetravel export_history
+```
+
+Independent [code review](../reviews/workflow-time-travel.md), [security review](workflow-time-travel-security.md) and [QA](workflow-time-travel-independent.md) record the initial defects and repeat checks. Six regression cases failed before the fixes. Afterward the engine and import suite passed, including a valid 64-branch commit.
+
+```text
+6 failed, 2 passed, 60 deselected in 0.05s
+68 passed in 0.07s
+```
+
+## Lost worker probe
+
+A disposable child process reserved a request and exited from the first handler before any result could commit. A new process attempted the identical request. It observed a pending reservation, never entered the handler and left only the original reservation in the audit log. A zero-day sweep archived nothing. To reproduce, run the following in an unprivileged source checkout with PostgreSQL on PATH. The forced exit applies only to the new Python subprocess.
+
+```python
+import subprocess
+import sys
+from tests.time_travel_lab import cluster
+from maple.timetravel import WorkflowTimeline
+
+worker = """
+import os, sys
+from maple.autonomy.workflow import Workflow
+from maple.durable import Database
+from maple.timetravel import WorkflowTimeline
+
+def factory(model):
+    def calculate(ctx):
+        print("entered", flush=True)
+        os._exit(67)
+    graph = Workflow("loss")
+    graph.add_node("calculate", calculate).unwrap()
+    graph.set_entry_point("calculate").unwrap()
+    graph.add_edge("calculate").unwrap()
+    return graph
+
+db = Database("owner", "maple_time_travel", unix_sock=sys.argv[1])
+client = WorkflowTimeline(db, "red", "analyst", role="runner")
+client.register("loss", "v1", factory)
+try:
+    client.run("loss", {}, key="once")
+except RuntimeError:
+    assert client.lookup("once")["pending"]
+    print("blocked")
+"""
+with cluster() as db:
+    ops = WorkflowTimeline(db, "red", "ops", role="archivist")
+    ops.install()
+    results = []
+    for _ in range(2):
+        p = subprocess.run([sys.executable, "-c", worker, db.unix_sock],
+                           text=True, capture_output=True, timeout=15)
+        results.append((p.returncode, p.stdout.strip()))
+    assert results == [(67, "entered"), (0, "blocked")], results
+    assert ops.sweep(0) == []
+    assert ops.lookup("once")["pending"]
+    events = [e["action"] for e in ops.audit()]
+    assert events == ["reserve"]
+    print(results, events)
+```
+
+```text
+[(67, 'entered'), (0, 'blocked')] ['reserve']
+```
+
+The same 86 timeline cases also ran against the installed wheel from a temporary working directory. The test harness resolved MAPLE from the wheel target first and used the source checkout only for tests and test support.
+
+```text
+/tmp/maple66/wheelcheck/maple/timetravel/__init__.py
+86 passed in 7.68s
+```
