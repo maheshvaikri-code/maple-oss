@@ -158,7 +158,7 @@ def _seed(
         or (parent.next_node is not None and parent.next_node not in graph._nodes)
         or any(n not in graph._nodes for n in parent.completed_nodes)
         or (parent._initial_digest is None) != (graph.boundary is None)
-        or frame.keys() - {"_child"} != parent.to_dict().keys()
+        or frame.keys() - {"_child", "_route_source"} != parent.to_dict().keys()
         or type(parent.step_count) is not int
         or type(parent.version) is not int
         or parent.step_count > len(parent.completed_nodes)
@@ -199,7 +199,7 @@ def _seed(
     else:
         cp.interrupt_payload = None
         if changes or as_node is not None:
-            _edit(graph, cp, changes, reducers, as_node)
+            _edit(graph, cp, changes, reducers, as_node or frame.get("_route_source"))
         cp.status = "completed" if cp.next_node is None else "running"
     return _checked(graph._save(store, cp, cp.next_node or END))
 
@@ -250,4 +250,13 @@ def execute(
             _checked(workflow.resume(uid, resume_value=value, checkpoint_store=store))
         elif cp.status == "running":
             _checked(workflow.recover(uid, checkpoint_store=store))
+    # An explicit routing attribution need not be the last executed node.
+    # Keep it across seeds, retries and interrupts until another step commits.
+    if checkpoint is not None:
+        source = as_node or checkpoint.get("_route_source")
+        if source is not None:
+            for frame in store.frames:
+                if frame["step_count"] != checkpoint["step_count"]:
+                    break
+                frame["_route_source"] = source
     return store.frames

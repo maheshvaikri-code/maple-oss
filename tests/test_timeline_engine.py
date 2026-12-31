@@ -256,3 +256,20 @@ def test_history_overflow_does_not_drop_frames() -> None:
     graph.add_edge("loop", "loop").unwrap()
     with pytest.raises(ValueError, match="history exceeds"):
         execute(graph, "one", initial={"value": "x" * 900_000})
+
+
+def test_route_survives_a_second_fork_and_rerun() -> None:
+    calls: list[str] = []
+    root = execute(_route(calls), "one", initial={"way": "a"})
+    fork = execute(
+        _route(calls),
+        "two",
+        checkpoint=root[-1],
+        changes={"way": "b"},
+        as_node="choose",
+    )
+    rerun = execute(_route(calls), "three", checkpoint=fork[0])
+    for uid, seed in (("four", fork[0]), ("five", rerun[0])):
+        child = execute(_route(calls), uid, checkpoint=seed, changes={"tags": ["new"]})
+        assert child[-1]["state"]["last"] == "right"
+    assert calls == ["choose", "left", "right", "right", "right", "right"]
