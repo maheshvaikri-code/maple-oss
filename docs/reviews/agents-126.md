@@ -1,0 +1,48 @@
+# G4 review of MAPLE Agents 113–126
+
+Code Reviewer · 2026-12-31 · `16012c80..c25a97e7`
+
+Reviewed against the [brief](../briefs/agents.md), [work packages](../plans/agents.md) and [acceptance matrix](../plans/agents-qualification.md).
+
+## Verdict
+
+Return to G3. One open blocker affects phases 118–120.
+
+## Findings
+
+**[BLOCKER] Trailing whitespace creates duplicate evidence or prevents recall.** In `maple/agents/_context.py`, Knowledge.add sends the complete text to TextChunker. Its overlap logic in `maple/autonomy/retrieval.py` advances from the trimmed end and keeps slicing the same final window when trailing whitespace remains. A single short line ending with a newline yields spurious hits. A valid 1,024-byte event can exhaust the 100-chunk budget on its own. Memory.recall then fails for the whole scope.
+
+Normalize the indexed representation before chunking. Preserve original memory records when returning ranked results. Regression tests should include a short line with a final newline, a full-size record ending with a space and recall after reopening a full 64-event history.
+
+Local probe with an empty Knowledge instance per input and a temporary SQLite file for Memory. For each string, add source `doc`, then search for the second word. Store the first string as one event and recall `review`. Inputs in order are `"billing review\n"`, `"abc " * 256` and `"abc " * 255 + "abc"`. Actual output follows.
+
+```text
+15 ['review', 'review', 'billing review']
+1024 ValueError('Could not complete document ingestion')
+1023 ok
+('review', 'review', 'billing review')
+```
+
+## Scope and checks
+
+The diff keeps the opt-in package separate from maple.agent, reuses native execution and adds no dependency. Checked explicit model selection, tool registration, validation and quotas, template history, retrieval, scoped persistence, composition limits, simulated previews, session checks and Studio state transitions. Inspected the Chrome preview screenshots at widths 360, 1280 and 1440 and 200% zoom in light and dark themes, plus loading and failure. No additional blocking findings. Wheel qualification and release paperwork remain separate gates.
+
+`git diff --check 16012c80..c25a97e7` produced no output.
+
+`.venv/bin/python -m pytest -q tests/test_agents_*.py` reported the following final line. Pytest also issued an asyncio fixture loop scope deprecation warning.
+
+```text
+============================== 68 passed in 3.46s ==============================
+```
+
+`python3 -m tools.design_references`
+
+```text
+26 design references verified
+```
+
+`MAPLE_AGENT_SHOTS="$shots" PYTHONPATH=. .venv/bin/python apps/maple-web/agent_lab.py --check`
+
+```text
+Studio passed: sign-in, playground, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix
+```
