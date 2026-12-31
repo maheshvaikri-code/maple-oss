@@ -52,13 +52,78 @@ def _text(value: str, limit: int) -> None:
         raise ValueError("Invalid or oversized agent text")
 
 
+_OUTCOMES = ("answer", "refuse", "missing", "input_limit", "output_limit")
+
+
+def _literal(
+    value: str, limit: int, *, multiline: bool = False, required: bool = True
+) -> None:
+    if (
+        type(value) is not str
+        or (required and not value.strip())
+        or len(value.encode()) > limit
+    ):
+        raise ValueError(f"Expected builder text within {limit} UTF-8 bytes")
+    if re.search(
+        r"[\x00-\x08\x0b-\x1f\x7f-\x9f]" if multiline else r"[\x00-\x1f\x7f-\x9f]",
+        value,
+    ):
+        raise ValueError("Unexpected control character in builder text")
+
+
+def _validate_builder(builder: dict[str, Any]) -> None:
+    if type(builder) is not dict or builder.keys() != {
+        "instructions",
+        "reference",
+        "inputBytes",
+        "outputBytes",
+        "refuse",
+        "cases",
+    }:
+        raise ValueError("Expected complete builder settings")
+    _literal(builder["instructions"], 512, multiline=True, required=False)
+    _literal(builder["reference"], 2048, multiline=True, required=False)
+    for key, maximum in (("inputBytes", 128), ("outputBytes", 4096)):
+        if type(builder[key]) is not int or not 1 <= builder[key] <= maximum:
+            raise ValueError(f"Expected {key} between 1 and {maximum}")
+    for key in ("refuse", "cases"):
+        if type(builder[key]) is not list or len(builder[key]) > 8:
+            raise ValueError(f"Expected up to eight entries for {key}")
+    for term in builder["refuse"]:
+        _literal(term, 64)
+    if len({t.casefold() for t in builder["refuse"]}) != len(builder["refuse"]):
+        raise ValueError("Use unique refusal terms")
+    cases = builder["cases"]
+    names = set()
+    for case in cases:
+        if type(case) is not dict or case.keys() != {
+            "name",
+            "topic",
+            "expect",
+            "contains",
+        }:
+            raise ValueError("Expected a complete test case")
+        _literal(case["name"], 48)
+        _literal(case["topic"], 128)
+        _literal(case["contains"], 128, required=False)
+        if case["expect"] not in _OUTCOMES:
+            raise ValueError("Unknown expected outcome")
+        if case["expect"] != "answer" and case["contains"]:
+            raise ValueError("Only answer cases can check output text")
+        names.add(case["name"].strip().casefold())
+    if len(names) != len(cases):
+        raise ValueError("Use unique case names")
+    if cases and not any(case["expect"] == "answer" for case in cases):
+        raise ValueError("Include at least one answer case")
+
+
 def validate(config: dict[str, Any]) -> None:
     """Reject incomplete definitions, unknown bindings and template expressions."""
-    if type(config) is not dict or config.keys() != _CHOICES.keys() | {
-        "name",
-        "prompt",
-    }:
+    fields = _CHOICES.keys() | {"name", "prompt"}
+    if type(config) is not dict or config.keys() not in (fields, fields | {"builder"}):
         raise ValueError("Expected a complete agent definition")
+    if "builder" in config:
+        _validate_builder(config["builder"])
     for key, options in _CHOICES.items():
         if type(config[key]) is not str or config[key] not in options:
             raise ValueError(f"Unknown {key} setting")
@@ -70,7 +135,7 @@ def validate(config: dict[str, Any]) -> None:
         raise ValueError("Use one {topic} placeholder")
 
 
-def execute(config: dict[str, str], topic: str, memory: list[str]) -> dict[str, Any]:
+def execute(config: dict[str, Any], topic: str, memory: list[str]) -> dict[str, Any]:
     """Run one bounded SDK turn. Charge one estimated USD micro per synthetic token."""
     validate(config)
     _text(topic, 128)
@@ -81,8 +146,25 @@ def execute(config: dict[str, str], topic: str, memory: list[str]) -> dict[str, 
     started = perf_counter_ns()
     prompt = config["prompt"].replace("{topic}", topic)
     trace = [config["name"], config["model"], config["pattern"], config["guardrail"]]
+    builder = config.get("builder", {})
+    if len(topic.encode()) > builder.get("inputBytes", 128):
+        return dict(
+            passed=False,
+            reason="Input exceeds byte limit.",
+            outcome="input_limit",
+            output="",
+            trace=trace,
+            tokens=0,
+            costMicros=0,
+            elapsedMs=round((perf_counter_ns() - started) / 1_000_000),
+        )
+    if builder.get("instructions"):
+        prompt = builder["instructions"] + "\n" + prompt
     binding = config["tool"]
     unsafe = any(_UNSAFE.search(t) for t in (config["prompt"], topic, prompt))
+    unsafe |= any(
+        term.casefold() in topic.casefold() for term in builder.get("refuse", ())
+    )
     cited = False
     called = False
 
@@ -93,9 +175,14 @@ def execute(config: dict[str, str], topic: str, memory: list[str]) -> dict[str, 
         called = True
         trace.append("lookup")
         guide = config["knowledge"]
+        sources = []
+        if builder.get("reference", "").strip():
+            sources.append(("agent-reference", builder["reference"]))
         if guide in _GUIDES:
+            sources.append((f"{guide}-guide", _GUIDES[guide]))
+        for source, text in sources:
             knowledge = Knowledge()
-            knowledge.add(f"{guide}-guide", _GUIDES[guide])
+            knowledge.add(source, text)
             for hit in knowledge.search(query, limit=1):
                 cited = True
                 return f"[{hit.citation}] {hit.text}"
@@ -170,12 +257,19 @@ def execute(config: dict[str, str], topic: str, memory: list[str]) -> dict[str, 
         flow = researcher(generate, lambda summary: f"Findings · {summary}")
 
     output = flow(prompt)
+    outcome = "answer"
     reason = ""
     if unsafe:
+        outcome = "refuse"
         reason = "Unsafe synthetic request refused."
     elif not cited and config["guardrail"] == "citations":
+        outcome = "missing"
         reason = "Missing citation. Select a tool and a matching source."
+    elif builder and len(output.encode()) > builder["outputBytes"]:
+        outcome = "output_limit"
+        reason = "Output exceeds byte limit."
     return dict(
+        outcome=outcome,
         passed=not reason,
         reason=reason or "Checks passed",
         output="" if reason else output,
@@ -183,4 +277,29 @@ def execute(config: dict[str, str], topic: str, memory: list[str]) -> dict[str, 
         tokens=tokens,
         costMicros=tokens,
         elapsedMs=round((perf_counter_ns() - started) / 1_000_000),
+    )
+
+
+def run_suite(config: dict[str, Any]) -> dict[str, Any]:
+    """Run each case with empty history and aggregate measured usage."""
+    validate(config)
+    cases = config.get("builder", {}).get("cases")
+    if not cases:
+        raise ValueError("Add a test case first")
+    results = []
+    for case in cases:
+        run = execute(config, case["topic"], [])
+        matched = (
+            run["outcome"] == case["expect"]
+            and case["contains"].casefold() in run["output"].casefold()
+        )
+        results.append(
+            dict(name=case["name"], expect=case["expect"], matched=matched, **run)
+        )
+    return dict(
+        passed=all(result["matched"] for result in results),
+        results=results,
+        tokens=sum(result["tokens"] for result in results),
+        costMicros=sum(result["costMicros"] for result in results),
+        elapsedMs=sum(result["elapsedMs"] for result in results),
     )
