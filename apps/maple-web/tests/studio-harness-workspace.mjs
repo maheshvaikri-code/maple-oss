@@ -91,12 +91,14 @@ try {
       .filter({ hasText: new RegExp(name, "i") })
       .waitFor({ timeout: 25000 });
   const command = async (id, op = id, page = p) => {
+    const ready = area(page).locator("#h-" + id + ":enabled");
+    await ready.waitFor();
     const call = page.waitForResponse(
       (r) =>
         r.url().endsWith("/api/agent-harness") &&
         r.request().postDataJSON().op === op,
     );
-    await control(id, page).press("Enter");
+    await ready.press("Enter");
     const reply = await call;
     assert.equal(reply.status(), 200, op);
     return reply.json();
@@ -197,9 +199,39 @@ try {
   await control("price-Atlas").fill("600");
   const custom = await command("save");
   assert.deepEqual(custom.definitions.at(-1).quotes.Atlas, [600, 5]);
+  for (const httpStatus of [409, 503]) {
+    const draft = "Compare suppliers within 6 days " + httpStatus;
+    await control("goal").fill(draft);
+    let writes = 0;
+    const pattern = "**/api/agent-harness";
+    await p.route(pattern, (route) => {
+      if (route.request().postDataJSON().op !== "submit")
+        return route.continue();
+      writes++;
+      return route.fulfill({ status: httpStatus, json: {} });
+    });
+    await panel.locator("#h-submit:enabled").press("Enter");
+    await control("error")
+      .filter({ hasText: /Refresh runs/ })
+      .waitFor();
+    assert.equal(await control("submit").isDisabled(), true);
+    assert.equal(
+      await control("error").evaluate((e) => e === document.activeElement),
+      true,
+    );
+    assert.equal(writes, 1);
+    await p.unroute(pattern);
+    await control("refresh").press("Enter");
+    await panel.locator("#h-submit:enabled").waitFor();
+    await control("error").waitFor({ state: "hidden" });
+    assert.equal(await control("goal").inputValue(), draft);
+    await command("submit");
+    await status("queued");
+    await command("cancel");
+  }
   assert.deepEqual(failures, []);
   console.log(
-    "Harness workspace passed · definition, checkpoint, resume, automatic steps, separate approval, artifacts, branching, denial, cancellation, tool permission, citation repair, custom quotes, themes, reflow",
+    "Harness workspace passed · definition, checkpoint, resume, automatic steps, separate approval, artifacts, branching, denial, cancellation, tool permission, citation repair, custom quotes, conflict recovery, themes, reflow",
   );
 } finally {
   lab.stdin.end("\n");
