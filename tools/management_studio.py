@@ -58,6 +58,8 @@ _ASSETS = {
     "/installed.js": ("installed.js", "text/javascript"),
     "/sandbox.js": ("sandbox.js", "text/javascript"),
     "/workbench.js": ("workbench.js", "text/javascript"),
+    "/harness.js": ("harness.js", "text/javascript"),
+    "/harness.css": ("harness.css", "text/css"),
     "/agent-fleet.js": ("agent-fleet.js", "text/javascript"),
     "/agent-fleet.css": ("agent-fleet.css", "text/css"),
     "/studio.js": ("studio.js", "text/javascript"),
@@ -243,7 +245,8 @@ class _Handler(BaseHTTPRequestHandler):
             if size > (
                 16384
                 if self.path.startswith("/auth/")
-                or self.path in ("/api/ecosystem", "/api/agent-fleet")
+                or self.path
+                in ("/api/ecosystem", "/api/agent-fleet", "/api/agent-harness")
                 else 1048576
             ):
                 raise ValueError
@@ -326,7 +329,7 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 payload = self._action(body)
             except PermissionError:
-                if self.path != "/api/agent-fleet":
+                if self.path not in ("/api/agent-fleet", "/api/agent-harness"):
                     raise
                 self._send(403, b"{}")
                 return
@@ -434,10 +437,11 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labConnect"] = True
             return result
         if isinstance(source, StudioData):
-            if self.path == "/api/agent-fleet":
+            if self.path in ("/api/agent-fleet", "/api/agent-harness"):
                 source._changes().current()
-                fleet = vars(source).get("lab_fleet")
-                if self.server.identity is not None or not callable(fleet):
+                port = "lab_fleet" if self.path == "/api/agent-fleet" else "lab_harness"
+                handler = vars(source).get(port)
+                if self.server.identity is not None or not callable(handler):
                     if body:
                         raise PermissionError
                     return dict(
@@ -446,7 +450,7 @@ class _Handler(BaseHTTPRequestHandler):
                         role=source.role,
                         available=False,
                     )
-                return fleet(source._tenant, source._workspace, source.role, body)
+                return handler(source._tenant, source._workspace, source.role, body)
             if self.path == "/api/ecosystem":
                 from tools._studio_catalog import catalog
 

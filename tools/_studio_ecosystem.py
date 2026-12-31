@@ -14,6 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 from maple import Agent, Config, Message
+from maple.agent_harness.workspace import HarnessWorkspace, WorkspaceConflict
 from maple.connect import connector_inventory
 from maple.discovery.registry import AgentRegistry
 from maple.durable import Database
@@ -249,6 +250,8 @@ class Lab:
         self._previous: _Row | None = None
         self._lock = Lock()
         self._fleet = Fleet()
+        self._harness: HarnessWorkspace | None = None
+        self._harness_gaps = 0
         self._revision = 0
         self._audit: deque[_Row] = deque(maxlen=32)
         self._controls: _Row = dict(
@@ -316,6 +319,67 @@ class Lab:
                 available=True,
                 limits=limits,
                 **result,
+            )
+
+    def harness_request(
+        self, tenant: str, workspace: str, role: str, body: _Row
+    ) -> _Row:
+        """Only the unified lab attaches this method to its two authenticated ports."""
+        if (tenant, workspace) != self.scope or role not in ("author", "reviewer"):
+            raise PermissionError
+        with self._lock:
+            if self._harness is None:
+                self._harness = HarnessWorkspace(self.root / "agent-harness.sqlite")
+            started = time.monotonic()
+            try:
+                reply = self._harness.request(
+                    role,
+                    body,
+                    allow_step=not self._paused and self._count < self._quota,
+                )
+            except WorkspaceConflict as error:
+                raise Conflict("Refresh the harness workspace") from error
+            if reply.pop("_units"):
+                self._count += 1
+                if self._ledger is not None:
+                    run = next(r for r in reply["runs"] if r["id"] == reply["selected"])
+                    checks = run["work"]["checks"]
+                    evaluated = run["status"] == "review" and checks
+                    score = 10000 if evaluated else None
+                    duration = round(1000 * (time.monotonic() - started))
+                    try:
+                        self._ledger.append(
+                            [
+                                Event(
+                                    tenant,
+                                    "studio",
+                                    f"harness-{reply['revision']}",
+                                    run["id"],
+                                    int(time.time() * 1000),
+                                    "eval" if evaluated else "agent",
+                                    (
+                                        "error"
+                                        if run["status"] in ("failed", "held")
+                                        else "ok"
+                                    ),
+                                    "procurement",
+                                    duration_ms=duration,
+                                    workflow="agent-harness",
+                                    score_bp=score,
+                                )
+                            ]
+                        )
+                    except ValueError:
+                        # A failed telemetry write cannot undo a committed turn.
+                        self._harness_gaps += 1
+            return dict(
+                tenant=tenant,
+                workspace=workspace,
+                role=role,
+                available=True,
+                limits=dict(used=self._count, limit=self._quota, paused=self._paused),
+                observationGaps=self._harness_gaps,
+                **reply,
             )
 
     def _release(self, op: str) -> _Row:
