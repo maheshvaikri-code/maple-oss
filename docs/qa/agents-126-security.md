@@ -42,3 +42,18 @@ pydantic_core 2.50.5 0
 ```
 
 There are no new dependencies. This snapshot covers the directly imported external library and its installed dependencies. Refresh full Python and web advisories before external release.
+
+## Follow-up · c25a97e7..b5724a15
+
+**Pass for the same local scope.** Recall resolves internally assigned numeric source IDs against one snapshot of the current tenant and session. Trimming trailing whitespace during indexing preserves the original bounded records on recall. Studio checks the selected fixture citation and exact stage sequence before displaying completion. The added controls are non-submit buttons with static descriptions rendered as text. The browser test rejects a reply for the wrong pattern. The checked-in screenshot shows synthetic results without access codes. No changes to server permissions, external destinations or dependencies.
+
+```text
+$ .venv/bin/python -B tools/check_secrets.py --base "$(git rev-parse c25a97e7)"
+Secret scan clean across 5 commit(s).
+$ PYTHONPATH=apps/maple-web:. .venv/bin/python -B -m pytest -o addopts= -p no:cacheprovider -q tests/test_agents_context.py apps/maple-web/tests/test_agent_lab.py
+27 passed in 0.33s
+$ .venv/bin/python -B -m tools.design_references
+26 design references verified
+$ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. .venv/bin/python apps/maple-web/agent_lab.py --check
+Studio passed: sign-in, playground, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix
+```

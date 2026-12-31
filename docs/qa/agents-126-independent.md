@@ -57,3 +57,20 @@ The local venv lacked setuptools. Used the existing local wheel whose five agent
 n=90 median=0.072 ms max=0.780 ms
 68 passed in 0.09s
 ```
+
+## Focused retest · b5724a15
+
+**Pass** for the SDK, standalone Studio HTTP tests and local Chrome. Checked HEAD and confirmed no working differences in the tested paths. New regression tests cover trailing whitespace, full memory after reopening and JSON depth. The existing pytest-asyncio configuration warning remains. The wheel timings above apply only to c25a97e7.
+
+```text
+$ .venv/bin/python -m tools.design_references
+26 design references verified
+$ .venv/bin/python -m pytest -q --no-cov tests/test_agents_*.py
+============================== 71 passed in 0.18s ==============================
+$ PYTHONPATH=.:apps/maple-web .venv/bin/python -m pytest -q --no-cov apps/maple-web/tests/test_agent_lab.py
+============================== 2 passed in 0.35s ===============================
+$ MAPLE_AGENT_SHOTS=$shots PYTHONPATH=. .venv/bin/python apps/maple-web/agent_lab.py --check
+Studio passed: sign-in, playground, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix
+```
+
+Inspected ten fresh preview screenshots from an isolated temporary directory. The selected plan step and output remained visible in both themes at 1280, 1440, 360 and 200% CSS zoom. Loading and failure displayed distinct status text.

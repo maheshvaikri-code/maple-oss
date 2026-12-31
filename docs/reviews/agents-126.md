@@ -69,3 +69,16 @@ Reran the original probe. Each input yielded exactly one hit matching its right-
 ```text
 ============================== 71 passed in 0.16s ==============================
 ```
+
+## Studio recheck at `b5724a15`
+
+**G4 pass.** Reviewed `c7aa9f16..b5724a15` and found no new issues. The inspector uses keyboard-operable buttons and reports planned or completed status in text. Changing the selection restores the planned state. The browser test rejects a response for the wrong pattern and checks selection, focus, retries and sign-out.
+
+Applied the pinned Taste, Impeccable and Emil guidance in order. Inspected light and dark Chrome captures at 1280, 1440, 360 and 200% zoom, plus empty, loading, failed and stale views. Stage controls stack on mobile. The documented screenshot matched the fresh light 1280 capture byte for byte with `cmp`. The diff passed `git diff --check`.
+
+`python3 -m tools.design_references` and `MAPLE_AGENT_SHOTS="$shots" PYTHONPATH=. .venv/bin/python apps/maple-web/agent_lab.py --check` produced
+
+```text
+26 design references verified
+Studio passed: sign-in, playground, lost reply, stale, retry, two steps, review, replay, branch, session cleanup, theme and viewport matrix
+```
