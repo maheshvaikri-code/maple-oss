@@ -74,9 +74,16 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
     ["Campaign", el => campaign(el, api)],
     ["Connect", el => catalog(el, api, page === "Connectors")],
     ["Installed", el => mountInstalled(el, () => api("installed"))],
-    ["Distributed", el => mountDistributed(el, snapshot(el, api, "distributed",
-      page === "Secrets" ? credentials : page === "Distributed Runtime" && runtime),
-      data.labConnect ? body => api("lab-connect", body) : null)],
+    ["Distributed", el => {
+      const area = node("div");
+      const read = snapshot(el, api, "distributed",
+        page === "Secrets" ? credentials : page === "Distributed Runtime" && runtime, area);
+      mountDistributed(el, read, data.labConnect ? body => {
+        // A lost response can hide a completed change. Only a fresh read restores the panel.
+        area.replaceChildren();
+        return api("lab-connect", body);
+      } : null);
+    }],
     ["Extensions", el => mountExtensions(el, () => api("extensions"))],
     ["Web report", webReport],
     ["Mailbox", el => address(el, api)],
@@ -746,8 +753,7 @@ function choice(title, options) {
 }
 
 // Reuse the panel's exact snapshot, including after a confirmed lab change.
-function snapshot(el, api, path, render) {
-  const area = node("div");
+function snapshot(el, api, path, render, area = node("div")) {
   if (render) el.append(area);
   return async () => {
     area.replaceChildren();

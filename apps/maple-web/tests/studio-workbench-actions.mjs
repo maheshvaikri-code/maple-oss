@@ -53,6 +53,18 @@ try {
   await button("Rotate").click();
   await button("Cancel").click();
   assert.ok(await button("Rotate").evaluate(el => document.activeElement === el));
+  let responseStatus;
+  await page.route("**/api/lab-connect",async route => {
+    responseStatus = (await route.fetch()).status();
+    await route.abort();
+  },{times:1});
+  await button("Revoke").click();
+  await button("Confirm revoke").click();
+  await root.getByText(/Change unconfirmed/).waitFor();
+  assert.equal(responseStatus,200);
+  assert.equal(await root.getByLabel("Credential filter").count(),0);
+  await button("Retry refresh").click();
+  await root.getByText("Binding missing",{exact:true}).waitFor();
   await open("Benchmarks");
   await root.getByLabel("Minimum mean quality").fill("0");
   await root.getByText("Meets target").first().waitFor();
