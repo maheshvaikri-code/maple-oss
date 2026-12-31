@@ -205,6 +205,31 @@ try {
     assert.equal(created.status(), 200);
     await root.locator("[data-fleet-action=test]").waitFor();
   }
+  await root
+    .getByRole("button", { name: "Edit definition", exact: true })
+    .click();
+  await field("instructions").fill("Retain unsaved guidance");
+  let accepted = 0;
+  await p.route(
+    "**/api/agent-fleet",
+    async (route) => {
+      const reply = await route.fetch();
+      if (reply.status() === 200) accepted++;
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await action("preview").click();
+  await root
+    .getByText("Could not confirm preview results.", { exact: true })
+    .waitFor();
+  assert.equal(accepted, 1);
+  assert.equal(
+    await field("instructions").inputValue(),
+    "Retain unsaved guidance",
+  );
+  assert.ok(await action("preview").isDisabled());
+  assert.ok(await action("save").isDisabled());
   assert.deepEqual(failures, []);
   console.log(
     "Builder passed · isolated preview, failed assertion, correction, four-case staging gate, role redaction, themes, zoom and mobile",
