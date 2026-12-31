@@ -1287,3 +1287,82 @@ aside:has(.studio-tree) .identity {
 #workbench.focused-workbench > .bench-tools {
   display: none;
 }
+
+/* Build → Agents. A draft and its offline copy share one workspace revision. */
+.agent-build .draft-body:not(:empty),
+.draft-message:not(:empty) {
+  padding: 1.15rem 1.35rem;
+}
+.agent-build .head {
+  padding: 0;
+}
+.draft-body > .head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+.draft-body > .head span,
+.draft-body p,
+.draft-message {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+.draft-columns,
+.draft-fields {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+.draft-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.draft-columns,
+.draft-fields,
+.draft-body > h3,
+.draft-body .actions {
+  margin-top: 1rem;
+}
+.draft-body p,
+.draft-body strong {
+  display: block;
+  margin-top: 0.5rem;
+}
+.draft-body h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0;
+}
+.draft-columns section {
+  min-width: 0;
+}
+.draft-run {
+  margin-top: 0.85rem;
+  display: flex;
+  align-items: end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.draft-run label {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.draft-message:not(:empty) {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.agent-build .draft-message button {
+  margin: 0.35rem;
+}
+.draft-columns .head {
+  gap: 0.5rem;
+}
+.draft-columns .head .row {
+  gap: 0.55rem;
+}
+@media (min-width: 1150px) {
+  .draft-columns {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .draft-columns section + section {
+    border-left: 1px solid var(--line);
+    padding-left: 1.25rem;
+  }
+}

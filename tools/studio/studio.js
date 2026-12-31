@@ -1,4 +1,4 @@
-import { mountEcosystem } from "./ecosystem.js";
+import { mountEcosystem, mountAgentBuild } from "./ecosystem.js";
 import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
 import { capabilities, destination, navigation } from "./capabilities.js";
@@ -312,6 +312,11 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
   }
 }
 $("#refresh").onclick = () => {
+  if ($("#agent-build[aria-busy]")) return;
+  if ($("#agent-build form[data-command=configure] .primary:enabled")) {
+    $("#agent-build [role=status]").textContent = "Save or cancel your draft edits before refreshing.";
+    return;
+  }
   if (view === "Ecosystem" && $("#ecosystem")) {
     $("#ecosystem").dispatchEvent(new Event("refresh-directory"));
     return;
@@ -338,7 +343,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return Boolean(main.querySelector(".scope-review")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return Boolean(main.querySelector(".scope-review, #agent-build[data-author]")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if (mode === "key" || !pollPaused())
@@ -601,13 +606,23 @@ function filterResults() {
   } else if (view === "Agents") {
     total = data.agents.length;
     count = 0;
-    html = panel("Registered agents", "Select an agent to see its assigned tasks in recent runs.",
+    const build = route?.label !== "Running Agents";
+    const active = data.agents.filter(a => a.active).length;
+    const assignments = new Map();
+    if (build) for (const run of data.runs) {
+      for (const id of new Set(run.tasks.map(task => task.agent)))
+        assignments.set(id, (assignments.get(id) || 0) + 1);
+    }
+    html = panel("Registered agents", build
+      ? active + " active leases · " + (total - active) + " expired · First 100 registrations by ID. Assignments reflect up to 50 recent runs."
+      : "Select an agent to see its assigned tasks in recent runs.",
       data.agents.map((a, i) => {
         const state = a.active ? "Active" : "Expired";
         if (!match(state, [a.id, ...a.capabilities])) return "";
         count++;
-        return row(control(a.id, "Agent"), chip(state, a.active ? "good" : "amber"),
-          '<div class="wide">' + a.capabilities.map(escape).join(", ") + '</div>',
+        const runs = assignments.get(a.id) || 0;
+        return row(control(a.id, build ? runs + (runs === 1 ? " recent run" : " recent runs") : "Agent"), chip(state, a.active ? "good" : "amber"),
+          '<div class="wide">' + (a.capabilities.map(escape).join(", ") || "No capabilities advertised") + '</div>',
           '<div class="agent-tools">' +
           btn("Inspect agent", "agent:" + i, "link", "", "inspect-agent:" + a.id) +
           btn("Assigned runs", "assigned:" + i, "link", "arrow", "agent:" + a.id) + "</div>");
@@ -875,7 +890,10 @@ function render() {
     ],
     Ecosystem: [escape(data.tenant) + " / " + escape(data.workspace) + " · Manual refresh", () => '<div id="ecosystem"></div>'],
     Overview: ["Live activity and access decisions", overview],
-    Agents: ["First 100 registrations by ID in this workspace", finder],
+    Agents: route?.label === "Running Agents"
+      ? ["First 100 registrations by ID in this workspace", finder]
+      : [escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role),
+         () => '<div id="agent-build"></div>' + finder()],
     Workflows: ["Up to 50 recent runs, newest first", finder],
     Capabilities: ["Find a Studio view or see where to use another MAPLE tool", finder],
     "Access policy": [
@@ -941,6 +959,7 @@ function render() {
     "</div>" +
     (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
+  if ($("#agent-build")) mountAgentBuild($("#agent-build"), data, api, escape);
   if (view === "context") mountContext($("#context"), data, mode, route.label, api);
   if (["Compliance", "Guardrails", "Audit Logs"].includes(route?.label)) {
     const assurance = document.createElement("div");

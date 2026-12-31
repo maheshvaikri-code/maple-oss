@@ -1228,3 +1228,233 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
   root.addEventListener("refresh-directory", () => load());
   load();
 }
+
+// Build owns a single shared draft. Registry rows are separate read-only observations.
+export function mountAgentBuild(root, scope, api, esc) {
+  root.className = "panel agent-build";
+  if (scope.role !== "author") {
+    root.innerHTML =
+      '<p class="pad">Registration access only. A lab author can edit and stage a shared draft.</p>';
+    return;
+  }
+  root.dataset.author = "";
+  root.innerHTML =
+    '<div class="draft-body"></div><div class="draft-message" role="status" tabindex="-1"></div>';
+  const body = root.firstElementChild,
+    status = root.lastElementChild;
+  let state,
+    pending = false,
+    topic = "access",
+    testedTopic;
+  const button = (op, label, primary = false) =>
+    `<button type="button" data-build="${op}" class="${primary ? "primary" : ""}">${label}</button>`;
+  const description = (c) =>
+    esc(c.pattern) + " · " + esc(c.model) + " · Lookup " + esc(c.tool);
+  const stamp = (slot) =>
+    slot
+      ? esc(slot.config.name) + " · Revision " + esc(slot.revision)
+      : "Empty slot";
+  const select = (label, key, list) =>
+    `<label>${label}<select name="${key}">${list.map((v) => `<option ${state.intelligence.config[key] === v ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+  function editor(config) {
+    return `<form data-command="configure"><div class="draft-fields">
+    <label>Agent name<input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]*" title="Start with a letter or digit. Use letters, digits, dots, underscores or hyphens." value="${esc(config.name)}"></label>
+    ${select("Agent pattern", "pattern", ["researcher", "planner", "critic"])}
+    ${select("Simulated response", "model", ["concise", "detailed"])}
+    ${select("Knowledge lookup", "tool", ["enabled", "disabled"])}</div>
+    <p>Saving replaces this shared draft and resets its evaluation. The staged copy stays unchanged.</p>
+    <div class="actions"><button class="primary">Save draft</button>${button("cancel", "Cancel")}</div></form>`;
+  }
+  function evidence() {
+    const { op, data } = state.result || {};
+    if (op === "run")
+      return `<h3>Test result · Run ${state.revision}${testedTopic ? " · " + esc(testedTopic) : ""}</h3><p>${esc(data.output)}</p><p>${esc(data.tokens)} synthetic tokens · ${esc(data.trace.join(" → "))}</p>`;
+    if (op === "evaluate")
+      return `<h3>Evaluation evidence</h3><p>Run ${esc(data.runRevision)} · ${testedTopic ? esc(testedTopic) + " · " : ""}${data.passed ? "Lookup and citations verified." : "Enable lookup and test a topic with matching evidence, such as access."}</p>`;
+    if (["deploy", "smoke"].includes(op) && data.verified)
+      return `<h3>Smoke test passed</h3><p>Revision ${esc(data.revision)} · ${esc(data.fixture)} · ${esc(data.tokens)} synthetic tokens</p>`;
+    return "";
+  }
+  function render(mode = "", focus = false) {
+    const {
+      intelligence: i,
+      deployment: { active, previous },
+      settings: s,
+      result,
+      revision,
+    } = state;
+    const template = i.prompts[i.active - 1];
+    const budget = s.paused || s.used >= s.limit;
+    const staging = state.controls?.features.staging === true;
+    const passed = result?.op === "evaluate" && result.data.passed;
+    const evaluate = result?.op === "run";
+    const review = mode === "review",
+      revert = mode === "rollback";
+    const canStage = passed && staging && !budget;
+    let content;
+    if (mode === "edit") content = editor(i.config);
+    else if (review || revert) {
+      const target = review
+        ? { config: i.config, revision, template }
+        : previous;
+      content = `<h3>${review ? "Stage evaluated draft?" : "Revert staging?"}</h3>
+      <p>Current · ${stamp(active)}</p>${review ? `<p>Evaluated run ${esc(result.data.runRevision)}${testedTopic ? " · " + esc(testedTopic) : ""}</p>` : ""}<p>After confirmation · ${stamp(target)}</p>
+      ${target ? `<p>${description(target.config)} · ${esc(target.template)}</p>` : ""}
+      <p>${review ? "Copies configuration and prompt only. Runs a fresh access check before replacing the slot." : "This uses the single rollback point. The shared draft stays unchanged."}</p>
+      <div class="actions">${button(review ? "deploy" : "revert", review ? "Confirm staging" : "Confirm revert", true)}${button("cancel", "Cancel")}</div>`;
+    } else {
+      const phase = passed
+        ? "Evaluation passed"
+        : evaluate
+          ? "Awaiting evaluation"
+          : result?.op === "evaluate"
+            ? "Evaluation failed"
+            : active
+              ? "Staged copy available"
+              : "Draft";
+      const next = canStage
+        ? button("review", "Review staging", true)
+        : evaluate && !budget
+          ? button("evaluate", "Evaluate run", true)
+          : "";
+      content = `<div class="draft-columns"><section><div class="head"><div class="row"><h3>${esc(i.config.name)}</h3><span class="chip ${passed ? "good" : phase === "Evaluation failed" ? "amber" : "blue"}">${phase}</span></div>${button("edit", "Edit draft")}</div>
+      <p>${description(i.config)}</p><p>Prompt ${esc(i.active)} · ${esc(template)}</p>
+      <form data-command="run" class="draft-run"><label>${evaluate || passed ? "Next test topic" : "Test topic"}<input name="topic" maxlength="128" required value="${esc(topic)}"></label>
+      <button ${budget ? "disabled" : ""} class="${next ? "" : "primary"}">Run test</button>${next}</form>
+      </section><section><h3>Offline staging</h3><strong>${stamp(active)}</strong>
+      ${
+        active
+          ? `<p>${description(active.config)} · ${esc(active.template)}</p><p>Rollback target · ${stamp(previous)}</p><div class="actions">${staging && !budget ? button("smoke", "Test staged agent") : ""}${button("rollback", "Revert staging")}</div>`
+          : "<p>Run a test, then evaluate its citations before staging. Registered agents stay unchanged.</p>"
+      }
+      ${!staging ? "<p>Staging disabled in Settings → Feature Controls.</p>" : ""}
+      ${budget ? "<p>Work paused or budget exhausted. Check Settings → Quotas.</p>" : ""}
+      </section></div>${evidence()}`;
+    }
+    body.innerHTML = `<div class="head"><h2>Shared draft</h2><span>Offline lab · Synthetic data only · ${s.used} / ${s.limit} work units · Revision ${revision}</span></div>${content}`;
+    if (focus)
+      body
+        .querySelector(
+          mode === "edit"
+            ? "input"
+            : review || revert
+              ? "[data-build=cancel]"
+              : "[data-build=edit]",
+        )
+        ?.focus();
+  }
+  async function request(op, fields = {}) {
+    if (pending) return;
+    pending = true;
+    body.inert = true;
+    root.setAttribute("aria-busy", "true");
+    status.textContent = op ? "Working offline…" : "Loading shared draft…";
+    try {
+      const result = await api(
+        "ecosystem",
+        op ? { op, revision: state.revision, fields } : {},
+      );
+      if (!root.isConnected) return;
+      if (
+        ["tenant", "workspace", "role"].some(
+          (key) => scope[key] !== result[key],
+        )
+      )
+        throw Error();
+      if (
+        !result.lab ||
+        !result.components.some(
+          (c) => c.id === "agents-sdk" && c.panel === "intelligence",
+        )
+      ) {
+        body.replaceChildren();
+        status.textContent =
+          "Registration access only. No writable agent lab is attached.";
+        return;
+      }
+      if (
+        !Number.isSafeInteger(result.revision) ||
+        (op &&
+          (result.revision !== state.revision + 1 || result.result?.op !== op))
+      )
+        throw Error();
+      if (op === "run") testedTopic = fields.topic;
+      else if (op !== "evaluate" && op !== "deploy") testedTopic = undefined;
+      state = result;
+      body.inert = false;
+      render();
+      status.textContent =
+        {
+          configure: "Draft saved.",
+          run: "Test completed. Evaluate this run before starting another.",
+          evaluate: result.result?.data.passed
+            ? "Review the evaluated configuration before staging."
+            : "Review the failed checks.",
+          deploy: "Staged offline.",
+          smoke: "Staged agent tested.",
+          revert: "Staging reverted.",
+        }[op] || "";
+      if (op) {
+        const next = {
+          configure: "[name=topic]",
+          run: "[data-build=evaluate]",
+          evaluate: "[data-build=review]",
+          deploy: "[data-build=smoke]",
+        }[op];
+        ((next && body.querySelector(next)) || status).focus();
+      }
+    } catch (error) {
+      if (!root.isConnected) return;
+      const invalid = op && error.message === "400";
+      if (!invalid) {
+        const form = body.querySelector("form[data-command=configure]");
+        body.replaceChildren();
+        if (form) {
+          for (const el of form.elements) el.disabled = true;
+          body.append(form);
+        }
+        state = null;
+      }
+      status.textContent = invalid
+        ? "Check the fields and prerequisites. Test topics allow 128 UTF-8 bytes."
+        : !op
+          ? "Draft unavailable."
+          : error.message === "409"
+            ? "Draft changed elsewhere or a limit was reached."
+            : "Change unconfirmed. Check the current draft before trying again.";
+      if (!invalid)
+        status.insertAdjacentHTML(
+          "beforeend",
+          " Reloading discards unsaved edits. " +
+            button("reload", "Reload draft"),
+        );
+      status.focus();
+    } finally {
+      body.inert = false;
+      root.removeAttribute("aria-busy");
+      pending = false;
+    }
+  }
+  root.onclick = (e) => {
+    const op = e.target.closest("[data-build]")?.dataset.build;
+    if (!op || pending) return;
+    if (op === "reload") return request();
+    if (!state) return;
+    if (["edit", "review", "rollback", "cancel"].includes(op)) {
+      status.textContent = "";
+      render(op, true);
+    } else request(op);
+  };
+  root.oninput = (e) => {
+    if (e.target.name === "topic") topic = e.target.value;
+  };
+  root.onsubmit = (e) => {
+    e.preventDefault();
+    if (!pending && state)
+      request(
+        e.target.dataset.command,
+        Object.fromEntries(new FormData(e.target)),
+      );
+  };
+  request();
+}
