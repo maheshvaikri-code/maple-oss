@@ -253,3 +253,32 @@ def test_policy_checks_before_execution(db: Database) -> None:
         runner.get(uid, archived=True)
     assert len(runner.history()) == 1
     assert calls == ["price", "offline", "review"]
+
+
+def test_failed_model_is_recorded_once(db: Database, server: dict[str, Any]) -> None:
+    from tools._workspace_answer import respond
+
+    server["status"] = 503
+
+    def factory(model: str) -> Workflow:
+        graph = Workflow("outage")
+
+        def infer(ctx: WorkflowContext) -> dict[str, str]:
+            result = respond("red", "alice", "Can I return my order?", [], model=model)
+            return {"draft": result[0]}
+
+        graph.add_node("infer", infer).unwrap()
+        graph.set_entry_point("infer").unwrap()
+        graph.add_edge("infer").unwrap()
+        return graph
+
+    runner = WorkflowTimeline(db, "red", "analyst", role="runner")
+    runner.register("outage", "v1", factory, models=("qwen3-8b",))
+    failed = runner.run("outage", {}, key="unavailable", model="qwen3-8b")
+    assert failed == runner.run("outage", {}, key="unavailable", model="qwen3-8b")
+    frame = failed["payload"]["frames"][-1]
+    assert frame["status"] == "failed"
+    assert set(frame["error"]) == {"errorType"}
+    with pytest.raises(ValueError):
+        runner.rerun(failed["id"], failed["digest"], 1, key="retry")
+    assert len(server["requests"]) == 1
