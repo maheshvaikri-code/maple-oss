@@ -166,9 +166,62 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     detail();
     $("h2").focus();
   };
+  const focused = Boolean(route?.component);
+  const configKey = {
+    Tools: "tool",
+    "Models & Providers": "model",
+    "Model Gateway": "model",
+  }[route?.label];
+  const task = {
+    "Agent Playground": [
+      "Agent test",
+      "Run a topic against the active prompt, evaluate citations and stage a passing revision offline.",
+    ],
+    "Models & Providers": [
+      "Model selection",
+      "Choose the response style for this workspace’s simulated agent.",
+    ],
+    "Model Gateway": [
+      "Model routing",
+      "Set the destination model and trace a request through the local gateway.",
+    ],
+    Tools: [
+      "Lookup access",
+      "Control whether the agent can search documents and session notes.",
+    ],
+    "MAPLE Web": [
+      "Application comparison",
+      "Compare local returns answers. Inspect browser reports separately in Web Fleet.",
+    ],
+    Backups: [
+      "Backup verification",
+      "Save the original run and latest branch, then verify a restored copy.",
+    ],
+    Deployment: [
+      "Staging verification",
+      "Check local readiness and test or revert the staged agent.",
+    ],
+    Quotas: [
+      "Lab capacity",
+      "Set a work limit or pause new work in this offline workspace.",
+    ],
+    "Worker Pools": [
+      "Worker allocation",
+      "Review how an outage changes the distribution of five jobs across two workers.",
+    ],
+    Schedules: [
+      "Scheduling simulation",
+      "Inspect job placement and retries one wave at a time.",
+    ],
+    Adapters: [
+      "Connector compatibility",
+      "Inspect operation versions and field requirements for the local inventory and messaging fixtures.",
+    ],
+  }[route?.label];
   function fields(op) {
     const { intelligence: i, settings: s } = current;
     function field(name, label, value, options) {
+      if (op === "configure" && configKey && configKey !== name) return "";
       const attr = `name="${name}" required`;
       const control = options
         ? `<select ${attr}>${options.map((o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
@@ -240,6 +293,446 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         return "";
     }
   }
+  // The server shares one last result across pages. Persisted receipts are
+  // independent snapshots and can outlive that result.
+  function evidence(ops) {
+    const {
+      intelligence: i,
+      exercises: x,
+      deployment: d,
+      settings: s,
+      result,
+    } = current;
+    const label = route.label;
+    const last = ops.includes(result?.op) ? result.data : null;
+    const receipts = x.receipts;
+    const section = (title, content) => `<h3>${esc(title)}</h3>${content}`;
+    const rows = (pairs) =>
+      `<dl>${pairs.map(([key, value]) => `<div><dt>${esc(key)}</dt><dd>${esc(value ?? "None")}</dd></div>`).join("")}</dl>`;
+    const note = (value) => `<p>${esc(value)}</p>`;
+    const slot = () =>
+      section(
+        "Offline slot",
+        rows([
+          ["Staged agent", d.active?.config.name],
+          ["Revision", d.active?.revision],
+          ["Template", d.active?.template],
+          ["Previous agent", d.previous?.config.name],
+        ]),
+      );
+    function report() {
+      if (!last) return "";
+      switch (result.op) {
+        case "run":
+          return section(
+            "Agent response",
+            note(last.output) +
+              rows([
+                ["Trace", last.trace.join(" → ")],
+                ["Citations", last.sources.join(", ") || "No citations"],
+                ["Steps", last.steps],
+                ["Input units", last.inputUnits],
+                ["Tokens", last.tokens],
+              ]),
+          );
+        case "evaluate":
+          return section(
+            last.passed ? "Evaluation passed" : "Evaluation failed",
+            rows([
+              ["Run revision", last.runRevision],
+              ["Score", last.score],
+              ["Failed checks", last.checks.join(", ") || "None"],
+              ["Tokens", last.tokens],
+            ]),
+          );
+        case "search":
+          return section(
+            "Search results",
+            last.hits.length
+              ? rows(
+                  last.hits.map((h) => [
+                    h.citation,
+                    h.text + " · Score " + h.score.toFixed(4),
+                  ]),
+                )
+              : note("No matches. Try another phrase."),
+          );
+        case "recall":
+          return section(
+            "Matching notes",
+            last.memory.length
+              ? rows(last.memory.map((m, k) => [k + 1, m]))
+              : note("No notes matched this phrase."),
+          );
+        case "deploy":
+        case "smoke":
+          return section(
+            "Staging check",
+            rows([
+              ["Fixture", last.fixture],
+              ["Verified", last.verified ? "Yes" : "No"],
+              ["Tokens", last.tokens],
+            ]),
+          );
+        default:
+          return "";
+      }
+    }
+    function context() {
+      switch (label) {
+        case "Prompt Library":
+          return section(
+            "Prompt history",
+            rows(
+              i.prompts.map((t, j) => [
+                "v" + (j + 1) + (j + 1 === i.active ? " · Active" : ""),
+                t,
+              ]),
+            ),
+          );
+        case "Tools":
+          return (
+            section(
+              "Lookup permission",
+              rows([
+                ["Agent", i.config.name],
+                ["Lookup", i.config.tool],
+                ["Sources", i.sources.length],
+                ["Session notes", i.memory.length],
+              ]),
+            ) +
+            note(
+              "Lookup reads one matching passage and one session note per run.",
+            )
+          );
+        case "Models & Providers":
+          return (
+            section(
+              "Simulated provider",
+              rows([
+                ["Agent", i.config.name],
+                ["Model", i.config.model],
+                ["Available", i.models.join(", ")],
+              ]),
+            ) +
+            note(
+              "Detailed responses include a reminder to verify evidence. No provider credentials are used.",
+            )
+          );
+        case "Model Gateway":
+          return section(
+            "Request route",
+            rows([
+              ["Route", i.config.name + " → " + i.config.model],
+              ["Limits", i.guardrails.join(" · ")],
+              ["Template", i.prompts[i.active - 1]],
+            ]),
+          );
+        case "Agent Playground":
+          return (
+            section(
+              "Active agent",
+              rows([
+                ["Agent", i.config.name + " · " + i.config.pattern],
+                ["Model", i.config.model],
+                ["Lookup", i.config.tool],
+                ["Prompt v" + i.active, i.prompts[i.active - 1]],
+              ]),
+            ) + slot()
+          );
+        case "Memory":
+        case "Context & Sessions":
+          return (
+            (label === "Memory"
+              ? ""
+              : section(
+                  "Session context",
+                  rows([
+                    ["Agent", i.config.name],
+                    ["Lookup", i.config.tool],
+                    ["Prompt", i.prompts[i.active - 1]],
+                  ]),
+                )) +
+            section(
+              "Session notes",
+              i.memory.length
+                ? rows(i.memory.map((m, k) => [k + 1, m]))
+                : note("No session notes yet."),
+            )
+          );
+        case "Retrieval & RAG":
+        case "Knowledge Bases":
+        case "Documents":
+          return (
+            (label === "Retrieval & RAG"
+              ? section(
+                  "Grounding",
+                  note(
+                    "Lookup is " +
+                      i.config.tool +
+                      ". Search for evidence, then run the same topic and evaluate citations.",
+                  ),
+                )
+              : "") +
+            section(
+              "Indexed sources · " + i.sources.length + " / 16",
+              rows(i.sources.map((id, j) => [j + 1, id])),
+            )
+          );
+        case "Agent Harness": {
+          const team = receipts.team;
+          return section(
+            "Independent review",
+            team
+              ? rows([
+                  ["Goal", team.goal],
+                  ["Stages", team.steps.join(" → ")],
+                  ["Spent", team.spent],
+                  ["Status", team.status],
+                  ["Approved", team.approved ? "Yes" : "No"],
+                  ["Output", team.output],
+                ])
+              : note("Run the team to inspect its stages and review status."),
+          );
+        }
+        case "Worker Pools":
+        case "Schedules": {
+          if (!last)
+            return section(
+              "Placement exercise",
+              note(
+                "Five jobs share two workers, east and west. Each worker has two slots. An outage fails the first wave on east.",
+              ),
+            );
+          const waves = last.waves;
+          return (
+            section(
+              "Job placement",
+              rows([
+                ["Completed", last.completed + " / 5"],
+                ["Attempts", last.attempts],
+                ["Quarantine", last.quarantine.join(", ") || "None"],
+              ]),
+            ) +
+            (label === "Schedules"
+              ? section(
+                  "Execution order",
+                  rows(
+                    waves.map((wave, j) => [
+                      "Wave " + (j + 1),
+                      Object.entries(wave)
+                        .map(([job, host]) => job + " → " + host)
+                        .join(" · "),
+                    ]),
+                  ),
+                )
+              : section(
+                  "Assignments by worker",
+                  rows(
+                    ["east", "west"].map((host) => [
+                      host,
+                      waves
+                        .flatMap((w) =>
+                          Object.keys(w).filter((k) => w[k] === host),
+                        )
+                        .join(", ") || "Idle",
+                    ]),
+                  ),
+                ))
+          );
+        }
+        case "Adapters":
+        case "Channels":
+        case "MCP Servers": {
+          const c = last ?? receipts.connectors;
+          if (!c)
+            return section(
+              "Contract check",
+              note(
+                "Inspect inventory lookup and messaging requirements offline. No messages are sent.",
+              ),
+            );
+          if (label === "Channels")
+            return section(
+              c.channel,
+              rows([
+                ["Approval required", c.approvalRequired ? "Yes" : "No"],
+                ["Delivery", c.delivery],
+                [
+                  "Operations",
+                  c.channels?.join(", ") ??
+                    "Run a fresh check to list operations.",
+                ],
+              ]),
+            );
+          if (label === "MCP Servers")
+            return section(
+              "Local inventory",
+              rows([
+                ["Request", "lookup · sample"],
+                ["Response", c.mcp],
+              ]),
+            );
+          return section(
+            "Adapter compatibility",
+            rows(
+              c.catalog.map((a) => [
+                a.operation,
+                a.version +
+                  " · " +
+                  a.compatibility +
+                  " · " +
+                  a.fields.join(", ") +
+                  (a.credential_required ? " · Credential required" : ""),
+              ]),
+            ),
+          );
+        }
+        case "MAPLE Bot":
+        case "MAPLE Workspace":
+        case "MAPLE Web":
+        case "Web Network": {
+          if (!last)
+            return section(
+              "Application checks",
+              note(
+                "Compare local returns answers and inspect the simulated peer review boundary.",
+              ),
+            );
+          const { network, workspace, bot } = last;
+          const answer = section(
+            "Bot answer",
+            note(
+              bot.available
+                ? bot.answer
+                : "Bot unavailable in this installation.",
+            ),
+          );
+          const stages = section(
+            "Workspace evidence",
+            note(workspace.evidence) +
+              rows(
+                workspace.stages.map((a) => [
+                  a.agent,
+                  a.detail +
+                    " · " +
+                    a.tokens +
+                    " tokens · " +
+                    (a.passed ? "Passed" : "Failed"),
+                ]),
+              ),
+          );
+          if (label === "MAPLE Bot") return answer;
+          if (label === "MAPLE Workspace") return stages;
+          if (label === "MAPLE Web")
+            return (
+              section(
+                "Local application comparison",
+                note(
+                  "What is the returns policy? This exercise does not launch a browser agent.",
+                ),
+              ) +
+              answer +
+              stages
+            );
+          return section(
+            "Simulated network",
+            network.available
+              ? rows([
+                  ["Peer", network.peer],
+                  ["State", network.state],
+                  ["Released", network.released ? "Yes" : "No"],
+                ])
+              : note("Network fixture unavailable."),
+          );
+        }
+        case "Time Travel": {
+          const { branch: b, checkpoints } = x,
+            { compare: c, replay: r } = receipts;
+          return (
+            section("Checkpoints", note(checkpoints.join(" → "))) +
+            (r ? section("Original draft", note(r.state.draft)) : "") +
+            section(
+              "Offline branch",
+              b
+                ? rows([
+                    ["Budget", b.budget],
+                    ["Supplier", b.selected],
+                    ["Draft", b.draft],
+                  ])
+                : note(
+                    "No branch yet. Change the original budget of 1,200 to compare suppliers.",
+                  ),
+            ) +
+            (c
+              ? section(
+                  "Original → branch",
+                  rows(
+                    ["supplier", "price", "days", "tokens", "costNusd"].map(
+                      (k) => [
+                        k,
+                        (c.baseline[k] ?? "None") +
+                          " → " +
+                          (c.candidate[k] ?? "None"),
+                      ],
+                    ),
+                  ),
+                )
+              : "")
+          );
+        }
+        case "Backups":
+        case "Deployment": {
+          const { backup: b, restore: r, readiness: a } = receipts;
+          return (
+            (label === "Deployment"
+              ? slot()
+              : section(
+                  "Run history copy",
+                  rows([
+                    [
+                      "Backup",
+                      b ? b.runs + " runs · " + b.bytes + " bytes" : "None",
+                    ],
+                    ["Restore", r?.verified ? "Verified" : "Unverified"],
+                    ["Restored draft", r?.latest.draft],
+                  ]),
+                )) +
+            (a
+              ? section(
+                  "Readiness checks",
+                  rows([
+                    ["Python", a.python ? "Ready" : "Unavailable"],
+                    [
+                      "Private storage",
+                      a.privateStorage ? "Ready" : "Unavailable",
+                    ],
+                    ["Word count", a.wordCount ? "Ready" : "Unavailable"],
+                    ["Journal", a.journal],
+                    ["Restore", a.restoreVerified ? "Verified" : "Unverified"],
+                    ["Deployment", a.deployment],
+                  ]),
+                )
+              : "")
+          );
+        }
+        case "Quotas":
+          return section(
+            "Work budget",
+            `<meter aria-label="Work units used" value="${s.used}" max="${s.limit}"></meter>` +
+              rows([
+                ["Work", s.paused ? "Paused" : "Active"],
+                ["Used", s.used],
+                ["Remaining", s.limit - s.used],
+                ["Limit", s.limit],
+              ]),
+          );
+        default:
+          return "";
+      }
+    }
+    return report() + context();
+  }
   function detail() {
     if (!selected) {
       body.innerHTML = route?.component
@@ -286,22 +779,29 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         : scope.labConnect && ["management-studio", "connect"].includes(id)
           ? "Distributed"
           : "";
-    body.innerHTML = `<small>${esc(selected.group)} · ${modes[mode]}</small><h2 tabindex="-1">${esc(name)}</h2><p>${esc(summary)}</p>
+    const activity =
+      current.audit?.filter((a) => !focused || ops.includes(a.op)) ?? [];
+    const editor = writable
+      ? `<form><label ${ops.length === 1 && focused ? "hidden" : ""}>${focused ? "Choose action" : "Lab action"}<select id="eco-op">${ops.map((o) => `<option value="${o}" ${o === first ? "selected" : ""}>${actions[o]}</option>`).join("")}</select></label>
+ <p class="eco-help"></p><div class="eco-fields"></div><button class="primary"></button></form>`
+      : "";
+    if (focused) {
+      body.innerHTML = `<h2 tabindex="-1">${esc(task?.[0] ?? name)}</h2><p>${esc(task?.[1] ?? summary)}</p>
+      ${writable ? `<div class="eco-task">${editor}<div class="eco-evidence">${evidence(ops)}</div></div>` : `<p>${current.lab ? "Read-only access. Only authors can run this exercise." : "This workspace has no lab attached."}</p>`}
+      <details><summary>Recent activity (${activity.length})</summary>${activity.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${a.durationMs} ms</p>`).join("") || "<p>No recent activity for this page.</p>"}</details>`;
+    } else
+      body.innerHTML = `<small>${esc(selected.group)} · ${modes[mode]}</small><h2 tabindex="-1">${esc(name)}</h2><p>${esc(summary)}</p>
  ${target ? `<button class="eco-open">Open ${esc(target.replace("bench:", ""))} →</button>` : ""}
  ${link ? `<button class="eco-related">Open ${link} →</button>` : ""}
  ${mode === "setup" ? "<p>Unavailable for this role or installation.</p>" : ""}
- ${
-   writable
-     ? `<form><label>Lab action<select id="eco-op">${ops.map((o) => `<option value="${o}" ${o === first ? "selected" : ""}>${actions[o]}</option>`).join("")}</select></label>
- <p class="eco-help"></p><div class="eco-fields"></div><button class="primary"></button></form>`
-     : ""
- }
+ ${editor}
  ${current.result ? `<details open><summary>Last workspace result · ${esc(actions[current.result.op])}</summary>${describe(current.result.data)}${ops.includes(next) ? `<button class="eco-next">Prepare · ${actions[next]}</button>` : ""}</details>` : ""}
  ${more ? `<details><summary>Current configuration and evidence</summary>${describe(more)}</details>` : ""}
  <div class="eco-path"><small>Standalone entry point</small><code>${esc(standalone)}</code></div>
  ${current.lab ? `<details><summary>Recent workspace activity (${current.audit.length})</summary>${current.audit.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${esc(a.actor)} · ${a.durationMs} ms</p>`).join("")}</details>` : ""}`;
-    if (link) $(".eco-related").onclick = () => navigate("bench:" + link);
-    if (target) $(".eco-open").onclick = () => navigate(target);
+    if (!focused && link)
+      $(".eco-related").onclick = () => navigate("bench:" + link);
+    if (!focused && target) $(".eco-open").onclick = () => navigate(target);
     if (!writable) return;
     const selector = $("#eco-op"),
       form = $("form");
@@ -310,10 +810,57 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     };
     selector.onchange = () => {
       delete form.dataset.edited;
-      $(".eco-help").textContent = hints[selector.value] || "";
+      const op = selector.value;
+      const workBlocked =
+        focused &&
+        [
+          "run",
+          "team",
+          "applications",
+          "protocol",
+          "placement",
+          "branch",
+          "evaluate",
+          "deploy",
+          "smoke",
+        ].includes(op) &&
+        (current.settings.paused ||
+          current.settings.used >= current.settings.limit);
+      const reason = workBlocked
+        ? "Work is paused or the limit has been reached. Review Quotas before continuing."
+        : focused &&
+          {
+            evaluate:
+              current.result?.op !== "run" &&
+              "Run the agent immediately before evaluating.",
+            deploy:
+              (current.result?.op !== "evaluate" ||
+                !current.result.data.passed) &&
+              "Stage immediately after a passing evaluation.",
+            smoke:
+              !current.deployment.active &&
+              "Stage an agent in Agent Playground first.",
+            revert:
+              !current.deployment.active &&
+              "There is no staged agent to revert.",
+            compare:
+              !current.exercises.branch &&
+              "Create a branch to compare it with the original.",
+            restore:
+              !current.exercises.backedUp && "Back up the run history first.",
+          }[op];
+      $(".eco-help").textContent =
+        reason ||
+        (configKey && op === "configure"
+          ? "Save this setting for the shared lab agent before running a test."
+          : focused && op === "evaluate"
+            ? "Check this run for citations and lookup use before staging."
+            : hints[op]) ||
+        "";
+      $(".primary").toggleAttribute("data-unavailable", Boolean(reason));
       $(".eco-fields").innerHTML = fields(selector.value);
       $(".primary").textContent = actions[selector.value];
-      $(".primary").disabled = blocked;
+      $(".primary").disabled = blocked || Boolean(reason);
     };
     selector.onchange();
     if ($(".eco-next"))
@@ -324,8 +871,12 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       };
     form.onsubmit = (e) => {
       e.preventDefault();
-      if (pending || blocked) return;
+      if (pending || blocked || $(".primary").disabled) return;
       const values = Object.fromEntries(new FormData(form));
+      if (selector.value === "configure" && configKey)
+        Object.assign(values, current.intelligence.config, {
+          [configKey]: values[configKey],
+        });
       for (const k in values) {
         if (["budget", "slots", "limit", "revision"].includes(k))
           values[k] = Number(values[k]);
@@ -401,6 +952,27 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
             "Draft retained. Check the latest result and configuration before submitting.";
         }
       }
+      if (command.op && focused && selector) {
+        const next = {
+          run: "evaluate",
+          evaluate: current.result?.data.passed ? "deploy" : "run",
+          deploy: "smoke",
+          configure: "run",
+          branch: "compare",
+          backup: "restore",
+          restore: "readiness",
+          ingest: "search",
+          remember: "recall",
+          search: "run",
+          replay: "branch",
+        }[command.op];
+        if ([...selector.options].some((o) => o.value === next)) {
+          selector.value = next;
+          selector.onchange();
+          if (next === "run" && command.fields.query)
+            $('[name="topic"]').value = command.fields.query;
+        }
+      }
       if (command.op) {
         status.tabIndex = -1;
         status.focus();
@@ -416,7 +988,9 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       pending = false;
       root.removeAttribute("aria-busy");
       for (const el of root.querySelectorAll("button,input,textarea,select"))
-        el.disabled = blocked && el.matches(".primary");
+        el.disabled =
+          el.matches("[data-unavailable]") ||
+          (blocked && el.matches(".primary"));
     }
   }
   root.addEventListener("refresh-directory", () => load());

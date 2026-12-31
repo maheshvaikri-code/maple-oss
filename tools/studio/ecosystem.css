@@ -155,5 +155,55 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .eco-focused .eco-detail {
-  max-width: 56rem;
+  max-width: 72rem;
+}
+.eco-task {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.eco-task form {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.eco-task label[hidden] {
+  display: none;
+}
+.eco-task .eco-fields:empty,
+.eco-task .eco-help:empty {
+  display: none;
+}
+.eco-task .eco-help:not(:empty) {
+  margin-bottom: 1rem;
+}
+.eco-task h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.5rem;
+}
+.eco-task h3:first-child {
+  margin-top: 0;
+}
+.eco-evidence {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.eco-evidence p {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.eco-evidence meter {
+  width: 100%;
+}
+@media (max-width: 1050px) {
+  .eco-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.eco-evidence dt {
+  text-transform: none;
 }
