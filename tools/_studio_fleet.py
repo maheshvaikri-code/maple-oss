@@ -20,6 +20,8 @@ _FIELDS = {
     "archive": "",
     "unarchive": "",
     "test": "topic",
+    "preview": "config",
+    "suite": "",
     "stage": "replicas",
     "submit": "replicas",
     "decide": "approve",
@@ -39,6 +41,8 @@ def _validate(op: str, fields: _Record) -> None:
     expected = _FIELDS[op]
     if not isinstance(fields, dict):
         raise ValueError("Invalid agent fields")
+    if op in ("create", "save") and "builder" in fields:
+        expected += " builder"
     if op == "operate" and fields.get("action") == "scale":
         expected += " replicas"
     if fields.keys() != set(expected.split()):
@@ -52,6 +56,9 @@ def _validate(op: str, fields: _Record) -> None:
         elif key == "approve":
             if type(value) is not bool:
                 raise ValueError("Invalid decision")
+        elif key in ("builder", "config"):
+            if not isinstance(value, dict):
+                raise ValueError("Expected an agent definition")
         elif not isinstance(value, str):
             raise ValueError("Expected text")
     if "environment" in fields and fields["environment"] not in _ENVIRONMENTS:
@@ -139,6 +146,8 @@ def _run(agent: _Record, fields: _Record) -> None:
         metrics[key] += result[key]
     if env == "test":
         agent["test"] = dict(result, version=version)
+        if not result["passed"]:
+            agent["suite"] = None
         if (agent["review"] or {}).get("state") in ("pending", "approved"):
             agent["review"] = None
     else:
@@ -152,12 +161,79 @@ def _run(agent: _Record, fields: _Record) -> None:
         )
 
 
+def _suite_size(config: _Record) -> int:
+    cases = config.get("builder", {}).get("cases", [])
+    if not cases:
+        raise ValueError("Add test cases first")
+    return len(cases)
+
+
+def _suite(agent: _Record) -> None:
+    version = len(agent["versions"])
+    report = runtime.run_suite(agent["versions"][-1])
+    results = report["results"]
+    answer = next(row for row in results if row["expect"] == "answer")
+    matched = sum(row["matched"] for row in results)
+    agent["suite"] = dict(report, version=version)
+    agent["test"] = dict(
+        answer,
+        version=version,
+        passed=report["passed"],
+        reason=f"{matched} of {len(results)} cases matched",
+    )
+    if (agent["review"] or {}).get("state") in ("pending", "approved"):
+        agent["review"] = None
+    metrics = agent["metrics"]
+    metrics["runs"] += len(results)
+    metrics["failures"] += len(results) - matched
+    metrics["totalMs"] += report["elapsedMs"]
+    for key in ("tokens", "costMicros"):
+        metrics[key] += report[key]
+
+
+def _redact(agent: _Record) -> None:
+    for config in agent["versions"]:
+        if builder := config.get("builder"):
+            config["builder"] = dict(
+                instructionsBytes=len(builder["instructions"].encode()),
+                referenceBytes=len(builder["reference"].encode()),
+                refuseCount=len(builder["refuse"]),
+                caseCount=len(builder["cases"]),
+                inputBytes=builder["inputBytes"],
+                outputBytes=builder["outputBytes"],
+            )
+    measurements = ("outcome", "tokens", "costMicros", "elapsedMs")
+    if suite := agent["suite"]:
+        suite["results"] = [
+            {k: row[k] for k in ("name", "expect", "matched", *measurements)}
+            for row in suite["results"]
+        ]
+    for key in ("test", "last"):
+        if run := agent[key]:
+            allowed = (
+                "version",
+                "passed",
+                "reason",
+                "environment",
+                "generation",
+                "instance",
+                *measurements,
+            )
+            agent[key] = {k: run[k] for k in allowed if k in run}
+
+
 def _deploy(agent: _Record, op: str, fields: _Record, generation: int) -> None:
     version, test, review = len(agent["versions"]), agent["test"], agent["review"]
     _require(
         test and test["version"] == version and test["passed"],
         "Pass a current test first",
     )
+    if agent["versions"][-1].get("builder", {}).get("cases"):
+        suite = agent["suite"]
+        _require(
+            suite and suite["version"] == version and suite["passed"],
+            "Pass this version's suite first",
+        )
     if op == "stage":
         agent["staging"] = _slot(
             agent["staging"], version, fields["replicas"], generation
@@ -197,6 +273,8 @@ class Fleet:
             raise PermissionError("Agent access denied")
         if not isinstance(body, dict):
             raise ValueError("Expected an agent command")
+        units = 0
+        preview = None
         if body:
             if body.keys() != {"op", "revision", "id", "fields"}:
                 raise ValueError("Invalid agent command")
@@ -215,20 +293,32 @@ class Fleet:
                 raise ValueError("Invalid agent command")
             if (op == "decide") != (role == "reviewer"):
                 raise PermissionError("Agent action denied")
-            if (op == "create") != (key == ""):
+            if (op in ("create", "preview")) != (key == ""):
                 raise ValueError("Invalid agent id")
             _validate(op, fields)
             _require(revision == self._revision, "Refresh agents before editing")
-            if op in ("test", "stage", "promote", "invoke"):
+            if op == "preview":
+                runtime.validate(fields["config"])
+                units = _suite_size(fields["config"])
+            elif op == "suite":
+                _require(key in self._agents, "Unknown agent")
+                units = _suite_size(self._agents[key]["versions"][-1])
+            elif op in ("test", "stage", "promote", "invoke"):
+                units = 1
+            if units:
                 _require(
-                    not limits["paused"] and limits["used"] < limits["limit"],
+                    not limits["paused"] and limits["used"] + units <= limits["limit"],
                     "Work budget unavailable",
                 )
             if op in ("stage", "submit", "promote", "invoke") or (
                 op == "operate" and fields["action"] not in ("stop", "rollback")
             ):
                 _require(limits["staging"], "Deployments disabled")
-            target = self._apply(key, op, fields)
+            if op == "preview":
+                preview = runtime.run_suite(fields["config"])
+                target = ""
+            else:
+                target = self._apply(key, op, fields)
             self._revision += 1
             entry = dict(revision=self._revision, op=op, id=target, role=role)
             for name in ("environment", "action", "replicas", "approve"):
@@ -242,14 +332,16 @@ class Fleet:
                 if agent[env]:
                     del agent[env]["_sessions"], agent[env]["_cursor"]
             if role == "reviewer":
-                for run in (agent["test"], agent["last"]):
-                    if run:
-                        del run["output"], run["trace"]
-        return dict(
+                _redact(agent)
+        result: _Record = dict(
+            _units=units,
             revision=self._revision,
             agents=agents,
             audit=deepcopy(list(self._journal)[:32]),
         )
+        if preview is not None:
+            result["preview"] = preview
+        return result
 
     def _check_config(self, key: str, config: _Record) -> None:
         runtime.validate(config)
@@ -267,12 +359,13 @@ class Fleet:
         key = f"agent-{len(self._agents) + 1}"
         self._agents[key] = dict(
             id=key,
-            versions=[config.copy()],
+            versions=[deepcopy(config)],
             archived=False,
             review=None,
             staging=None,
             release=None,
             test=None,
+            suite=None,
             last=None,
             _test=[],
             metrics=dict(runs=0, failures=0, tokens=0, costMicros=0, totalMs=0),
@@ -314,14 +407,16 @@ class Fleet:
                 _require(fields["version"] <= len(versions), "Unknown version")
                 config = versions[fields["version"] - 1]
             self._check_config(key, config)
-            versions.append(config.copy())
-            agent.update(review=None, test=None, _test=[])
+            versions.append(deepcopy(config))
+            agent.update(review=None, test=None, suite=None, _test=[])
         elif op == "cancel":
             _require(state in ("pending", "approved"), "No open review")
             agent["review"] = None
         elif op == "decide":
             _require(state == "pending", "No pending review")
             review["state"] = "approved" if fields["approve"] else "rejected"
+        elif op == "suite":
+            _suite(agent)
         elif op in ("test", "invoke"):
             _run(agent, fields)
         elif op == "operate":

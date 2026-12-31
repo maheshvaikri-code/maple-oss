@@ -307,9 +307,8 @@ class Lab:
                 staging=self._controls["features"]["staging"],
             )
             result = self._fleet.request(role, body, limits)
-            if body.get("op") in ("test", "stage", "promote", "invoke"):
-                self._count += 1
-                limits["used"] = self._count
+            self._count += result.pop("_units")
+            limits["used"] = self._count
             return dict(
                 tenant=tenant,
                 workspace=workspace,
