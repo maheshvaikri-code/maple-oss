@@ -123,6 +123,18 @@ class Journal:
                 db.execute("BEGIN IMMEDIATE")
             yield db
 
+    def bind(self, profile: str) -> None:
+        """Serialize first registration with any simultaneous reopen."""
+        with self._connect(write=True) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS profile (config TEXT NOT NULL)")
+            row = db.execute("SELECT config FROM profile").fetchone()
+            if row is None:
+                if db.execute("SELECT 1 FROM runs LIMIT 1").fetchone():
+                    raise RuntimeError("unbound journal contains prior runs")
+                db.execute("INSERT INTO profile VALUES (?)", (profile,))
+            elif row[0] != profile:
+                raise RuntimeError("journal profile mismatch")
+
     def get(self, tenant: str, uid: str) -> _Detail:
         with self._connect() as db:
             return _get(db, tenant, uid)
