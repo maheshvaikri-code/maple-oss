@@ -78,9 +78,16 @@ class Submissions:
     """One trusted disposable process owns the two role endpoints and key."""
 
     def __init__(
-        self, tenant: str, workspace: str, key: str, *, receipts: Path | None = None
+        self,
+        tenant: str,
+        workspace: str,
+        key: str,
+        *,
+        receipts: Path | None = None,
+        review_workspace: str | None = None,
     ) -> None:
         self._scope = (tenant, workspace)
+        self.review_workspace = review_workspace or workspace
         self._receipts = (
             Receipts(receipts, self._scope) if receipts is not None else None
         )
@@ -95,6 +102,8 @@ class Submissions:
             role not in ("author", "reviewer")
             or role != source._operator.user
             or (source._tenant, source._workspace) != self._scope
+            or vars(source).get("lab_review_workspace", source._workspace)
+            != self.review_workspace
         ):
             raise DurableError("FORBIDDEN")
         with self._lock:
@@ -182,7 +191,8 @@ class Submissions:
     def _verify(self, item: dict[str, Any], policy: int) -> None:
         proposal = prepare_review(
             dict(op="prepare", text=item["text"], version=item["version"]),
-            *self._scope,
+            self._scope[0],
+            self.review_workspace,
             policy,
         )
         if item["sha256"] != proposal["sha256"]:

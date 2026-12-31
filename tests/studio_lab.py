@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Thread
 from time import time
-from typing import Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from maple.durable import Database, DurableClient, DurableWorker
 from maple.observe import Event, Ledger, RateCard, usage
@@ -20,26 +20,30 @@ from maple.security._policy_changes import PolicyChanges
 from maple.security.governance import Grant, Rule
 from tools.durable_restore_drill import _command, _server
 
+if TYPE_CHECKING:
+    from tests._studio_submissions import Submissions
+    from tools._studio_data import StudioData
+
 TENANT = "northstar"
 WORKSPACE = "procurement"
 
 
-def _seed_review(db: Database, client: DurableClient) -> None:
+def _seed_review(db: Database, client: DurableClient, workspace: str) -> None:
     for workflow, name, approval in [
         ("purchase-release", "release", True),
         ("supplier-notice", "notify", False),
     ]:
         plan = [[dict(name=name, policy="opaque", approval=approval)]]
-        db.define(WORKSPACE, workflow, "1", plan)
+        db.define(workspace, workflow, "1", plan)
         client.submit(workflow, workflow, "1", {}, plan)
 
     def interrupted(*args: object) -> None:
         raise RuntimeError("Synthetic uncertain outcome")
 
-    db.grant("runner", WORKSPACE, "worker", "supplier-notice@1")
+    db.grant("runner", workspace, "worker", "supplier-notice@1")
     with DurableWorker(
         replace(db, user="runner"),
-        WORKSPACE,
+        workspace,
         "Elm",
         "supplier-notice",
         "1",
@@ -55,6 +59,8 @@ def prepare(
     *,
     workflow_review: bool = False,
     incidents: bool = False,
+    tenant: str = TENANT,
+    workspace: str = WORKSPACE,
 ) -> Database:
     with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
         conn.autocommit = True
@@ -63,8 +69,8 @@ def prepare(
             cur.execute(f'CREATE ROLE "{login}" LOGIN')
     db = replace(owner, database="workflows")
     db.install()
-    db.grant("sender", WORKSPACE, "submitter")
-    client = DurableClient(replace(db, user="sender"), WORKSPACE)
+    db.grant("sender", workspace, "submitter")
+    client = DurableClient(replace(db, user="sender"), workspace)
     for i, (agent, workflow) in enumerate(
         [
             ("Atlas", "supplier-screening"),
@@ -77,12 +83,12 @@ def prepare(
             [{"name": name, "policy": "pure"}]
             for name in ("collect", "verify", "reconcile")
         ]
-        db.grant("runner", WORKSPACE, "worker", workflow + "@1")
-        db.define(WORKSPACE, workflow, "1", plan)
+        db.grant("runner", workspace, "worker", workflow + "@1")
+        db.define(workspace, workflow, "1", plan)
         worker = stack.enter_context(
             DurableWorker(
                 replace(db, user="runner"),
-                WORKSPACE,
+                workspace,
                 agent,
                 workflow,
                 "1",
@@ -96,9 +102,9 @@ def prepare(
     if workflow_review:
         with db._transaction() as cur:
             cur.execute("CREATE ROLE workflow_reviewer LOGIN")
-        db.grant("workflow_reviewer", WORKSPACE, "approver")
+        db.grant("workflow_reviewer", workspace, "approver")
     if workflow_review or incidents:
-        _seed_review(db, client)
+        _seed_review(db, client, workspace)
     with db._transaction() as cur:
         cur.execute(
             "GRANT SELECT(revision,kind,occurred_at,run_id) "
@@ -117,7 +123,7 @@ def prepare(
             "GRANT SELECT(run_id,name,stage,state,agent_id,generation) "
             "ON maple_v1.tasks TO observer"
         )
-    authority = PolicyAuthority(owner, tenant=TENANT)
+    authority = PolicyAuthority(owner, tenant=tenant)
     authority.install(retention_seconds=3600)
     grants = tuple(
         Grant(subject, "console", "reader", "ops", "internal", int(time()) + 86400)
@@ -125,7 +131,7 @@ def prepare(
     )
     rules = (Rule("reader", "GET", ("healthz",), "health:read", "ops", "internal"),)
     authority.publish(expected_version=0, grants=grants, rules=rules)
-    changes = PolicyChanges(owner, tenant=TENANT)
+    changes = PolicyChanges(owner, tenant=tenant)
     changes.install()
     changes.assign("author", reviewer=False)
     changes.assign("reviewer", reviewer=True)
@@ -142,7 +148,7 @@ def prepare(
             "GRANT SELECT(id,author,base,approved,expires) "
             "ON maple_policy.changes TO reporter"
         )
-    PolicyChanges(replace(owner, user="author"), tenant=TENANT).propose(
+    PolicyChanges(replace(owner, user="author"), tenant=tenant).propose(
         expected_version=1, grants=grants[:-1], rules=rules
     )
     for node, total in (("east", 18), ("central", 12), ("west", 8)):
@@ -152,9 +158,9 @@ def prepare(
     return replace(db, user="observer")
 
 
-def _observations(path: Path, capacity: int = 100) -> Ledger:
+def _observations(path: Path, capacity: int = 100, *, tenant: str = TENANT) -> Ledger:
     """Synthetic metadata, never derived from job payloads."""
-    ledger = Ledger(path, TENANT, capacity=capacity)
+    ledger = Ledger(path, tenant, capacity=capacity)
     now = int(time() * 1000)
     events = []
     for i, (agent, workflow) in enumerate(
@@ -171,7 +177,7 @@ def _observations(path: Path, capacity: int = 100) -> Ledger:
         events.extend(
             [
                 Event(
-                    TENANT,
+                    tenant,
                     "dispatcher",
                     "dispatch" + suffix,
                     trace,
@@ -185,7 +191,7 @@ def _observations(path: Path, capacity: int = 100) -> Ledger:
                 ),
                 usage(
                     Event(
-                        TENANT,
+                        tenant,
                         "model-pool",
                         "score" + suffix,
                         trace,
@@ -203,7 +209,7 @@ def _observations(path: Path, capacity: int = 100) -> Ledger:
                     rates=RateCard("fixture", 1000, 3000, 0, 0),
                 ),
                 Event(
-                    TENANT,
+                    tenant,
                     "connector",
                     "lookup" + suffix,
                     trace,
@@ -241,6 +247,177 @@ def _cluster(data: Path, stack: ExitStack) -> Database:
         "port=5432",
     )
     return stack.enter_context(_server(data))
+
+
+def _provision(
+    tmp: Path,
+    stack: ExitStack,
+    tenant: str,
+    workspace: str,
+    *,
+    unified: bool,
+    workbench: bool,
+    workflow_review: bool = False,
+    native: bool = False,
+    submissions: Submissions | None = None,
+) -> tuple[Database, Callable[[str], StudioData]]:
+    """Prepare one private database and share its services only within this scope."""
+    from tools._studio_data import StudioData
+
+    data = tmp / "db"
+    owner = _cluster(data, stack)
+    runtime = prepare(
+        owner,
+        stack,
+        workflow_review=workflow_review,
+        incidents=workbench,
+        tenant=tenant,
+        workspace=workspace,
+    )
+    ledger = (
+        _observations(tmp / "observe.db", 256 if unified else 100, tenant=tenant)
+        if native or workflow_review or workbench
+        else None
+    )
+    ecosystem = None
+    if unified:
+        from tools._studio_ecosystem import Lab
+
+        # Keep Time Travel in its own owner-only database. Each environment
+        # needs only one PostgreSQL shared-memory allocation.
+        with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
+            conn.autocommit = True
+            cur.execute("CREATE DATABASE maple_time_travel")
+            cur.execute("REVOKE ALL ON DATABASE maple_time_travel FROM PUBLIC")
+        travel = replace(owner, database="maple_time_travel")
+        travel.install()
+        ecosystem = Lab(
+            tmp,
+            tenant,
+            workspace,
+            db=travel,
+            ledger=ledger,
+        )
+    installed = None
+    extensions = None
+    distributed = None
+    campaign = None
+    if workbench and ledger is not None:
+        from tests._studio_campaign import seed_campaign
+        from tests._studio_connect_lab import lab_connect
+        from tools._studio_connect import lab_installation
+        from tools._studio_extensions import lab_extensions
+
+        extensions = lab_extensions(tenant, workspace)
+        distributed = lab_connect(tenant, workspace, tmp)
+        installed = lab_installation(tenant, workspace)
+        campaign = seed_campaign(
+            replace(owner, database=runtime.database), tenant, workspace, tmp
+        )
+        # Independent synthetic baseline for the preceding Observe window.
+        ledger.append(
+            [
+                replace(
+                    event,
+                    timestamp_ms=event.timestamp_ms - 1_200_000,
+                    event_id="prior-" + event.event_id,
+                    parent_id="prior-" + event.parent_id if event.parent_id else "",
+                    trace_id="prior-" + event.trace_id,
+                    score_bp=9800 if event.score_bp is not None else None,
+                )
+                for event in ledger.read()
+            ]
+        )
+        ledger.append(
+            [
+                Event(
+                    tenant,
+                    "campaign",
+                    case["id"],
+                    case["id"],
+                    int(time() * 1000),
+                    "workflow",
+                    "ok",
+                    case["worker"],
+                    workflow="evaluation",
+                    score_bp=10000 if case["passed"] else 0,
+                )
+                for case in campaign.report(tenant, workspace)["cases"]
+            ]
+        )
+
+    def make_source(role: str) -> StudioData:
+        source = StudioData(
+            tenant=tenant,
+            workspace=workspace,
+            role=role,
+            operator=replace(owner, user=role),
+            reporting=replace(owner, user="reporter"),
+            runtime=runtime,
+            ledger=ledger,
+            installed=installed,
+            extensions=extensions,
+            distributed=distributed.binding if distributed else None,
+        )
+        if distributed is not None and role == "author":
+            setattr(source, "lab_connect_change", distributed.change)
+        if ecosystem is not None:
+            setattr(source, "lab_ecosystem", ecosystem.request)
+            setattr(source, "lab_fleet", ecosystem.fleet_request)
+            setattr(source, "lab_harness", ecosystem.harness_request)
+        if submissions is not None:
+            setattr(source, "lab_submissions", submissions.request)
+            setattr(source, "lab_review_workspace", submissions.review_workspace)
+        if campaign is not None:
+            setattr(
+                source,
+                "lab_nodes",
+                {
+                    (
+                        workspace,
+                        "supplier-notice",
+                        "1",
+                        "notify",
+                    ): "notice-gateway"
+                },
+            )
+            setattr(source, "lab_campaign", campaign)
+        return source
+
+    return owner, make_source
+
+
+def _project_sources(
+    scopes: ExitStack, approval_key: str, org: str, name: str, environment: str
+) -> dict[str, StudioData]:
+    """Create a complete disposable environment, closing partial state on failure."""
+    from tests._studio_submissions import Submissions
+
+    if environment not in ("development", "staging", "production"):
+        raise ValueError("Unknown environment")
+    # Scope the review digest independently even for identical workflow inputs.
+    review_workspace = f"{environment}--{name}"
+    with ExitStack() as child:
+        tmp = child.enter_context(tempfile.TemporaryDirectory(prefix="project-"))
+        _, make_source = _provision(
+            Path(tmp),
+            child,
+            org,
+            name,
+            unified=True,
+            workbench=True,
+            submissions=Submissions(
+                org, name, approval_key, review_workspace=review_workspace
+            ),
+        )
+        result = {}
+        for role in ("author", "reviewer"):
+            source = make_source(role)
+            child.callback(source.close)
+            source.snapshot()
+            result[role] = source
+        scopes.enter_context(child.pop_all())
+        return result
 
 
 def main() -> None:
@@ -335,75 +512,30 @@ def main() -> None:
     from tools._studio_placement import initial
 
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
-        data = Path(tmp) / "db"
-        owner = _cluster(data, stack)
-        runtime = prepare(
-            owner, stack, workflow_review=args.workflow_review, incidents=args.workbench
+        owner, make_source = _provision(
+            Path(tmp),
+            stack,
+            TENANT,
+            WORKSPACE,
+            unified=args.unified,
+            workbench=args.workbench,
+            workflow_review=args.workflow_review,
+            native=args.native,
+            submissions=submissions,
         )
-        ledger = (
-            _observations(Path(tmp) / "observe.db", 256 if args.unified else 100)
-            if args.native or args.workflow_review or args.workbench
-            else None
-        )
-        ecosystem = None
+        router = None
         if args.unified:
-            from tests.time_travel_lab import cluster
-            from tools._studio_ecosystem import Lab
+            from tools._studio_project_router import lab_router
 
-            ecosystem = Lab(
-                Path(tmp),
-                TENANT,
-                WORKSPACE,
-                db=stack.enter_context(cluster()),
-                ledger=ledger,
-            )
-        installed = None
-        extensions = None
-        distributed = None
-        campaign = None
-        if args.workbench and ledger is not None:
-            from tests._studio_campaign import seed_campaign
-            from tests._studio_connect_lab import lab_connect
-            from tools._studio_connect import lab_installation
-            from tools._studio_extensions import lab_extensions
+            # All listener threads must drain before any scope starts closing.
+            scopes = stack.enter_context(ExitStack())
 
-            extensions = lab_extensions(TENANT, WORKSPACE)
-            distributed = lab_connect(TENANT, WORKSPACE, Path(tmp))
-            installed = lab_installation(TENANT, WORKSPACE)
-            campaign = seed_campaign(
-                replace(owner, database=runtime.database), TENANT, WORKSPACE, Path(tmp)
-            )
-            # Independent synthetic baseline for the preceding Observe window.
-            ledger.append(
-                [
-                    replace(
-                        event,
-                        timestamp_ms=event.timestamp_ms - 1_200_000,
-                        event_id="prior-" + event.event_id,
-                        parent_id="prior-" + event.parent_id if event.parent_id else "",
-                        trace_id="prior-" + event.trace_id,
-                        score_bp=9800 if event.score_bp is not None else None,
-                    )
-                    for event in ledger.read()
-                ]
-            )
-            ledger.append(
-                [
-                    Event(
-                        TENANT,
-                        "campaign",
-                        case["id"],
-                        case["id"],
-                        int(time() * 1000),
-                        "workflow",
-                        "ok",
-                        case["worker"],
-                        workflow="evaluation",
-                        score_bp=10000 if case["passed"] else 0,
-                    )
-                    for case in campaign.report(TENANT, WORKSPACE)["cases"]
-                ]
-            )
+            def factory(org: str, name: str, environment: str) -> dict[str, StudioData]:
+                return _project_sources(
+                    scopes, endpoints["approvalKey"], org, name, environment
+                )
+
+            router = lab_router(Path(tmp), stack, factory)
         directory: Directory | None = None
         org = ""
         actor = "admin"
@@ -469,40 +601,7 @@ def main() -> None:
                     Custody(directory.path, TENANT) if args.native else directory
                 )
             else:
-                source = StudioData(
-                    tenant=TENANT,
-                    workspace=WORKSPACE,
-                    role=role,
-                    operator=replace(owner, user=role),
-                    reporting=replace(owner, user="reporter"),
-                    runtime=runtime,
-                    ledger=ledger,
-                    installed=installed,
-                    extensions=extensions,
-                    distributed=distributed.binding if distributed else None,
-                )
-                if distributed is not None and role == "author":
-                    setattr(source, "lab_connect_change", distributed.change)
-                if ecosystem is not None:
-                    setattr(source, "lab_ecosystem", ecosystem.request)
-                    setattr(source, "lab_fleet", ecosystem.fleet_request)
-                    setattr(source, "lab_harness", ecosystem.harness_request)
-                if submissions is not None:
-                    setattr(source, "lab_submissions", submissions.request)
-                if campaign is not None:
-                    setattr(
-                        source,
-                        "lab_nodes",
-                        {
-                            (
-                                WORKSPACE,
-                                "supplier-notice",
-                                "1",
-                                "notify",
-                            ): "notice-gateway"
-                        },
-                    )
-                    setattr(source, "lab_campaign", campaign)
+                source = make_source(role)
                 if args.workflow_review and role == "reviewer":
                     from tests._studio_approval import LabReview
 
@@ -623,6 +722,8 @@ def main() -> None:
             server = stack.enter_context(
                 StudioServer(source, identity=identity, control=control)
             )
+            if router is not None:
+                router.attach(server)
             if issuer:
                 issuer.redirect = server.origin + "/auth/callback"
             thread = Thread(target=server.serve_forever)

@@ -11,7 +11,10 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socket import socket
 from threading import BoundedSemaphore
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tools._studio_project_router import Router
 
 from maple._http_contract import decode_object, finish_rejection, json_length
 from maple.durable import Database, DurableError
@@ -36,6 +39,8 @@ from tools.studio_fleet import delivery_args, runtime_database
 _LIFE_REQUESTS = ("life_pause", "life_resume", "life_revoke", "life_rotate")
 _LIFE_ACTIONS = (*_LIFE_REQUESTS, "life_approve", "life_reject")
 _ASSETS = {
+    "/projects.js": ("projects.js", "text/javascript"),
+    "/projects.css": ("projects.css", "text/css"),
     "/": ("index.html", "text/html"),
     "/control.js": ("control.js", "text/javascript"),
     "/control.css": ("control.css", "text/css"),
@@ -102,6 +107,7 @@ class StudioServer(LoopbackHTTPServer):
             raise ValueError("Identity bound to a different operator")
         if control is not None and control.identity is not identity:
             raise ValueError("Fleet bound to a different identity")
+        self.projects: Router | None = None
         self.control = control
         self.identity = identity
         self.data = data
@@ -191,6 +197,8 @@ class _Handler(BaseHTTPRequestHandler):
                 tenant=source._tenant if identity else "",
                 workspace=source._workspace if identity else "",
             )
+            if self.server.projects:
+                mode["projects"] = True
             self._send(200, json.dumps(mode).encode())
             return
         route = self.path
@@ -246,7 +254,12 @@ class _Handler(BaseHTTPRequestHandler):
                 16384
                 if self.path.startswith("/auth/")
                 or self.path
-                in ("/api/ecosystem", "/api/agent-fleet", "/api/agent-harness")
+                in (
+                    "/api/ecosystem",
+                    "/api/agent-fleet",
+                    "/api/agent-harness",
+                    "/api/projects",
+                )
                 else 1048576
             ):
                 raise ValueError
@@ -327,9 +340,29 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send(403, b"{}")
                     return
             try:
-                payload = self._action(body)
+                scopes = self.headers.get_all("X-Maple-Project", [])
+                if len(scopes) > 1 or (
+                    scopes and (not self.server.projects or not scopes[0])
+                ):
+                    raise PermissionError
+                if self.server.projects:
+                    if not self.server.projects.factory:
+                        self.access = "read"
+                    payload = self.server.projects.dispatch(
+                        self.server.data.role,
+                        scopes[0] if scopes else "",
+                        self.path,
+                        body,
+                        lambda scoped: self._action(body, scoped),
+                    )
+                else:
+                    payload = self._action(body)
             except PermissionError:
-                if self.path not in ("/api/agent-fleet", "/api/agent-harness"):
+                if (
+                    not self.server.projects
+                    and not scopes
+                    and self.path not in ("/api/agent-fleet", "/api/agent-harness")
+                ):
                     raise
                 self._send(403, b"{}")
                 return
@@ -409,8 +442,8 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_review"))
         )
 
-    def _action(self, body: dict[str, Any]) -> object:
-        source = self.server.data
+    def _action(self, body: dict[str, Any], scoped: StudioData | None = None) -> object:
+        source = scoped if scoped is not None else self.server.data
         if isinstance(source, TravelReader):
             return source.action(self.path, body)
         if (
@@ -516,7 +549,10 @@ class _Handler(BaseHTTPRequestHandler):
                         from tools._studio_review import prepare_review
 
                         return prepare_review(
-                            body, source._tenant, source._workspace, current[0]
+                            body,
+                            source._tenant,
+                            vars(source).get("lab_review_workspace", source._workspace),
+                            current[0],
                         )
                     from tools._studio_sandbox import sandbox
 

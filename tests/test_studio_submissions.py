@@ -11,7 +11,10 @@ from tests._studio_submissions import Submissions
 from tools._studio_directory import Conflict
 from tools._studio_review import prepare_review
 
-_TEXT = '{"version":1,"name":"invoice","state":{},"inputs":[],"entry":"check","nodes":{"check":{"next":"__end__"}}}'
+_TEXT = (
+    '{"version":1,"name":"invoice","state":{},"inputs":[],'
+    '"entry":"check","nodes":{"check":{"next":"__end__"}}}'
+)
 
 
 def _source(role: str) -> Any:
@@ -224,3 +227,33 @@ def test_only_editor_graph_shapes_are_admitted(variant: str) -> None:
     with pytest.raises(ValueError):
         queue.request(author, body)
     assert queue.request(author, {})["items"] == []
+
+
+def test_same_project_cannot_replay_review_between_environments() -> None:
+    author, reviewer = _source("author"), _source("reviewer")
+    other = _source("reviewer")
+    author.lab_review_workspace = reviewer.lab_review_workspace = "staging--west"
+    other.lab_review_workspace = "production--west"
+    queue = Submissions("org", "west", "test-only", review_workspace="staging--west")
+
+    def digest(scope: str) -> str:
+        return prepare_review(
+            dict(op="prepare", text=_TEXT, version="v1"), "org", scope, 1
+        )["sha256"]
+
+    production = digest(other.lab_review_workspace)
+    staging = digest(author.lab_review_workspace)
+    assert production != staging
+    for wrong in (production, _draft()["sha256"]):
+        with pytest.raises(Conflict):
+            queue.request(author, dict(_draft(), sha256=wrong))
+    assert queue.request(author, {})["items"] == []
+    queue.request(author, dict(_draft(), sha256=staging))
+    decision = dict(op="approve", sha256=staging, key="test-only")
+    with pytest.raises(DurableError):
+        queue.request(other, decision)
+    with pytest.raises(Conflict):
+        queue.request(reviewer, dict(decision, sha256=production))
+    assert queue.request(author, {})["items"][0]["state"] == "pending"
+    queue.request(reviewer, decision)
+    assert queue.request(author, {})["items"][0]["execution"] == "completed"

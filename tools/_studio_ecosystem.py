@@ -264,6 +264,19 @@ class Lab:
         self._paused = False
         self._last: _Row | None = None
 
+    def project_meter(self, limit: int | None, paused: bool | None) -> _Row:
+        """Use the same budget and revision as the existing quota editor."""
+        with self._lock:
+            if limit is not None and (limit, paused) != (self._quota, self._paused):
+                self._submit(
+                    dict(
+                        op="settings",
+                        revision=self._revision,
+                        fields=dict(limit=limit, paused=paused),
+                    )
+                )
+            return dict(limit=self._quota, used=self._count, paused=self._paused)
+
     def request(self, tenant: str, workspace: str, role: str, body: _Row) -> _Row:
         if (tenant, workspace) != self.scope or role not in ("author", "reviewer"):
             raise PermissionError
