@@ -22,6 +22,14 @@ const count = (label, n = 1, max = 4) =>
 const topic = (label) =>
   `<label class="mf-grow">${label}<input name="topic" value="access" required maxlength="128" autocomplete="off"></label>`;
 
+const outcomes = {
+  answer: "Answer",
+  refuse: "Refusal",
+  missing: "Missing citation",
+  input_limit: "Input limit",
+  output_limit: "Output limit",
+};
+
 export function mountFleet(root, scope, api, esc) {
   const author = scope.role === "author";
   if (!author && scope.role !== "reviewer") {
@@ -44,13 +52,6 @@ export function mountFleet(root, scope, api, esc) {
     busy = false;
   const agent = () => snapshot.agents.find((item) => item.id === selected);
 
-  const outcomes = {
-    answer: "Answer",
-    refuse: "Refusal",
-    missing: "Missing citation",
-    input_limit: "Input limit",
-    output_limit: "Output limit",
-  };
   const bytes = (value) => new TextEncoder().encode(value).length;
   const caseCount = (config) =>
     config.builder?.cases?.length ?? config.builder?.caseCount ?? 0;
@@ -842,4 +843,313 @@ ${esc(config.prompt)}</textarea></label>
     });
   }
   return load();
+}
+
+// Independent experiments never call test, suite, stage or invoke.
+export function mountPlayground(root, scope, api, esc) {
+  const find = (selector) => root.querySelector(selector);
+  root.className = "panel";
+  root.innerHTML = `<div class="head"><h2>Managed agent preview</h2><button type="button">Refresh agents</button></div>
+  <p>Offline simulation · Synthetic input only · Empty memory per case · No release evidence</p>
+  <div role="status"></div><div class="pg-controls" hidden>
+    <div class="pg-settings">
+    <label>Agent<select name="agent"></select></label>
+    <label>Version<select name="version"></select></label>
+    <label>Model style<select name="model"></select></label>
+    <label>Tool<select name="tool"></select></label>
+    <button type="button" data-reset>Reset overrides</button></div>
+    <details><summary>Effective configuration</summary><div class="pg-config"></div></details>
+    <div class="pg-settings">
+    <label>Topic<input name="topic" maxlength="128" autocomplete="off" required></label>
+    <label>Answer contains (optional)<input name="contains" maxlength="128" autocomplete="off"></label>
+    </div><div class="pg-actions"><button class="primary" data-run>Run preview</button>
+    <button data-suite>Preview suite</button><small class="pg-meter"></small></div>
+    <p class="pg-help"></p></div>
+    <div class="pg-history" hidden><div class="pg-actions"><h3>Run history</h3>
+    <label>Compare latest with<select name="baseline"></select></label><button data-clear>Clear history</button></div>
+    <div class="pg-results"><div class="pg-current"></div><div class="pg-baseline" hidden></div></div>
+    <small>Last eight experiments on this page. Leaving clears the comparison.</small></div>`;
+  const field = (name) => find('[name="' + name + '"]');
+  const [agent, version, model, tool, topic, contains, baseline] = [
+    "agent",
+    "version",
+    "model",
+    "tool",
+    "topic",
+    "contains",
+    "baseline",
+  ].map(field);
+  const status = find("[role=status]"),
+    controls = find(".pg-controls"),
+    refresh = find("button");
+  const history = [];
+  let state,
+    busy = false,
+    stale = false,
+    serial = 0;
+  const active = () => state.agents.find((a) => a.id === agent.value);
+  const definition = () => active()?.versions[Number(version.value) - 1];
+  const cases = () => definition()?.builder?.cases || [];
+  const bytes = (s) => new TextEncoder().encode(s).length;
+  const options = (select, values) =>
+    select.replaceChildren(
+      ...values.map(([value, label]) => new Option(label, value)),
+    );
+  for (const el of [model, tool])
+    options(
+      el,
+      choices[el.name].map((k) => [k, title(k)]),
+    );
+  function update() {
+    if (controls.hidden || !controls.isConnected) return;
+    const config = definition(),
+      b = config.builder,
+      n = cases().length;
+    const { paused, used, limit } = state.limits,
+      left = limit - used;
+    const invalid =
+      !topic.value.trim() ||
+      [topic, contains].some(
+        (el) => bytes(el.value) > 128 || /[\x00-\x1f\x7f-\x9f]/.test(el.value),
+      );
+    const blocked = busy || stale || paused;
+    find("[data-run]").disabled = blocked || invalid || left < 1;
+    find("[data-suite]").disabled = blocked || !n || left < n;
+    const changed = model.value !== config.model || tool.value !== config.tool;
+    find("[data-reset]").disabled = !changed;
+    find(".pg-meter").textContent =
+      (paused ? "Work paused" : left + " units left") +
+      " · Preview 1 unit · " +
+      (n ? "Suite " + n + " units" : "No saved cases");
+    find(".pg-help").textContent =
+      (changed ? "Temporary overrides active. " : "") +
+      (invalid
+        ? "Enter a topic. Each field allows up to 128 UTF-8 bytes without control characters."
+        : "Preview expects an answer. Suite uses saved inputs and assertions instead.");
+    find(".pg-config").textContent = [
+      config.pattern +
+        " · " +
+        model.value +
+        " · " +
+        tool.value +
+        " · " +
+        config.skill +
+        " · " +
+        config.guardrail,
+      "Knowledge · " +
+        config.knowledge +
+        " · Input " +
+        (b?.inputBytes ?? 128) +
+        " bytes · Output " +
+        (b?.outputBytes ?? "default"),
+      "Instructions · " + (b?.instructions || "None"),
+      "Prompt · " + config.prompt.replace("{topic}", () => topic.value),
+      "Reference · " + (b?.reference || "None"),
+      "Refuse · " + (b?.refuse.join(", ") || "Default rules only"),
+      ...cases().map(
+        (c) =>
+          c.name +
+          " · " +
+          c.topic +
+          " → " +
+          outcomes[c.expect] +
+          (c.contains ? " containing " + c.contains : ""),
+      ),
+    ].join("\n");
+  }
+  function reset() {
+    model.value = definition().model;
+    tool.value = definition().tool;
+    update();
+  }
+  function selectAgent() {
+    options(
+      version,
+      active()
+        .versions.map((_, i) => [i + 1, "v" + (i + 1)])
+        .reverse(),
+    );
+    reset();
+  }
+  agent.onchange = selectAgent;
+  version.onchange = find("[data-reset]").onclick = reset;
+  model.onchange = tool.onchange = topic.oninput = contains.oninput = update;
+  function render(run) {
+    const { config, report } = run;
+    return `<h4>${esc(run.label)}</h4><small>${esc(config.model)} · ${esc(config.tool)} · ${esc(config.pattern)}</small>
+    <p><strong>${report.results.filter((r) => r.matched).length}/${report.results.length} passed</strong> · ${esc(report.tokens)} tokens · ${esc(report.elapsedMs)} ms · ${cost(report.costMicros)} estimated</p>
+    ${report.results
+      .map((r, i) => {
+        const c = config.builder.cases[i];
+        return `<article><strong class="${r.matched ? "pg-ok" : "pg-fail"}">${r.matched ? "Passed" : "Failed"} · ${esc(r.name)}</strong>
+      <p>${esc(c.topic)}</p><small>Expected ${esc(outcomes[r.expect])}${c.contains ? " containing “" + esc(c.contains) + "”" : ""} · Received ${esc(outcomes[r.outcome])}</small>
+      <div class="pg-output">${esc(r.output || r.reason)}</div>
+      <details><summary>Trace · ${esc(r.tokens)} tokens · ${esc(r.elapsedMs)} ms</summary>${esc(r.trace.join(" → "))}</details></article>`;
+      })
+      .join("")}`;
+  }
+  function compare() {
+    const prior = history.find((r) => String(r.id) === baseline.value);
+    const panel = find(".pg-baseline");
+    panel.hidden = !prior;
+    panel.innerHTML = prior ? render(prior) : "";
+  }
+  function display() {
+    find(".pg-history").hidden = !history.length;
+    find(".pg-current").innerHTML = history.length ? render(history[0]) : "";
+    options(baseline, [
+      ["", "No comparison"],
+      ...history.slice(1).map((r) => [r.id, r.label]),
+    ]);
+    baseline.disabled = history.length < 2;
+    compare();
+  }
+  baseline.onchange = compare;
+  find("[data-clear]").onclick = () => {
+    history.length = 0;
+    display();
+    if (!stale && !busy && !controls.hidden)
+      status.textContent = "History cleared.";
+    refresh.focus();
+  };
+  let syncPending = false;
+  async function load(kind) {
+    if (busy) return;
+    busy = true;
+    root.setAttribute("aria-busy", "true");
+    const origin = document.activeElement;
+    controls.inert = refresh.disabled = true;
+    status.textContent = kind ? "Running offline…" : "Loading agents…";
+    let config;
+    try {
+      const command = {};
+      if (kind) {
+        config = structuredClone(definition());
+        config.model = model.value;
+        config.tool = tool.value;
+        config.builder ??= {
+          instructions: "",
+          reference: "",
+          inputBytes: 128,
+          outputBytes: 4096,
+          refuse: [],
+          cases: [],
+        };
+        if (kind === "Topic")
+          config.builder.cases = [
+            {
+              name: "Topic",
+              topic: topic.value,
+              expect: "answer",
+              contains: contains.value,
+            },
+          ];
+        Object.assign(command, {
+          op: "preview",
+          revision: state.revision,
+          id: "",
+          fields: { config },
+        });
+      }
+      const next = await api("agent-fleet", command);
+      if (!root.isConnected) return;
+      if (
+        !next.available ||
+        ["tenant", "workspace", "role"].some((k) => next[k] !== scope[k])
+      ) {
+        history.length = 0;
+        root.replaceChildren();
+        root.hidden = true;
+        return;
+      }
+      if (
+        !Number.isInteger(next.revision) ||
+        !next.limits ||
+        !Array.isArray(next.agents)
+      )
+        throw Error();
+      if (kind) {
+        const report = next.preview;
+        if (
+          next.revision !== command.revision + 1 ||
+          next.audit[0]?.op !== "preview" ||
+          report.results.length !== config.builder.cases.length
+        )
+          throw Error();
+        const label =
+          "#" +
+          ++serial +
+          " · " +
+          config.name +
+          " v" +
+          version.value +
+          " · " +
+          kind;
+        history.unshift({ id: serial, label, config, report });
+        history.length = Math.min(history.length, 8);
+        display();
+        status.textContent = label + " complete. Results below.";
+        root.dispatchEvent(new Event("preview-complete"));
+      } else {
+        const old = agent.value,
+          v = version.value;
+        const available = next.agents.filter((a) => !a.archived);
+        options(
+          agent,
+          available.map((a) => [a.id, current(a).name]),
+        );
+        controls.hidden = !available.length;
+        state = next;
+        if (available.some((a) => a.id === old)) {
+          agent.value = old;
+          const overrides = [model.value, tool.value];
+          selectAgent();
+          if (active().versions[v - 1]) {
+            version.value = v;
+            [model.value, tool.value] = overrides;
+          }
+        } else if (available.length) {
+          selectAgent();
+          if (!topic.value) topic.value = cases()[0]?.topic || "access";
+        }
+        status.textContent = controls.hidden
+          ? "Create or restore an agent in Build → Agents, or use the shared practice agent below."
+          : "";
+      }
+      state = next;
+      stale = false;
+    } catch {
+      stale = true;
+      status.textContent = kind
+        ? "Preview unconfirmed. Work may have been counted. Refresh agents before trying again."
+        : "Unable to load managed agents. Refresh agents to retry.";
+    } finally {
+      busy = false;
+      controls.inert = refresh.disabled = false;
+      root.removeAttribute("aria-busy");
+      update();
+      if (
+        root.isConnected &&
+        !root.hidden &&
+        document.activeElement === document.body &&
+        root.contains(origin)
+      )
+        (stale || origin.disabled ? refresh : origin).focus({
+          preventScroll: true,
+        });
+      if (syncPending) {
+        syncPending = false;
+        if (!stale && root.isConnected && !root.hidden) void load();
+      }
+    }
+  }
+  find("[data-run]").onclick = () => load("Topic");
+  find("[data-suite]").onclick = () => load("Suite");
+  refresh.onclick = () => load();
+  root.addEventListener("refresh-agents", () => load());
+  root.addEventListener("sync-budget", () => {
+    if (busy) syncPending = true;
+    else if (!stale && !root.hidden) void load();
+  });
+  load();
 }

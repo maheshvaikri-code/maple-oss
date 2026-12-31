@@ -1,4 +1,4 @@
-import { mountFleet } from "./agent-fleet.js";
+import { mountFleet, mountPlayground } from "./agent-fleet.js";
 import { mountEcosystem, mountAgentBuild } from "./ecosystem.js";
 import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
@@ -326,6 +326,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
 }
 $("#refresh").onclick = () => {
   if (view === "Ecosystem" && $("#ecosystem")) {
+    $("#managed-playground")?.dispatchEvent(new Event("refresh-agents"));
     $("#ecosystem").dispatchEvent(new Event("refresh-directory"));
     return;
   }
@@ -998,6 +999,14 @@ function render(keepDraft = null) {
     main.firstElementChild.after(assurance);
     mountAssurance(assurance, data, route.label, api);
   }
+  if (view === "Ecosystem" && route?.label === "Agent Playground" && data.role === "author") {
+    const panel = document.createElement("div"), practice = $("#ecosystem");
+    panel.id = "managed-playground";
+    practice.before(panel);
+    panel.addEventListener("preview-complete", () => practice.dispatchEvent(new Event("refresh-directory")));
+    practice.addEventListener("practice-complete", () => panel.dispatchEvent(new Event("sync-budget")));
+    mountPlayground(panel, data, api, escape);
+  }
   if (view === "Ecosystem") mountEcosystem($("#ecosystem"), data, api, act, escape, route);
   if (view === "Workbench") {
     const workbench = $("#workbench");
@@ -1299,6 +1308,10 @@ async function act(action) {
     : route && pages.includes(action) ? destination(pageFor(action), data) : null;
   if(nextRoute) action=nextRoute.target;
   if (pages.includes(action) || action === "context" || action.startsWith("bench:")) {
+    if ($("#managed-playground[aria-busy=true] .pg-controls:not([hidden])")) {
+      $("#managed-playground [role=status]").textContent = "Wait for the playground request to finish before leaving.";
+      return;
+    }
     if ($("#agent-fleet[data-submitting]")) {
       $("#agent-fleet [role=status]").textContent = "Wait for the agent change to finish before leaving.";
       return;

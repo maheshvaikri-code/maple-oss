@@ -216,7 +216,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
   }[route?.label];
   const task = {
     "Agent Playground": [
-      "Agent test",
+      "Shared practice agent",
       "Run a topic against the active prompt, evaluate citations and stage a passing revision offline.",
     ],
     "Models & Providers": [
@@ -1142,6 +1142,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         );
       }
       current = result;
+      if (command.op && route?.label === "Agent Playground") root.dispatchEvent(new Event("practice-complete"));
       blocked = false;
       const s = current.settings;
       $(".eco-bar").textContent = s
@@ -1223,9 +1224,17 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         el.disabled =
           el.matches("[data-unavailable]") ||
           (blocked && el.matches(".primary"));
+      if (syncPending) {
+        syncPending = false;
+        if (root.isConnected && !blocked) void load();
+      }
     }
   }
-  root.addEventListener("refresh-directory", () => load());
+  let syncPending = false;
+  root.addEventListener("refresh-directory", () => {
+    if (pending && route?.label === "Agent Playground") syncPending = true;
+    else void load();
+  });
   load();
 }
 
