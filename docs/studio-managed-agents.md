@@ -4,6 +4,8 @@
 
 [Definition editor](qa/studio-managed-create.png) · [Reviewer session](qa/studio-managed-review.png) · [Running release](qa/studio-managed-release.png)
 
+Use the [agent builder](studio-agent-builder.md) for versioned instructions, reference text, response limits, custom refusal terms and repeatable tests. The rehearsal below uses an agent without saved cases.
+
 ## Run a release rehearsal
 
 Start the [private unified lab](studio-ecosystem.md#start-a-private-exercise). Use the author URL and matching key in one private browser profile and the reviewer URL and key in another. Only put synthetic data in the lab. Closing the lab clears the catalog, memory, decisions, metrics and deployments. This setup separates credentials and actions for rehearsal. Both keys are available to the lab operator, so it cannot establish that two different people took part.
@@ -52,7 +54,8 @@ The browser uses authenticated `POST /api/agent-fleet` on the session origin. An
 
 | Command | Fields |
 | --- | --- |
-| create, save | name, pattern, model, tool, skill, knowledge, memory, guardrail, prompt |
+| create, save | name, pattern, model, tool, skill, knowledge, memory, guardrail, prompt and optional [builder](studio-agent-builder.md#lab-api) |
+| preview, suite | config for preview with an empty ID, empty fields for the selected agent’s saved suite |
 | clone, restore | name for clone, version for restore |
 | archive, unarchive, promote, cancel | Empty object |
 | test | topic |
