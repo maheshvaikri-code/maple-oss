@@ -12,6 +12,8 @@ Studio lets a signed-in operator inspect a workspace and review policy changes. 
 
 [Studio 29](studio-29.md) links incident recovery guidance to task evidence, adds historical Observe trends and checks extension owner, permission and release declarations. Its separate submissions lab executes approved synthetic graphs in memory. The regular Studio launcher cannot activate this queue.
 
+[Ecosystem](studio-ecosystem.md) groups this coverage into 50 searchable functional areas and documents the lab controls and standalone paths.
+
 ## Inventory
 
 The tables contain 98 coverage entries across the checkout. Some describe roles, prerequisites or overlapping responsibilities. These are neither 98 distinct products nor 98 unresolved defects. Each row links to implementation evidence, describes the operator boundary and proposes follow-up work. The priorities apply to the next step in each row.

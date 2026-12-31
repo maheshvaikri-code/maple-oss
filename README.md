@@ -980,6 +980,8 @@ A missing token count is unknown. A priced subtotal excludes events without a ra
 
 ## Management Studio
 
+Open **[Ecosystem](docs/studio-ecosystem.md)** to find 50 functional areas, see which ones your role can open and find their standalone entry points. In the disposable lab, build an agent, run it against synthetic evidence, evaluate its answer and test a reversible offline deployment from Studio or the authenticated CLI.
+
 [Studio](docs/management-studio.md) is an internal browser console scoped to one tenant and workspace per operator process. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
 
 [![Studio showing workflow incidents and the tasks involved](docs/qa/studio-29-incidents.png)](docs/studio-29.md)

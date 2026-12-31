@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Studio ecosystem · Phases 127–150
+
+- Added a [role-aware component directory](docs/studio-ecosystem.md) with standalone paths, Workbench navigation and offline controls for synthetic workspaces.
+- Added an authenticated loopback API and CLI, shared revision checks, work limits, agent evaluation, reversible staging and run-history restore checks. Existing workflow and policy approvals remain separate.
+
 ### MAPLE Agents · Phases 113–126
 
 - Added an [opt-in Python SDK](docs/agents.md) over MAPLE Autonomy with explicit provider routing, simulated models, tool schemas, middleware, typed responses, correction limits and tenant admission.

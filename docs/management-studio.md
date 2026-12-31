@@ -1,5 +1,7 @@
 # MAPLE Management Studio
 
+[Ecosystem guide](studio-ecosystem.md) · Search 50 areas, open existing tools, run the disposable agent lab and use the local CLI.
+
 See [Studio 29](studio-29.md) for incident investigation, historical trends, extension governance and the separate workflow review lab. See the [Workbench guide](studio-workbench.md) for history, evaluation, integration and recovery tools. See the [enterprise inventory and pending work](studio-capabilities.md) for the capability finder, theme toggle and agent-to-run investigation.
 
 Internal browser console for an operator managing one tenant and one
