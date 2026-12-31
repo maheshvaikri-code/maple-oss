@@ -45,9 +45,11 @@ Simulation passes the latest message text to the callback. It counts words in th
 
 ## Use Studio
 
-Run `PYTHONPATH="$PWD" python apps/maple-web/agent_lab.py` from the repository root in a private terminal. Open the printed loopback address and use a one-time runner code. In **Agent playground**, select a synthetic goal and choose Researcher, Planner or Critic. Select **Run preview**. Inspect the source citation, synthetic usage, model steps and stage trace. Switching selection clears the previous result. The preview never opens the team journal. The queue below it retains its own [review process](agent-harness.md#run-studio).
+Run `PYTHONPATH="$PWD" python apps/maple-web/agent_lab.py` from the repository root in a private terminal. Open the printed loopback address and use a one-time runner code. In **Agent playground**, select a synthetic goal and choose Researcher, Planner or Critic. Select **Run preview**. Select a planned stage to inspect its purpose. After execution, compare the completed stages with the source citation, synthetic usage, model steps and trace. Switching selection clears the previous result. The preview never opens the team journal. The queue below it retains its own [review process](agent-harness.md#run-studio).
 
 The Studio endpoint accepts only these fixed choices from a runner. Arbitrary prompts, documents, models and handlers stay outside this endpoint. Sign out and press Return in the terminal to close the disposable lab.
+
+![Local Studio preview with the plan stage selected](qa/agents-126-studio.png)
 
 ## Pick the execution path
 

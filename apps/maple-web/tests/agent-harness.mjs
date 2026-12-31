@@ -109,9 +109,25 @@ async function playground(page) {
   assert.equal(await panel.locator("pre").textContent(), result.output);
   assert.deepEqual(await panel.locator("li").allTextContents(), result.trace);
   assert.deepEqual(await panel.locator("dd").allTextContents(), [result.source, String(result.tokens), String(result.steps)]);
+  const stages = page.locator("#plan button");
+  assert.deepEqual(await stages.allTextContents(), result.trace);
+  await page.keyboard.press("Tab");
+  await focused(stages.first());
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  assert.equal(await stages.nth(1).getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator("#stage-detail").textContent(), /Completed .*Draft two/);
   await matrix(page, "preview-");
   await pattern.selectOption("critic");
+  assert.match(await page.locator("#stage-detail").textContent(), /^Planned/);
+  assert.equal(await stages.last().textContent(), "Revise");
   assert(await panel.isHidden());
+  // A valid response for a different pattern must never replace this plan.
+  await page.route("**/api/preview", (route) => route.fulfill({ json: result }), { times: 1 });
+  await preview.click();
+  await status(page, /Preview failed/);
+  assert(await panel.isHidden());
+  assert.match(await page.locator("#stage-detail").textContent(), /^Planned/);
   await preview.click();
   await status(page, "Preview complete.");
   await button(page, "Refresh").click();

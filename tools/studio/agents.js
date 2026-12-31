@@ -64,7 +64,40 @@ function fact(name, value, list = el("facts")) {
   list.append(group);
 }
 
+const plans = {
+  researcher: ["Retrieve sample", "Summarize"],
+  planner: ["Retrieve sample", "Plan", "Validate plan"],
+  critic: ["Retrieve sample", "Check requirement", "Revise"],
+};
+const stages = {
+  "Retrieve sample": "Find the matching passage in the synthetic handbook.",
+  Summarize: "Use the offline model to restate the selected evidence.",
+  Plan: "Draft two steps from the requirement without taking action.",
+  "Validate plan": "Check both numbered steps and the original requirement.",
+  "Check requirement": "Compare the passage with the expected rule for this example.",
+  Revise: "Combine the draft and review note in a single model turn.",
+};
+
+function displayPlan(completed = false) {
+  const plan = el("plan");
+  plan.replaceChildren();
+  plans[el("pattern").value].forEach((name, index) => {
+    const button = node("button", name);
+    button.type = "button";
+    button.dataset.step = String(index + 1);
+    button.setAttribute("aria-pressed", "false");
+    button.onclick = () => {
+      for (const item of plan.children)
+        item.setAttribute("aria-pressed", String(item === button));
+      el("stage-detail").textContent = (completed ? "Completed · " : "Planned · ") + stages[name];
+    };
+    plan.append(button);
+  });
+  plan.firstElementChild.onclick();
+}
+
 function clearPreview() {
+  displayPlan();
   el("preview-result").hidden = true;
   el("preview-result").replaceChildren();
 }
@@ -74,6 +107,11 @@ function renderPreview({ output, source, tokens, steps, trace }) {
   if (!text(output) || !text(source) || !count(tokens) || !count(steps) ||
       tokens < 1 || steps < 1 || !Array.isArray(trace) || trace.length < 1 ||
       trace.length > 8 || !trace.every(text)) throw new Error("Invalid preview");
+  const expected = plans[el("pattern").value];
+  const topic = el("preview-goal").value.split(" ")[1];
+  if (source !== "sample-" + topic + "#1" || trace.length !== expected.length ||
+      trace.some((stage, i) => stage !== expected[i])) throw new Error("Unexpected trace");
+  displayPlan(true);
   const facts = node("dl", "");
   fact("Source", source, facts);
   fact("Synthetic tokens", tokens, facts);
@@ -82,7 +120,7 @@ function renderPreview({ output, source, tokens, steps, trace }) {
   for (const event of trace) events.append(node("li", event));
   const panel = el("preview-result");
   panel.replaceChildren(node("h3", "Preview output"), node("pre", output), facts,
-    node("strong", "Trace"), trace.length ? events : node("p", "No events recorded."));
+    node("strong", "Trace"), events);
   panel.hidden = false;
 }
 
@@ -396,6 +434,7 @@ el("new").onsubmit = (event) => {
   if (!stale && !pending) request("submit", { goal: el("goal").value, key: crypto.randomUUID() });
 };
 for (const option of el("goal").options) el("preview-goal").append(option.cloneNode(true));
+displayPlan();
 el("playground").onchange = () => {
   clearPreview();
   if (!busy && !pending && !stale) announce("Ready to preview.");

@@ -232,6 +232,51 @@ dialog p {
 #preview-result ol {
   font-size: 0.9375rem;
 }
+#plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 20px 0 8px;
+}
+#plan button {
+  position: relative;
+  background: var(--ground);
+  border-color: var(--line);
+}
+#plan button::before {
+  content: attr(data-step);
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--accent);
+}
+#plan button[aria-pressed=true],
+#plan button:hover {
+  color: var(--accent);
+  background: var(--wash);
+  border-color: var(--accent);
+}
+#stage-detail {
+  color: var(--muted);
+}
+@container (min-width: 820px) {
+  #plan button + button::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -17px;
+    width: 16px;
+    border-top: 1px solid var(--edge);
+  }
+}
+@container (max-width: 640px) {
+  #plan {
+    display: grid;
+    gap: 6px;
+  }
+  #plan button {
+    text-align: left;
+  }
+}
 #preview-result {
   margin-top: 20px;
   padding-top: 16px;
