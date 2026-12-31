@@ -24,6 +24,14 @@ const actions = {
   restore: "Verify restored copy",
   readiness: "Check readiness",
   settings: "Save lab limits",
+  feature: "Change lab feature",
+  pool: "Save worker capacity",
+  schedule: "Save schedule",
+  advance: "Run next interval",
+  bot: "Ask local Bot",
+  workspace: "Query document",
+  web: "Compare offers",
+  network: "Request peer review",
 };
 const panels = {
   intelligence: Object.keys(actions).slice(0, 12),
@@ -53,6 +61,29 @@ const pageActions = {
   Backups: ["backup", "restore", "readiness"],
   Deployment: ["readiness", "smoke", "revert"],
 };
+const labActions = {
+  "Worker Pools": ["pool"],
+  Schedules: ["schedule", "advance"],
+  "MAPLE Bot": ["bot"],
+  "MAPLE Workspace": ["workspace"],
+  "MAPLE Web": ["web"],
+  "Web Network": ["network"],
+};
+const ranges = {
+  east: 4,
+  west: 4,
+  interval: 1440,
+  jobs: 12,
+  budgetCents: 1000000,
+  maxDays: 365,
+};
+function featureFor(op) {
+  if (["pool", "schedule", "advance", "placement"].includes(op))
+    return "scheduling";
+  if (["applications", "bot", "workspace", "web", "network"].includes(op))
+    return "applications";
+  if (["deploy", "smoke"].includes(op)) return "staging";
+}
 const defaults = {
   "prompt-engine": "prompt",
   knowledge: "ingest",
@@ -65,6 +96,17 @@ const defaults = {
   "structured-generation": "run",
 };
 const hints = {
+  pool: "Choose one to four slots per worker. Changes apply to future placements.",
+  schedule:
+    "Time is virtual. Saving resets the next run from the current minute. Only Run next interval advances the clock.",
+  advance:
+    "Advance the virtual clock to the next due minute and schedule one batch. Each run uses one work unit.",
+  bot: "Ask a question about the built-in sample documents.",
+  workspace:
+    "Use synthetic text only. Questions allow 500 characters within 512 UTF-8 bytes. Documents allow 4,096 bytes.",
+  web: "Filter synthetic offers by budget, delivery time and approval. No order is placed.",
+  network:
+    "Send a topic to the simulated peer. Release stays blocked for independent review.",
   configure:
     "Choose the agent pattern, response style and lookup permission. Save before running.",
   ingest:
@@ -222,15 +264,55 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
     const { intelligence: i, settings: s } = current;
     function field(name, label, value, options) {
       if (op === "configure" && configKey && configKey !== name) return "";
-      const attr = `name="${name}" required`;
+      const bounds = ranges[name] ? ` min="1" max="${ranges[name]}"` : "";
+      const attr = `name="${name}" required${bounds}`;
       const control = options
         ? `<select ${attr}>${options.map((o) => `<option ${o === value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-        : name === "text"
+        : name === "text" || name === "document"
           ? `<textarea ${attr} rows="3">${esc(value)}</textarea>`
           : `<input ${attr} type="${typeof value === "number" ? "number" : "text"}" value="${esc(value)}">`;
       return `<label>${label}${control}</label>`;
     }
     switch (op) {
+      case "pool":
+        return (
+          field("east", "East slots", current.controls.pool.east) +
+          field("west", "West slots", current.controls.pool.west)
+        );
+      case "schedule": {
+        const { interval, jobs, paused } = current.controls.schedule;
+        return (
+          field("interval", "Interval in minutes (1–1,440)", interval) +
+          field("jobs", "Jobs per run (1–12)", jobs) +
+          field("paused", "Pause schedule", paused ? "Yes" : "No", [
+            "Yes",
+            "No",
+          ])
+        );
+      }
+      case "bot":
+      case "workspace":
+        return (
+          field("question", "Question", "What is the returns policy?") +
+          (op === "workspace"
+            ? field(
+                "document",
+                "Synthetic document",
+                "The returns policy requires an unused item and a receipt.",
+              )
+            : "")
+        );
+      case "web":
+        return (
+          field("budgetCents", "Budget in cents", 12000) +
+          field("maxDays", "Maximum delivery days", 5)
+        );
+      case "network":
+        return field("topic", "Review topic", "access", [
+          "access",
+          "billing",
+          "delivery",
+        ]);
       case "configure":
         return (
           field("name", "Agent name", i.config.name) +
@@ -497,6 +579,33 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         }
         case "Worker Pools":
         case "Schedules": {
+          const controls = current.controls;
+          let state = "";
+          if (controls) {
+            const { pool, schedule: t } = controls;
+            state =
+              label === "Worker Pools"
+                ? section(
+                    "Worker capacity",
+                    rows([
+                      ["East", pool.east + " slots"],
+                      ["West", pool.west + " slots"],
+                      ["Total", pool.east + pool.west + " slots"],
+                    ]),
+                  )
+                : section(
+                    "Virtual clock",
+                    rows([
+                      ["Schedule", t.paused ? "Paused" : "Active"],
+                      ["Current minute", t.minute],
+                      ["Next run", t.paused ? "Paused" : "Minute " + t.next],
+                      ["Interval", t.interval + " min"],
+                      ["Batch", t.jobs + " jobs"],
+                      ["Runs", t.runs],
+                    ]),
+                  );
+            if (!last?.waves) return state;
+          }
           if (!last)
             return section(
               "Placement exercise",
@@ -506,10 +615,13 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
             );
           const waves = last.waves;
           return (
+            state +
             section(
-              "Job placement",
+              last.minute != null
+                ? "Batch at minute " + last.minute
+                : "Job placement",
               rows([
-                ["Completed", last.completed + " / 5"],
+                ["Completed", last.completed + " / " + (last.jobs ?? 5)],
                 ["Attempts", last.attempts],
                 ["Quarantine", last.quarantine.join(", ") || "None"],
               ]),
@@ -592,6 +704,57 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         case "MAPLE Workspace":
         case "MAPLE Web":
         case "Web Network": {
+          if (current.controls && (!last || result.op !== "applications")) {
+            switch (label) {
+              case "MAPLE Bot":
+                return section(
+                  "Bot answer",
+                  note(
+                    last?.answer ??
+                      "Ask a question to see the local answer and available citations.",
+                  ),
+                );
+              case "MAPLE Workspace":
+                return section(
+                  "Document evidence",
+                  last
+                    ? note(last.evidence) + rows([["Source", last.source]])
+                    : note("Query the document to see supporting evidence."),
+                );
+              case "Web Network":
+                return section(
+                  "Peer review",
+                  last
+                    ? rows([
+                        ["Topic", last.topic],
+                        ["State", last.state],
+                        ["Released", last.released ? "Yes" : "No"],
+                      ])
+                    : note("No peer review result for this revision."),
+                );
+              case "MAPLE Web":
+                return (
+                  section(
+                    "Synthetic offers",
+                    rows([
+                      ["Offer 1", "10,000 cents · 5 days · Approved"],
+                      ["Offer 2", "12,500 cents · 2 days · Approved"],
+                      ["Offer 3", "5,000 cents · 1 day · Unapproved"],
+                    ]),
+                  ) +
+                  (last
+                    ? section(
+                        "Selection",
+                        note(
+                          last.winner === null
+                            ? "No eligible offer"
+                            : "Offer " + (last.winner + 1),
+                        ),
+                      )
+                    : "")
+                );
+            }
+          }
           if (!last)
             return section(
               "Application checks",
@@ -747,6 +910,14 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       writable && pageActions[route?.label]
         ? pageActions[route.label].filter((op) => available.includes(op))
         : available;
+    if (
+      writable &&
+      current.controls &&
+      focused &&
+      ["placement", "applications"].includes(panel)
+    ) {
+      ops.unshift(...(labActions[route.label] ?? []));
+    }
     const first = ops.includes(route?.op)
       ? route.op
       : ops.includes(defaults[id])
@@ -786,7 +957,31 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
  <p class="eco-help"></p><div class="eco-fields"></div><button class="primary"></button></form>`
       : "";
     if (focused) {
-      body.innerHTML = `<h2 tabindex="-1">${esc(task?.[0] ?? name)}</h2><p>${esc(task?.[1] ?? summary)}</p>
+      const [title, description] = (current.controls &&
+        {
+          "MAPLE Web": [
+            "Offer selection",
+            "Compare approved local offers or run the cross-application check.",
+          ],
+          "MAPLE Workspace": [
+            "Document query",
+            "Test the local evidence lookup against a synthetic document.",
+          ],
+          "MAPLE Bot": [
+            "Local question",
+            "Search the sample corpus in this workspace.",
+          ],
+          "Web Network": [
+            "Peer review",
+            "Exercise an offline handoff with a simulated partner.",
+          ],
+          Schedules: [
+            "Virtual schedule",
+            "Configure a batch and run intervals manually. No background jobs run.",
+          ],
+        }[route.label]) ||
+        task || [name, summary];
+      body.innerHTML = `<h2 tabindex="-1">${esc(title)}</h2><p>${esc(description)}</p>
       ${writable ? `<div class="eco-task">${editor}<div class="eco-evidence">${evidence(ops)}</div></div>` : `<p>${current.lab ? "Read-only access. Only authors can run this exercise." : "This workspace has no lab attached."}</p>`}
       <details><summary>Recent activity (${activity.length})</summary>${activity.map((a) => `<p>#${a.revision} · ${esc(actions[a.op])} · ${a.durationMs} ms</p>`).join("") || "<p>No recent activity for this page.</p>"}</details>`;
     } else
@@ -817,6 +1012,11 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           "run",
           "team",
           "applications",
+          "advance",
+          "bot",
+          "web",
+          "network",
+          "workspace",
           "protocol",
           "placement",
           "branch",
@@ -826,29 +1026,37 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         ].includes(op) &&
         (current.settings.paused ||
           current.settings.used >= current.settings.limit);
-      const reason = workBlocked
-        ? "Work is paused or the limit has been reached. Review Quotas before continuing."
-        : focused &&
-          {
-            evaluate:
-              current.result?.op !== "run" &&
-              "Run the agent immediately before evaluating.",
-            deploy:
-              (current.result?.op !== "evaluate" ||
-                !current.result.data.passed) &&
-              "Stage immediately after a passing evaluation.",
-            smoke:
-              !current.deployment.active &&
-              "Stage an agent in Agent Playground first.",
-            revert:
-              !current.deployment.active &&
-              "There is no staged agent to revert.",
-            compare:
-              !current.exercises.branch &&
-              "Create a branch to compare it with the original.",
-            restore:
-              !current.exercises.backedUp && "Back up the run history first.",
-          }[op];
+      const feature = featureFor(op);
+      const featureOff =
+        feature && current.controls?.features[feature] === false;
+      const reason = featureOff
+        ? `The ${feature} feature is disabled. Open Settings → Feature Controls to enable it.`
+        : workBlocked
+          ? "Work is paused or the limit has been reached. Review Quotas before continuing."
+          : focused &&
+            {
+              advance:
+                current.controls?.schedule.paused &&
+                "Save the schedule with pause set to No before advancing.",
+              evaluate:
+                current.result?.op !== "run" &&
+                "Run the agent immediately before evaluating.",
+              deploy:
+                (current.result?.op !== "evaluate" ||
+                  !current.result.data.passed) &&
+                "Stage immediately after a passing evaluation.",
+              smoke:
+                !current.deployment.active &&
+                "Stage an agent in Agent Playground first.",
+              revert:
+                !current.deployment.active &&
+                "There is no staged agent to revert.",
+              compare:
+                !current.exercises.branch &&
+                "Create a branch to compare it with the original.",
+              restore:
+                !current.exercises.backedUp && "Back up the run history first.",
+            }[op];
       $(".eco-help").textContent =
         reason ||
         (configKey && op === "configure"
@@ -857,6 +1065,13 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
             ? "Check this run for citations and lookup use before staging."
             : hints[op]) ||
         "";
+      if (featureOff) {
+        const settings = document.createElement("button");
+        settings.type = "button";
+        settings.textContent = "Open Feature Controls";
+        settings.onclick = () => navigate("page:Feature Controls");
+        $(".eco-help").append(" ", settings);
+      }
       $(".primary").toggleAttribute("data-unavailable", Boolean(reason));
       $(".eco-fields").innerHTML = fields(selector.value);
       $(".primary").textContent = actions[selector.value];
@@ -878,7 +1093,10 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           [configKey]: values[configKey],
         });
       for (const k in values) {
-        if (["budget", "slots", "limit", "revision"].includes(k))
+        if (
+          Object.hasOwn(ranges, k) ||
+          ["budget", "slots", "limit", "revision"].includes(k)
+        )
           values[k] = Number(values[k]);
         if (["paused", "outage"].includes(k)) values[k] = values[k] === "Yes";
       }
@@ -953,7 +1171,17 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         }
       }
       if (command.op && focused && selector) {
+        if (
+          ["bot", "workspace", "network", "web"].includes(command.op) &&
+          selector.value === command.op
+        ) {
+          for (const field of $(".eco-fields").querySelectorAll("[name]"))
+            field.value = command.fields[field.name];
+        }
         const next = {
+          schedule: current.controls?.schedule.paused ? "schedule" : "advance",
+          advance: "advance",
+          pool: "placement",
           run: "evaluate",
           evaluate: current.result?.data.passed ? "deploy" : "run",
           deploy: "smoke",
@@ -981,9 +1209,13 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       blocked = err.message !== "400";
       status.textContent = blocked
         ? err.message === "409"
-          ? "Check the revision, pause state and work limit. Refresh before submitting again."
+          ? ["bot", "workspace", "network", "web"].includes(command.op)
+            ? "Check the local application, feature settings and work limit. Refresh before submitting again."
+            : "Check the revision, pause state and work limit. Refresh before submitting again."
           : "Could not confirm workspace state. Refresh before continuing."
-        : "Check the fields and prerequisites. Evaluate immediately after a run and stage only a passing evaluation.";
+        : ["bot", "workspace", "network", "web"].includes(command.op)
+          ? "Check the application inputs and text limits, then try again."
+          : "Check the fields and prerequisites. Evaluate immediately after a run and stage only a passing evaluation.";
     } finally {
       pending = false;
       root.removeAttribute("aria-busy");

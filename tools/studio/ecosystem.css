@@ -207,3 +207,7 @@
 .eco-evidence dt {
   text-transform: none;
 }
+.eco-task .eco-fields label:has([name="document"]),
+.eco-task .eco-fields label:has([name="question"]) {
+  grid-column: 1 / -1;
+}
