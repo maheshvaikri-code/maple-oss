@@ -297,6 +297,7 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 | Mailbox | Domain-qualified addresses, structured packets, external references, duplicate suppression, delivery receipts and legacy translation. | [Federation](#mailbox-and-federation) · [Protocol](docs/mailbox.md) |
 | Durable exchange | Persist a single request and reply across disconnects. Bound queued work per workspace. | [Provision the exchange](docs/durable-exchange.md) · [Quotas](docs/exchange-quota.md) |
 | Resumable stream preview | Persist ordered chunks and advance a receiver cursor across restarts using a private SQLite file. | [Resume a stream](docs/resumable-streams.md) |
+| Workflow Time Travel | Rerun registered workflows from checkpoints, apply reducers, branch decisions and compare models in a private lab. | [Python quickstart and retention guide](docs/workflow-time-travel.md) |
 | Time Travel | Inspect saved checkpoints, branch a synthetic procurement workflow and compare supplier, delivery and usage changes. | [Studio debugger and Python guide](docs/time-travel.md) |
 | Durable execution | Register workers, claim with leases, pin definitions, persist decisions, reconcile effects and replay receipts. | [Ticket exercise](docs/durable-runtime.md) · [Readiness](docs/durable-readiness.md) |
 | Shared context | Store workspace facts and recover conversation state. Scope access carefully because coordination participants can read workspace checkpoints. | [Shared context](docs/shared-context.md) · [Coordination](docs/coordination.md) |
@@ -724,7 +725,7 @@ flowchart LR
 
 ![Studio comparing Alder and Birch after branching from recorded offers](docs/qa/time-travel.png)
 
-The preview supports a fixed offline scenario. Use ordinary durable recovery to continue interrupted production work. See the [Python API and limits](docs/time-travel.md#python-api).
+Studio supports a fixed offline scenario. The [WorkflowTimeline Python guide](docs/workflow-time-travel.md) shows how to register a trusted workflow, fork a checkpoint, change models, answer an interruption and compare results. A shared PostgreSQL journal supports sanitized imports, holds and reversible archival. Use ordinary durable recovery to continue interrupted production work. See the [Python API and limits](docs/time-travel.md#python-api).
 
 ## Integrations
 

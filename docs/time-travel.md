@@ -1,5 +1,7 @@
 # MAPLE Time Travel
 
+For registered Python workflows, model substitution, sanitized imports and reversible archival, see [Workflow Time Travel](workflow-time-travel.md). This page covers the procurement debugger.
+
 Investigate how an earlier decision affected a result. In the procurement exercise you can replay the original supplier selection, try a faster selection agent and compare price, delivery and simulated model usage. Each alternative has its own ID and parent. Nothing can place an order.
 
 This is a private preview for a fixed synthetic workflow. It does not rewind production databases or import arbitrary Graph, Workspace, Observe or provider histories. The [existing recovery paths](durable-runtime.md) remain responsible for interrupted work and unknown effects.

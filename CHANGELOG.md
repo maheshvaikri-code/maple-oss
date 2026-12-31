@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- [WorkflowTimeline](docs/workflow-time-travel.md) for trusted synthetic workflows. Inspect checkpoints, rerun successors, branch with reducers or a different model, resume approvals and compare outcomes. The PostgreSQL lab journal supports independent clients, inspection-only imports, holds, age-based archive, restore and audit.
+
 ### Documentation
 
 - Reorganized the [MAPLE guide](README.md) around a local review and a Python request. Added an AG-UI sequence diagram, a guide to resume versus replay and direct paths to deployment, operations and recovery.
