@@ -316,7 +316,7 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 | MAPLE Workspace | Cited replies, AG-UI tool and state events, restartable review receipts, shared PostgreSQL drafts, optional local Qwen and Studio usage reports. | [Private preview](docs/workspace.md) · [Team lab](docs/workspace-team.md) · [Enterprise lab](docs/workspace-enterprise.md) · [Durable workers](docs/workspace-runtime.md) |
 | Workspace browser SDK | Same-origin JavaScript client for conversation state, specialist results and runtime streams. Version 1.0.0 ships in the checkout. | [SDK contract](docs/workspace-sdk.md) · [Source](apps/maple-workspace/workspace-sdk.js) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
-| MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
+| MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) · [Web Fleet](apps/maple-web/FLEET.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
 | Management Studio | Browser sessions scoped to one tenant and workspace, capability search, workflows, agents, incidents, trends and policy reviews. | [Studio walkthrough](#management-studio) · [Coverage inventory](docs/studio-capabilities.md) |
 | Skills, hooks and plugins | The host selects visible registered tools, hooks and connector releases. Studio checks ownership, declared permissions, exact versions and approvals. Inspection installs nothing. | [Extension review](docs/studio-29.md#extension-review) · [Host binding](tools/_studio_extensions.py) |
@@ -851,6 +851,8 @@ Open [the local comparison](http://127.0.0.1:4173/). At a $5,000 budget and seve
 
 | Build next | How it works | Guide |
 | --- | --- | --- |
+| Review a run across tabs | Queue a synthetic workflow, approve its exact checkpoint, fork an alternative and inspect local workers in Studio. | [Web Fleet lab](apps/maple-web/FLEET.md) |
+| Operate a signed browser desk | Verify the static build, select an upgrade and restore the previous version. | [Local rollback](apps/maple-web/FLEET.md#roll-back-a-signed-network-desk) |
 | Embed a worker in a site | Register trusted modules, validate inputs and exchange structured packets. | [Web SDK](apps/maple-web/PLATFORM.md) |
 | Compose a browser network | Define routes, parallel branches and supervisor decisions. Build and verify a static site. | [Networks and deployment](apps/maple-web/NETWORKS.md) |
 | Pair with a local service | A loopback gateway mediates permitted requests. Keep provider secrets on the host. | [Connected runtime](apps/maple-web/CONNECTED.md) |

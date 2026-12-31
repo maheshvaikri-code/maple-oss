@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### MAPLE Web · Phases 66–80
+
+- Added the [Web Fleet lab](apps/maple-web/FLEET.md) with disposable tenant access, PostgreSQL checkpoints, independent human review, branching, offline Connect reads and functional evaluations.
+- Added a Studio worker panel, audit history, revocation, Observe export and a same-origin client in the private Web SDK. Existing package versions and extension permissions stay unchanged.
+- Added signed static desk upgrade and rollback, isolated browser qualification and a required three-engine check. See the [qualification record](docs/qa/web-enterprise.md) for pending evidence.
+
 ### Added
 
 - [WorkflowTimeline](docs/workflow-time-travel.md) for trusted synthetic workflows. Inspect checkpoints, rerun successors, branch with reducers or a different model, resume approvals and compare outcomes. The PostgreSQL lab journal supports independent clients, inspection-only imports, holds, age-based archive, restore and audit.
