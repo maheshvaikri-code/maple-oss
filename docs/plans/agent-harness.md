@@ -24,3 +24,7 @@ tools/studio/agents.{html,css,js} assets served as /, /agents.css and /agents.js
 ## Host · 81, 85–86, 88–92
 
 Parent composes AgentHarness with role-bound handles, journal, supervisor, revision checks, audit projections, safe workspace, deterministic local providers and Studio server. Include crash and load tests, operational guide and evidence. Verify unchanged test harness. No external release.
+
+### Integration decisions
+
+The approved Python entry points are AgentHarness and RouteUnavailable in maple.agent_harness. Bind grants at construction and resolve principals on the trusted host. Do not accept team, tenant, role or budget through a browser. Engine.step receives the per-turn reserve and refuses an agent with a larger token ceiling. Pin each journal to the host's declared registration version and team configuration. Reject reopening with a different policy. The built-in synthetic route uses an isolated provider factory and no tools. The sandbox runs a fixed system word counter against a bounded temporary file with no shell. The browser cannot supply executable arguments or file paths.

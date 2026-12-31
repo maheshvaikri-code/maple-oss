@@ -8,4 +8,4 @@ Class L. Developers need a single host to run trusted agents across bounded mode
 4. Demonstrate Studio status, review and inspection with disposable identities and synthetic inputs. Verify access boundaries, keyboard operation, both themes and failure handling.
 5. Exercise races, crash points and bounded load with repeatable tests. Record measured results and limits.
 
-Assume one trusted local machine and trusted reviewed Python factories. No remote hosts, downloaded plugins, real accounts, live models, unrestricted shell, production effects, public distribution or deployment. Scope of new interfaces subject to owner confirmation. Release requires independent review.
+Assume one trusted local machine and trusted reviewed Python factories. No remote hosts, downloaded plugins, real accounts, live models, unrestricted shell, production effects, public distribution or deployment. Owner approved an opt-in Python Agent Harness and local Studio controls with trusted synthetic agents, disposable storage and allowlisted sandbox commands only. Release requires independent review.
