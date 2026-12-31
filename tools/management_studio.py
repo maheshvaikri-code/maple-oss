@@ -60,6 +60,8 @@ _ASSETS = {
     "/workbench.js": ("workbench.js", "text/javascript"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
+    "/ecosystem.css": ("ecosystem.css", "text/css"),
+    "/ecosystem.js": ("ecosystem.js", "text/javascript"),
 }
 _CSP = (
     "default-src 'none'; frame-ancestors 'none'; script-src 'self'; "
@@ -236,7 +238,11 @@ class _Handler(BaseHTTPRequestHandler):
             return
         try:
             size = json_length(self.headers, digits=7)
-            if size > (16384 if self.path.startswith("/auth/") else 1048576):
+            if size > (
+                16384
+                if self.path.startswith("/auth/") or self.path == "/api/ecosystem"
+                else 1048576
+            ):
                 raise ValueError
             raw = self.rfile.read(size)
             if len(raw) != size:
@@ -260,6 +266,18 @@ class _Handler(BaseHTTPRequestHandler):
             if isinstance(self.server.data, Reader) and body and not (budget or travel):
                 self._send(400, b"{}")
                 return
+            if self.path == "/api/ecosystem":
+                data = self.server.data
+                if not isinstance(data, StudioData) or (
+                    body
+                    and (
+                        identity is not None
+                        or data.role != "author"
+                        or not callable(vars(data).get("lab_ecosystem"))
+                    )
+                ):
+                    self._send(403, b"{}")
+                    return
             if self.path == "/api/submissions" and not self._submissions_enabled(
                 self.server.data
             ):
@@ -407,6 +425,21 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labConnect"] = True
             return result
         if isinstance(source, StudioData):
+            if self.path == "/api/ecosystem":
+                from tools._studio_catalog import catalog
+
+                source._changes().current()
+                role = "reader" if self.access == "read" else source.role
+                lab = vars(source).get("lab_ecosystem")
+                if self.server.identity is None and lab is not None:
+                    return lab(source._tenant, source._workspace, role, body)
+                return dict(
+                    tenant=source._tenant,
+                    workspace=source._workspace,
+                    role=role,
+                    lab=False,
+                    components=catalog(role, self.server.control is not None, False),
+                )
             if self.path == "/api/lab-connect":
                 source._changes().current()
                 return getattr(source, "lab_connect_change")(

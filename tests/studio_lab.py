@@ -152,9 +152,9 @@ def prepare(
     return replace(db, user="observer")
 
 
-def _observations(path: Path) -> Ledger:
+def _observations(path: Path, capacity: int = 100) -> Ledger:
     """Synthetic metadata, never derived from job payloads."""
-    ledger = Ledger(path, TENANT, capacity=100)
+    ledger = Ledger(path, TENANT, capacity=capacity)
     now = int(time() * 1000)
     events = []
     for i, (agent, workflow) in enumerate(
@@ -253,6 +253,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
+        "--unified",
+        action="store_true",
+        help="Offline Studio ecosystem with reviewed submissions",
+    )
+    modes.add_argument(
         "--local",
         action="store_true",
         help="Disposable password and authenticator enrollment",
@@ -295,7 +300,9 @@ def main() -> None:
         help="Archive redacted decisions in a private POSIX directory (requires --submissions)",
     )
     args = parser.parse_args()
-    if args.review_receipts is not None and not args.submissions:
+    if args.unified:
+        args.workbench = args.submissions = True
+    if args.review_receipts is not None and (not args.submissions or args.unified):
         parser.error("--review-receipts requires --submissions")
     endpoints: dict[str, Any] = {}
     submissions = None
@@ -330,10 +337,22 @@ def main() -> None:
             owner, stack, workflow_review=args.workflow_review, incidents=args.workbench
         )
         ledger = (
-            _observations(Path(tmp) / "observe.db")
+            _observations(Path(tmp) / "observe.db", 256 if args.unified else 100)
             if args.native or args.workflow_review or args.workbench
             else None
         )
+        ecosystem = None
+        if args.unified:
+            from tests.time_travel_lab import cluster
+            from tools._studio_ecosystem import Lab
+
+            ecosystem = Lab(
+                Path(tmp),
+                TENANT,
+                WORKSPACE,
+                db=stack.enter_context(cluster()),
+                ledger=ledger,
+            )
         installed = None
         extensions = None
         distributed = None
@@ -460,6 +479,8 @@ def main() -> None:
                 )
                 if distributed is not None and role == "author":
                     setattr(source, "lab_connect_change", distributed.change)
+                if ecosystem is not None:
+                    setattr(source, "lab_ecosystem", ecosystem.request)
                 if submissions is not None:
                     setattr(source, "lab_submissions", submissions.request)
                 if campaign is not None:

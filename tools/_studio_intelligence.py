@@ -169,7 +169,11 @@ class Intelligence:
                 evidence.append(f"[Session] {note}")
             return "\n".join(evidence) or "No matching evidence."
 
+        input_units = 0
+
         def answer(message: str, detailed: bool) -> str | ToolCall:
+            nonlocal input_units
+            input_units += len(message.split())
             if enabled and not retrieved:
                 return ToolCall("one", "lookup", {"query": topic})
             evidence = json.loads(message) if enabled else "Lookup disabled."
@@ -225,6 +229,7 @@ class Intelligence:
             output=output,
             trace=trace,
             tokens=tokens,
+            inputUnits=input_units,
             steps=steps,
             sources=sources,
         )
