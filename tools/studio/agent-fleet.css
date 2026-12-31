@@ -266,11 +266,7 @@
   margin: 1rem 0;
 }
 .pg-settings label {
-  flex: 1 1 8rem;
   min-width: 0;
-}
-.pg-settings label:first-child {
-  flex: 2 1 14rem;
 }
 .pg-actions label {
   min-width: 0;
@@ -295,9 +291,10 @@
 .pg-results {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  gap: 1rem;
+  gap: 1.5rem;
 }
 .pg-results article {
+  padding-bottom: 0.5rem;
   margin: 0.75rem 0;
 }
 .pg-results p {
@@ -319,8 +316,91 @@
   background: var(--bg);
 }
 @container (max-width: 28rem) {
-  #managed-playground .pg-settings label,
   #managed-playground .pg-actions label {
     flex-basis: 100%;
+  }
+}
+
+/* Keep both Playground work areas on the same content grid. */
+#managed-playground,
+#ecosystem.eco-practice .eco-detail {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  max-width: none;
+}
+#managed-playground > .head {
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+#managed-playground > [role="status"]:not(:empty) {
+  margin-top: 0.75rem;
+}
+#managed-playground .pg-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+}
+#managed-playground .pg-settings:has([name="topic"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#managed-playground .pg-actions {
+  align-items: center;
+}
+#managed-playground .pg-history .pg-actions {
+  align-items: end;
+}
+.pg-history .pg-actions h3 {
+  align-self: center;
+}
+#managed-playground .pg-results h4 {
+  font-size: 1rem;
+}
+#managed-playground .pg-history > small {
+  margin-top: 0.5rem;
+}
+#managed-playground .pg-help {
+  margin-bottom: 1rem;
+}
+#ecosystem.eco-practice .eco-grid h2 {
+  font-size: 1.09rem;
+  letter-spacing: -0.022em;
+  margin: 0 0 0.5rem;
+}
+#ecosystem.eco-practice .eco-task {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#ecosystem.eco-practice .eco-bar {
+  margin: 0.25rem 0 0.75rem;
+}
+#ecosystem.eco-practice .eco-task form {
+  align-self: start;
+}
+#ecosystem.eco-practice .eco-fields label {
+  margin: 0;
+}
+#ecosystem.eco-practice .eco-task button {
+  margin: 0 0.5rem 0.5rem 0;
+}
+#ecosystem.eco-practice .eco-evidence > p {
+  margin: 0.5rem 0;
+}
+#ecosystem.eco-practice .eco-evidence h3:focus {
+  outline-offset: 2px;
+}
+@container (max-width: 50rem) {
+  #managed-playground .pg-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #managed-playground [data-reset] {
+    justify-self: start;
+  }
+}
+@container (max-width: 30rem) {
+  #managed-playground .pg-settings,
+  #managed-playground .pg-settings:has([name="topic"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1050px) {
+  #ecosystem.eco-practice .eco-task {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -78,6 +78,24 @@ try {
           (z) => (document.documentElement.style.zoom = String(z)),
           zoom,
         );
+        if (label === "practice") {
+          const panelBounds = await p.evaluate(() =>
+            [
+              "#managed-playground",
+              "#ecosystem .eco-detail",
+              "#managed-playground h2",
+              ".eco-body h2",
+            ].map((s) => {
+              const { left, right } = document
+                .querySelector(s)
+                .getBoundingClientRect();
+              return { left, right };
+            }),
+          );
+          assert.deepEqual(panelBounds[0], panelBounds[1]);
+          assert.equal(panelBounds[2].left, panelBounds[3].left);
+          assert.ok(panelBounds[2].left - panelBounds[0].left >= 16);
+        }
         await anchor.evaluate((el) => el.scrollIntoView({ block: "start" }));
         assert.ok(
           await p.evaluate(
@@ -272,6 +290,53 @@ try {
   const retried = await preview("Run preview", "1/1 passed");
   assert.equal(retried.limits.used, recovered.limits.used + 1);
   assert.deepEqual(retried.agents, saved.agents);
+
+  // Exercise the separate shared agent after a managed preview on the same page.
+  const practice = p.locator("#ecosystem");
+  const actionMenu = practice.locator("#eco-op");
+  const topic = practice.locator('[name="topic"]');
+  const send = practice.locator(".eco-task .primary");
+  const evidence = practice.locator(".eco-evidence");
+  async function practiceStep(op, expected, control = send) {
+    const response = p.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/ecosystem") &&
+        r.request().postDataJSON().op === op,
+    );
+    await control.press("Enter");
+    assert.equal((await response).status(), 200);
+    await p.locator("#ecosystem:not([aria-busy]) .eco-task").waitFor();
+    assert.match(await evidence.innerText(), expected);
+    await pg
+      .locator("button:enabled")
+      .filter({ hasText: "Refresh agents" })
+      .waitFor();
+  }
+  await p.locator("#ecosystem:not([aria-busy]) .eco-task").waitFor();
+  await topic.fill("warranty");
+  await practiceStep("run", /No matching evidence/);
+  assert.equal(await actionMenu.inputValue(), "run");
+  assert.equal(await topic.inputValue(), "warranty");
+  assert.match(await evidence.innerText(), /Try “access”/);
+  await topic.fill("é".repeat(65));
+  assert.equal(await topic.evaluate((el) => el.checkValidity()), false);
+  await topic.fill("access");
+  await practiceStep("run", /access-guide#1/);
+  assert.equal(
+    await p.evaluate(() => document.activeElement.textContent),
+    "Agent response",
+  );
+  await inspect("practice", practice);
+  await practiceStep(
+    "evaluate",
+    /Evaluation passed/,
+    practice.getByRole("button", { name: "Evaluate last run", exact: true }),
+  );
+  await practiceStep("deploy", /Staging check/);
+  await practiceStep("smoke", /Staging check/);
+  await actionMenu.selectOption("revert");
+  await practiceStep("revert", /Staged agent\s+None/);
+  assert.deepEqual(failures, []);
   await p.route(
     "**/api/agent-fleet",
     (route) => route.fulfill({ json: { ...retried, workspace: "different" } }),

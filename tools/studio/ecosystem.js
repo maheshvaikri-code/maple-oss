@@ -134,6 +134,9 @@ const modes = {
   standalone: "Standalone",
 };
 export function mountEcosystem(root, scope, api, navigate, esc, route) {
+  const practice = route?.label === "Agent Playground";
+  let practiceTopic = "access";
+  root.classList.toggle("eco-practice", practice);
   root.classList.toggle("eco-focused", Boolean(route?.component));
   root.innerHTML = `<div class="eco-bar"></div><div class="eco-grid">
  <section class="eco-index" aria-label="Component directory">
@@ -217,7 +220,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
   const task = {
     "Agent Playground": [
       "Shared practice agent",
-      "Run a topic against the active prompt, evaluate citations and stage a passing revision offline.",
+      "This agent uses shared documents and session notes. Managed agent references and overrides stay separate.",
     ],
     "Models & Providers": [
       "Model selection",
@@ -349,7 +352,11 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       case "recall":
         return field("query", "Search phrase", "access");
       case "run":
-        return field("topic", "Synthetic topic", "access");
+        return field(
+          "topic",
+          "Synthetic topic",
+          practice ? practiceTopic : "access",
+        );
       case "team":
         return field("goal", "Team goal", "Review access", [
           "Review access",
@@ -409,6 +416,13 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           return section(
             "Agent response",
             note(last.output) +
+              (practice && !last.sources.length
+                ? note(
+                    i.config.tool === "disabled"
+                      ? "Choose Save agent and enable the lookup tool before running again."
+                      : "No citation found. Try “access” to search the shared access guide.",
+                  )
+                : "") +
               rows([
                 ["Trace", last.trace.join(" → ")],
                 ["Citations", last.sources.join(", ") || "No citations"],
@@ -1061,9 +1075,11 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         reason ||
         (configKey && op === "configure"
           ? "Save this setting for the shared lab agent before running a test."
-          : focused && op === "evaluate"
-            ? "Check this run for citations and lookup use before staging."
-            : hints[op]) ||
+          : practice && op === "run"
+            ? "Try “access” for a cited response. Each run uses one shared work unit."
+            : focused && op === "evaluate"
+              ? "Check this run for citations and lookup use before staging."
+              : hints[op]) ||
         "";
       if (featureOff) {
         const settings = document.createElement("button");
@@ -1074,6 +1090,45 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       }
       $(".primary").toggleAttribute("data-unavailable", Boolean(reason));
       $(".eco-fields").innerHTML = fields(selector.value);
+      if (practice) {
+        $(".practice-evaluate")?.remove();
+        const topic = form.elements.namedItem("topic");
+        if (topic) {
+          topic.oninput = () => {
+            practiceTopic = topic.value;
+            topic.setCustomValidity(
+              !topic.value.trim() ||
+                new TextEncoder().encode(topic.value).length > 128
+                ? "Enter a topic of 1 to 128 UTF-8 bytes."
+                : "",
+            );
+          };
+          topic.oninput();
+          if (
+            current.result?.op === "run" &&
+            ops.includes("evaluate") &&
+            !reason
+          ) {
+            const evaluate = document.createElement("button");
+            evaluate.type = "button";
+            evaluate.className = "practice-evaluate";
+            evaluate.textContent = actions.evaluate;
+            evaluate.onclick = () => {
+              if (pending || blocked) return;
+              selector.value = "evaluate";
+              selector.onchange();
+              form.requestSubmit();
+            };
+            form.append(evaluate);
+          }
+        }
+        const nameField = form.elements.namedItem("name");
+        if (nameField) {
+          nameField.pattern = "[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}";
+          nameField.title =
+            "Start with a letter or digit. Use up to 64 letters, digits, dots, underscores or hyphens.";
+        }
+      }
       $(".primary").textContent = actions[selector.value];
       $(".primary").disabled = blocked || Boolean(reason);
     };
@@ -1142,7 +1197,8 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         );
       }
       current = result;
-      if (command.op && route?.label === "Agent Playground") root.dispatchEvent(new Event("practice-complete"));
+      if (command.op && practice)
+        root.dispatchEvent(new Event("practice-complete"));
       blocked = false;
       const s = current.settings;
       $(".eco-bar").textContent = s
@@ -1164,7 +1220,10 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
         if (draft.fields) {
           for (const field of $(".eco-fields").querySelectorAll("[name]")) {
             const value = draft.fields.get(field.name);
-            if (typeof value === "string") field.value = value;
+            if (typeof value === "string") {
+              field.value = value;
+              if (practice && field.name === "topic") field.oninput();
+            }
           }
           $("form").dataset.edited = "true";
           status.textContent =
@@ -1183,7 +1242,7 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
           schedule: current.controls?.schedule.paused ? "schedule" : "advance",
           advance: "advance",
           pool: "placement",
-          run: "evaluate",
+          run: practice ? "run" : "evaluate",
           evaluate: current.result?.data.passed ? "deploy" : "run",
           deploy: "smoke",
           configure: "run",
@@ -1204,7 +1263,12 @@ export function mountEcosystem(root, scope, api, navigate, esc, route) {
       }
       if (command.op) {
         status.tabIndex = -1;
-        status.focus();
+        if (practice && command.op === "run") {
+          const response = $(".eco-evidence h3");
+          response.tabIndex = -1;
+          response.focus({ preventScroll: true });
+          response.scrollIntoView({ block: "nearest" });
+        } else status.focus();
       }
     } catch (err) {
       blocked = err.message !== "400";

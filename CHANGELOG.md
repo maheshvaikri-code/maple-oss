@@ -10,6 +10,8 @@
 
 ### Build → Agent Playground
 
+- Aligned the Playground panels and kept the shared practice topic editable after each run. Authors can evaluate the last response directly and see how to recover when a citation is missing.
+
 - [Compare managed agent versions](docs/studio-playground.md) using an isolated topic or a saved suite. Temporary model and tool changes, traces and eight recent experiments stay separate from release evidence.
 
 ### Build → Agents

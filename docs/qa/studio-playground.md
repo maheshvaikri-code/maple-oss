@@ -20,3 +20,25 @@ Studio navigation passed: keyboard, themes, reflow and role boundaries
 node apps/maple-web/tests/studio-ecosystem.mjs
 Studio ecosystem passed · 50 entries, 24 operations, conflict, reviewer, 22 shortcuts, lost reply, loading, failure recovery, themes and reflow
 ```
+
+## Shared practice correction
+
+The existing practice API returned HTTP 200 for run, evaluation, staging, smoke and revert. The previous UI failed the new topic-retention check after a successful run.
+
+```text
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+'evaluate' !== 'run'
+```
+
+The revised Playground test checks missing citations, UTF-8 validation, retained topic, heading focus, matching panel bounds and heading insets, direct evaluation, staging, smoke and revert after managed previews. Inspected the practice panel at 1280 and 1440, 390 and 200% CSS zoom in both themes. Independent browser QA and security checks passed. Results from the updated Playground and related browser suites follow.
+
+```text
+Playground passed · version comparison, temporary bindings, suite, UTF-8, work accounting, stale revision, lost receipt, history, reviewer isolation, themes, zoom and mobile
+Builder passed · isolated preview, failed assertion, correction, four-case staging gate, role redaction, themes, zoom and mobile
+Studio component actions passed
+Studio ecosystem passed · 50 entries, 24 operations, conflict, reviewer, 22 shortcuts, lost reply, loading, failure recovery, themes and reflow
+author 59 destinations checked
+reviewer 59 destinations checked
+Studio navigation passed: keyboard, themes, reflow and role boundaries
+```

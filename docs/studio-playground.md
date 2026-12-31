@@ -2,6 +2,14 @@
 
 Use an author session in the disposable Studio lab. [Create a managed agent](studio-agent-builder.md) first. The upper panel uses saved, unarchived agents. The shared practice agent below has its own configuration, evaluation and offline staging controls. Both spend from the same lab allowance.
 
+## Try the shared practice agent
+
+In **Shared practice agent**, select **Run agent**, enter `access` and run. The default Scout agent looks up the access guide and cites `access-guide#1`. A topic can be up to 128 UTF-8 bytes. If no document matches, edit the retained topic and run again. If lookup is disabled, choose **Save agent**, enable the lookup tool and save before retrying.
+
+**Evaluate last run** checks the last completed response, even if you have started typing another topic. A passing evaluation lets you stage the practice configuration and prompt in the offline slot. Test that slot, then choose **Revert staging** to undo the change. Each run, evaluation, staging and smoke test consumes one shared work unit.
+
+![Practice response and evaluation action](qa/playground-practice.png)
+
 ## Compare two versions
 
 1. Select an agent and version. Open **Effective configuration** to inspect bindings, instructions, the rendered topic, limits, refusal terms and cases.
