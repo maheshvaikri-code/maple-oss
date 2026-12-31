@@ -1012,6 +1012,145 @@ function liveCheck(root, title, description, summary, label, read) {
   );
 }
 
+const labFeatures = [
+  [
+    "scheduling",
+    "Scheduling",
+    "Worker pool changes, virtual schedules and job placement",
+  ],
+  [
+    "applications",
+    "Applications",
+    "Individual application runs and the cross-application exercise",
+  ],
+  [
+    "staging",
+    "Staging",
+    "Staged deployments and smoke tests. Revert remains available.",
+  ],
+];
+
+function labControls(root, scope, api) {
+  const status = element("p", "", "Reading local lab settings…");
+  status.role = "status";
+  const rows = element("div", "");
+  const panel = element(
+    "section",
+    "panel lab-features",
+    element(
+      "div",
+      "head",
+      element("div", "", element("h2", "", "Local lab features"), status),
+    ),
+    rows,
+  );
+  root.prepend(panel);
+
+  function display(features, revision) {
+    rows.replaceChildren(
+      ...labFeatures.map(([name, title, description]) => {
+        const enabled = features[name];
+        const action = (enabled ? "Disable " : "Enable ") + title.toLowerCase();
+        const change = button(action, () => {
+          if (
+            !confirm(
+              action +
+                " for " +
+                scope.tenant +
+                " / " +
+                scope.workspace +
+                "?\n" +
+                description +
+                "\nThis affects only the disposable lab.",
+            )
+          )
+            return;
+          void load({
+            op: "feature",
+            revision,
+            fields: { name, enabled: !enabled },
+          });
+        });
+        change.dataset.feature = name;
+        return element(
+          "div",
+          "scope-record",
+          element("div", "", element("strong", "", title), text(description)),
+          element(
+            "span",
+            "chip " + (enabled ? "good" : "amber"),
+            enabled ? "Enabled" : "Disabled",
+          ),
+          change,
+        );
+      }),
+    );
+  }
+
+  async function load(command) {
+    if (panel.ariaBusy === "true") return;
+    panel.ariaBusy = "true";
+    if (command) {
+      rows.inert = true;
+      status.textContent = "Updating local lab settings…";
+    }
+    try {
+      const result = await api("ecosystem", command || {});
+      if (!panel.isConnected) return;
+      if (
+        ["tenant", "workspace", "role"].some(
+          (key) => scope[key] !== result[key],
+        )
+      )
+        throw Error("scope");
+      const features = result.controls?.features;
+      if (!command && (!result.lab || !features)) {
+        panel.remove();
+        return;
+      }
+      const revision = result.revision;
+      if (
+        result.lab !== true ||
+        !Number.isSafeInteger(revision) ||
+        revision < 0 ||
+        !labFeatures.every(([key]) => typeof features?.[key] === "boolean") ||
+        (command &&
+          (revision !== command.revision + 1 ||
+            features[command.fields.name] !== command.fields.enabled))
+      )
+        throw Error("unconfirmed");
+      display(features, revision);
+      status.textContent =
+        (command ? "Saved · " : "") +
+        "Revision " +
+        revision +
+        " · Disposable workspace only";
+      rows.inert = false;
+      if (command)
+        rows
+          .querySelector('[data-feature="' + command.fields.name + '"]')
+          .focus({ preventScroll: true });
+    } catch (error) {
+      if (!panel.isConnected) return;
+      rows.replaceChildren();
+      status.textContent =
+        (error.message === "409"
+          ? "Change refused. The revision or lab limits may have changed."
+          : command
+            ? "Could not confirm the change. It may have been applied."
+            : "Could not read the lab settings.") +
+        " Refresh to check the current settings.";
+      if (command) {
+        status.tabIndex = -1;
+        status.focus({ preventScroll: true });
+      }
+    } finally {
+      panel.removeAttribute("aria-busy");
+    }
+  }
+  void load();
+}
+
 export function mountContext(root, data, mode, label, api) {
   const d = data;
   const method =
@@ -1057,7 +1196,7 @@ export function mountContext(root, data, mode, label, api) {
         ],
       );
     case "Feature Controls":
-      return records(
+      records(
         root,
         "Host attachments",
         "Read only · " +
@@ -1071,6 +1210,8 @@ export function mountContext(root, data, mode, label, api) {
           group: d[key] ? "Attached" : "Unavailable",
         })),
       );
+      if (mode === "key" && d.role === "author") labControls(root, d, api);
+      return;
     case "Infrastructure":
       return liveCheck(
         root,
