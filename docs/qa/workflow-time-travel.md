@@ -201,3 +201,32 @@ The same 86 timeline cases also ran against the installed wheel from a temporary
 /tmp/maple66/wheelcheck/maple/timetravel/__init__.py
 86 passed in 7.68s
 ```
+
+## Full Python regression
+
+The initial run started before the review fixes. A second independent run used the corrected code and added eight regression cases. Both used private PostgreSQL sockets and a loopback NATS broker with the harness drill enabled. The initial result was
+
+```text
+7305 passed, 7 skipped, 5 subtests passed in 453.47s (0:07:33)
+```
+
+For additional coverage I ran serialization with Protobuf 7.37.1 in a temporary target and configuration fidelity in an isolated installation without the NATS driver. These exercise five environment-dependent cases skipped by the main environment. Two security-policy assertions apply only to transports declaring that enforcement capability. The suite intentionally skips them for other transports.
+
+```text
+$ python -m pytest -o addopts= -q -rs tests/core/test_serialization.py
+29 passed in 0.12s
+$ python -m pytest -q -o addopts= -rs tests/broker/test_broker_config_fidelity.py
+22 passed in 0.23s
+```
+
+Final run on the corrected implementation at 563d387c, with MAPLE_TEST_POSTGRES=1, MAPLE_TEST_HARNESS_DRILL=1 and the disposable broker and database configured
+
+```text
+$ python -m pytest -o addopts= -q -rs
+SKIPPED [2] tests/broker/test_broker_config_fidelity.py:276: nats driver is available here; the swallowed-error path is unreachable
+SKIPPED [2] tests/broker/test_broker_conformance.py:315: transport does not claim to enforce security policy
+SKIPPED [1] tests/core/test_serialization.py:156: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:174: protobuf is not installed
+SKIPPED [1] tests/core/test_serialization.py:182: protobuf is not installed
+7313 passed, 7 skipped, 5 subtests passed in 433.66s (0:07:13)
+```

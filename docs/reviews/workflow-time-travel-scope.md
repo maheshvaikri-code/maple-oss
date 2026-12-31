@@ -25,3 +25,5 @@ The G4 blocker and major finding, QA-1 and security M1 were closed at `563d387c`
 $ git diff --shortstat b32fb75f..563d387c
  22 files changed, 2823 insertions(+), 5 deletions(-)
 ```
+
+The [corrected regression](../qa/workflow-time-travel.md#full-python-regression) completed with 7,313 passes, seven skips and no failures. The local preview condition is satisfied. Live multi-host use and publication remain outside this decision.
