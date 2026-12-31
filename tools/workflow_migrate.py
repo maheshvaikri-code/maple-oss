@@ -123,7 +123,6 @@ def convert(raw: bytes) -> dict[str, Any]:
         version=1, name="migration", state={}, inputs=[], entry=waves[0][0], nodes=nodes
     )
     web = dict(
-        version=1,
         name="migration",
         timeoutMs=5000,
         maxTokens=16,

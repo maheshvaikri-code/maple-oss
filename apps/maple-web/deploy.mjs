@@ -19,7 +19,6 @@ import { resolve } from "node:path";
 import { validateNetwork } from "./dist/network.js";
 
 const starter = {
-  version: 1,
   name: "support-desk",
   timeoutMs: 15000,
   maxSteps: 8,

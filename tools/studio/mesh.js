@@ -83,7 +83,7 @@ function bind(id, action) {
 // The editor has a fixed vocabulary. Stored graphs never supply executable code.
 function graph() {
   return {
-    version: 2, name: "desk", maxTokens: 64, timeoutMs: 5000, output: "handoff",
+    maxSteps: 3, name: "desk", maxTokens: 64, timeoutMs: 5000, output: "handoff",
     nodes: [
       { id: "route", capability: "route", after: [] },
       { id: "policy", capability: "policy", after: byId("order").value === "serial" ? ["route"] : [] },

@@ -5,7 +5,6 @@ import { supervisor } from "../dist/supervisor.js";
 import { peer, receiptBytes } from "../dist/peers.js";
 
 const plan = {
-  version: 1,
   name: "office",
   timeoutMs: 2000,
   maxSteps: 1,

@@ -4,7 +4,6 @@ import { runNetwork, validateNetwork } from "../dist/network.js";
 
 const step = (id, ...after) => ({ id, capability: id, after });
 const graph = (...nodes) => ({
-  version: 1,
   name: "test-desk",
   timeoutMs: 5000,
   maxSteps: 16,
@@ -23,6 +22,7 @@ test("reject malformed or disconnected graphs, including extra fields and non-da
     null,
     {},
     { ...one, extra: 1 },
+    { ...one, version: 1 },
     { ...one, version: 2 },
     { ...one, name: "a--b" },
     { ...one, name: "x".repeat(65) },

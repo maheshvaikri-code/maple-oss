@@ -22,6 +22,7 @@ _ASSETS = {
     "/": ("../../tools/studio/mesh.html", "text/html"),
     "/mesh.css": ("../../tools/studio/mesh.css", "text/css"),
     "/mesh.js": ("../../tools/studio/mesh.js", "text/javascript"),
+    "/network.js": ("dist/network.js", "text/javascript"),
     "/continuity.js": ("dist/continuity.js", "text/javascript"),
 }
 _ROLES = {

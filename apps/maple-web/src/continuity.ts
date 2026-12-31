@@ -1,25 +1,6 @@
 /** Private, origin-local synthetic lab. The host supplies trusted skills and hooks. */
-type Handler = (ctx: {
-  input: string;
-  results: Readonly<Record<string, string>>;
-  signal: AbortSignal;
-  maxTokens: number;
-}) => Promise<{ text: string; tokens: number }>;
+import { validateCheckpointNetwork, type Handler, type Network as Graph } from "./network.js";
 type Hook = (stage: "before" | "after", capability: string, text: string) => boolean;
-type Step = {
-  id: string;
-  capability: string;
-  after: string[];
-  when?: { node: string; equals: string };
-};
-type Graph = {
-  version: 2;
-  name: string;
-  nodes: Step[];
-  output: string;
-  maxTokens: number;
-  timeoutMs: number;
-};
 type Frame = { id: string; text: string; tokens: number };
 type Snapshot = {
   key: string;
@@ -80,43 +61,10 @@ function integer(value: unknown, max: number, min = 1) {
   return value;
 }
 function parseGraph(value: unknown, skills: ReadonlyMap<string, Handler>): Graph {
-  const raw = record(value, "version", "name", "nodes", "output", "maxTokens", "timeoutMs");
-  valid(raw.version === 2);
-  const nodes = array(raw.nodes, (item): Step => {
-    const node = record(item, "id", "capability", "after", "when");
-    const after = array(node.after, label);
-    valid(new Set(after).size === after.length);
-    const step: Step = { id: label(node.id), capability: label(node.capability), after };
-    valid(typeof skills.get(step.capability) === "function", "Unknown capability");
-    if ("when" in node) {
-      const when = record(node.when, "node", "equals");
-      step.when = { node: label(when.node), equals: text(when.equals) };
-      valid(after.includes(step.when.node));
-    }
-    return step;
-  });
-  const output = label(raw.output);
-  const index = new Map(nodes.map((step) => [step.id, step]));
-  valid(index.size === nodes.length);
-  const visited = new Set<string>();
-  function visit(id: string) {
-    if (visited.has(id)) return;
-    const node = index.get(id);
-    valid(node, "Missing or cyclic dependency");
-    index.delete(id);
-    node.after.forEach(visit);
-    visited.add(id);
-  }
-  visit(output);
-  valid(visited.size === nodes.length, "Disconnected network");
-  return {
-    version: 2,
-    name: label(raw.name),
-    nodes,
-    output,
-    maxTokens: integer(raw.maxTokens, 65536),
-    timeoutMs: integer(raw.timeoutMs, 60000),
-  };
+  const graph = validateCheckpointNetwork(value);
+  for (const node of graph.nodes)
+    valid(typeof skills.get(node.capability) === "function", "Unknown capability");
+  return graph;
 }
 
 // Reconstruct only whole committed waves. Recompute skips so they cannot be
@@ -140,6 +88,7 @@ function nextWave({ graph, frames }: Pick<Snapshot, "graph" | "frames">) {
       maxTokens: Math.floor(remaining / wave.length) + Number(i < remaining % wave.length),
     }));
     if (offset === frames.length) return { tasks, results };
+    valid(offset + tasks.length <= graph.maxSteps);
     for (const { id, maxTokens } of tasks) {
       const frame = frames[offset++];
       valid(frame?.id === id && maxTokens > 0 && frame.tokens <= maxTokens);
@@ -308,6 +257,7 @@ export class Continuity {
 
     const check = () => valid(!signal.aborted && performance.now() < deadline, "Turn timed out");
     try {
+      valid(claim.frames.length + tasks.length <= graph.maxSteps, "Step budget exhausted");
       valid(
         tasks.every((task) => task.maxTokens > 0),
         "Token budget exhausted",

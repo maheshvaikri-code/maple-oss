@@ -177,7 +177,6 @@ async function execute(config: Profile, key: CryptoKey, category: string) {
     };
     const report = await runNetwork(
       {
-        version: 1,
         name: "policy-desk",
         timeoutMs: 60000,
         maxSteps: 2,

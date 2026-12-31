@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
+const network = await readFile(new URL("../dist/network.js", import.meta.url), "utf8");
 const script = await readFile(new URL("../dist/continuity.js", import.meta.url), "utf8");
 const origin = "http://127.0.0.1/";
 const browser = await chromium.launch({ channel: "chrome" });
@@ -13,6 +14,8 @@ try {
       return route.fulfill({ contentType: "text/html", body: "<!doctype html>" });
     if (route.request().url() === origin + "continuity.js")
       return route.fulfill({ contentType: "application/javascript", body: script });
+    if (route.request().url() === origin + "network.js")
+      return route.fulfill({ contentType: "application/javascript", body: network });
     errors.push(route.request().url());
     return route.abort();
   });
@@ -36,7 +39,7 @@ try {
       window.id = () => crypto.randomUUID();
       window.step = (id, after = []) => ({ id, capability: "route", after });
       window.graph = {
-        version: 2,
+        maxSteps: 3,
         name: "desk",
         nodes: [step("left"), step("right"), step("end", ["left", "right"])],
         output: "end",
@@ -61,6 +64,7 @@ try {
       const roots = Array.from({ length: n - 1 }, (_, i) => step("root" + i));
       return {
         ...graph,
+        maxSteps: 64,
         maxTokens: 65536,
         timeoutMs: 60000,
         nodes: [
@@ -82,6 +86,9 @@ try {
         },
       },
       { ...graph, version: 1 },
+      { ...graph, version: 2 },
+      { ...graph, maxSteps: 0 },
+      { ...graph, maxSteps: 65 },
       { ...graph, token: "bad" },
       { ...graph, maxTokens: 0 },
       { ...graph, maxTokens: 65537 },
@@ -102,6 +109,28 @@ try {
     await reject(() => db.create("invalid", graph, "a"));
     check(!(await db.list()).length, "invalid rows persisted");
     check(!getterCalled, "graph getter executed");
+    const { validateNetwork, runNetwork } = await import("/network.js");
+    const shared = engine("shared");
+    const sharedKey = id();
+    const parsed = validateNetwork(graph);
+    const saved = await shared.create(sharedKey, parsed, "sample");
+    check(JSON.stringify(saved.graph) === JSON.stringify(parsed), "graph drift");
+    const direct = await runNetwork(saved.graph, "sample", new Map([
+      ["route", async ({ input }) => ({ text: input, tokens: 1 })],
+    ]));
+    await shared.advance(sharedKey);
+    const finished = await shared.advance(sharedKey);
+    check(finished.frames.length === direct.steps && finished.frames.at(-1).text === direct.output,
+      "execution mismatch");
+    let dispatches = 0;
+    const tight = engine("tight", async () => { dispatches++; return { text: "x", tokens: 1 }; });
+    for (const maxSteps of [1, 2]) {
+      const run = id();
+      await tight.create(run, { ...graph, maxSteps }, "x");
+      if (maxSteps === 2) await tight.advance(run);
+      check((await tight.advance(run)).status === "held", "step limit ignored");
+      check(dispatches === (maxSteps === 1 ? 0 : 2), "excess dispatch");
+    }
     const signals = [];
     const limit = engine("x".repeat(128), async ({ input, signal }) => {
       signals.push(signal);
@@ -287,7 +316,7 @@ try {
     };
     await db.create(
       run,
-      { ...graph, nodes: [step("left"), conditional, step("end", ["middle"])] },
+      { ...graph, maxSteps: 2, nodes: [step("left"), conditional, step("end", ["middle"])] },
       "access",
     );
     await db.advance(run);

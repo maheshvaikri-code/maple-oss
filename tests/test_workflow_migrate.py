@@ -34,7 +34,6 @@ def test_exact_singleton_and_size_limit() -> None:
             nodes={"a": {"next": "__end__"}},
         ),
         "web": dict(
-            version=1,
             name="migration",
             output="a",
             maxSteps=1,

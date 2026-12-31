@@ -47,7 +47,6 @@ export async function adapters(page) {
         readTool,
       } = await import("./networks.js");
       const graph = {
-        version: 1,
         name: "office",
         timeoutMs: 30000,
         maxSteps: 1,

@@ -1,6 +1,5 @@
 /** Data-only network. Slugs start with a letter and are at most 64 characters. */
 export interface Network {
-  version: 1;
   name: string;
   timeoutMs: number;
   maxSteps: number;
@@ -54,11 +53,11 @@ function record(value: unknown, keys: string[]): Record<string, unknown> {
   return parsed;
 }
 
-function list<T>(value: unknown, parse: (item: unknown) => T): T[] {
+function list<T>(value: unknown, maximum: number, parse: (item: unknown) => T): T[] {
   requireValid(
     Array.isArray(value) &&
       Object.getPrototypeOf(value) === Array.prototype &&
-      value.length <= 16 &&
+      value.length <= maximum &&
       Reflect.ownKeys(value).length === value.length + 1,
   );
   return Array.from({ length: value.length }, (_, index) =>
@@ -86,9 +85,9 @@ function limit(value: unknown, max: number): number {
 function bounded(value: unknown): value is string {
   return typeof value === "string" && value.length <= 16384;
 }
-function readStep(value: unknown): Step {
+function readStep(value: unknown, nodes: number, text: number): Step {
   const raw = record(value, ["id", "capability", "after", "when"]);
-  const after = list(raw.after, slug);
+  const after = list(raw.after, nodes, slug);
   requireValid(new Set(after).size === after.length);
   const step: Step = {
     id: slug(raw.id),
@@ -98,7 +97,7 @@ function readStep(value: unknown): Step {
   if ("when" in raw) {
     const condition = record(raw.when, ["node", "equals"]);
     const node = slug(condition.node);
-    requireValid(after.includes(node) && bounded(condition.equals));
+    requireValid(after.includes(node) && bounded(condition.equals) && condition.equals.length <= text);
     step.when = { node, equals: condition.equals };
   }
   return step;
@@ -106,8 +105,16 @@ function readStep(value: unknown): Step {
 
 /** Parse a detached snapshot. Every step must be an ancestor of the sole output or the output itself. */
 export function validateNetwork(value: unknown): Network {
+  return parseNetwork(value, 16, 16384, 16384);
+}
+
+/** Internal Studio limits for locally checkpointed waves. */
+export function validateCheckpointNetwork(value: unknown): Network {
+  return parseNetwork(value, 64, 65536, 4096);
+}
+
+function parseNetwork(value: unknown, steps: number, tokens: number, text: number): Network {
   const raw = record(value, [
-    "version",
     "name",
     "timeoutMs",
     "maxSteps",
@@ -115,8 +122,7 @@ export function validateNetwork(value: unknown): Network {
     "nodes",
     "output",
   ]);
-  requireValid(raw.version === 1);
-  const nodes = list(raw.nodes, readStep);
+  const nodes = list(raw.nodes, steps, (item) => readStep(item, steps, text));
   const output = slug(raw.output);
   const index = new Map(nodes.map((step) => [step.id, step]));
   requireValid(nodes.length === index.size);
@@ -132,11 +138,10 @@ export function validateNetwork(value: unknown): Network {
   visit(output);
   requireValid(visited.size === nodes.length);
   return {
-    version: 1,
     name: slug(raw.name),
     timeoutMs: limit(raw.timeoutMs, 60000),
-    maxSteps: limit(raw.maxSteps, 16),
-    maxTokens: limit(raw.maxTokens, 16384),
+    maxSteps: limit(raw.maxSteps, steps),
+    maxTokens: limit(raw.maxTokens, tokens),
     nodes,
     output,
   };
