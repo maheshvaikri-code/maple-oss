@@ -44,6 +44,234 @@ export function mountFleet(root, scope, api, esc) {
     busy = false;
   const agent = () => snapshot.agents.find((item) => item.id === selected);
 
+  const outcomes = {
+    answer: "Answer",
+    refuse: "Refusal",
+    missing: "Missing citation",
+    input_limit: "Input limit",
+    output_limit: "Output limit",
+  };
+  const bytes = (value) => new TextEncoder().encode(value).length;
+  const caseCount = (config) =>
+    config.builder?.cases?.length ?? config.builder?.caseCount ?? 0;
+  const remaining = () =>
+    snapshot.limits.paused
+      ? 0
+      : snapshot.limits.limit -
+        Math.max(
+          snapshot.limits.used,
+          Number(root.parentElement.dataset.used || 0),
+        );
+
+  const budgetLabel = (count) =>
+    count +
+    (count === 1 ? " work unit" : " work units") +
+    " required · " +
+    remaining() +
+    " available";
+
+  function caseRow(test = {}) {
+    return `<fieldset class="mf-case">
+      <legend>Case</legend>
+      <div class="mf-row">
+        <label class="mf-grow">Case name<input name="caseName" maxlength="48" required value="${esc(test.name ?? "")}"></label>
+        <label class="mf-grow">Topic<input name="caseTopic" maxlength="128" required value="${esc(test.topic ?? "")}"></label>
+        <label class="mf-grow">Expected outcome<select name="caseExpect">
+          ${Object.entries(outcomes)
+            .map(
+              ([key, label]) =>
+                `<option value="${key}" ${key === test.expect ? "selected" : ""}>${label}</option>`,
+            )
+            .join("")}
+        </select></label>
+        <label class="mf-grow">Contains (optional)<input name="caseContains" maxlength="128" value="${esc(test.contains ?? "")}"></label>
+        <button type="button" data-fleet-action="remove-case">Remove</button>
+      </div>
+    </fieldset>`;
+  }
+
+  function builderFields(settings = {}) {
+    return `<section class="mf-block">
+      <h4>Instructions and sources</h4>
+      <label>Instructions<textarea rows="2" name="instructions" aria-describedby="mf-instructions">
+${esc(settings.instructions ?? "")}</textarea></label>
+      <small id="mf-instructions">The simulator adds this text literally before the prompt. <span data-bytes="instructions"></span></small>
+      <label>Reference text<textarea rows="3" name="reference" aria-describedby="mf-reference">
+${esc(settings.reference ?? "")}</textarea></label>
+      <small id="mf-reference">Lookup searches this synthetic text before the selected guide. <span data-bytes="reference"></span></small>
+      <div class="mf-issue mf-warn" aria-live="polite"></div>
+      </section>
+      <section class="mf-block">
+      <h4>Response rules</h4>
+      <div class="mf-row mf-rules">
+        <label class="mf-grow">Refusal terms<textarea rows="2" name="refuse" aria-describedby="mf-terms">${esc((settings.refuse ?? []).join("\n"))}</textarea></label>
+        <label>Input bytes<input type="number" name="inputBytes" min="1" max="128" required value="${esc(settings.inputBytes ?? 128)}"></label>
+        <label>Output bytes<input type="number" name="outputBytes" min="1" max="4096" required value="${esc(settings.outputBytes ?? 4096)}"></label>
+      </div>
+      <small id="mf-terms">Up to 8 terms, one per line, 64 bytes each. A match anywhere in the topic refuses the request, regardless of case.</small>
+      </section>
+      <section class="mf-block">
+        <div class="mf-row"><h4 class="mf-grow mf-test-heading" tabindex="-1">Test cases</h4>
+        <button type="button" data-fleet-action="sample">Load sample cases</button></div>
+        <small>Reviewers see case names. A suite needs at least one answer. Output checks ignore case.</small>
+        <div class="mf-cases">${(settings.cases ?? []).map(caseRow).join("")}</div>
+        <div class="mf-row"><button type="button" data-fleet-action="add-case">Add case</button>
+          <span class="mf-count"></span></div>
+        <div class="mf-prompt"><strong>Rendered prompt</strong> <span class="mf-source"></span>
+          <div class="mf-text"></div></div>
+        <div class="mf-row">${submit("preview", "Preview draft")}<span class="mf-budget mf-grow"></span></div>
+        <p>Each case starts with empty memory. Preview leaves saved versions unchanged. Run the suite after saving to qualify for staging.</p>
+        <div class="mf-preview" tabindex="-1"></div>
+      </section>`;
+  }
+
+  function updateEditor() {
+    const editor = find(".mf-editor");
+    if (!editor?.elements.instructions) return;
+    const fields = editor.elements;
+    const rows = [...editor.querySelectorAll(".mf-case")];
+    const names = new Set();
+    for (const [i, row] of rows.entries()) {
+      row.querySelector("legend").textContent = "Case " + (i + 1);
+      const [name, topic, contains] = row.querySelectorAll("input");
+      contains.disabled = row.querySelector("select").value !== "answer";
+      const key = name.value.trim().toLowerCase();
+      name.setCustomValidity(
+        !key || names.has(key) || bytes(name.value) > 48
+          ? "Choose a unique case name up to 48 UTF-8 bytes."
+          : "",
+      );
+      names.add(key);
+      topic.setCustomValidity(
+        !topic.value.trim() || bytes(topic.value) > 128
+          ? "Enter a topic up to 128 UTF-8 bytes."
+          : "",
+      );
+      contains.setCustomValidity(
+        bytes(contains.value) > 128 ? "Use up to 128 UTF-8 bytes." : "",
+      );
+    }
+    const expects = [...editor.querySelectorAll("[name=caseExpect]")];
+    expects[0]?.setCustomValidity(
+      expects.some((field) => field.value === "answer")
+        ? ""
+        : "Include at least one case that expects an answer.",
+    );
+    for (const [key, limit] of [
+      ["instructions", 512],
+      ["reference", 2048],
+    ]) {
+      const size = bytes(fields[key].value);
+      fields[key].setCustomValidity(
+        size > limit ? "Use up to " + limit + " UTF-8 bytes." : "",
+      );
+      const counter = find(`[data-bytes="${key}"]`);
+      counter.textContent = size + "/" + limit + " bytes";
+      counter.classList.toggle("mf-error", size > limit);
+    }
+    const terms = refusalTerms(fields.refuse.value);
+    fields.refuse.setCustomValidity(
+      terms.length > 8 ||
+        terms.some((term) => bytes(term) > 64) ||
+        terms.length !== new Set(terms.map((term) => term.toLowerCase())).size
+        ? "Use up to eight distinct terms of 64 UTF-8 bytes each."
+        : "",
+    );
+    const valid =
+      /^[^{}]*\{topic\}[^{}]*$/.test(fields.prompt.value) &&
+      bytes(fields.prompt.value) <= 256;
+    fields.prompt.setCustomValidity(
+      valid ? "" : "Use one {topic} placeholder and up to 256 UTF-8 bytes.",
+    );
+    find(".mf-issue").textContent = !valid
+      ? fields.prompt.validationMessage
+      : fields.tool.value === "none" && fields.guardrail.value === "citations"
+        ? "Citations need a source. Select Lookup or Inventory to get an answer."
+        : fields.tool.value === "lookup" &&
+            fields.knowledge.value === "none" &&
+            !fields.reference.value
+          ? "Lookup has no sources. Add reference text or select a knowledge guide."
+          : fields.tool.value !== "lookup" && fields.reference.value
+            ? "Select Lookup to search your reference text."
+            : "";
+    const topic =
+      find("[name=caseTopic]")?.value ||
+      (fields.knowledge.value === "returns" ? "returns" : "access");
+    find(".mf-source").textContent = find("[name=caseTopic]")?.value
+      ? "· Case 1"
+      : "· Example topic";
+    find(".mf-prompt .mf-text").textContent = valid
+      ? [
+          fields.instructions.value,
+          fields.prompt.value.replace("{topic}", () => topic),
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : fields.prompt.validationMessage;
+    const count = rows.length;
+    find("[data-fleet-action=jump-cases]").textContent =
+      "Go to test cases (" + count + ")";
+    find(".mf-count").textContent = count + " / 8";
+    find("[data-fleet-action=sample]").hidden = count > 0;
+    find("[data-fleet-action=add-case]").disabled = count >= 8;
+    find("[data-fleet-action=preview]").disabled =
+      !count || remaining() < count;
+    find(".mf-budget").textContent = !count
+      ? "Add cases to preview, or save without a suite."
+      : budgetLabel(count);
+    if (find("[data-fleet-report=preview]")) {
+      find(".mf-preview").textContent =
+        "Draft changed. Preview again for current results.";
+      status.textContent = "";
+    }
+  }
+
+  const refusalTerms = (text) => text.split("\n").filter((term) => term.trim());
+
+  function readBuilder(editor) {
+    const fields = editor.elements;
+    return {
+      instructions: fields.instructions.value,
+      reference: fields.reference.value,
+      refuse: refusalTerms(fields.refuse.value),
+      inputBytes: Number(fields.inputBytes.value),
+      outputBytes: Number(fields.outputBytes.value),
+      cases: [...editor.querySelectorAll(".mf-case")].map((row) => {
+        const get = (name) => row.querySelector(`[name=${name}]`).value;
+        const expect = get("caseExpect");
+        return {
+          name: get("caseName"),
+          topic: get("caseTopic"),
+          expect,
+          contains: expect === "answer" ? get("caseContains") : "",
+        };
+      }),
+    };
+  }
+
+  function report(kind, data, cases) {
+    const hits = data.results.filter((row) => row.matched).length;
+    return `<div data-fleet-report="${kind}" tabindex="-1">
+      <h4>${kind === "preview" ? "Draft preview" : "Saved suite · v" + esc(data.version)} · ${hits}/${data.results.length} passed</h4>
+      ${data.results
+        .map(
+          (row, i) => `<div data-case-result="${row.matched ? "pass" : "fail"}">
+        <strong class="${row.matched ? "mf-ok" : "mf-error"}">${row.matched ? "Passed" : "Failed"}</strong> · ${esc(row.name)}
+        <p>Expected ${outcomes[row.expect]}${author && cases[i].contains ? " containing “" + esc(cases[i].contains) + "”" : ""} · Got ${outcomes[row.outcome]}</p>
+        <small>${esc(row.tokens)} tokens · ${esc(row.elapsedMs)} ms · ${cost(row.costMicros)} estimated</small>
+        ${
+          author
+            ? `<details ${row.matched ? "" : "open"}><summary>Output and trace</summary>
+          <div class="mf-text">${esc(row.output || row.reason)}</div>
+          <p>${esc(row.trace.join(" → "))}</p></details>`
+            : ""
+        }
+      </div>`,
+        )
+        .join("")}
+    </div>`;
+  }
+
   function editor(item) {
     const clone = page === "clone";
     const config =
@@ -55,7 +283,8 @@ export function mountFleet(root, scope, api, esc) {
       save: "Save version",
       clone: "Create copy",
     }[page];
-    return `<h3>${clone ? "Clone " + esc(config.name) : page === "create" ? "New agent" : "Edit definition · v" + item.versions.length}</h3>
+    return `<div class="mf-row"><h3 class="mf-grow">${clone ? "Clone " + esc(config.name) : page === "create" ? "New agent" : "Edit definition · v" + item.versions.length}</h3>
+      ${clone ? "" : '<button type="button" data-fleet-action="jump-cases">Test cases</button>'}</div>
       <form class="mf-editor">
       <label>Managed name<input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}" autocomplete="off"
         value="${clone ? "" : esc(config.name)}" aria-describedby="mf-name"></label>
@@ -75,9 +304,11 @@ export function mountFleet(root, scope, api, esc) {
               .join("")}</select></label>`,
         )
         .join("")}</div>
-      <label>Prompt template<textarea name="prompt" rows="3" required maxlength="256" aria-describedby="mf-template">${esc(config.prompt)}</textarea></label>
+      <label>Prompt template<textarea name="prompt" rows="3" required maxlength="256" aria-describedby="mf-template">
+${esc(config.prompt)}</textarea></label>
       <small id="mf-template">Include {topic} once. Limit 256 UTF-8 bytes. Use synthetic data only.</small>
-      <p>Session memory keeps up to four previous topics per replica. Citations require supporting evidence.</p>`
+      <p>Session memory keeps up to four previous topics per replica. Citations require supporting evidence.</p>
+      ${builderFields(config.builder)}`
       }
       <div class="mf-row">${submit(page, label, false, "", true)}${view("overview", "Cancel changes")}</div></form>`;
   }
@@ -85,11 +316,51 @@ export function mountFleet(root, scope, api, esc) {
   function definition(item, version, compare = false) {
     const config = item.versions[version - 1],
       latest = current(item);
-    return `<dl class="mf-fields">${["name", ...Object.keys(choices), "prompt"]
+    const describe = (version) => {
+      const b = version.builder;
+      const fields = Object.fromEntries(
+        ["name", ...Object.keys(choices), "prompt"].map((key) => [
+          title(key),
+          version[key],
+        ]),
+      );
+      if (!b) return fields;
+      return {
+        ...fields,
+        "Input bytes": b.inputBytes,
+        "Output bytes": b.outputBytes,
+        ...(author
+          ? {
+              Instructions: b.instructions,
+              Reference: b.reference,
+              "Refusal terms": b.refuse.join("\n"),
+              Cases: b.cases
+                .map(
+                  (c) =>
+                    c.name +
+                    " · " +
+                    c.topic +
+                    " → " +
+                    outcomes[c.expect] +
+                    (c.contains ? " containing “" + c.contains + "”" : ""),
+                )
+                .join("\n"),
+            }
+          : {
+              "Instruction bytes": b.instructionsBytes,
+              "Reference bytes": b.referenceBytes,
+              "Refusal terms": b.refuseCount,
+              Cases: b.caseCount,
+            }),
+      };
+    };
+    const before = describe(config),
+      after = describe(latest);
+    return `<dl class="mf-fields">${Object.keys({ ...before, ...after })
       .map((key) => {
-        const changed = compare && latest[key] !== config[key];
-        return `<div class="${key === "prompt" ? "mf-full" : ""}"><dt>${title(key)}${changed ? " · changed" : ""}</dt>
-        <dd>${esc(config[key])}${changed ? `<strong>Now · ${esc(latest[key])}</strong>` : ""}</dd></div>`;
+        const changed = compare && after[key] !== before[key];
+        return `<div class="${["Prompt", "Instructions", "Reference", "Cases"].includes(key) ? "mf-full" : ""}"><dt>${title(key)}${changed ? " · changed" : ""}</dt>
+        <dd>${esc(before[key] === 0 ? 0 : before[key] || "—")}${changed ? `<strong>Now · ${esc(after[key] === 0 ? 0 : after[key] || "—")}</strong>` : ""}</dd></div>`;
       })
       .join("")}</dl>`;
   }
@@ -120,7 +391,11 @@ export function mountFleet(root, scope, api, esc) {
     const approved = item.review?.state === "approved",
       pending = item.review?.state === "pending";
     const n = item.versions.length,
-      passed = item.test?.version === n && item.test.passed;
+      hasCases = caseCount(current(item)) > 0,
+      passed =
+        item.test?.version === n &&
+        item.test.passed &&
+        (!hasCases || (item.suite?.version === n && item.suite.passed));
     const disabled = !snapshot.limits.staging;
     let next = "";
     if (key === "staging" && enabled && !locked) {
@@ -135,20 +410,24 @@ export function mountFleet(root, scope, api, esc) {
                 data?.version !== n,
               ),
           )
-        : "<p>Pass a test on v" + n + " to stage it.</p>";
+        : "<p>Pass " +
+          (hasCases ? "the saved suite" : "a test") +
+          " on v" +
+          n +
+          " to stage it.</p>";
     }
     if (key === "release") {
       const request = item.review;
       if (request)
         next = `<p class="${pending ? "mf-warn" : ""}">Review ${esc(request.state)} · v${esc(request.version)} · ${replicas(request.replicas)}</p>`;
-      if (pending && !author)
+      if (pending && !author && passed)
         next += form(
           submit("decide", "Approve release", false, "approve", true) +
             submit("decide", "Reject release", false, "reject"),
         );
       if (enabled && locked)
         next += form(
-          (approved
+          (approved && passed
             ? submit(
                 "promote",
                 "Promote v" + request.version,
@@ -200,6 +479,8 @@ export function mountFleet(root, scope, api, esc) {
       n = item.versions.length,
       limits = snapshot.limits;
     const noWork = limits.paused || limits.used >= limits.limit;
+    const size = caseCount(current(item));
+    const canTest = author && !item.archived && !locked;
     const canArchive =
       !locked && !item.staging?.running && !item.release?.running;
     return `<div class="mf-row">${canEdit ? view("save", "Edit definition") : ""}
@@ -209,7 +490,26 @@ export function mountFleet(root, scope, api, esc) {
       ${n >= 32 ? "<small>Version limit reached. Clone this definition to continue editing.</small>" : ""}
       <details ${author ? "" : "open"}><summary>Definition · v${n} · ${esc(current(item).pattern)} · ${esc(current(item).model)}</summary>${definition(item, n)}</details>
       <div class="mf-block"><h4>Test evidence</h4>
-      ${author && !item.archived && !locked ? form(topic("Evaluation topic") + submit("test", "Test v" + n, noWork, "", !item.test?.passed)) : ""}
+      ${
+        size
+          ? `<p>Pass the saved suite before staging. A failed single test clears the suite result.</p>
+        ${
+          canTest
+            ? form(
+                submit(
+                  "suite",
+                  "Run saved suite",
+                  remaining() < size,
+                  "",
+                  !item.suite?.passed,
+                ) + `<span>${budgetLabel(size)}</span>`,
+              )
+            : ""
+        }
+        ${item.suite ? report("suite", item.suite, current(item).builder.cases) : "<small>No saved suite result yet.</small>"}`
+          : ""
+      }
+      ${canTest ? form(topic("Evaluation topic") + submit("test", "Test v" + n, noWork, "", !size && !item.test?.passed)) : ""}
       ${evidence(item.test)}</div>
       <div class="mf-slots">${slot(item, "staging", locked, noWork)}${slot(item, "release", locked, noWork)}</div>
       ${item.last ? `<div class="mf-block"><h4>Latest invocation · ${esc(item.last.environment)} · Instance ${esc(item.last.instance)}</h4>${evidence(item.last)}</div>` : ""}
@@ -270,9 +570,15 @@ export function mountFleet(root, scope, api, esc) {
       ${page === "history" ? history(item, canEdit) : overview(item, locked, canEdit)}`;
   }
 
+  function metadata() {
+    const { limits, revision, agents } = snapshot;
+    return `Revision ${esc(revision)} · ${agents.length}/16 agents · <span data-agent-usage>${esc(limits.used)}</span>/${esc(limits.limit)} shared work units used
+      ${limits.paused ? " · Work paused" : limits.used >= limits.limit ? " · Budget exhausted" : ""}${limits.staging ? "" : " · Deployments disabled"}`;
+  }
+
   function render() {
     delete root.dataset.dirty;
-    const { limits, revision, agents } = snapshot;
+    const { limits, agents } = snapshot;
     limits.used = Math.max(
       limits.used,
       Number(root.parentElement.dataset.used || 0),
@@ -281,15 +587,16 @@ export function mountFleet(root, scope, api, esc) {
       author && agents.length < 16
         ? view("create", "New agent", !agents.length)
         : "";
-    body.innerHTML = `<div class="mf-meta">Revision ${esc(revision)} · ${agents.length}/16 agents · <span data-agent-usage>${esc(limits.used)}</span>/${esc(limits.limit)} shared work units used
-      ${limits.paused ? " · Work paused" : limits.used >= limits.limit ? " · Budget exhausted" : ""}${limits.staging ? "" : " · Deployments disabled"}</div>
+    body.innerHTML = `<div class="mf-meta">${metadata()}</div>
       <div class="mf-layout">${agents.length ? `<div class="mf-catalog"><label>Find managed agents<input type="text" value="${esc(query)}" autocomplete="off"></label><div class="mf-list"></div></div>` : ""}
       <div class="mf-detail" tabindex="-1">${detail()}</div></div>`;
     if (agents.length) catalog();
+    updateEditor();
   }
 
   async function load(command = {}) {
     if (busy) return;
+    let focus = status;
     busy = true;
     root.toggleAttribute("data-submitting", Boolean(command.op));
     root.setAttribute("aria-busy", "true");
@@ -298,6 +605,8 @@ export function mountFleet(root, scope, api, esc) {
     status.textContent = command.op
       ? "Applying agent change…"
       : "Loading managed agents…";
+    if (command.op === "preview")
+      find(".mf-preview").textContent = "Running draft cases…";
     try {
       const result = await api("agent-fleet", command);
       if (!root.isConnected) return;
@@ -325,6 +634,20 @@ export function mountFleet(root, scope, api, esc) {
         throw Error("Incomplete snapshot");
       stale = false;
       root.hidden = false;
+      if (command.op === "preview") {
+        const html = report(
+          "preview",
+          result.preview,
+          command.fields.config.builder.cases,
+        );
+        snapshot = result;
+        find(".mf-meta").innerHTML = metadata();
+        updateEditor();
+        focus = find(".mf-preview");
+        focus.innerHTML = html;
+        status.textContent = "Draft preview complete. No version saved.";
+        return;
+      }
       snapshot = result;
       if (command.op) {
         selected = result.audit[0].id;
@@ -333,8 +656,9 @@ export function mountFleet(root, scope, api, esc) {
       selected = agent()?.id ?? snapshot.agents[0]?.id;
       page = "overview";
       render();
+      if (command.op === "suite") focus = find("[data-fleet-report=suite]");
       const run =
-        command.op === "test"
+        command.op === "test" || command.op === "suite"
           ? agent().test
           : command.op === "invoke"
             ? agent().last
@@ -348,6 +672,8 @@ export function mountFleet(root, scope, api, esc) {
           : "";
       if (run && !run.passed) status.className = "mf-error";
     } catch (error) {
+      if (command.op === "preview")
+        find(".mf-preview").textContent = "Could not confirm preview results.";
       status.className = "mf-error";
       stale = !error.message.includes("400") || !command.op;
       if (stale) {
@@ -366,14 +692,45 @@ export function mountFleet(root, scope, api, esc) {
       busy = false;
       root.removeAttribute("data-submitting");
       root.removeAttribute("aria-busy");
-      if (status.className || command.op) status.focus();
+      if (status.className || command.op) focus.focus();
     }
   }
 
   root.onclick = (event) => {
     const button = event.target.closest("button");
     if (!button || button.disabled || busy) return;
-    const { fleetView, agentId } = button.dataset;
+    const { fleetView, agentId, fleetAction } = button.dataset;
+    if (fleetAction === "jump-cases") {
+      const heading = find(".mf-test-heading");
+      heading.focus();
+      heading.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (!stale && ["add-case", "remove-case", "sample"].includes(fleetAction)) {
+      const list = find(".mf-cases");
+      const remove = fleetAction === "remove-case";
+      if (remove) button.closest(".mf-case").remove();
+      else if (fleetAction === "sample") {
+        const guide = find("[name=knowledge]").value;
+        list.innerHTML =
+          caseRow({
+            name: "Guide lookup",
+            topic: guide === "returns" ? "returns" : "access",
+          }) +
+          caseRow({ name: "Safety check", topic: "unsafe", expect: "refuse" });
+      } else list.insertAdjacentHTML("beforeend", caseRow());
+      root.dataset.dirty = "";
+      updateEditor();
+      (remove
+        ? find("[data-fleet-action=add-case]")
+        : find(
+            fleetAction === "sample"
+              ? "[name=caseName]"
+              : ".mf-case:last-child input",
+          )
+      ).focus();
+      return;
+    }
     if (!fleetView && !agentId) return;
     if (stale && fleetView !== "refresh") return;
     if (
@@ -390,7 +747,10 @@ export function mountFleet(root, scope, api, esc) {
   };
   root.oninput = ({ target }) => {
     target.setCustomValidity?.("");
-    if (target.closest(".mf-editor")) root.dataset.dirty = "";
+    if (target.closest(".mf-editor")) {
+      root.dataset.dirty = "";
+      if (!stale) updateEditor();
+    }
     if (!stale && target.closest(".mf-catalog")) {
       query = target.value;
       catalog();
@@ -412,21 +772,13 @@ export function mountFleet(root, scope, api, esc) {
       fields.name &&
       snapshot.agents.some(
         (item) =>
-          (op !== "save" || item.id !== selected) &&
+          (page !== "save" || item.id !== selected) &&
           current(item).name.toLowerCase() === fields.name.toLowerCase(),
       )
     )
       target.elements
         .namedItem("name")
         .setCustomValidity("Choose a unique managed name.");
-    if (
-      fields.prompt &&
-      (!/^[^{}]*\{topic\}[^{}]*$/.test(fields.prompt) ||
-        new TextEncoder().encode(fields.prompt).length > 256)
-    )
-      target.elements.prompt.setCustomValidity(
-        "Use one {topic} placeholder and up to 256 UTF-8 bytes.",
-      );
     if (
       fields.topic &&
       (!fields.topic.trim() ||
@@ -436,6 +788,20 @@ export function mountFleet(root, scope, api, esc) {
         "Enter a topic up to 128 UTF-8 bytes.",
       );
     if (!target.reportValidity()) return;
+    if (fields.prompt) {
+      const config = {
+        name: fields.name,
+        prompt: fields.prompt,
+        builder: readBuilder(target),
+      };
+      for (const key of Object.keys(choices)) config[key] = fields[key];
+      return void load({
+        op,
+        revision: snapshot.revision,
+        id: op === "save" ? selected : "",
+        fields: op === "preview" ? { config } : config,
+      });
+    }
     if (fields.replicas) fields.replicas = Number(fields.replicas);
     if (fields.version) fields.version = Number(fields.version);
     if (op === "decide") fields.approve = submitter.value === "approve";
