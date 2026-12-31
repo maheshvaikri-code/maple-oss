@@ -21,6 +21,7 @@ from maple.observe import Event, Ledger, usage
 from tools._studio_catalog import catalog
 from tools._studio_directory import Conflict
 from tools._studio_exercises import Exercises
+from tools._studio_fleet import Fleet
 from tools._studio_intelligence import Intelligence
 from tools._studio_placement import advance, initial
 from tools._studio_sandbox import sandbox
@@ -247,6 +248,7 @@ class Lab:
         self._active: _Row | None = None
         self._previous: _Row | None = None
         self._lock = Lock()
+        self._fleet = Fleet()
         self._revision = 0
         self._audit: deque[_Row] = deque(maxlen=32)
         self._controls: _Row = dict(
@@ -292,6 +294,30 @@ class Lab:
                     deployment=dict(active=self._active, previous=self._previous),
                 )
             return deepcopy(result)
+
+    def fleet_request(self, tenant: str, workspace: str, role: str, body: _Row) -> _Row:
+        """Serialize both surfaces against the same work budget and feature policy."""
+        if (tenant, workspace) != self.scope:
+            raise PermissionError
+        with self._lock:
+            limits = dict(
+                used=self._count,
+                limit=self._quota,
+                paused=self._paused,
+                staging=self._controls["features"]["staging"],
+            )
+            result = self._fleet.request(role, body, limits)
+            if body.get("op") in ("test", "stage", "promote", "invoke"):
+                self._count += 1
+                limits["used"] = self._count
+            return dict(
+                tenant=tenant,
+                workspace=workspace,
+                role=role,
+                available=True,
+                limits=limits,
+                **result,
+            )
 
     def _release(self, op: str) -> _Row:
         # A local slot stores a copy of the reviewed configuration. Do not

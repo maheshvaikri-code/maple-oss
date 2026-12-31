@@ -58,6 +58,8 @@ _ASSETS = {
     "/installed.js": ("installed.js", "text/javascript"),
     "/sandbox.js": ("sandbox.js", "text/javascript"),
     "/workbench.js": ("workbench.js", "text/javascript"),
+    "/agent-fleet.js": ("agent-fleet.js", "text/javascript"),
+    "/agent-fleet.css": ("agent-fleet.css", "text/css"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
     "/ecosystem.css": ("ecosystem.css", "text/css"),
@@ -240,7 +242,8 @@ class _Handler(BaseHTTPRequestHandler):
             size = json_length(self.headers, digits=7)
             if size > (
                 16384
-                if self.path.startswith("/auth/") or self.path == "/api/ecosystem"
+                if self.path.startswith("/auth/")
+                or self.path in ("/api/ecosystem", "/api/agent-fleet")
                 else 1048576
             ):
                 raise ValueError
@@ -320,7 +323,13 @@ class _Handler(BaseHTTPRequestHandler):
                 if self.access != required or self.server.data.role != required:
                     self._send(403, b"{}")
                     return
-            payload = self._action(body)
+            try:
+                payload = self._action(body)
+            except PermissionError:
+                if self.path != "/api/agent-fleet":
+                    raise
+                self._send(403, b"{}")
+                return
             if not _browser_safe(payload):
                 self._send(422, b"{}")
                 return
@@ -425,6 +434,19 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labConnect"] = True
             return result
         if isinstance(source, StudioData):
+            if self.path == "/api/agent-fleet":
+                source._changes().current()
+                fleet = vars(source).get("lab_fleet")
+                if self.server.identity is not None or not callable(fleet):
+                    if body:
+                        raise PermissionError
+                    return dict(
+                        tenant=source._tenant,
+                        workspace=source._workspace,
+                        role=source.role,
+                        available=False,
+                    )
+                return fleet(source._tenant, source._workspace, source.role, body)
             if self.path == "/api/ecosystem":
                 from tools._studio_catalog import catalog
 

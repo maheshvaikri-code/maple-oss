@@ -481,6 +481,7 @@ def main() -> None:
                     setattr(source, "lab_connect_change", distributed.change)
                 if ecosystem is not None:
                     setattr(source, "lab_ecosystem", ecosystem.request)
+                    setattr(source, "lab_fleet", ecosystem.fleet_request)
                 if submissions is not None:
                     setattr(source, "lab_submissions", submissions.request)
                 if campaign is not None:
