@@ -77,6 +77,14 @@ The client sends JSON via `POST /api/ecosystem` to the exact loopback origin wit
 | smoke | `{}` | Verify the current slot |
 | revert | `{}` | Restore the previous slot or clear the first |
 | protocol | `{}` | Discover a peer, exchange a pulse and verify the reply in memory |
+| feature | `{"name":"scheduling","enabled":false}` | Toggle scheduling, applications or staging. All start enabled |
+| pool | `{"east":1,"west":2}` | Set 1–4 slots per worker. Both start at 2 |
+| schedule | `{"interval":15,"jobs":5,"paused":false}` | Set 1–1440 virtual minutes and 1–12 jobs. Defaults to 30 minutes and five jobs, unpaused |
+| advance | `{}` | Advance once to the next due minute and inspect placement. No background timer |
+| bot | `{"question":"Who reviews access?"}` | Ask the offline Bot. Maximum 512 UTF-8 bytes |
+| workspace | `{"question":"Who reviews access?","document":"Security reviews access."}` | Return evidence and source. Question up to 512 bytes and 500 trimmed characters without controls. Document up to 4096 bytes |
+| web | `{"budgetCents":12000,"maxDays":5}` | Compare three fixed offers. Use 1–1000000 cents and 1–365 days. Returns a zero-based winner or null |
+| network | `{"topic":"access"}` | Choose access, billing or delivery. Simulated release stops for review |
 | placement | `{"slots":2,"outage":true}` | Simulate scheduling with 1–4 slots and optional outage |
 | team | `{"goal":"Review access"}` | Stop at review for access, billing or delivery |
 | connectors | `{}` | Inspect MCP and messaging contracts without sending |
@@ -88,6 +96,8 @@ The client sends JSON via `POST /api/ecosystem` to the exact loopback origin wit
 | restore | `{}` | Verify a separate restored copy |
 | readiness | `{}` | Report local prerequisites and recovery evidence |
 | settings | `{"limit":32,"paused":false}` | Change this lab's work limit and pause flag |
+
+An author snapshot includes `controls.features`, `controls.pool` and `controls.schedule`. Disabling scheduling blocks pool, schedule, advance and placement. Disabling applications blocks all four individual exercises and the combined applications command. Disabling staging blocks deploy and smoke. You can still revert an existing staged slot, inspect and re-enable features. These switches govern this endpoint only. Configuration changes consume a revision without spending a work unit. Each advance or application exercise costs one unit. See the [scheduling walkthrough](studio-actions.md#try-a-scheduling-change).
 
 Names and source IDs accept up to 64 ASCII letters, digits, dots, underscores or hyphens and must start with a letter or digit. Templates allow 256 UTF-8 bytes, documents 4096, notes 512, queries and topics 128. The entire request must fit 16 KiB. The UI and CLI time out after 15 seconds.
 

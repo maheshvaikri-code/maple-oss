@@ -980,13 +980,13 @@ A missing token count is unknown. A priced subtotal excludes events without a ra
 
 ## Management Studio
 
-Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 59 destinations in ten groups. Build workflows, follow their execution and inspect results under Quality. Governance keeps human decisions and audit evidence together.
+Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 59 destinations in ten groups. Build workflows, follow their execution and inspect results under Quality. Governance keeps human decisions and audit evidence together. The [page-by-page guide](docs/studio-actions.md) covers each task and its expected result. Try changing worker capacity, advancing a virtual schedule and reviewing assignments in the disposable lab.
 
 Open **[Ecosystem](docs/studio-ecosystem.md)** to find 50 functional areas, see which ones your role can open and find their standalone entry points. In the disposable lab, build an agent, run it against synthetic evidence, evaluate its answer and test a reversible offline deployment from Studio or the authenticated CLI.
 
 [Studio](docs/management-studio.md) is an internal browser console scoped to one tenant and workspace per operator process. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
 
-[![Studio showing workflow incidents and the tasks involved](docs/qa/studio-29-incidents.png)](docs/studio-29.md)
+[![Studio workspace overview with the task sidebar and recent workflows](docs/qa/studio-actions-light.png)](docs/studio-actions.md)
 
 For the [review lab](docs/studio-pilot.md), use a private unprivileged POSIX account, Python 3.12 and PostgreSQL 17 tools on your PATH. From the checkout with the virtual environment active, run
 

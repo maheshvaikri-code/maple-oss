@@ -25,7 +25,7 @@ flowchart LR
 
 ## Navigate by task
 
-The workspace sidebar groups **59 destinations** by task. Choose a group or type part of a name into **Find a page**. Enter opens the first match and Escape clears the filter. On a small screen, open **Browse Studio** first. The shortcut row retains the full Workbench, the 50-area Ecosystem directory and the existing Studio pages.
+The workspace sidebar groups **59 destinations** by task. Choose a group or type part of a name into **Find a page**. Enter opens the first match and Escape clears the filter. On a small screen, open **Browse Studio** first. Find Workbench, Ecosystem and Capabilities under **Workspace tools** in the same sidebar. The [page guide](studio-actions.md) lists a task and expected result for each destination.
 
 | Group | Destinations |
 | --- | --- |
@@ -42,9 +42,9 @@ The workspace sidebar groups **59 destinations** by task. Choose a group or type
 
 **Build → Workflows** opens the authoring tool for authors. **Execution → Workflow Runs** opens existing runs. **Running Agents** filters registrations to active leases. Use **Build → Agents** to include expired registrations. Notifications summarize the current policy, run and registration samples. They do not send messages.
 
-Several destinations share a reporting source or a disposable exercise. For example, Benchmarks opens comparisons, Web Fleet opens browser evidence, Secrets opens binding metadata and Compliance opens retained policy counts. Directory changes still require a separate administrator session. A workspace session shows only its own signed-in scope. Feature Controls reports the features attached by the host. Production deployment, raw credentials and additional administration rights remain outside this interface.
+Several destinations share a reporting source or a disposable exercise. For example, Benchmarks opens comparisons, Web Fleet opens browser evidence, Secrets opens binding metadata and Compliance opens retained policy counts. Directory changes still require a separate administrator session. A workspace session shows only its own signed-in scope. Feature Controls reports host attachments and lets synthetic lab authors change scheduling, application and staging availability. Production deployment, raw credentials and additional administration rights remain outside this interface.
 
-[Light preview](qa/studio-navigation-light.png) · [Dark preview](qa/studio-navigation-dark.png) · [Verification](qa/studio-navigation.md)
+[Light preview](qa/studio-actions-light.png) · [Dark preview](qa/studio-actions-dark.png) · [Verification](qa/studio-actions.md)
 
 ## Choose a sign-in method
 

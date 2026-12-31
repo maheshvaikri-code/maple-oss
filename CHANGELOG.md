@@ -10,6 +10,10 @@
 
 ### Studio navigation
 
+- Moved workspace tools into the sidebar, removed the duplicate page bar and preserved pending page selections during updates. Added a [guide to 59 destinations](docs/studio-actions.md).
+- Added reversible lab feature controls, worker capacity changes, manual scheduling and individual offline exercises for Bot, Workspace, Web and Web Network. Expanded health, queue, runtime, benchmark and policy inspection.
+- Cleared stale connector evidence when a change starts, including when confirmation is lost.
+
 - Added [ten workspace groups](docs/management-studio.md#navigate-by-task), 59 searchable destinations, keyboard shortcuts for page search and a mobile menu. Existing Studio shortcuts and administrator sign-in remain available.
 
 ### Studio ecosystem · Phases 127–150
