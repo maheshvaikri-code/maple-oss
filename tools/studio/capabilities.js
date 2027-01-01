@@ -209,7 +209,7 @@ export function destination(label, data) {
     if (!item) continue;
     let [, target, description] = item;
     if (target === "Control Center" && !data.control) target = "context";
-    if (data.role !== "author" && restricted[target])
+    if (data.role !== "author" && restricted[target] && !(target === "bench:Routes" && data.labGraph))
       target = "eco:" + restricted[target];
     const [, component, op] = target.split(":");
     return {

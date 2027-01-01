@@ -116,6 +116,28 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
     for (const [name, mount] of [["Builder", mountBuilder], ["Routes", mountRoutes]])
       views.set(name, el => mount(el, request, text => proposal(el, text, request, submissions)));
   }
+  if (page === "Graph Designer" && data.labGraph) {
+    const routes = views.get("Routes");
+    views.set("Routes", (el) => {
+      const host = node("section");
+      host.id = "graph-designer";
+      host.textContent = "Loading graph designer…";
+      el.append(host);
+      import("./graph-designer.js")
+        .then(({ mountGraph }) => {
+          if (host.isConnected) return mountGraph(host, api);
+        })
+        .catch(() => {host.textContent = "Could not load Graph Designer. Refresh to retry.";});
+      if (routes) {
+        const details = node("details", undefined, "panel pad");
+        const form = node("div");
+        details.append(node("summary","Workflow proposals · Separate route builder"),
+          node("p","This form prepares a separate conditional or parallel workflow for independent review. Designer simulations cannot approve or release work."),form);
+        el.append(details);
+        routes(form);
+      }
+    });
+  }
   for (const name of views.keys())
     toolbar.append(button(name, () => select(name)));
   select(views.has(initial) ? initial : "Run history");

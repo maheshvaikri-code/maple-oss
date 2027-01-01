@@ -143,7 +143,8 @@ const arrows = new Map([["ArrowUp", [0,-1]], ["ArrowDown", [0,1]],
 export function createCanvas(element, { select, move, drop }) {
   const layer = html("div", "flow-layer");
   const wires = svg("svg", { class: "flow-wires", "aria-hidden": "true" });
-  const tip = svg("marker", { id: "flow-tip", markerWidth: 8, markerHeight: 8,
+  const marker = element.id === "coverage-map" ? "coverage-tip" : "flow-tip";
+  const tip = svg("marker", { id: marker, markerWidth: 8, markerHeight: 8,
     refX: 8, refY: 4, orient: "auto", markerUnits: "userSpaceOnUse" });
   tip.append(svg("path", { d: "M0 0 8 4 0 8Z", fill: "#64778e" }));
   const cards = new Map();
@@ -200,7 +201,8 @@ export function createCanvas(element, { select, move, drop }) {
   }
 
   function render(doc, selected, locked) {
-    const focused = layer.contains(document.activeElement) ? document.activeElement.dataset.name : null;
+    const active = element.getRootNode().activeElement;
+    const focused = layer.contains(active) ? active.dataset.name : null;
     const initial = !points.size;
     drag = null;
     readonly = locked;
@@ -211,7 +213,8 @@ export function createCanvas(element, { select, move, drop }) {
     layer.replaceChildren(wires);
     wires.replaceChildren(tip);
     for (const link of links) {
-      link.path = svg("path", { "marker-end": "url(#flow-tip)" });
+      link.path = svg("path", { "marker-end": "url(#" + marker + ")" });
+      link.path.dataset.edge = link.from + ":" + link.to;
       wires.append(link.path);
       if (link.label) {
         link.badge = html("span", "flow-route", title(link.label));

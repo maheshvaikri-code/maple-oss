@@ -123,6 +123,15 @@ let mode,
   nextActivity = 0,
   idleTimer;
 
+function leaveGraph() {
+  const graph = $("#graph-designer");
+  if (graph?.hasAttribute("aria-busy")) {
+    message("Wait for the graph request to finish before leaving.");
+    return false;
+  }
+  return !graph?.hasAttribute("data-dirty") || confirm("Discard unsaved graph changes?");
+}
+
 function clearStudio() {
   resetOperations();
   session = "";
@@ -138,6 +147,7 @@ window.addEventListener("pageshow", (event) => {
 });
 
 $("#exit").onclick = async () => {
+  if (!leaveGraph()) return;
   if (draft && !confirm("Discard the unsent draft and end this session?"))
     return;
   if (mode === "key") return clearStudio();
@@ -176,7 +186,7 @@ async function post(path, body, authenticated = true) {
       ...(authenticated && { Authorization: "Bearer " + session }),
       ...(authenticated && projectScope && { "X-Maple-Project": projectScope }),
     },
-    body: JSON.stringify(body),
+    body: path === "/api/graph-designer" && typeof body === "string" ? body : JSON.stringify(body),
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(15000),
@@ -241,6 +251,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
     (auto && (!data || pollPaused()))
   )
     return;
+  if (!auto && !leaveGraph()) return;
   if (!auto && $("#agent-build[aria-busy], #agent-fleet[aria-busy=true]")) return;
   if (!auto && $("#agent-fleet[data-dirty]")) {
     message("Save or cancel managed agent edits before refreshing.");
@@ -428,7 +439,7 @@ async function signIn(callback) {
             throw Error("403");
           }
           return updated;
-        }, () => clearStudio(), () => !draft || confirm("Discard the unsent draft and switch projects?"));
+        }, () => clearStudio(), () => leaveGraph() && (!draft || confirm("Discard the unsent draft and switch projects?")));
     }
     main.focus({ preventScroll: true });
     setInterval(poll, 30_000);
@@ -1347,6 +1358,7 @@ async function act(action) {
     : route && pages.includes(action) ? destination(pageFor(action), data) : null;
   if(nextRoute) action=nextRoute.target;
   if (pages.includes(action) || action === "context" || action.startsWith("bench:")) {
+    if (!leaveGraph()) return;
     if ($("#managed-playground[aria-busy=true] .pg-controls:not([hidden])")) {
       $("#managed-playground [role=status]").textContent = "Wait for the playground request to finish before leaving.";
       return;
