@@ -92,7 +92,22 @@ try {
   await reviewer.locator("#retry").waitFor();
   const done=await until(runner,"completed");
   assert.equal(done.id,root.id);
+  // A snapshot replaces the run buttons before the selected detail resolves.
+  let resumeDetail;
+  const held = new Promise(resolve => { resumeDetail = resolve; });
+  const request = reviewer.waitForRequest(r => r.url() === origin + "/api/get");
+  await reviewer.route("**/api/get", async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
   await refresh(reviewer);
+  await request;
+  const refreshed = reviewer.locator('[data-id="' + root.id + '"]');
+  const blocked = await refreshed.isDisabled();
+  resumeDetail();
+  assert.equal(blocked, true);
+  await reviewer.locator("#refresh:enabled").waitFor();
+  assert.equal(await refreshed.isEnabled(), true);
   await reviewer.locator("#approve").waitFor({state:"hidden"});
   await reviewer.locator("#retry").click();
   await reviewer.locator("#retry").waitFor({state:"hidden"});

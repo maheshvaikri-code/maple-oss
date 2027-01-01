@@ -7,6 +7,8 @@ const show = (id, visible) => {
 const node = (tag, text) => {
   const item = document.createElement(tag);
   item.textContent = text;
+  // Refresh can replace the run and worker buttons during a pending detail read.
+  if (tag === "button") item.disabled = busy;
   return item;
 };
 let client, snapshot, selected, pending;
@@ -73,16 +75,18 @@ function announce(text, error = false) {
   el("status").classList.toggle("error", error);
 }
 
+function setBusyControls(disabled) {
+  for (const control of document.querySelectorAll("button:not(#theme), input, select"))
+    control.disabled = disabled;
+}
+
 // Serialize actions so a delayed snapshot cannot replace a newer selection.
 async function act(task, message = "Loading…") {
   if (busy) return;
   busy = true;
   const source = document.activeElement;
   announce(message);
-  const controls = document.querySelectorAll(
-    "button:not(#theme), input, select",
-  );
-  for (const control of controls) control.disabled = true;
+  setBusyControls(true);
   try {
     await task();
   } catch (error) {
@@ -108,7 +112,7 @@ async function act(task, message = "Loading…") {
     );
   } finally {
     busy = false;
-    for (const control of controls) control.disabled = false;
+    setBusyControls(false);
     syncEdit();
     if (document.activeElement === document.body) {
       if (source.isConnected && source.getClientRects().length)

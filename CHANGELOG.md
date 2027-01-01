@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Web Fleet keeps newly rendered controls disabled until the selected run finishes refreshing, preventing lost clicks during branch review.
+
 - Studio rejects unsupported hosts before creating private exercise or workflow storage.
 
 ### Graph Designer
