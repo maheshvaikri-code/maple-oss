@@ -105,6 +105,22 @@ def test_opt_in_graph_port_and_exact_assets(tmp_path: Path) -> None:
             conn.close()
 
 
+def test_graph_rejects_oversized_length_before_body(tmp_path: Path) -> None:
+    lab = Lab(tmp_path, "org", "desk")
+    with serve(lab) as author:
+        attach(author, lab)
+        limit = 512 * 1024
+        body = b'{"op":"list"}'.ljust(limit)
+        assert request(author, _ROUTE, body)[0] == 200
+        # Wait for rejection at the headers so an early close cannot race sendall.
+        headers = {"Content-Length": str(limit + 1)}
+        assert request(author, _ROUTE, b"", **headers) == (400, b"{}")
+        oversized = b'{"op":"list"}' + b" " * limit
+        assert request(
+            author, _ROUTE, b"", **{"Content-Length": str(len(oversized))}
+        ) == (400, b"{}")
+
+
 def test_graph_admission_and_isolation(tmp_path: Path, graph: _Row) -> None:
     for folder in ("first", "second"):
         (tmp_path / folder).mkdir(mode=0o700)
@@ -130,7 +146,6 @@ def test_graph_admission_and_isolation(tmp_path: Path, graph: _Row) -> None:
         assert (
             request(author, _ROUTE, b'{"op":"save","document":{"a":1,"a":2}}')[0] == 400
         )
-        assert request(author, _ROUTE, b'{"op":"list"}' + b" " * (512 * 1024))[0] == 400
         assert (
             request(author, _ROUTE, b'{"op":"get","version":9007199254740992}')[0]
             == 422
