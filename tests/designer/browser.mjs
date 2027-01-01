@@ -196,6 +196,13 @@ try {
     .waitFor();
   await stale.keyboard.press("Escape");
   assert.equal(await stale.locator(".flow-node").count(), 7);
+  assert.equal(await stale.locator("dialog .version-map").count(), 0);
+  await stale.locator("#versions").click();
+  await stale.getByText("Compare", { exact: true }).click();
+  await stale.locator(".version-map").nth(1).waitFor();
+  await stale.getByRole("button", { name: "Close", exact: true }).click();
+  assert.equal(await stale.locator("dialog .version-map").count(), 0);
+  assert.equal(await stale.locator(".flow-node").count(), 7);
   await stale.getByText("Graph JSON").click();
   await stale.locator("textarea").fill("{}");
   await stale.getByText("Validate and import").click();

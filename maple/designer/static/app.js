@@ -131,6 +131,11 @@ export function mountDesigner(root, transport, extensions = {}) {
     parent.append(box);
     return input;
   }
+  function dismiss() {
+    dialog.close();
+    // Discard comparison canvases and form state before the next interaction.
+    dialog.replaceChildren();
+  }
   function modal(name) {
     const heading = el("h2", name);
     heading.id = "heading";
@@ -140,7 +145,7 @@ export function mountDesigner(root, transport, extensions = {}) {
     dialog.replaceChildren(
       row(
         heading,
-        button("Close", () => dialog.close()),
+        button("Close", dismiss),
       ),
       message,
     );
@@ -1232,7 +1237,8 @@ export function mountDesigner(root, transport, extensions = {}) {
     );
   }
   dialog.oncancel = (e) => {
-    if (busy) e.preventDefault();
+    e.preventDefault();
+    if (!busy) dismiss();
   };
   $("versions").onclick = action(versions);
   $("runs").onclick = action(async () => {

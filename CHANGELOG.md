@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Graph Designer
+
+- Closing version comparison with Escape or Close now removes both preview canvases and preserves the editable draft.
+
 ### Production runtime
 
 - Added [release administration](docs/production-admin.md) through separate authenticated operator and approver listeners, scoped health alerts and recovery checks for the new database functions.
