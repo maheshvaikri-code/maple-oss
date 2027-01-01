@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -16,8 +17,12 @@ import pytest
 
 from maple.autonomy.workflow import WorkflowContext
 from maple.durable import Database, DurableError
+from maple.durable.coordination import install_coordination
+from maple.durable.evidence import capture, compare
+from maple.durable.exchange import install_exchange
 from maple.durable.graph_runtime import install_dispatch
 from maple.durable.registry import Registry
+from maple.durable.succession import install_succession
 from tests.studio_graph_runtime_lab import _invoice
 from tests.studio_lab import _cluster
 from tools._production_gate import control, install
@@ -80,6 +85,10 @@ def test_paused_release_under_duplicate_load() -> None:
         with ExitStack() as stack:
             owner = _cluster(source, stack)
             owner.install()
+            install_coordination(owner)
+            install_exchange(owner)
+            install_succession(owner)
+            owner.grant(owner.user, item.workspace, "operator")
             install_dispatch(owner)
             install(owner, item.workspace)
             item.define(owner)
@@ -104,11 +113,17 @@ def test_paused_release_under_duplicate_load() -> None:
             drain(owner, count + count // 2)
             assert 0 < len(seen) < count
             committed = len(seen)
+            evidence = capture(owner, item.workspace)
+            digest = hashlib.sha256(evidence).hexdigest()
         backup = root / "backup"
         pin = _manifest(source)
         shutil.copytree(source, backup)
         start = monotonic()
         with _verified_server(backup, root / "restored", pin) as restored:
+            assert (
+                compare(restored, item.workspace, evidence, expected_sha256=digest)
+                == ()
+            )
             sender = replace(restored, user="sender")
             assert control(sender, item) == paused
             with pytest.raises(DurableError, match="RELEASE_INACTIVE"):
