@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import replace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -73,7 +75,17 @@ def test_release_and_audit_are_in_cutover_evidence(owner: Database) -> None:
     assert changed() == ("definitions", "events")
 
 
-def test_enrollment_scoped_and_trigger_required(cluster: Database) -> None:
+def test_enrollment_scoped_and_trigger_required(request: pytest.FixtureRequest) -> None:
+    # Exercise the admission checks even on hosts without private Unix sockets.
+    cursor = Mock()
+    cursor.fetchone.side_effect = [(True, True, True), None]
+    assert not _inventory._enrolled(cursor, "other")
+    cursor.fetchone.side_effect = [(True, True, True), (1,), None]
+    with pytest.raises(DurableError, match="INVALID_ADMISSION"):
+        _inventory._enrolled(cursor, "first")
+    if os.name != "posix":
+        return
+    cluster = request.getfixturevalue("cluster")
     cluster.install()
     install_dispatch(cluster)
     prepare(cluster, "first")

@@ -1,7 +1,9 @@
 """Offline context qualification against native retrieval and SQLite."""
 
+import os
 from pathlib import Path
 from typing import Sequence
+from unittest.mock import patch
 
 import pytest
 
@@ -144,15 +146,31 @@ def test_json_brackets_inside_strings_do_not_increase_depth() -> None:
 
 def test_memory_invalid_recall_does_not_send_history(tmp_path: Path) -> None:
     db = tmp_path / "memory.db"
-    memory = Memory(db, tenant="a", session="b", embedding_provider=Concepts())
-    assert db.stat().st_mode & 0o077 == 0
+    with patch.object(os, "open", wraps=os.open) as opened:
+        memory = Memory(db, tenant="a", session="b", embedding_provider=Concepts())
+    opened.assert_any_call(db, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    assert db.is_file()
+    # Windows reports DOS attributes here. Access is governed by the host ACL.
+    if os.name == "posix":
+        assert db.stat().st_mode & 0o077 == 0
     memory.remember("broken")
     with pytest.raises(ValueError, match="limit"):
         memory.recall("car", limit=0)
     alias = tmp_path / "alias"
-    alias.symlink_to(db)
-    with pytest.raises(ValueError):
-        Memory(alias, tenant="a", session="b")
+    try:
+        alias.symlink_to(db)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        # An unprivileged Windows runner can lack SeCreateSymbolicLinkPrivilege.
+        with patch.object(Path, "is_symlink", return_value=True), pytest.raises(
+            ValueError, match="regular database file"
+        ):
+            Memory(alias, tenant="a", session="b")
+        assert not alias.exists()
+    else:
+        with pytest.raises(ValueError, match="regular database file"):
+            Memory(alias, tenant="a", session="b")
 
 
 def test_prompt_history_snapshot_survives_rollback_and_new_save() -> None:
