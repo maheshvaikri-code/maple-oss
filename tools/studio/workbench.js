@@ -60,7 +60,20 @@ function focus(el) {
   el.focus();
 }
 
+function registered(el, api, production) {
+  const host = node("section", "Loading registered graphs…", "panel");
+  host.id = "graph-runtime";
+  el.append(host);
+  import("./graph-runtime.js")
+    .then(({ mountRuntime }) => {
+      if (host.isConnected) return mountRuntime(host, body => api("graph-runtime", body), { production });
+    })
+    .catch(() => { host.textContent = "Could not load registered graphs. Refresh to retry."; });
+}
+
 export function mountWorkbench(root, data, api, initial = "Run history", queue, page, workflowDrafts) {
+  if (data.productionRuntime && ["Workflows", "Graph Designer"].includes(page))
+    return registered(root, api, true);
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
   toolbar.setAttribute("aria-label", "Project tools");
@@ -191,14 +204,7 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
   if (page === "Graph Designer" && data.graphRuntime) {
     const designer = data.labGraph && views.get("Routes");
     views.set("Routes", el => {
-      const host = node("section", "Loading registered graphs…", "panel");
-      host.id = "graph-runtime";
-      el.append(host);
-      import("./graph-runtime.js")
-        .then(({ mountRuntime }) => {
-          if (host.isConnected) return mountRuntime(host, body => api("graph-runtime", body));
-        })
-        .catch(() => { host.textContent = "Could not load registered graphs. Refresh to retry."; });
+      registered(el, api, false);
       if (designer) designer(el);
     });
   }

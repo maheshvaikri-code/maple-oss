@@ -10,8 +10,9 @@ from tools._studio_data import StudioData
 
 if TYPE_CHECKING:
     from maple.durable.graph_runtime import Deployment
+    from tools._production_manifest import Bundle
 
-__all__ = ["attach"]
+__all__ = ["attach", "attach_production"]
 
 _Row = dict[str, Any]
 _NODE_FIELDS = {"fork", "join", "next", "select", "routes", "writes"}
@@ -22,6 +23,7 @@ _ERRORS = {
     "RUN_NOT_FOUND": "No matching run was found.",
     "PLAN_MISMATCH": "The registered version does not match the database.",
     "POLICY_REVOKED": "This version is retired.",
+    "RELEASE_INACTIVE": "This release is inactive. Check Settings → Environments.",
 }
 
 
@@ -106,6 +108,45 @@ def _check_login(
 
 def attach(source: StudioData, db: Database, deployments: Iterable[Deployment]) -> None:
     """Bind once before serving. Use a dedicated runtime submitter or reviewer."""
+    _bind(source, db, deployments, production=False)
+
+
+def attach_production(source: StudioData, db: Database, bundle: Bundle) -> None:
+    """Bind a trusted manifest to one managed Studio listener before serving."""
+    if (source._tenant, source._workspace) != (bundle.tenant, bundle.workspace):
+        raise ValueError("Production manifest does not match this Studio project")
+    _bind(source, db, bundle.deployments, production=True)
+
+
+def _readiness(db: Database, item: Deployment) -> _Row:
+    from tools._production_gate import control
+
+    status = control(db, item)
+    fields = (
+        "capability",
+        "fingerprint",
+        "revision",
+        "active",
+        "pending",
+        "workers",
+        "ready",
+    )
+    return {
+        **{key: status[key] for key in fields},
+        "recent": [
+            {key: entry[key] for key in ("action", "at", "revision")}
+            for entry in status["recent"]
+        ],
+    }
+
+
+def _bind(
+    source: StudioData,
+    db: Database,
+    deployments: Iterable[Deployment],
+    *,
+    production: bool,
+) -> None:
     from maple.durable.graph_runtime import Deployment
 
     if not isinstance(source, StudioData) or "graph_runtime" in vars(source):
@@ -131,6 +172,9 @@ def attach(source: StudioData, db: Database, deployments: Iterable[Deployment]) 
     if not catalog:
         raise ValueError("Expected a registered version")
     _check_login(db, workspace, role, list(catalog))
+    if production:
+        for item in catalog.values():
+            _readiness(db, item)
 
     def request(host: StudioData, access: str, body: _Row) -> _Row:
         if host is not source or (host._workspace, host._tenant, host.role) != (
@@ -146,6 +190,8 @@ def attach(source: StudioData, db: Database, deployments: Iterable[Deployment]) 
         try:
             source._changes().current()
             _check_login(db, workspace, role, list(catalog))
+            if production and body == {"op": "readiness"}:
+                return dict(deployments=[_readiness(db, d) for d in catalog.values()])
             if body == {"op": "catalog"}:
                 return dict(
                     deployments=[_catalog(d) for d in catalog.values()],
@@ -166,6 +212,10 @@ def attach(source: StudioData, db: Database, deployments: Iterable[Deployment]) 
             ):
                 return {"error": _ERRORS["INVALID_REQUEST"]}
             if op == "submit":
+                if production:
+                    # Check enrollment here. Atomic admission and duplicate
+                    # handling belong to PostgreSQL, even for a paused release.
+                    _readiness(db, deployment)
                 deployment.plan.submit(db, run_id, body["inputs"])
             if role == "reviewer":
                 data = db.call(
@@ -188,3 +238,5 @@ def attach(source: StudioData, db: Database, deployments: Iterable[Deployment]) 
             }
 
     setattr(source, "graph_runtime", request)
+    if production:
+        setattr(source, "production_runtime", True)

@@ -1269,7 +1269,9 @@ export function mountContext(root, data, mode, label, api) {
         ["Project", s.workspace],
         ["Role", s.role],
         ["Policy version", s.version],
-        ...features.map(([key, name]) => [
+        ...(s.productionRuntime
+          ? [["productionRuntime", "Registered execution"], ["control", "Cluster monitoring"]]
+          : features).map(([key, name]) => [
           name,
           s[key] ? "Attached" : "Unavailable",
         ]),

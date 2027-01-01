@@ -208,6 +208,8 @@ export function destination(label, data) {
     const item = entries.find(([name]) => name === label);
     if (!item) continue;
     let [, target, description] = item;
+    if (label === "Workflows" && data.productionRuntime)
+      target = "bench:Registered";
     if (target === "Control Center" && !data.control) target = "context";
     if (target === "bench:Builder" && data.role === "reviewer" && data.labSubmissions)
       target = "bench:Submissions";

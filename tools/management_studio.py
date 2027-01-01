@@ -53,6 +53,8 @@ _ASSETS = {
     "/graph-lifecycle.css": ("graph-lifecycle.css", "text/css"),
     "/graph-runtime.js": ("graph-runtime.js", "text/javascript"),
     "/graph-runtime.css": ("graph-runtime.css", "text/css"),
+    "/production.js": ("production.js", "text/javascript"),
+    "/production.css": ("production.css", "text/css"),
     "/graph-threads.js": ("graph-threads.js", "text/javascript"),
     "/graph-designer.js": ("graph-designer.js", "text/javascript"),
     "/graph-designer.css": ("graph-designer.css", "text/css"),
@@ -123,6 +125,12 @@ class StudioServer(LoopbackHTTPServer):
             raise ValueError("Isolated team report requires a dedicated listener")
         if isinstance(data, Admin) and identity is None:
             raise ValueError("Directory administration requires MFA")
+        if (
+            isinstance(data, StudioData)
+            and vars(data).get("production_runtime")
+            and identity is None
+        ):
+            raise ValueError("Production execution requires a managed identity")
         if identity is not None and identity.source is not data:
             raise ValueError("Identity bound to a different operator")
         if control is not None and control.identity is not identity:
@@ -524,6 +532,11 @@ class _Handler(BaseHTTPRequestHandler):
             if isinstance(source, StudioData) and not self.server.projects
             else None
         )
+        production = isinstance(source, StudioData) and vars(source).get(
+            "production_runtime"
+        )
+        if production and self.server.identity is None:
+            raise PermissionError
         lifecycle = (
             vars(scoped).get("lab_graph_lifecycle")
             if scoped is not None
@@ -557,6 +570,8 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labReview"] = True
             if callable(runtime):
                 result["graphRuntime"] = True
+                if production:
+                    result["productionRuntime"] = True
             if callable(lifecycle):
                 result["graphLifecycle"] = True
             if self._graph_enabled(source):
@@ -777,6 +792,11 @@ def main() -> None:
     methods.add_argument("--identity", type=Path)
     methods.add_argument("--enroll-local", type=Path)
     parser.add_argument(
+        "--production-manifest",
+        type=Path,
+        help="Bind registered production workflows to a managed identity",
+    )
+    parser.add_argument(
         "--control-journal", type=Path, help="Private local fleet journal"
     )
     parser.add_argument("--cluster", help="Local reporting cluster")
@@ -801,6 +821,10 @@ def main() -> None:
     )
     parser.add_argument("--username")
     args = parser.parse_args()
+    if args.production_manifest and not (
+        args.identity and os.getenv("MAPLE_PRODUCTION_PG_USER")
+    ):
+        parser.error("Production requires --identity and MAPLE_PRODUCTION_PG_USER")
     fleet = (args.control_journal, args.cluster, args.control_rules)
     if any(value is not None for value in fleet) and not (
         all(fleet)
@@ -887,6 +911,16 @@ def main() -> None:
             if args.identity
             else None
         )
+        if args.production_manifest:
+            from tools._production_manifest import load
+            from tools._studio_graph_runtime import attach_production
+
+            login = replace(
+                runtime,
+                user=os.environ["MAPLE_PRODUCTION_PG_USER"],
+                password=os.getenv("MAPLE_PRODUCTION_PG_PASSWORD"),
+            )
+            attach_production(data, login, load(args.production_manifest))
         data.snapshot()
         control = (
             Control(*fleet, identity) if identity and args.control_journal else None

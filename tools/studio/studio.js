@@ -5,6 +5,7 @@ import { mountFleet, mountPlayground } from "./agent-fleet.js";
 import { mountEcosystem, mountAgentBuild } from "./ecosystem.js";
 import { tone } from "./states.js";
 import { mountWorkbench } from "./workbench.js";
+import { mountProduction } from "./production.js";
 import { capabilities, destination, navigation } from "./capabilities.js";
 import { renderControl } from "./control.js";
 import { renderDirectory, mountContext, mountAssurance } from "./directory.js";
@@ -1071,6 +1072,12 @@ function render(keepDraft = null, deployment) {
     mountAgentBuild($("#agent-build"), scope, agentApi, escape);
   }
   if (view === "context") mountContext($("#context"), data, mode, route.label, api);
+  if (view === "context" && route.label === "Environments" && data.productionRuntime) {
+    const host = document.createElement("section");
+    host.id = "production-runtime";
+    $("#context").before(host);
+    mountProduction(host, body => api("graph-runtime", body));
+  }
   if (["Compliance", "Guardrails", "Audit Logs"].includes(route?.label)) {
     const assurance = document.createElement("div");
     main.firstElementChild.after(assurance);

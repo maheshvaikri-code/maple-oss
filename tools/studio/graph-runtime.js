@@ -124,6 +124,10 @@ export async function mountRuntime(host, request, initial = {}) {
   const picker = find("select"),
     submit = find(".rt-submit"),
     open = find(".rt-open");
+  if (initial.production) {
+    find("h2").textContent = "Production workflows";
+    find("#rt-title").textContent = "Confirm production run";
+  }
   const progress = find(".rt-progress"),
     status = find('[role="status"]'),
     alert = find('[role="alert"]');
