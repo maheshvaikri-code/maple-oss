@@ -10,6 +10,8 @@
 
 ### Build → Graph Designer
 
+- [Execution threads](docs/graph-threads.md) add incremental progress, checkpoint recovery, independent branches and versioned project graph and agent calls in the disposable lab. Run comparison now locates the first differing checkpoint.
+
 - [Design and compose graphs](docs/studio-graph.md) in the unified lab. Map typed inputs, validate guardrails, save immutable project versions and compare offline runs with checkpoint coverage. Reviewers retain read-only access. Workflow approvals remain separate.
 
 ### Studio projects

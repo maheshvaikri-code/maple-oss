@@ -4,17 +4,19 @@ Use the [unified Studio lab](studio-ecosystem.md#start-a-private-exercise) to mo
 
 ![Invoice Review with parallel supplier checks, a conditional route and payment guardrails](qa/studio-graph.png)
 
+For incremental execution, local agent bindings and recovery from a committed checkpoint, see [Execution threads](graph-threads.md).
+
 ## Follow an invoice through two paths
 
 1. Open **Build → Graph Designer** as author in a fresh lab. Select **Issue Payment**. Inspect the approval and duplicate rules in the right panel. Choose **State & settings** to review field types.
 2. Choose **Validate** and **Save version**. Saving checks the graph and policy together. The project environment has one ordered history for all named graphs. If another author has advanced it, review the newer version before saving again.
 3. Choose **Simulate → Run simulation** with the example values. The large invoice pauses before payment. Under **View path coverage**, use **Next checkpoint** to see the committed edges, declared writes and next node. Zoom or fit the diagram. Select a node to read its incident paths.
-4. Close the report. Run a second simulation with **Grant synthetic approvals** selected. Use **Compare runs** to compare coverage on the same version. Try the flagged route, a duplicate or a node failure. Synthetic approvals only affect the current simulation. They cannot authorize a release or pay an invoice.
+4. Close the report. Run a second simulation with **Grant synthetic approvals** selected. Use **Compare runs** to find the first differing checkpoint and compare coverage on the same version. Try the flagged route, a duplicate or a node failure. Synthetic approvals only affect the current simulation. They cannot authorize a release or pay an invoice.
 5. Open **Runs** as reviewer. Inspect the exact version behind the first report even after new edits. Authors can **Edit a copy** from a report. Each simulation begins at entry.
 
 ![Recorded paths and checkpoints for the interrupted run](qa/studio-graph-coverage.png)
 
-Solid paths committed. Dashed paths indicate attempted or untested work. The text below the map separates those cases. Counts group edges with identical endpoints. Checkpoint inspection uses saved metadata only, limited to 256 entries or 64 KiB with a partial-history indicator. It cannot restore an executing thread or recover fixture values.
+Solid paths committed. Dashed paths indicate attempted or untested work. The text below the map separates those cases. Counts group edges with identical endpoints. Simulation checkpoint inspection uses saved metadata only, limited to 256 entries or 64 KiB with a partial-history indicator. It cannot restore an executing thread or recover fixture values.
 
 ## Compose a second process
 
@@ -28,4 +30,4 @@ Choose **New graph**, name it expense_request and select the start task. Choose 
 
 Drafts are local to the page. Save before switching projects or closing the window. Each environment holds up to 256 versions and 1,024 reports in disposable storage. An admitted simulation costs one shared unit even if it subsequently fails. After an uncertain response check **Versions** for a save or **Runs** for a simulation before resubmitting. Reloading clears client-side warnings. There is no automatic retry.
 
-Studio sends authenticated POST requests to `/api/graph-designer` with the current project scope. Read operations are list, get, diff and run (fetch a report). Only authors may validate, save or simulate. Live handlers, external tools, production deployment and workflow approval are outside this lab. Existing workflow proposals remain separate. See [ADR 278](adr/278-studio-graph.md) and [verification](qa/studio-graph.md).
+Studio sends authenticated POST requests to `/api/graph-designer` with the current project scope. Read operations are list, get, diff and run (fetch a report). Only authors may validate, save or simulate. The [thread operations](graph-threads.md) use the same scoped route. External tools, production deployment and workflow approval are outside this lab. Existing workflow proposals remain separate. See [ADR 278](adr/278-studio-graph.md) and [verification](qa/studio-graph.md).
