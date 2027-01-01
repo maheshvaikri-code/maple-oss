@@ -45,6 +45,8 @@ _GRAPH_ASSETS = {
     "/designer/canvas.css": ("canvas.css", "text/css"),
 }
 _ASSETS = {
+    "/graph-runtime.js": ("graph-runtime.js", "text/javascript"),
+    "/graph-runtime.css": ("graph-runtime.css", "text/css"),
     "/graph-threads.js": ("graph-threads.js", "text/javascript"),
     "/graph-designer.js": ("graph-designer.js", "text/javascript"),
     "/graph-designer.css": ("graph-designer.css", "text/css"),
@@ -365,6 +367,8 @@ class _Handler(BaseHTTPRequestHandler):
                 ):
                     raise PermissionError
                 if self.server.projects:
+                    if self.path == "/api/graph-runtime":
+                        raise PermissionError
                     # Unlike legacy routes, Designer must never fall back to
                     # the initial project's history when a scope is omitted.
                     if self.path == "/api/graph-designer" and not scopes:
@@ -389,6 +393,7 @@ class _Handler(BaseHTTPRequestHandler):
                         "/api/agent-fleet",
                         "/api/agent-harness",
                         "/api/graph-designer",
+                        "/api/graph-runtime",
                     )
                 ):
                     raise
@@ -492,6 +497,16 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path != "/api/snapshot" or body:
                 raise ValueError
             return source.snapshot()
+        runtime = (
+            vars(source).get("graph_runtime")
+            if isinstance(source, StudioData) and not self.server.projects
+            else None
+        )
+        if self.path == "/api/graph-runtime":
+            if not callable(runtime):
+                raise PermissionError
+            access = self.access if self.server.identity is not None else source.role
+            return runtime(source, access, body)
         if self.path == "/api/snapshot" and not body:
             result = source.snapshot()
             if self.access == "read":
@@ -500,6 +515,8 @@ class _Handler(BaseHTTPRequestHandler):
                 result["control"] = True
             if isinstance(source, StudioData) and self._lab_enabled(source):
                 result["labReview"] = True
+            if callable(runtime):
+                result["graphRuntime"] = True
             if self._graph_enabled(source):
                 result["labGraph"] = True
             if self._submissions_enabled(source):
