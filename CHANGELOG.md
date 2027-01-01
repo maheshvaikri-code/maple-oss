@@ -10,6 +10,8 @@
 
 ### Studio Workflows
 
+- Add [project workflows](docs/studio-workflows.md) with private version storage, reusable steps, independent deployment and rollback review, synthetic triggers and recorded replay. Preserve step mappings through renames and undo.
+
 - Save unfinished workflow revisions during a session, download and reopen editable drafts, and test exact and insufficient budgets before review.
 
 - [Build → Workflows](docs/studio-workflows.md) brings ordered drafts, templates, undo and redo, JSON import, cost traces and comparison together with the project submission queue. Reviewers can inspect and decide proposals in the same page with their separate key.
