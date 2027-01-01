@@ -7,6 +7,7 @@ from html import escape
 from math import isfinite
 from typing import Dict
 
+from maple._report_style import LOGO as _LOGO
 from maple._report_style import THEME as _THEME
 
 from .contract import ConnectError
@@ -147,10 +148,7 @@ def render_dashboard(report: Dict[str, object]) -> str:
 <title>Connector overview · MAPLE Connect</title><style>{_CSS}</style></head>
 <body>
 <header><div class="wrap">
-<svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-<path fill="#68e4c5" d="M1 26V6l15 10L31 6v20h-6V17l-9 6-9-6v9z"/>
-<path fill="#fff" d="m10 7 6-4 6 4-6 4z"/></svg>
-<strong>MAPLE</strong> Connect
+{_LOGO} Connect
 <span>{_icon('lock')} Read-only snapshot</span>
 </div></header>
 <main class="wrap">
@@ -258,13 +256,11 @@ header .wrap, header span, button, .heading, #filters {
   display:flex; align-items:center; gap:12px;
 }
 header .wrap { min-height:70px; font-size:19px; gap:6px }
-header strong { letter-spacing:.05em }
-header span { margin-left:auto; font-size:14px; color:#caf3ec }
-svg {
+header span { margin-left:auto; font-size:14px; color:#deddd8 }
+:where(svg:not(.mark)) {
   width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8;
   stroke-linecap:round; stroke-linejoin:round; flex:none;
 }
-.mark { width:34px; height:34px; stroke:none; margin-right:5px }
 .heading { justify-content:space-between; color:var(--quiet) }
 main>.heading { padding:36px 0 24px }
 h1,h2 { color:var(--ink); letter-spacing:-.035em }
@@ -281,7 +277,7 @@ section strong { display:block; font-size:1.625rem; color:var(--ink);
   margin-top:7px }
 section svg { float:right; width:40px; height:40px;
   border-radius:12px; padding:9px }
-.operations { color:#244fc9; background:#e9f0ff }
+.operations { color:var(--accent); background:var(--wash) }
 .enabled, .healthy { color:#006b60; background:#def7ed }
 .flight, .recovering { color:#6542b6; background:#f0ebff }
 .circuit, .degraded { color:#894800; background:#fff1d9 }
@@ -291,14 +287,15 @@ article { margin-top:26px }
 article .heading { padding:20px 24px }
 #filters { padding:0 24px 20px; flex-wrap:wrap }
 button,input,select {
-  background:var(--surface); border:1px solid #8391a4; border-radius:8px;
+  background:var(--surface); border:1px solid #878580; border-radius:8px;
   padding:0 12px; min-height:44px; font:inherit; color:var(--ink);
 }
 button, select, summary { cursor:pointer }
 button { font-weight:600; justify-content:center }
 button:hover,select:hover,summary:hover { background:var(--wash) }
-#print { color:white; background:#006b60; border:none; padding:0 18px }
-#print:hover { background:#00564e }
+#print { background:var(--primary); color:var(--on-primary);
+  border:none; padding:0 18px }
+#print:hover { background:#ff6749 }
 summary:focus-visible { outline-offset:-3px }
 label { flex:1 1 235px; position:relative }
 label svg { position:absolute; top:13px; left:14px; color:var(--quiet) }

@@ -1,6 +1,8 @@
 # Copyright (C) 2025 Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
 """Private administration client for MAPLE Connect."""
 
+from maple._report_style import LOGO as _LOGO
+
 from .admin_dashboard import _CONDITIONS
 from .admin_dashboard import _CSS as _DASHBOARD
 from .admin_dashboard import _digest, _icon
@@ -24,10 +26,7 @@ def console_html() -> str:
 <title>Operations console · MAPLE Connect</title><style>{_CSS}</style></head>
 <body>
 <header><div class="wrap">
-<svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-<path fill="#68e4c5" d="M1 26V6l15 10L31 6v20h-6V17l-9 6-9-6v9z"/>
-<path fill="#fff" d="m10 7 6-4 6 4-6 4z"/></svg>
-<strong>MAPLE</strong> Connect
+{_LOGO} Connect
 <span>{_icon('lock')} <output id="role">Private console</output></span>
 </div></header>
 <main class="wrap">
@@ -85,8 +84,9 @@ def console_html() -> str:
 _CSS = _DASHBOARD + """
 main { padding-bottom:48px }
 header output { color:inherit; text-transform:capitalize; font-size:inherit }
-#refresh,#apply { background:#006b60; color:white; border:none; padding:0 20px }
-#refresh:hover,#apply:hover { background:#00564e }
+#refresh,#apply { background:var(--primary); color:var(--on-primary);
+  border:none; padding:0 20px }
+#refresh:hover,#apply:hover { background:#ff6749 }
 button:disabled { opacity:.65; cursor:default }
 #status.error { color:var(--error); font-weight:600 }
 aside,ol,.pager { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
@@ -95,7 +95,7 @@ ol { list-style:none; padding:0; margin:0; counter-reset:region }
 li { counter-increment:region; overflow-wrap:anywhere }
 li::before {
   content:counter(region); display:inline-block; text-align:center;
-  min-width:22px; margin-right:6px; background:#dae5fb; color:#1745bc;
+  min-width:22px; margin-right:6px; background:var(--wash); color:var(--accent);
   border-radius:20px; font-size:13px; font-weight:bold;
 }
 table {
@@ -109,7 +109,7 @@ th:last-child,td:last-child { padding-right:24px }
 #rows td:first-child,#events td:last-child { max-width:18rem }
 #rows td:first-child { font-weight:600; font-family:ui-monospace,monospace }
 #rows small { font:13px/1.4 system-ui,sans-serif }
-#rows td button { width:100%; color:var(--mint) }
+#rows td button { width:100%; color:var(--accent) }
 tbody tr:hover { background:var(--wash) }
 #usage tr:first-child { font-weight:bold; background:var(--wash) }
 article .pager { padding-top:0 }
@@ -118,7 +118,7 @@ dialog {
   width:min(420px,92%); padding:24px; color:var(--ink); border:none;
   border-radius:8px; background:var(--surface); overflow-wrap:anywhere;
 }
-dialog::backdrop { background:#10253d99 }
+dialog::backdrop { background:#14141599 }
 dialog p { text-align:left; padding:0; margin:16px 0 24px }
 @media(max-width:940px) {
   thead { position:absolute; width:1px; height:1px; clip-path:inset(50%) }
