@@ -126,3 +126,30 @@ def test_snapshot_spans_concurrent_commit_and_batches(
         patch.setattr(_inventory, "_digest", interleave)
         assert inventory(db, workspace) == before
     assert inventory(db, workspace)["coordination"][0] == 1025
+
+
+def test_guarded_graph_checkpoint_and_audit_drift(
+    durable_db: Database, workspace: str
+) -> None:
+    from tests.durable.test_guard_processes import _plan
+
+    plan = _plan(workspace)
+    client = replace(durable_db, user="maple_test_client")
+    durable_db.grant(client.user, workspace, "submitter")
+    initial = inventory(durable_db, workspace)
+    plan.define(durable_db)
+    defined = inventory(durable_db, workspace)
+    assert defined["definitions"][0] == initial["definitions"][0] + 1
+    plan.submit(client, "graph", {"amount": 10000})
+    submitted = inventory(durable_db, workspace)
+    assert submitted["runs"][0] == defined["runs"][0] + 1
+    assert submitted["events"][0] == defined["events"][0] + 1
+    with durable_db._transaction() as cur:
+        cur.execute(
+            "UPDATE maple_v1.guard_runs SET generation=generation+1 "
+            "WHERE workspace=%s AND rid='graph'",
+            (workspace,),
+        )
+    changed = inventory(durable_db, workspace)
+    assert changed["runs"][0] == submitted["runs"][0]
+    assert changed["runs"][1] != submitted["runs"][1]

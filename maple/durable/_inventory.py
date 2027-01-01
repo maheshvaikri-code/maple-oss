@@ -18,19 +18,35 @@ _ROWS = {
         FROM maple_v1.grants g LEFT JOIN pg_roles p ON p.rolname::text=g.principal
         WHERE g.workspace=%s
     """,
-    "runs": "SELECT to_jsonb(r) AS body FROM maple_v1.runs r WHERE workspace=%s",
+    "runs": """
+        SELECT body FROM (
+            SELECT workspace, to_jsonb(v) AS body FROM maple_v1.runs v
+            UNION ALL
+            SELECT workspace, jsonb_build_array('guard_runs', g)
+            FROM maple_v1.guard_runs g
+        ) AS combined WHERE workspace=%s
+    """,
     "tasks": """
         SELECT jsonb_build_array(t, t.output IS NULL) AS body
         FROM maple_v1.tasks t JOIN maple_v1.runs r USING(run_id)
         WHERE r.workspace=%s
     """,
     "events": """
-        SELECT to_jsonb(e) AS body
-        FROM maple_v1.events e JOIN maple_v1.runs r USING(run_id)
-        WHERE r.workspace=%s
+        SELECT body FROM (
+            SELECT workspace, to_jsonb(v) AS body FROM maple_v1.events v
+            JOIN maple_v1.runs r USING(run_id)
+            UNION ALL
+            SELECT workspace, jsonb_build_array('guard_events', g)
+            FROM maple_v1.guard_events g
+        ) AS combined WHERE workspace=%s
     """,
     "definitions": """
-        SELECT to_jsonb(d) AS body FROM maple_v1.definitions d WHERE workspace=%s
+        SELECT body FROM (
+            SELECT workspace, to_jsonb(v) AS body FROM maple_v1.definitions v
+            UNION ALL
+            SELECT workspace, jsonb_build_array('guard_plans', g)
+            FROM maple_v1.guard_plans g
+        ) AS combined WHERE workspace=%s
     """,
     "capacity": """
         SELECT body FROM (
