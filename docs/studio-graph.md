@@ -30,7 +30,7 @@ Choose **New graph**, name it expense_request and select the start task. Choose 
 
 ## Operational boundaries
 
-Drafts are local to the page. Save before switching projects or closing the window. Each environment holds up to 256 versions and 1,024 reports in disposable storage. An admitted simulation costs one shared unit even if it subsequently fails. After an uncertain response check **Versions** for a save or **Runs** for a simulation before resubmitting. Reloading clears client-side warnings. There is no automatic retry.
+Use **Save version** before switching projects or closing the page. In the unified lab, wait for the draft backup confirmation before relying on **Project history** for recovery. Other editors keep drafts on the page. Each environment holds up to 256 versions and 1,024 reports. Storage is temporary by default. See [persistent synthetic projects](graph-advanced.md) for the local option. An admitted simulation costs one shared unit even if it subsequently fails. After an uncertain response check **Versions** for a save or **Runs** for a simulation before resubmitting. Reloading clears client-side warnings. There is no automatic retry.
 
 Studio sends authenticated POST requests to `/api/graph-designer` with the current project scope. Read operations are list, get, diff and run (fetch a report). Only authors may validate, save or simulate. The [thread operations](graph-threads.md) use the same scoped route. External tools, production deployment and workflow approval are outside this lab. Existing workflow proposals remain separate. See [ADR 278](adr/278-studio-graph.md) and [verification](qa/studio-graph.md).
 

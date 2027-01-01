@@ -23,7 +23,7 @@ Use an unprivileged POSIX account with Python 3.12, the [Studio prerequisites](m
 PYTHONPATH="$PWD/apps/maple-web:$PWD/apps/maple-bot/src:$PWD" python -m tests.studio_lab --unified
 ```
 
-Keep the terminal open and private. Use the author URL and matching key in one private profile. Use the reviewer URL and matching key in a separate profile. Keep the additional workflow approval key with the reviewer. Never paste it into the ecosystem form. Use synthetic content only. Press Enter in the launcher to discard the lab, including history and staged configuration. There is no migration or background service to undo.
+Keep the terminal open and private. Use the author URL and matching key in one private profile. Use the reviewer URL and matching key in a separate profile. Keep the additional workflow approval key with the reviewer. Never paste it into the ecosystem form. Use synthetic content only. With the default command, press Enter in the launcher to discard the lab, including history and staged configuration. To keep synthetic Designer work across sessions, follow [Graph Designer projects](graph-advanced.md). There is no migration or background service to undo.
 
 For graph delivery, use the separate `graphApprovalKey` in the reviewer session. Follow [Design, approve and run an invoice](studio-graph-delivery.md).
 

@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+### Graph Designer projects
+
+- Edit groups of nodes, compare saved graphs visually and step through nested synthetic calls with breakpoints.
+- Bind offline project agents and typed state. Check outputs and route coverage before proposing a release.
+- Recover drafts, share review notes and transfer approved development designs to staging. The [local project guide](docs/graph-advanced.md) explains storage and restart boundaries.
+- Inspect release coverage and event timing in Quality. Reviewers can control worker admission, pause, resume, replace and roll back within the lab.
+
 ### Unified Studio graph delivery
 
 - Propose a saved and simulated graph, approve or reject its pinned release, then submit and follow registered work from the same Studio project.
