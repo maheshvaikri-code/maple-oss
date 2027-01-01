@@ -8,6 +8,7 @@ import { mountSubmissions } from "./submissions.js";
 import { mountRoutes } from "./routes.js";
 import { mountDistributed } from "./distributed.js";
 import { mountExtensions } from "./extensions.js";
+import { mountWorkflowProject } from "./workflow-project.js";
 import { mountBuilder } from "./builder.js";
 import { mountComparison } from "./comparison.js";
 import { mountInstalled } from "./installed.js";
@@ -117,6 +118,30 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
     for (const [name, mount] of [["Builder", mountBuilder], ["Routes", mountRoutes]])
       views.set(name, el => mount(el, request, text => proposal(el, text, request, submissions)));
   }
+  function project(host, builder) {
+    if (!data.workflowLibrary || !submissions) return;
+    const area = node("section");
+    host.prepend(area);
+    mountWorkflowProject(area, async body => {
+      try {
+        return await submissions({ ...body, op: "workflow" });
+      } catch (error) {
+        throw Error({
+          400: "Check the project label, step names, types, mappings and trigger settings.",
+          409: "Change refused. Refresh the library and check the current revision, release, limits or trigger before retrying.",
+          reviewRefused: "Access refused. Check your role and workflow review key.",
+        }[error.message] || "Result unconfirmed. Refresh the library and inspect the saved versions and runs before retrying.");
+      }
+    }, builder);
+  }
+  if (page === "Workflows" && data.workflowLibrary && data.role === "reviewer") {
+    views.set("Submissions", el => {
+      const queue = node("div");
+      el.append(queue);
+      project(el, null);
+      mountSubmissions(queue, data, submissions);
+    });
+  }
   if (page === "Workflows" && data.role === "author") {
     views.set("Builder", el => {
       const request = body => api("sandbox", body);
@@ -124,9 +149,16 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
       const queue = node("div", "", "workflow-queue");
       el.append(editor, queue);
       let reload;
-      const compare = mountBuilder(editor, request, text =>
+      const builder = mountBuilder(editor, request, text =>
         proposal(editor, text, request, submissions, () => reload?.()), true, workflowDrafts);
-      if (submissions) reload = mountSubmissions(queue, data, submissions, compare);
+      if (data.workflowLibrary) {
+        editor.querySelector(".workflow-editor .head p").textContent =
+          "Save draft keeps steps and budget in this session. Save to project also keeps the configuration.";
+        editor.querySelectorAll(".workflow-editor .head p")[1].textContent =
+          "These checks and Prepare for review use only the ordered path. Use Test plan and Request deployment for configured handlers.";
+      }
+      project(el, builder);
+      if (submissions) reload = mountSubmissions(queue, data, submissions, builder.compare);
     });
   }
   if (page === "Graph Designer" && data.labGraph) {

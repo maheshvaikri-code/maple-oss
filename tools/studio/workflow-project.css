@@ -1,0 +1,155 @@
+.workflow-project {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 0.75rem 1.25rem;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.workflow-project fieldset {
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+.workflow-project .wp-row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+}
+.workflow-project > fieldset > .wp-row:first-child {
+  margin-top: 0;
+  align-items: center;
+}
+.workflow-project h2,
+.workflow-project h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+.workflow-project h3 {
+  font-size: 0.925rem;
+  margin-top: 1.25rem;
+}
+.workflow-project small {
+  font-size: 0.825rem;
+  color: var(--sub);
+  line-height: 1.5;
+  display: block;
+}
+.workflow-project .wp-row small {
+  align-self: center;
+}
+.workflow-project .wp-row:first-child > button:last-child {
+  margin-left: auto;
+}
+#workbench .workflow-project label,
+.workflow-project label {
+  flex: 1 1 9rem;
+  max-width: 18rem;
+  margin: 0;
+  min-width: 0;
+  color: var(--sub);
+  font-size: 0.825rem;
+}
+.workflow-project :is(input, select) {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 400;
+  padding-inline: 0.625rem;
+}
+.workflow-project button:disabled {
+  cursor: not-allowed;
+}
+.workflow-project summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  font-weight: 600;
+  min-height: 44px;
+}
+.workflow-project summary::marker {
+  color: var(--accent);
+}
+.workflow-project summary:hover {
+  color: var(--accent);
+}
+.workflow-project details[open] {
+  padding-bottom: 0.75rem;
+}
+.workflow-project > fieldset > details {
+  border-top: 1px solid var(--line);
+}
+.workflow-project fieldset fieldset {
+  border-top: 1px solid var(--line);
+  margin: 1rem 0;
+}
+.workflow-project legend {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0 0.75rem 0 0;
+}
+.workflow-project .wp-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.workflow-project .wp-fields label {
+  max-width: none;
+}
+.workflow-project [role]:not(:empty) {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--bg);
+}
+.workflow-project [role="alert"]:not(:empty) {
+  background: var(--red);
+  color: var(--danger);
+}
+.workflow-project .wp-trace {
+  margin: 0.5rem 0;
+  padding-inline: 0.75rem;
+  background: var(--bg);
+  border-radius: 0.5rem;
+}
+.workflow-project .wp-trace ol {
+  padding: 0;
+  margin: 0;
+}
+.workflow-project .wp-trace li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+@container (max-width: 35rem) {
+  .workflow-project .wp-row {
+    gap: 0.5rem;
+  }
+  #workbench .workflow-project label,
+  .workflow-project label {
+    max-width: none;
+  }
+  .workflow-project .wp-row:first-child > button:last-child {
+    margin-left: 0;
+  }
+  .workflow-project .wp-row button {
+    flex: 1 1 auto;
+  }
+}
+@container (min-width: 55rem) {
+  .workflow-project .wp-fields {
+    grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1.15fr)) minmax(0, 0.7fr) repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 36rem) and (max-width: 54.999rem) {
+  .workflow-project .wp-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

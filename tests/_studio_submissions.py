@@ -7,7 +7,7 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from maple.autonomy.graph import GraphDefinition
 from maple.autonomy.workflow import Workflow, WorkflowContext
@@ -16,6 +16,9 @@ from tests._studio_receipts import Receipts
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict
 from tools._studio_review import prepare_review
+
+if TYPE_CHECKING:
+    from tools._studio_workflow_library import Library
 
 
 def _now() -> str:
@@ -91,6 +94,7 @@ class Submissions:
         self._receipts = (
             Receipts(receipts, self._scope) if receipts is not None else None
         )
+        self.library: Library | None = None
         self._key = key
         self._remaining = 5
         self._lock = Lock()
@@ -116,6 +120,15 @@ class Submissions:
                     ]
                 )
             op = body.get("op")
+            if op == "workflow":
+                if self.library is None:
+                    raise DurableError("FORBIDDEN")
+                if body.get("action") == "decide":
+                    if role != "reviewer":
+                        raise DurableError("FORBIDDEN")
+                    body = body.copy()
+                    self._check_key(body.pop("key", None))
+                return self.library.request(role, body, str(policy))
             if op not in ("submit", "inspect", "approve", "reject", "withdraw"):
                 raise ValueError("Invalid submission operation")
             if op != "inspect" and (op in ("submit", "withdraw")) != (role == "author"):
@@ -143,17 +156,7 @@ class Submissions:
             if op == "withdraw":
                 self._decide(item, op, role, "withdrawn")
                 return {"recorded": True}
-            key = body["key"]
-            if not self._remaining:
-                raise DurableError("FORBIDDEN")
-            if (
-                not isinstance(key, str)
-                or len(key) > 64
-                or not key.isascii()
-                or not secrets.compare_digest(self._key, key)
-            ):
-                self._remaining -= 1
-                raise DurableError("FORBIDDEN")
+            self._check_key(body["key"])
             self._verify(item, policy)
             if op == "reject":
                 self._decide(item, op, role, "rejected")
@@ -174,6 +177,19 @@ class Submissions:
                     # Never return exception text or retry a terminal decision.
                     return {"recorded": True}
             return {"recorded": True}
+
+    def _check_key(self, key: object) -> None:
+        """Both review flows consume the same attempt budget under the request lock."""
+        if not self._remaining:
+            raise DurableError("FORBIDDEN")
+        if (
+            not isinstance(key, str)
+            or len(key) > 64
+            or not key.isascii()
+            or not secrets.compare_digest(self._key, key)
+        ):
+            self._remaining -= 1
+            raise DurableError("FORBIDDEN")
 
     def _decide(self, item: dict[str, Any], action: str, role: str, state: str) -> None:
         decided = _now()

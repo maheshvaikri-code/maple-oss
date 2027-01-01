@@ -303,6 +303,10 @@ def _provision(
             db=travel,
             ledger=ledger,
         )
+        if home and submissions and environment in ("development", "staging"):
+            from tools._studio_workflow_library import Library
+
+            submissions.library = Library(home, tenant, workspace, environment)
         if graph_approval_key and environment in ("development", "staging"):
             from tests._studio_graph_lifecycle import Lifecycle
 
@@ -398,6 +402,8 @@ def _provision(
             setattr(source, "lab_graph_lifecycle", graph_lifecycle.request)
         if submissions is not None:
             setattr(source, "lab_submissions", submissions.request)
+            if submissions.library is not None:
+                setattr(source, "lab_workflow_library", True)
             setattr(source, "lab_review_workspace", submissions.review_workspace)
         if campaign is not None:
             setattr(

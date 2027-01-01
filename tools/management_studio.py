@@ -77,6 +77,8 @@ _ASSETS = {
     "/distributed.js": ("distributed.js", "text/javascript"),
     "/builder.js": ("builder.js", "text/javascript"),
     "/builder.css": ("builder.css", "text/css"),
+    "/workflow-project.css": ("workflow-project.css", "text/css"),
+    "/workflow-project.js": ("workflow-project.js", "text/javascript"),
     "/comparison.js": ("comparison.js", "text/javascript"),
     "/installed.js": ("installed.js", "text/javascript"),
     "/sandbox.js": ("sandbox.js", "text/javascript"),
@@ -368,6 +370,17 @@ class _Handler(BaseHTTPRequestHandler):
                     return
             try:
                 scopes = self.headers.get_all("X-Maple-Project", [])
+                if (
+                    self.path == "/api/submissions"
+                    and body.get("op") == "workflow"
+                    and (
+                        not scopes
+                        or not self.server.projects
+                        or not self.server.projects.factory
+                    )
+                ):
+                    self._send(403, b"{}")
+                    return
                 if self.path == "/api/graph-lifecycle" and not scopes:
                     raise PermissionError
                 if len(scopes) > 1 or (
@@ -550,6 +563,13 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labGraph"] = True
             if self._submissions_enabled(source):
                 result["labSubmissions"] = True
+                if (
+                    scoped is not None
+                    and self.server.projects
+                    and self.server.projects.factory
+                    and vars(scoped).get("lab_workflow_library")
+                ):
+                    result["workflowLibrary"] = True
             if self._connect_enabled(source):
                 result["labConnect"] = True
             return result

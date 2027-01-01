@@ -1,4 +1,4 @@
-// Only this mounted view owns the draft. The sandbox never receives handlers.
+// The sandbox receives the ordered path only. Project configuration has separate review.
 export function mountBuilder(
   el,
   request,
@@ -50,6 +50,8 @@ export function mountBuilder(
   const list = el.querySelector("ol");
   const count = el.querySelector(".actions small");
   const steps = ["classify", "review"];
+  // Row identities never leave this editor. Undo restores the original bindings.
+  let keys = steps.map(() => ({}));
   let revision = 0;
   let exported;
   const review = document.createElement("button");
@@ -93,6 +95,7 @@ export function mountBuilder(
         changed();
       };
       function move(target) {
+        [keys[target], keys[index]] = [keys[index], keys[target]];
         [steps[target], steps[index]] = [steps[index], steps[target]];
         render(target);
       }
@@ -104,10 +107,12 @@ export function mountBuilder(
       up.onclick = () => move(index - 1);
       down.onclick = () => move(index + 1);
       remove.onclick = () => {
+        const [key] = keys.splice(index, 1);
         const [removed] = steps.splice(index, 1);
         render(Math.min(index, steps.length - 1));
         undo.hidden = false;
         undo.onclick = () => {
+          keys.splice(index, 0, key);
           steps.splice(index, 0, removed);
           render(index);
         };
@@ -123,6 +128,7 @@ export function mountBuilder(
     }
   }
   add.onclick = () => {
+    keys.push({});
     steps.push("");
     render(steps.length - 1);
   };
@@ -220,7 +226,7 @@ export function mountBuilder(
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   if (focused) editor = enhance();
-  return editor?.compare;
+  return editor;
 
   function enhance() {
     const view = el.querySelector(".builder");
@@ -339,16 +345,40 @@ export function mountBuilder(
       budget: budget.value,
     });
 
-    const syncFiles = draftFiles(view, snapshot, replace, saved);
+    let notify;
+    function canReset() {
+      const project = el.parentElement.querySelector(".workflow-project");
+      if (project?.hasAttribute("data-writing")) {
+        status.textContent = "Wait for the project change to finish.";
+        return false;
+      }
+      return (
+        !project?.hasAttribute("data-dirty") ||
+        confirm(
+          "Discard unsaved project configuration? Session drafts contain steps and budget only.",
+        )
+      );
+    }
+    function reset(draft) {
+      replace(draft);
+      notify?.("reset");
+    }
+    const files = draftFiles(view, snapshot, reset, saved, canReset);
+    function incoming(draft) {
+      if (!canReset()) return false;
+      reset(draft);
+      return true;
+    }
     function sync() {
       results.replaceChildren();
       if (!restoring) {
         history.splice(cursor + 1);
-        history.push(snapshot());
+        history.push({ ...snapshot(), keys: [...keys] });
         if (history.length > 65) history.shift();
         cursor = history.length - 1;
       }
-      syncFiles();
+      files.sync();
+      notify?.();
       back.disabled = cursor <= 0;
       forward.disabled = cursor >= history.length - 1;
       const limit = budget.valueAsNumber;
@@ -366,7 +396,10 @@ export function mountBuilder(
       state.textContent = revision ? "Edited draft" : "Starter draft";
       for (const mark of list.querySelectorAll(".step-result")) mark.remove();
     }
-    function replace(draft, replay = false) {
+    function replace(draft, replay = false, append = false) {
+      keys = replay
+        ? [...draft.keys]
+        : draft.steps.map((_, i) => (append && keys[i]) || {});
       name.value = draft.name;
       budget.value = draft.budget;
       steps.splice(0, steps.length, ...draft.steps);
@@ -381,7 +414,8 @@ export function mountBuilder(
     start.onclick = () => {
       const [title, ...path] =
         templates[bar.querySelector("select").selectedIndex];
-      replace({ name: title, steps: path, budget: path.length });
+      if (!canReset()) return;
+      reset({ name: title, steps: path, budget: path.length });
       name.focus();
       name.select();
     };
@@ -410,20 +444,29 @@ export function mountBuilder(
         row.querySelector("label").append(mark);
       }
     }
-    open.onclick = () => loadDraft(view, request, snapshot, replace);
+    open.onclick = () => loadDraft(view, request, snapshot, incoming);
     sync();
     function pending() {
       state.textContent = "Checking draft…";
       for (const mark of list.querySelectorAll(".step-result")) mark.remove();
     }
     return {
+      snapshot,
+      keys: () => keys,
+      append: (draft) => replace(draft, false, true),
+      replace,
+      dirty: () => view.hasAttribute("data-dirty"),
+      subscribe: (fn) => {
+        notify = fn;
+      },
+      markSaved: files.markSaved,
       sync,
       pending,
       failed: () => {
         state.textContent = "Check failed";
       },
       report,
-      compare: (item) => loadDraft(view, request, snapshot, replace, item),
+      compare: (item) => loadDraft(view, request, snapshot, incoming, item),
     };
   }
 }
@@ -464,7 +507,7 @@ function pathFrom(text) {
   return { name: graph.name, steps: path, budget: path.length };
 }
 
-function loadDraft(view, request, snapshot, replace, item) {
+function loadDraft(view, request, snapshot, incoming, item) {
   const dialog = document.createElement("dialog");
   dialog.className = "workflow-import";
   dialog.setAttribute("aria-labelledby", "workflow-source");
@@ -568,7 +611,7 @@ function loadDraft(view, request, snapshot, replace, item) {
       diff.append(table);
       apply.disabled = false;
       apply.onclick = () => {
-        replace(draft);
+        if (!incoming(draft)) return;
         dialog.close();
         view.querySelector('input:not([type="file"])').focus();
       };
@@ -614,7 +657,7 @@ function draftFile(file) {
   return { name: file.name, steps: file.steps, budget: file.budget };
 }
 
-function draftFiles(view, snapshot, replace, saved) {
+function draftFiles(view, snapshot, replace, saved, canReset) {
   const library = document.createElement("div");
   library.className = "workflow-tools workflow-library workflow-files";
   library.innerHTML = `
@@ -667,6 +710,7 @@ function draftFiles(view, snapshot, replace, saved) {
     sync();
   };
   restore.onclick = () => {
+    if (!canReset()) return;
     const index = Number(revisions.value);
     if (
       view.hasAttribute("data-dirty") &&
@@ -752,6 +796,7 @@ function draftFiles(view, snapshot, replace, saved) {
         )
       )
         return sync();
+      if (!canReset()) return sync();
       baseline = JSON.stringify(draft);
       loaded = "Opened from file";
       replace(draft);
@@ -763,5 +808,13 @@ function draftFiles(view, snapshot, replace, saved) {
     }
   };
   sync();
-  return sync;
+  return {
+    sync,
+    markSaved() {
+      token++;
+      baseline = JSON.stringify(snapshot());
+      loaded = "Saved in project";
+      sync();
+    },
+  };
 }
