@@ -1,0 +1,133 @@
+@import url("/designer/canvas.css");
+
+#graph-runtime {
+  container-type: inline-size;
+  --surface: var(--paper);
+  --wash: var(--bg);
+  --border: var(--link);
+  --muted: var(--sub);
+  --green: var(--accent);
+  --focus: var(--accent);
+  --grid: var(--line);
+}
+.rt-head,
+.rt-tools,
+.rt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.rt-head {
+  border-bottom: 1px solid var(--line);
+}
+#workbench .rt-head label {
+  margin: 0;
+  width: min(100%, 18rem);
+}
+.rt-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 34%);
+}
+.rt-map {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+}
+.rt-board {
+  min-height: 400px;
+}
+.rt-tools {
+  border-top: 1px solid var(--line);
+  padding: 0.75rem 1rem;
+}
+.rt-tools output {
+  color: var(--sub);
+  font-size: 0.875rem;
+  flex: 1 1 14rem;
+}
+.rt-tools div {
+  display: flex;
+  gap: 0.25rem;
+}
+.rt-inspector {
+  border-inline-start: 1px solid var(--line);
+  min-width: 0;
+}
+.rt-inspector h3 {
+  margin-bottom: 0.75rem;
+}
+.rt-submit:not([hidden]) ~ .rt-open {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+.rt-inspector form button {
+  width: 100%;
+}
+#graph-runtime code {
+  font-size: 0.875rem;
+  user-select: all;
+}
+.rt-progress > div,
+.rt-progress details {
+  margin-top: 1rem;
+}
+.rt-progress [role="alert"]:not(:empty) {
+  margin-top: 1rem;
+  color: var(--danger);
+}
+.rt-progress p {
+  margin-top: 0.5rem;
+}
+.rt-progress summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+}
+.rt-progress ol {
+  padding: 0;
+  list-style: none;
+  color: var(--sub);
+  font-size: 0.875rem;
+  margin: 0;
+}
+.rt-progress li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+#graph-runtime .flow-node {
+  cursor: pointer;
+}
+.rt-board .rt-done .flow-icon {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.rt-board .rt-next .flow-icon {
+  color: var(--warn);
+  background: var(--warm);
+}
+@container (width < 44rem) {
+  .rt-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rt-inspector {
+    grid-row: 1;
+    border-inline: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .rt-inspector input {
+    font-size: 1rem;
+  }
+  .rt-board {
+    min-height: 340px;
+  }
+}
+
+#graph-runtime dialog pre {
+  max-height: 35dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--bg);
+  padding: 1rem;
+}

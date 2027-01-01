@@ -124,6 +124,10 @@ let mode,
   idleTimer;
 
 function leaveGraph() {
+  if ($("#graph-runtime[aria-busy=true]")) {
+    message("Wait for the run receipt before leaving.");
+    return false;
+  }
   const graph = $("#graph-designer");
   if (graph?.hasAttribute("aria-busy")) {
     message("Wait for the graph request to finish before leaving.");
@@ -927,7 +931,7 @@ function render(keepDraft = null) {
   const views = {
     context: ["Current project · " + escape(data.role) + " · Manual refresh", () => '<div id="context"></div>'],
     Workbench: [
-      escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + " · Manual refresh",
+      escape(data.tenant) + " / " + escape(data.workspace) + " · " + escape(data.role) + (route?.label === "Graph Designer" && data.graphRuntime ? " · Registered graphs" : " · Manual refresh"),
       () => '<div id="workbench"></div>',
     ],
     "Control Center": [
