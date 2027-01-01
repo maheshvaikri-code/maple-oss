@@ -15,6 +15,8 @@ flowchart LR
     P -->|Uncertain effect| O[Reconciliation operator]
 ```
 
+For a visual design-to-run walkthrough use [unified Management Studio](studio-graph-delivery.md). The exercise below opens a dedicated listener with a preconfigured graph.
+
 ## Try the isolated exercise
 
 From a source checkout with the Studio test dependencies and PostgreSQL tools available, run `python -m tests.studio_graph_runtime_lab`. Keep the terminal private. It shows two loopback addresses and their temporary session keys. Open the author address, sign in and choose **Build → Graph Designer**.

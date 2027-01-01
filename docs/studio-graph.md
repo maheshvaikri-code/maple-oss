@@ -4,6 +4,8 @@ Use the [unified Studio lab](studio-ecosystem.md#start-a-private-exercise) to mo
 
 ![Invoice Review with parallel supplier checks, a conditional route and payment guardrails](qa/studio-graph.png)
 
+To deliver a saved design, follow the [project release and execution walkthrough](studio-graph-delivery.md).
+
 For incremental execution, local agent bindings and recovery from a committed checkpoint, see [Execution threads](graph-threads.md).
 
 ## Follow an invoice through two paths

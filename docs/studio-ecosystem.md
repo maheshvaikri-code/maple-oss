@@ -25,6 +25,8 @@ PYTHONPATH="$PWD/apps/maple-web:$PWD/apps/maple-bot/src:$PWD" python -m tests.st
 
 Keep the terminal open and private. Use the author URL and matching key in one private profile. Use the reviewer URL and matching key in a separate profile. Keep the additional workflow approval key with the reviewer. Never paste it into the ecosystem form. Use synthetic content only. Press Enter in the launcher to discard the lab, including history and staged configuration. There is no migration or background service to undo.
 
+For graph delivery, use the separate `graphApprovalKey` in the reviewer session. Follow [Design, approve and run an invoice](studio-graph-delivery.md).
+
 1. Open **Agents SDK**. Name the agent, keep lookup enabled, select a simulated model and save. Each change applies to the same agent across the intelligence panels.
 2. Under **Lab action**, run the agent with topic `access`. Inspect the response, evidence IDs, trace and synthetic token counts. Evaluate the last run immediately. The evaluation checks cited evidence and lookup use. Observe receives metrics without the prompt or reply.
 3. Stage a passing evaluation. This copies the configuration and active prompt into an offline slot and checks a fresh fixture. Documents and session memory stay behind. Test the slot or revert it. Staging grants no workflow approval.

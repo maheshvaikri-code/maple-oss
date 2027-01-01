@@ -521,6 +521,8 @@ flowchart TD
 
 In the unified Management Studio lab, open [Build → Graph Designer](docs/studio-graph.md) to wire tasks visually, compose saved graphs with typed inputs, test guardrails and compare checkpoint paths. Use [execution threads](docs/graph-threads.md) to call a saved graph, run a local project agent with simulated models and branch at a stored checkpoint. Reviewers can inspect pinned versions and progress without seeing thread state values.
 
+In the [unified Studio exercise](docs/studio-graph-delivery.md), propose a simulated graph in **Build → Graph Designer**, review the pinned version under **Governance → Human Approvals**, and launch it from **Execution → Workflow Runs**. A separate decision releases a paused step.
+
 For unattended execution, [register a reviewed graph](docs/registered-graphs.md) with a fixed handler release. Independent workers claim steps from PostgreSQL. Studio authors can confirm inputs, close the browser and reopen progress by run ID. Observers see the route and events. A separate approver grants the pending step. Try the isolated invoice example with `python -m tests.studio_graph_runtime_lab`.
 
 Use `python -m maple.designer` on Python 3.11+ to open [Graph Designer](docs/graph-designer.md). Keep its editor and auditor links private. Use the editor to inspect a route and the auditor link to check the read-only view. The local designer uses synthetic fixtures. Press Ctrl+C to stop it.

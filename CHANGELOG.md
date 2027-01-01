@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Unified Studio graph delivery
+
+- Propose a saved and simulated graph, approve or reject its pinned release, then submit and follow registered work from the same Studio project.
+- Keep release decisions and individual workflow visits separate. The disposable development and staging exercise uses private PostgreSQL, a dedicated approval key and synthetic workers. See the [walkthrough](docs/studio-graph-delivery.md).
+
 ### Registered graph execution
 
 - Register a reviewed Designer document and trusted handler revision through [maple.durable.graph_runtime](docs/registered-graphs.md). Independent workers discover eligible runs in PostgreSQL, renew registration and stop between transitions.
