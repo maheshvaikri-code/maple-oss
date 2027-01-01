@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Shared interface
+
+- Applied Studio branding to Web, the extension, Network desks, team activity, Connect, Observe and Operations. Added checks for logo and palette consistency across standalone and embedded interfaces.
+
 - The Studio graph lab reads run state and reviewer decision IDs from a single PostgreSQL snapshot.
 
 - Web Fleet keeps newly rendered controls disabled until the selected run finishes refreshing, preventing lost clicks during branch review.

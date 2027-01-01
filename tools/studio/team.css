@@ -29,11 +29,11 @@ body {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-header { color: #faf9f6; background: #202021; --accent: #ff785d }
+header { color: #faf9f6; background: #141415; --accent: #ff785d }
 .bar,main { width: min(1248px,100% - 64px); margin: auto }
 .bar,.heading { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
 .bar { padding-block: 12px; min-height: 68px; font-weight: 650 }
-svg { width: 32px; height: 32px }
+.defs { position: absolute; width: 0; height: 0; overflow: hidden }
 button,input {
   font: inherit;
   min-height: 44px;
@@ -47,7 +47,7 @@ button {
   color: #141415;
   background: #ff4a26;
 }
-#theme { margin-left: auto }
+.account-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap }
 .bar button { color: inherit; background: transparent; border: 1px solid #858483 }
 button:disabled { opacity: .65; cursor: wait }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }

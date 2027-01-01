@@ -3,17 +3,18 @@
 }
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#132439, #eef5ff);
-  --muted: light-dark(#536379, #b8c8dc);
-  --canvas: light-dark(#f4f6f9, #0e1825);
-  --surface: light-dark(#fff, #172638);
-  --line: light-dark(#d5dee8, #35485e);
-  --control: light-dark(#78889a, #8297ae);
-  --accent: light-dark(#006b60, #61dfca);
-  --on-accent: light-dark(#fff, #102238);
-  --hover: light-dark(#00554d, #94eddd);
-  --soft: light-dark(#e4f4f1, #143e40);
-  --focus: light-dark(#1559ca, #92caff);
+  --ink: light-dark(#141415, #fafaf8);
+  --muted: light-dark(#595955, #bebeb9);
+  --canvas: light-dark(#f8f7f2, #141415);
+  --surface: light-dark(#fff, #1e1e1f);
+  --line: light-dark(#e3e1da, #404041);
+  --control: light-dark(#80807b, #90908d);
+  --accent: light-dark(#b42a0d, #ff785d);
+  --primary: #ff4a26;
+  --on-accent: #141415;
+  --hover: #ff694b;
+  --soft: light-dark(#fff0ea, #392622);
+  --focus: var(--accent);
   --error: light-dark(#a02c20, #ffad9e);
 }
 body {
@@ -27,7 +28,7 @@ body {
   overflow-wrap: anywhere;
 }
 header {
-  background: #102238;
+  background: #141415;
   color: white;
   padding: 18px 0;
 }
@@ -48,18 +49,15 @@ main {
 [hidden] {
   display: none;
 }
-strong {
-  font-size: 21px;
-  letter-spacing: -0.04em;
-}
-header span {
-  color: #88e4c9;
-  font-weight: 500;
+header svg + span {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  color: #d6d6d1;
 }
 header small,
 #close {
   margin-left: auto;
-  color: #d9eee9;
+  color: #d6d6d1;
 }
 small,
 dt {
@@ -132,7 +130,7 @@ select {
 }
 button {
   font-weight: 600;
-  background: var(--accent);
+  background: var(--primary);
   border-color: var(--accent);
   color: var(--on-accent);
 }
@@ -181,8 +179,8 @@ dd:first-of-type {
 }
 ul {
   padding: 14px 14px 14px 36px;
-  background: #fff4df;
-  color: #794007;
+  background: light-dark(#fff4df, #382c17);
+  color: light-dark(#794007, #ffca78);
   border-radius: 8px;
 }
 table {

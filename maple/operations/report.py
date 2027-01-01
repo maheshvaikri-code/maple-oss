@@ -9,6 +9,7 @@ from collections import Counter
 from fractions import Fraction
 from html import escape
 
+from maple._report_style import LOGO as _LOGO
 from maple._report_style import THEME as _THEME
 
 from .telemetry import validate_event
@@ -92,7 +93,7 @@ _HEADER = (
     + """
 main,header p{width:min(92%,76rem);margin:auto;padding:1.25rem 0}
 h1,h2{line-height:1.2;margin:.5em 0}
-header strong{color:#61dfca}
+header p{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 h1{font-size:1.875rem;margin-top:0}h2{font-size:1.25rem}
 p{color:var(--quiet)}header p{color:inherit}
 section{margin-top:2rem}p code{overflow-wrap:anywhere}
@@ -107,7 +108,9 @@ th:first-child{position:sticky;left:0;background:var(--surface)}
 code{font-size:.875rem}
 .SEV1,.SEV2{color:var(--error)}.SEV3{color:var(--warning)}.OK{color:var(--mint)}
 </style></head><body>
-<header><p><strong>MAPLE</strong> Operations · Private snapshot</p></header>
+<header><p>"""
+    + _LOGO
+    + """ Operations · Private snapshot</p></header>
 <main><h1>Incident report</h1>"""
 )
 

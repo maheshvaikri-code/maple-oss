@@ -9,6 +9,7 @@ from hashlib import sha256
 from html import escape
 from typing import Any, Dict, List, Optional, Sequence
 
+from maple._report_style import LOGO as _LOGO
 from maple._report_style import THEME as _THEME
 
 __all__ = ["render"]
@@ -21,7 +22,7 @@ header div,.row{display:flex;align-items:center;justify-content:space-between;
 gap:1rem;flex-wrap:wrap}
 h1,h2,p,dl,dd{margin:0}
 h1{font-size:1.4rem;letter-spacing:-.035em}
-h1 span{color:#65e7cd}
+header h1{display:flex;align-items:center;gap:8px}
 h2,summary{font-weight:650;font-size:1.1rem}
 p,dt,th,small{color:var(--quiet);font-size:.9rem}
 article,details,aside{background:var(--surface);border:1px solid var(--line);
@@ -37,9 +38,10 @@ dt{font-weight:600}
 dd{font-size:1.625rem;font-weight:650;letter-spacing:-.04em}
 .line{display:grid;grid-template-columns:6rem minmax(0,1fr) 5rem;gap:.65rem;
 align-items:center;margin-top:.75rem;font-size:.9rem}
-svg{width:100%;height:.6rem;border-radius:4px;background:var(--track);fill:var(--mint)}
+.line svg{width:100%;height:.6rem;border-radius:4px;
+  background:var(--track);fill:var(--mint)}
 .error svg,.denied svg{fill:var(--error)}
-.pair article+article svg{fill:var(--blue)}
+.pair article+article svg{fill:var(--accent)}
 .line b{text-align:right}
 details{margin:.7rem 0;padding:0}
 summary{cursor:pointer;padding:.95rem 1.1rem}
@@ -188,7 +190,7 @@ def render(
 base-uri 'none'; form-action 'none'; style-src 'sha256-{digest}'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MAPLE Observe</title><style>{_CSS}</style></head>
-<body><header><div><h1><span>MAPLE</span> Observe</h1>
+<body><header><div><h1>{_LOGO} Observe</h1>
 <b>Tenant · {escape(tenant or 'Unknown')}</b></div></header><main>"""
     if alerts:
         items = "".join(f"<li>{escape(code)}</li>" for code in alerts)
