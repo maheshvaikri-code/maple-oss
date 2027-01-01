@@ -16,6 +16,7 @@ from uuid import uuid4
 from maple import Agent, Config, Message
 from maple.agent_harness.workspace import HarnessWorkspace, WorkspaceConflict
 from maple.connect import connector_inventory
+from maple.designer.studio import DesignerError, Studio
 from maple.discovery.registry import AgentRegistry
 from maple.durable import Database
 from maple.observe import Event, Ledger, usage
@@ -227,6 +228,12 @@ def _application(root: Path, op: str, fields: _Row) -> _Row:
     raise ValueError
 
 
+class _ProjectDesigner(Studio):
+    """Expose checkpoint metadata only on the project-scoped lab listener."""
+
+    _checkpoints = True
+
+
 class Lab:
     """One subject pair. Serialized revisions fence requests, including lost replies."""
 
@@ -250,6 +257,7 @@ class Lab:
         self._previous: _Row | None = None
         self._lock = Lock()
         self._fleet = Fleet()
+        self._designer: Studio | None = None
         self._harness: HarnessWorkspace | None = None
         self._harness_gaps = 0
         self._revision = 0
@@ -333,6 +341,39 @@ class Lab:
                 limits=limits,
                 **result,
             )
+
+    def graph_request(self, tenant: str, workspace: str, role: str, body: _Row) -> _Row:
+        """Pin each history to the disposable project environment and its meter."""
+        if (tenant, workspace) != self.scope or role not in ("author", "reviewer"):
+            raise PermissionError
+        if type(body) is not dict:
+            raise ValueError
+        body = body.copy()
+        op = body.get("op")
+        if role == "reviewer" and op not in ("list", "get", "diff", "run"):
+            raise PermissionError
+        with self._lock:
+            if self._designer is None:
+                self._designer = _ProjectDesigner(self.root / "graph-designer.sqlite")
+            try:
+                if op == "simulate":
+                    if self._paused or self._count >= self._quota:
+                        raise DesignerError(
+                            "Work paused or budget exhausted. Check the project budget."
+                        )
+                    # Reserve before simulation, even if storing the report fails.
+                    self._count += 1
+                result = self._designer.request(
+                    "editor" if role == "author" else "auditor", body
+                )
+            except DesignerError as error:
+                if error.forbidden:
+                    raise PermissionError from error
+                result = dict(error=str(error))
+            result["limits"] = dict(
+                used=self._count, limit=self._quota, paused=self._paused
+            )
+            return result
 
     def _reserve_harness(self) -> None:
         # The lab lock covers quota validation, durable claim and dispatch.

@@ -38,7 +38,16 @@ from tools.studio_fleet import delivery_args, runtime_database
 
 _LIFE_REQUESTS = ("life_pause", "life_resume", "life_revoke", "life_rotate")
 _LIFE_ACTIONS = (*_LIFE_REQUESTS, "life_approve", "life_reject")
+_GRAPH_ASSETS = {
+    "/designer/app.js": ("app.js", "text/javascript"),
+    "/designer/canvas.js": ("canvas.js", "text/javascript"),
+    "/designer/style.css": ("style.css", "text/css"),
+    "/designer/canvas.css": ("canvas.css", "text/css"),
+}
 _ASSETS = {
+    "/graph-designer.js": ("graph-designer.js", "text/javascript"),
+    "/graph-designer.css": ("graph-designer.css", "text/css"),
+    "/graph-compose.js": ("graph-compose.js", "text/javascript"),
     "/projects.js": ("projects.js", "text/javascript"),
     "/projects.css": ("projects.css", "text/css"),
     "/": ("index.html", "text/html"),
@@ -208,6 +217,13 @@ class _Handler(BaseHTTPRequestHandler):
             and route.partition("?")[0] == "/auth/callback"
         ):
             route = "/"
+        if route in _GRAPH_ASSETS:
+            from importlib.resources import files
+
+            name, kind = _GRAPH_ASSETS[route]
+            path = files("maple.designer").joinpath("static").joinpath(name)
+            self._send(200, path.read_bytes(), kind)
+            return
         asset = _ASSETS.get(route)
         if not asset:
             self._send(404, b"{}")
@@ -250,6 +266,8 @@ class _Handler(BaseHTTPRequestHandler):
             return
         try:
             size = json_length(self.headers, digits=7)
+            if self.path == "/api/graph-designer" and size > 512 * 1024:
+                raise ValueError
             if size > (
                 16384
                 if self.path.startswith("/auth/")
@@ -346,6 +364,10 @@ class _Handler(BaseHTTPRequestHandler):
                 ):
                     raise PermissionError
                 if self.server.projects:
+                    # Unlike legacy routes, Designer must never fall back to
+                    # the initial project's history when a scope is omitted.
+                    if self.path == "/api/graph-designer" and not scopes:
+                        raise PermissionError
                     if not self.server.projects.factory:
                         self.access = "read"
                     payload = self.server.projects.dispatch(
@@ -361,7 +383,12 @@ class _Handler(BaseHTTPRequestHandler):
                 if (
                     not self.server.projects
                     and not scopes
-                    and self.path not in ("/api/agent-fleet", "/api/agent-harness")
+                    and self.path
+                    not in (
+                        "/api/agent-fleet",
+                        "/api/agent-harness",
+                        "/api/graph-designer",
+                    )
                 ):
                     raise
                 self._send(403, b"{}")
@@ -434,6 +461,14 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_connect_change"))
         )
 
+    def _graph_enabled(self, source: StudioData | Admin | Reader) -> bool:
+        return (
+            isinstance(source, StudioData)
+            and self.server.identity is None
+            and source.role in ("author", "reviewer")
+            and callable(vars(source).get("lab_graph"))
+        )
+
     def _lab_enabled(self, source: StudioData | Admin | Reader) -> bool:
         return (
             isinstance(source, StudioData)
@@ -464,12 +499,21 @@ class _Handler(BaseHTTPRequestHandler):
                 result["control"] = True
             if isinstance(source, StudioData) and self._lab_enabled(source):
                 result["labReview"] = True
+            if self._graph_enabled(source):
+                result["labGraph"] = True
             if self._submissions_enabled(source):
                 result["labSubmissions"] = True
             if self._connect_enabled(source):
                 result["labConnect"] = True
             return result
         if isinstance(source, StudioData):
+            if self.path == "/api/graph-designer":
+                if not self._graph_enabled(source):
+                    raise PermissionError
+                source._changes().current()
+                return vars(source)["lab_graph"](
+                    source._tenant, source._workspace, source.role, body
+                )
             if self.path in ("/api/agent-fleet", "/api/agent-harness"):
                 source._changes().current()
                 port = "lab_fleet" if self.path == "/api/agent-fleet" else "lab_harness"

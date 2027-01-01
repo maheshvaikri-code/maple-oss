@@ -365,6 +365,7 @@ def _provision(
             setattr(source, "lab_ecosystem", ecosystem.request)
             setattr(source, "lab_fleet", ecosystem.fleet_request)
             setattr(source, "lab_harness", ecosystem.harness_request)
+            setattr(source, "lab_graph", ecosystem.graph_request)
         if submissions is not None:
             setattr(source, "lab_submissions", submissions.request)
             setattr(source, "lab_review_workspace", submissions.review_workspace)
