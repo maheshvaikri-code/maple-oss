@@ -10,6 +10,8 @@
 
 ### Graph Designer
 
+- The standalone editor uses the same MAPLE wordmark, charcoal header and red-orange controls as Studio in both system themes.
+
 - Closing version comparison with Escape or Close now removes both preview canvases and preserves the editable draft.
 
 ### Production runtime

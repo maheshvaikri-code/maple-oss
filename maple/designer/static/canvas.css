@@ -54,7 +54,7 @@
 .canvas button.flow-node:hover { border-color: var(--flow-accent); }
 .canvas button.flow-node[aria-pressed="true"] {
   border-color: var(--flow-accent);
-  box-shadow: 0 0 0 1px var(--flow-accent), 0 0 0 5px #08756b1a, 0 4px 10px #08756b19;
+  box-shadow: 0 0 0 1px var(--flow-accent), 0 0 0 5px #ff4a261a, 0 4px 10px #ff4a2619;
 }
 .canvas button.flow-node:focus-visible {
   outline: 3px solid var(--focus);
