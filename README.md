@@ -519,6 +519,8 @@ flowchart TD
     Gate -->|No| Post
 ```
 
+In the unified Management Studio lab, open [Build → Graph Designer](docs/studio-graph.md) to wire tasks visually, compose saved graphs with typed inputs, test guardrails and compare checkpoint paths. Reviewers can inspect pinned versions and simulation evidence.
+
 Use `python -m maple.designer` on Python 3.11+ to open [Graph Designer](docs/graph-designer.md). Keep its editor and auditor links private. Use the editor to inspect a route and the auditor link to check the read-only view. The local designer uses synthetic fixtures. Press Ctrl+C to stop it.
 
 For an agent, place checks around model calls, tools, memory access and handoffs. For a graph, protect the transition that would invoke the handler. [Simulate routes and inject faults](docs/guardrail-integrations.md) before binding real tools. A graph definition names handlers. The trusted host supplies their code and must pin the handler revision alongside the graph.

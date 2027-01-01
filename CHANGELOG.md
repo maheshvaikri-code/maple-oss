@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Build → Graph Designer
+
+- [Design and compose graphs](docs/studio-graph.md) in the unified lab. Map typed inputs, validate guardrails, save immutable project versions and compare offline runs with checkpoint coverage. Reviewers retain read-only access. Workflow approvals remain separate.
+
 ### Studio projects
 
 - [Choose organization, project and environment](docs/studio-projects.md) under the logo. Create, clone, archive and restore projects. Grant reviewer access, manage lab budgets and alias names, share templates and inspect recent changes.

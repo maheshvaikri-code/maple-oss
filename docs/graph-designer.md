@@ -1,5 +1,7 @@
 # MAPLE Graph Designer
 
+For project history, visual composition and path comparison inside Management Studio, see [Build → Graph Designer](studio-graph.md).
+
 Build and review a typed graph on your own machine. The designer is a private development tool. It validates against [guarded distributed admission](distributed-guardrails.md) and uses [Harness](guardrail-integrations.md) to run synthetic fixtures. It has no live handlers, provider credentials, publishing controls or production database connection.
 
 ## Open a workspace
