@@ -10,8 +10,8 @@
 
 ### Graph Designer projects
 
+- Opt in to [local graph recovery](docs/graph-restart.md) with `--recover-graphs` and a private graph home. Keep synthetic checkpoints and receipts across shutdown. Reauthorize the original release and review outstanding approvals again.
 - Stop local registered graph workers between transitions when their launcher exits unexpectedly. See the [shutdown checks](docs/qa/graph-restart.md).
-
 - Edit groups of nodes, compare saved graphs visually and step through nested synthetic calls with breakpoints.
 - Bind offline project agents and typed state. Check outputs and route coverage before proposing a release.
 - Recover drafts, share review notes and transfer approved development designs to staging. The [local project guide](docs/graph-advanced.md) explains storage and restart boundaries.

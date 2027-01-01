@@ -77,6 +77,8 @@ Choose **Save and test**. Read the case result and coverage. A passing case can 
 
 ## Restart boundaries
 
+This table describes a graph home without execution recovery. For persistent synthetic checkpoints and receipts, [start a recovery-enabled lab](graph-restart.md). Once enabled, keep using both flags with that home. A launch that would silently fall back to disposable runs is refused.
+
 | Retained with a graph home | Recreated on launch |
 | --- | --- |
 | Project catalog, saved versions, reports and draft backup | Session credentials, approval key and active releases |
