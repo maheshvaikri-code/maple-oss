@@ -20,3 +20,7 @@ The same four independent reports extend the unanimous verdict to `ef8dbbd6` and
 ## Studio labels and Designer brand
 
 The same four reviewers approved `89a0095e..2313a932`. The management walk now requires the exact project refresh and empty-state labels. The Designer uses the Studio artwork and primary palette. The design guide records this exception. Eight fresh browser contexts cover the two palettes and four widths. No approval for deployment or site access is implied.
+
+## Platform verification
+
+All four reviewers extended their approvals through `42e2f02e`. The Linux request test checks acceptance at the body limit and rejection at the headers above it. Non-POSIX environments must refuse private Studio storage before creating files. The tests preserve native POSIX assertions and use test doubles for portable logic. Native Windows and all hosted checks remain mandatory on the final head.

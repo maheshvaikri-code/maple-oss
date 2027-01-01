@@ -47,3 +47,12 @@ PATH=/private/tmp/maple48/pg/bin:$PATH PYTHONPATH=/private/tmp/maple48/deps MAPL
 PYTHON=.venv/bin/python node tests/designer/browser.mjs
 Designer browser walk passed
 ```
+
+## Storage refusal and graph HTTP boundary · 9c0047d6..42e2f02e
+
+**G4 pass.** Exercises and Home check platform support before creating private storage. POSIX retains the real storage tests. The graph test accepts a 512 KiB request and checks rejection of larger declared lengths before sending the body, avoiding a race with the server closing the socket. Local POSIX results include simulated Windows refusal. Native Windows remains unverified here.
+
+```sh
+PATH=/private/tmp/maple48/pg/bin:$PATH PYTHONPATH=/private/tmp/maple48/deps .venv/bin/python -m pytest -o addopts= -q -rs $(git diff --name-only 9c0047d6..42e2f02e | grep '^tests/test_')
+85 passed in 5.89s
+```

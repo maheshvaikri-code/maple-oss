@@ -55,3 +55,16 @@ $ .venv/bin/python -m tools.design_references
 $ source .venv/bin/activate; node tests/designer/browser.mjs
 Designer browser walk passed
 ```
+
+## Council follow-up · 9c0047d6..42e2f02e
+
+**PASS for local source integration.** I ran all nine changed test modules on macOS with disposable PostgreSQL. Simulated Windows exercise storage and both workflow home modes refused access before creating files. Hosted Windows must still verify native behavior. A separate loopback Graph Designer probe sent valid padded list requests up to the limit and only headers above it. The server rejected the excess length without waiting for a body.
+
+```text
+$ python /tmp/maple-production-qa/run.py $(git diff --name-only 9c0047d6..42e2f02e | grep '^tests/test_')
+85 passed in 5.78s
+
+524287 200
+524288 200
+524289 400
+```
