@@ -294,11 +294,11 @@ try {
     });
   });
   await button(p, "Refresh").click();
-  await p.getByText("Refreshing workspace…").waitFor();
+  await p.getByText("Refreshing project…", { exact: true }).waitFor();
   release();
   await p
     .getByText("No registered agents.")
-    .or(p.getByText("No agents registered for this workspace."))
+    .or(p.getByText("No agents registered for this project.", { exact: true }))
     .waitFor();
   await p.getByText("No retained decisions.").waitFor();
   assert.deepEqual(errors, []);
