@@ -38,9 +38,13 @@ CREATE INDEX IF NOT EXISTS production_recent
 -- guard_action locks the plan first. Hold the shared release lock through commit.
 -- AFTER INSERT allows an identical retry to recover its prior receipt after pause.
 CREATE OR REPLACE FUNCTION maple_v1.production_admit()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER
 SET search_path=pg_catalog,maple_v1,pg_temp AS $$
 BEGIN
+    IF TG_RELID <> 'maple_v1.guard_runs'::regclass OR TG_OP <> 'INSERT'
+       OR TG_WHEN <> 'AFTER' OR TG_LEVEL <> 'ROW' THEN
+        RAISE EXCEPTION 'FORBIDDEN';
+    END IF;
     IF EXISTS (SELECT FROM production_workspaces WHERE workspace=NEW.workspace) THEN
         PERFORM FROM production_releases r JOIN guard_plans p
           ON p.workspace=r.workspace AND p.cap=r.live AND p.fingerprint=r.live_pin

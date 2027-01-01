@@ -198,3 +198,20 @@ def test_unenrolled_remains_compatible_but_old_snapshot_cannot_bypass(
             )
     with pytest.raises(DurableError, match="RUN_NOT_FOUND"):
         deployment.plan.status(sender, "late")
+
+
+def test_admission_trigger_limited_to_guard_runs(owner: Database) -> None:
+    with owner._transaction() as cur:
+        cur.execute(
+            "SELECT prosecdef FROM pg_proc WHERE oid="
+            "'maple_v1.production_admit()'::regprocedure"
+        )
+        assert cur.fetchone()[0] is False
+    with pytest.raises(DurableError, match="FORBIDDEN"):
+        with owner._transaction() as cur:
+            cur.execute("CREATE TEMP TABLE unrelated (workspace text, cap text)")
+            cur.execute(
+                "CREATE TRIGGER wrong_table AFTER INSERT ON unrelated "
+                "FOR EACH ROW EXECUTE FUNCTION maple_v1.production_admit()"
+            )
+            cur.execute("INSERT INTO unrelated VALUES ('test','private')")
