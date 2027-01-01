@@ -14,7 +14,11 @@ Use this path for an operator-installed graph with trusted handlers. An operator
 | Observe, Evals, Test Harness | The worker writes redacted timing and outcome events. Use separate evaluation and regression campaigns before approval. | Centralize monitoring and alerts. Archive evidence and set retention for private run state. |
 | Studio, governance | Managed MFA or SSO, dedicated submission or observation login, release status and recent changes. | Provision identities, separate duties, rotate credentials and protect the operator terminal. |
 | Worker pools, schedules, distributed infrastructure | Supervised worker processes and UTC interval submission use durable run IDs. | Supply service supervision, time synchronization, backup, failover and capacity management. |
-| Workspace, Bot, Web, Web Network, Fleet, Agent Harness, Mailbox and adapters | No automatic enrollment. A trusted service can submit a registered event under its own authority. | Each application still needs authenticated ingress, scope mapping, deployment, privacy and failure testing before real traffic. Browser and sandbox permissions stay unchanged. |
+| [Bot and Workspace](production-dialog.md) | Send a cited, independently approved draft to the registered text worker. Reopening a review preserves its receipt. | Bind each host session to the correct project and role. Protect the private review store. |
+| [Web Fleet and Web Network](production-web-host.md) | Handoff from verified Fleet runs and completed Network referrals. A separate reviewer confirms the exact referral revision and release. | Authenticate sessions, retain review evidence and qualify real peers separately. Browser permissions stay unchanged. |
+| [Agent Harness, Mailbox and A2A](production-tasks.md) | Classify reviewed results and validated incoming tasks with the registered triage worker. Two transports carrying the same envelope share a receipt. | Verify the sender domain independently, enforce gateway grants and honor durable receipts before acknowledging delivery. |
+
+These integrations are private host calls. Applications keep their existing launch modes. The [qualification record](qa/production-qualification.md) distinguishes the local model trial, a bounded remote worker exercise and outstanding site tests.
 
 ## 1. Prepare a release
 

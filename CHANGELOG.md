@@ -10,6 +10,8 @@
 
 ### Production runtime
 
+- Connect Bot, Workspace, Web Network, Fleet, Agent Harness, Mailbox and A2A to registered releases through [private host integrations](docs/production-runtime.md). Add a triage worker, independent Network handoff confirmation, tab-safe citation review, a cold recovery regression and an opt-in local Qwen trial.
+
 - Add [governed activation](docs/production-runtime.md) for registered graphs, version-specific worker checks, release history, independent approval, pause and rollback.
 - Add managed Studio readiness and submission, event and interval commands, an OpenAI-compatible text worker and host bindings for Agents, Connect and Observe. Existing lab projects remain isolated.
 
