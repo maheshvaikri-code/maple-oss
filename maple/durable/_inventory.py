@@ -22,7 +22,7 @@ _ROWS = {
         SELECT body FROM (
             SELECT workspace, to_jsonb(v) AS body FROM maple_v1.runs v
             UNION ALL
-            SELECT workspace, jsonb_build_array('guard_runs', g)
+            SELECT workspace, jsonb_build_array('guard_runs', g, g.checkpoint IS NULL)
             FROM maple_v1.guard_runs g
         ) AS combined WHERE workspace=%s
     """,

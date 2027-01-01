@@ -153,3 +153,10 @@ def test_guarded_graph_checkpoint_and_audit_drift(
     changed = inventory(durable_db, workspace)
     assert changed["runs"][0] == submitted["runs"][0]
     assert changed["runs"][1] != submitted["runs"][1]
+    with durable_db._transaction() as cur:
+        cur.execute(
+            "UPDATE maple_v1.guard_runs SET checkpoint='null'::jsonb "
+            "WHERE workspace=%s AND rid='graph' AND checkpoint IS NULL",
+            (workspace,),
+        )
+    assert inventory(durable_db, workspace)["runs"] != changed["runs"]
