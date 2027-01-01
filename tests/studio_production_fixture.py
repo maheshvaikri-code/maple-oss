@@ -28,7 +28,8 @@ from tools._production_gate import control, grant_observer, install
 from tools._production_manifest import load
 from tools._production_service import worker
 from tools._studio_auth import create_local
-from tools._studio_graph_runtime import attach_production
+from tools._studio_data import StudioData
+from tools._studio_graph_runtime import ReleaseDesk, attach_production
 from tools._studio_identity import Identity
 from tools.management_studio import StudioServer
 
@@ -120,9 +121,14 @@ def main() -> None:
             time.sleep(0.1)
         sessions = {}
         codes = {}
-        for role in ("author", "reviewer"):
-            data = source(role)
-            attach_production(data, replace(db, user="prod_" + role), bundle)
+        data: StudioData | ReleaseDesk
+        for role in ("author", "reviewer", "operator", "approver"):
+            login = replace(db, user="prod_" + role)
+            if role in ("operator", "approver"):
+                data = ReleaseDesk(login, bundle, role)
+            else:
+                data = source(role)
+                attach_production(data, login, bundle)
             password = secrets.token_urlsafe(24)
             seed = secrets.token_bytes(20)
             codes[role] = TOTP(seed, 6, hashes.SHA1(), 30)
@@ -133,7 +139,7 @@ def main() -> None:
                     tenant=TENANT,
                     workspace=WORKSPACE,
                     role=role,
-                    operator=role,
+                    operator=data._operator.user,
                     settings=create_local(role, password, seed),
                 ),
             )

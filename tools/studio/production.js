@@ -13,7 +13,29 @@ function element(tag, text) {
   return node;
 }
 
-function deployment(item) {
+const metrics = [
+  ["queued", "Queued"], ["oldest_seconds", "Oldest queue age"],
+  ["running", "Running"], ["waiting", "Awaiting approval"],
+  ["expired", "Expired leases"], ["uncertain", "Reconcile"],
+  ["failed", "Failed"], ["completed", "Completed"],
+];
+const guidance = new Map([
+  ["HEALTH_UNKNOWN", "Run counts unavailable. Check the runtime version."],
+  ["NO_LIVE_WORKER", "Check worker registration before activation."],
+  ["LEASE_EXPIRED", "Inspect expired leases before recovery."],
+  ["RECONCILIATION_REQUIRED", "Verify external outcomes before retrying any effects."],
+  ["RUN_FAILED", "Inspect the failed runs in the runtime ledger."],
+  ["APPROVAL_WAITING", "Review pending run approvals."],
+  ["QUEUE_STALLED", "The oldest run has waited at least five minutes. Check worker capacity."],
+]);
+const decisions = {
+  propose: ["Propose release", "This replaces any pending proposal for this workflow. An independent approver must activate it."],
+  approve: ["Approve release", "New runs will use this version. Any previous active version will stop accepting new runs."],
+  reject: ["Reject release", "This clears the pending proposal. The active version stays unchanged."],
+  pause: ["Pause release", "New runs will stop. Existing runs can still finish."],
+};
+
+function deployment(item, role, review) {
   const { capability, active, pending, ready, revision, workers, fingerprint, recent } = item;
   if (
     !capability || typeof capability !== "string" ||
@@ -47,11 +69,44 @@ function deployment(item) {
     events.append(element("li", actions.get(event.action) + " · Revision " + event.revision + " · " + date.toLocaleString()));
   }
   details.append(recent.length ? events : element("p", "No release changes recorded."));
-  row.append(info, release, count, details);
+  row.append(info, release, count);
+  if (item.health) {
+    const counts = document.createElement("dl");
+    for (const [key, label] of metrics) {
+      const value = item.health[key];
+      if (!Number.isSafeInteger(value) || value < 0) throw Error("Invalid health");
+      const pair = document.createElement("div");
+      pair.append(element("dt", label), element("dd", key === "oldest_seconds" ? value + " s" : value));
+      counts.append(pair);
+    }
+    row.append(counts);
+  }
+  for (const code of item.alerts ?? []) {
+    const alert = element("p", guidance.get(code) ?? "Check runtime health.");
+    alert.className = "production-alert";
+    row.append(alert);
+  }
+  row.append(details);
+  const choices = role === "operator"
+    ? active ? ["pause"] : pending ? [] : ["propose"]
+    : role === "approver" && pending ? ["reject", "approve"] : [];
+  if (choices.length) {
+    const group = document.createElement("div");
+    group.className = "actions";
+    for (const op of choices) {
+      const action = element("button", decisions[op][0]);
+      action.type = "button";
+      if (op === "approve" && !ready) action.disabled = true;
+      if (op === "approve" || op === "propose") action.className = "primary";
+      action.onclick = () => review(op, item);
+      group.append(action);
+    }
+    row.append(group);
+  }
   return row;
 }
 
-export function mountProduction(host, request) {
+export function mountProduction(host, request, scope = {}) {
   host.classList.add("panel", "production");
   host.innerHTML = `
     <div class="head">
@@ -61,35 +116,78 @@ export function mountProduction(host, request) {
       <button type="button">Refresh readiness</button>
     </div>
     <p role="status"></p>
-    <div class="production-list"></div>`;
+    <div class="production-list"></div>
+    <dialog aria-labelledby="release-title">
+      <h2 id="release-title"></h2><p></p><p></p>
+      <small>Release fingerprint</small><code></code>
+      <div class="actions"><button type="button">Cancel</button>
+        <button type="button" class="primary"></button></div>
+    </dialog>`;
   const button = host.querySelector("button");
   const status = host.querySelector('[role="status"]');
   const list = host.querySelector(".production-list");
+  const dialog = host.querySelector("dialog");
+  const [cancel, confirm] = dialog.querySelectorAll("button");
+  cancel.onclick = () => dialog.close();
   let checked;
-  async function refresh() {
+  function review(op, { capability, fingerprint, revision }) {
+    if (list.inert) return;
+    const [title, impact] = decisions[op];
+    dialog.querySelector("h2").textContent = title + "?";
+    const [target, explanation] = dialog.querySelectorAll("p");
+    target.textContent = [scope.tenant, scope.workspace, capability, "Revision " + revision].join(" / ");
+    explanation.textContent = impact;
+    dialog.querySelector("code").textContent = fingerprint;
+    confirm.textContent = title;
+    confirm.onclick = () => {
+      if (!dialog.open || list.inert) return;
+      dialog.close();
+      button.focus();
+      refresh({ op, capability, fingerprint, revision, confirm: true });
+    };
+    dialog.showModal();
+    cancel.focus();
+  }
+
+  async function refresh(change) {
     if (button.hasAttribute("aria-disabled")) return;
     button.setAttribute("aria-disabled", "true");
-    status.textContent = "Checking release status and worker availability…";
+    list.inert = true;
+    let outcome = "";
     try {
+      if (change) {
+        status.textContent = "Recording release decision…";
+        const receipt = await request(change);
+        if (receipt.action !== change.op || receipt.revision !== change.revision + 1)
+          throw Error("Unconfirmed decision");
+        outcome = actions.get(change.op) + " " + change.capability + " · Revision " + receipt.revision + ". ";
+      }
+      status.textContent = outcome + "Checking release status and worker availability…";
       const result = await request({ op: "readiness" });
       if (!host.isConnected) return;
-      const rows = result.deployments.map(deployment);
+      const rows = result.deployments.map(item => deployment(item, scope.role, review));
       list.replaceChildren(...rows);
+      list.inert = false;
       checked = new Date().toLocaleTimeString();
       status.textContent = rows.length
-        ? "Checked at " + checked + " · PostgreSQL runtime"
+        ? outcome + "Checked at " + checked + " · PostgreSQL runtime"
         : "No registered production workflows in this project.";
       button.textContent = "Refresh readiness";
-    } catch {
+    } catch (error) {
       if (!host.isConnected) return;
-      status.textContent = checked
-        ? "Readiness is out of date. Last checked at " + checked + ". Retry to check again."
+      for (const action of list.querySelectorAll("button")) action.disabled = true;
+      list.inert = false;
+      status.textContent = change && !outcome
+        ? error.message === "409" ? "Release state changed or unavailable. Refresh readiness before deciding again."
+          : "Decision unconfirmed. Refresh readiness and check the release history before trying again."
+        : checked
+        ? outcome + "Readiness is out of date. Last checked at " + checked + ". Retry to check again."
         : "Could not check readiness. Check the runtime connection and retry.";
       button.textContent = "Retry";
     } finally {
       button.removeAttribute("aria-disabled");
     }
   }
-  button.onclick = refresh;
+  button.onclick = () => refresh();
   refresh();
 }

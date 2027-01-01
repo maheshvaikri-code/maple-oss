@@ -905,6 +905,19 @@ function access() {
 }
 let route;
 function render(keepDraft = null, deployment) {
+  if (data.releaseOnly) {
+    $("#workspace").textContent = data.workspace;
+    $("#role").textContent = "Release " + data.role;
+    $("#initial").textContent = data.role[0].toUpperCase();
+    $("#tenant").textContent = data.tenant;
+    $("#section").textContent = "Settings / Environments";
+    $("aside nav").innerHTML = '<h2>Settings</h2><a href="#main" aria-current="page">Environments</a>';
+    $("#refresh").hidden = $("#stamp").hidden = true;
+    main.innerHTML = '<div class="title"><div><h1>Environments</h1><p></p></div></div><section id="production-runtime"></section>';
+    $(".title p").textContent = data.tenant + " / " + data.workspace + " · Release " + data.role;
+    mountProduction($("#production-runtime"), body => api("graph-runtime", body), data);
+    return;
+  }
   if (data.role === "administrator") {
     const version = data.version;
     renderDirectory(data, async (command) => {

@@ -23,6 +23,7 @@ from tools._loopback_http import LoopbackHTTPServer
 from tools._studio_control import Control
 from tools._studio_data import StudioData
 from tools._studio_directory import Conflict, Directory, DirectoryUnavailable
+from tools._studio_graph_runtime import ReleaseDesk
 from tools._studio_history import history, investigate, timeline
 from tools._studio_identity import Admin, Identity, enroll, load_identity
 from tools._studio_lifecycle import Life
@@ -116,13 +117,15 @@ class StudioServer(LoopbackHTTPServer):
 
     def __init__(
         self,
-        data: StudioData | Admin | Reader,
+        data: StudioData | Admin | Reader | ReleaseDesk,
         *,
         identity: Identity | None = None,
         control: Control | None = None,
     ) -> None:
         if isinstance(data, Reader) and (identity is not None or control is not None):
             raise ValueError("Isolated team report requires a dedicated listener")
+        if isinstance(data, ReleaseDesk) and (identity is None or control is not None):
+            raise ValueError("Release controls require a dedicated managed identity")
         if isinstance(data, Admin) and identity is None:
             raise ValueError("Directory administration requires MFA")
         if (
@@ -319,6 +322,13 @@ class _Handler(BaseHTTPRequestHandler):
             if self.path in ("/auth/logout", "/auth/activity", "/auth/check"):
                 self._send(200, b"{}")
                 return
+            if isinstance(self.server.data, ReleaseDesk) and (
+                self.path not in ("/api/snapshot", "/api/graph-runtime")
+                or self.server.projects
+                or not identity
+            ):
+                self._send(403, b"{}")
+                return
             if isinstance(self.server.data, Reader) and body and not (budget or travel):
                 self._send(400, b"{}")
                 return
@@ -416,6 +426,7 @@ class _Handler(BaseHTTPRequestHandler):
             except PermissionError:
                 if (
                     not self.server.projects
+                    and not isinstance(self.server.data, ReleaseDesk)
                     and not scopes
                     and self.path
                     not in (
@@ -440,6 +451,18 @@ class _Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._send(400, b"{}")
         except DurableError as error:
+            if isinstance(self.server.data, ReleaseDesk):
+                if error.code == "FORBIDDEN":
+                    self._send(403, b"{}")
+                    return
+                if error.code in (
+                    "STALE_REVISION",
+                    "INVALID_RELEASE",
+                    "NO_LIVE_WORKER",
+                    "POLICY_REVOKED",
+                ):
+                    self._send(409, b"{}")
+                    return
             if self.path == "/api/lab-connect" and error.code == "FORBIDDEN":
                 self._send(403, b"{}")
                 return
@@ -480,7 +503,9 @@ class _Handler(BaseHTTPRequestHandler):
         )
         return bool(self.access)
 
-    def _submissions_enabled(self, source: StudioData | Admin | Reader) -> bool:
+    def _submissions_enabled(
+        self, source: StudioData | Admin | Reader | ReleaseDesk
+    ) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -488,7 +513,9 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_submissions"))
         )
 
-    def _connect_enabled(self, source: StudioData | Admin | Reader) -> bool:
+    def _connect_enabled(
+        self, source: StudioData | Admin | Reader | ReleaseDesk
+    ) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -497,7 +524,7 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_connect_change"))
         )
 
-    def _graph_enabled(self, source: StudioData | Admin | Reader) -> bool:
+    def _graph_enabled(self, source: StudioData | Admin | Reader | ReleaseDesk) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -505,7 +532,7 @@ class _Handler(BaseHTTPRequestHandler):
             and callable(vars(source).get("lab_graph"))
         )
 
-    def _lab_enabled(self, source: StudioData | Admin | Reader) -> bool:
+    def _lab_enabled(self, source: StudioData | Admin | Reader | ReleaseDesk) -> bool:
         return (
             isinstance(source, StudioData)
             and self.server.identity is None
@@ -515,6 +542,12 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _action(self, body: dict[str, Any], scoped: StudioData | None = None) -> object:
         source = scoped if scoped is not None else self.server.data
+        if isinstance(source, ReleaseDesk):
+            if self.path == "/api/snapshot" and not body:
+                return source.snapshot()
+            if self.path == "/api/graph-runtime":
+                return source.request(self.access, body)
+            raise ValueError
         if isinstance(source, TravelReader):
             return source.action(self.path, body)
         if (
@@ -775,7 +808,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tenant", required=True)
     parser.add_argument("--workspace", required=True)
-    parser.add_argument("--role", choices=("author", "reviewer"), required=True)
+    parser.add_argument(
+        "--role", choices=("author", "reviewer", "operator", "approver"), required=True
+    )
     parser.add_argument(
         "--observe-ledger",
         type=Path,
@@ -821,8 +856,19 @@ def main() -> None:
     )
     parser.add_argument("--username")
     args = parser.parse_args()
+    release = args.role in ("operator", "approver")
+    if release and (
+        args.directory
+        or args.shared_directory
+        or args.native_directory
+        or args.observe_ledger
+        or not (args.enroll_local or (args.identity and args.production_manifest))
+    ):
+        parser.error(
+            "Use --identity and --production-manifest or enroll a release account"
+        )
     if args.production_manifest and not (
-        args.identity and os.getenv("MAPLE_PRODUCTION_PG_USER")
+        args.identity and (release or os.getenv("MAPLE_PRODUCTION_PG_USER"))
     ):
         parser.error("Production requires --identity and MAPLE_PRODUCTION_PG_USER")
     fleet = (args.control_journal, args.cluster, args.control_rules)
@@ -875,6 +921,26 @@ def main() -> None:
                 "Enrollment failed. Check terminal, operator, path and factors."
             )
         print("Enrolled. Sign in with the next authenticator code.")
+        return
+    if release:
+        from tools._production_manifest import load
+
+        try:
+            bundle = load(args.production_manifest)
+            if (args.tenant, args.workspace) != (bundle.tenant, bundle.workspace):
+                raise ValueError
+            desk = ReleaseDesk(Database.from_env(), bundle, args.role)
+            profile = load_identity(args.identity, desk)
+        except (ValueError, DurableError, OSError):
+            parser.error(
+                "Check the release identity, manifest, project and database grants"
+            )
+        with StudioServer(desk, identity=profile) as listener:
+            print(listener.origin, profile.mode, flush=True)
+            try:
+                listener.serve_forever()
+            except KeyboardInterrupt:
+                pass
         return
     try:
         db = Database.from_env()

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from maple.durable.graph_runtime import Deployment
     from tools._production_manifest import Bundle
 
-__all__ = ["attach", "attach_production"]
+__all__ = ["attach", "attach_production", "ReleaseDesk"]
 
 _Row = dict[str, Any]
 _NODE_FIELDS = {"fork", "join", "next", "select", "routes", "writes"}
@@ -118,10 +118,11 @@ def attach_production(source: StudioData, db: Database, bundle: Bundle) -> None:
     _bind(source, db, bundle.deployments, production=True)
 
 
-def _readiness(db: Database, item: Deployment) -> _Row:
+def _readiness(db: Database, item: Deployment, *, health: bool = False) -> _Row:
     from tools._production_gate import control
+    from tools._production_health import report
 
-    status = control(db, item)
+    status = control(db, item, health=True) if health else control(db, item)
     fields = (
         "capability",
         "fingerprint",
@@ -133,6 +134,7 @@ def _readiness(db: Database, item: Deployment) -> _Row:
     )
     return {
         **{key: status[key] for key in fields},
+        **(report(status) if health else {}),
         "recent": [
             {key: entry[key] for key in ("action", "at", "revision")}
             for entry in status["recent"]
@@ -191,7 +193,12 @@ def _bind(
             source._changes().current()
             _check_login(db, workspace, role, list(catalog))
             if production and body == {"op": "readiness"}:
-                return dict(deployments=[_readiness(db, d) for d in catalog.values()])
+                return dict(
+                    deployments=[
+                        _readiness(db, d, health=role == "reviewer")
+                        for d in catalog.values()
+                    ]
+                )
             if body == {"op": "catalog"}:
                 return dict(
                     deployments=[_catalog(d) for d in catalog.values()],
@@ -240,3 +247,111 @@ def _bind(
     setattr(source, "graph_runtime", request)
     if production:
         setattr(source, "production_runtime", True)
+
+
+class ReleaseDesk:
+    """Single-project listener with only a dedicated release login."""
+
+    def __init__(self, db: Database, bundle: Bundle, role: str) -> None:
+        if (
+            role not in ("operator", "approver")
+            or not bundle.deployments
+            or any(item.workspace != bundle.workspace for item in bundle.deployments)
+        ):
+            raise ValueError("Invalid release scope")
+        self._tenant, self._workspace = bundle.tenant, bundle.workspace
+        self._operator, self.role, self._bundle = db, role, bundle
+        self._check()
+        for item in bundle.deployments:
+            _readiness(db, item, health=True)
+
+    def _check(self) -> None:
+        try:
+            with self._operator._transaction() as cur:
+                self._require_login(cur)
+        except DurableError as exc:
+            if exc.code == "FORBIDDEN":
+                raise PermissionError from exc
+            raise
+
+    def _require_login(self, cur: Any) -> None:
+        cur.execute("SET LOCAL search_path=pg_catalog")
+        cur.execute(
+            """
+                SELECT session_user=current_user AND session_user=%s
+                  AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication
+                           OR rolbypassrls)
+                  AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=r.oid)
+                  AND NOT has_database_privilege(current_database(),'CREATE')
+                  AND NOT has_schema_privilege('maple_v1','CREATE')
+                  AND NOT EXISTS (
+                      SELECT FROM pg_class WHERE relnamespace='maple_v1'::regnamespace
+                        AND relkind IN ('r','p','v','m','f')
+                        AND (has_table_privilege(oid,'TRUNCATE,TRIGGER')
+                             OR has_any_column_privilege(
+                                 oid,'SELECT,INSERT,UPDATE,REFERENCES')
+                             OR has_table_privilege(oid,'DELETE')))
+                  AND maple_v1.production_login(%s,%s)
+                  FROM pg_roles r WHERE rolname=session_user
+            """,
+            (self._operator.user, self._workspace, self.role),
+        )
+        if not cur.fetchone()[0]:
+            raise DurableError("FORBIDDEN")
+
+    def snapshot(self) -> _Row:
+        self._check()
+        return dict(
+            tenant=self._tenant,
+            workspace=self._workspace,
+            role=self.role,
+            releaseOnly=True,
+        )
+
+    def request(self, access: str, body: _Row) -> _Row:
+        if access != self.role:
+            raise PermissionError
+        if body == {"op": "readiness"}:
+            self._check()
+            return dict(
+                deployments=[
+                    _readiness(self._operator, item, health=True)
+                    for item in self._bundle.deployments
+                ]
+            )
+        op = body.get("op")
+        if op not in (
+            ("propose", "pause") if access == "operator" else ("approve", "reject")
+        ):
+            raise PermissionError
+        if (
+            body.keys() != {"op", "capability", "fingerprint", "revision", "confirm"}
+            or body["confirm"] is not True
+            or type(body["revision"]) is not int
+            or not 0 <= body["revision"] < 2**53
+        ):
+            raise ValueError("Confirm the release and revision")
+        item = next(
+            (d for d in self._bundle.deployments if d.capability == body["capability"]),
+            None,
+        )
+        if item is None or body["fingerprint"] != item.plan.fingerprint:
+            raise PermissionError
+        # Recheck on a fresh READ COMMITTED snapshot after any lock wait.
+        # A change in grants while the decision was blocked rolls it back.
+        with self._operator._transaction() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            self._require_login(cur)
+            cur.execute(
+                "SELECT maple_v1.production_control(%s,%s,%s,%s,%s)",
+                (
+                    self._workspace,
+                    item.capability,
+                    item.plan.fingerprint,
+                    op,
+                    str(body["revision"]),
+                ),
+            )
+            result = cur.fetchone()[0]
+            self._require_login(cur)
+        return dict(action=op, revision=result["revision"])

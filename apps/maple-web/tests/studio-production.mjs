@@ -51,7 +51,7 @@ async function login(role) {
   await page.locator("#password").fill(password);
   await page.locator("#code").fill((await command(role)).code);
   await page.keyboard.press("Enter");
-  await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();
+  await page.getByRole("heading", { name: ["operator", "approver"].includes(role) ? "Environments" : "Overview", exact: true }).waitFor();
   return page;
 }
 async function shots(box, label) {
@@ -131,9 +131,39 @@ try {
   const start = await state(author, true);
   assert.equal(start.active, false);
   assert.ok(start.ready);
+  const operator = await login("operator");
+  const desk = operator.locator("#production-runtime");
+  const decide = async (panel, action, result) => {
+    await press(panel, action + " release");
+    const modal = panel.getByRole("dialog");
+    assert.equal(await modal.locator("code").textContent(), start.fingerprint);
+    await press(modal, action + " release");
+    await panel.getByRole("status").filter({hasText: result}).waitFor();
+    await panel.locator('[role=status]').filter({hasText:/Checked at/}).waitFor();
+  };
+  await press(desk, "Propose release");
+  await operator.keyboard.press("Escape");
+  assert.equal(await operator.locator(":focus").textContent(), "Propose release");
+  await press(desk, "Propose release");
   await command("propose");
+  await press(desk.getByRole("dialog"), "Propose release");
+  await desk.getByText(/Release state changed/).waitFor();
+  assert.ok(await desk.locator("article button").isDisabled());
+  await press(desk, "Retry");
+  await desk.getByText(/Pending approval/).waitFor();
+  const approver = await login("approver");
+  const review = approver.locator("#production-runtime");
+  await press(review, "Approve release");
+  await shots(review, "approval");
+  await approver.keyboard.press("Escape");
+  await decide(review, "Reject", /Rejected invoice@r1/);
+  await state(operator);
+  await decide(desk, "Propose", /Proposed invoice@r1/);
+  await state(approver);
   assert.equal((await state(reviewer, true)).pending, true);
-  await command("approve");
+  assert.equal(await reviewer.locator(".production article button").count(), 0);
+  assert.equal(await desk.getByRole("button", {name:"Approve release"}).count(), 0);
+  await decide(review, "Approve", /Approved invoice@r1/);
   assert.equal((await state(author)).active, true);
   await settings.locator("summary").press("Enter");
   await settings.getByText(/Approved · Revision/).waitFor();
@@ -156,7 +186,9 @@ try {
     await author.locator(".workflow-project,.workflow-editor").count(),
     0,
   );
-  await command("pause");
+  assert.equal((await state(operator)).health.completed, 1);
+  await shots(desk, "operator");
+  await decide(desk, "Pause", /Paused invoice@r1/);
   await visit(reviewer, "Workflows");
   const read = reviewer.locator("#graph-runtime");
   await read.getByLabel("Run ID").fill(id);
@@ -169,6 +201,17 @@ try {
   assert.ok(!(await read.innerText()).includes("redacted-fixture"));
   assert.equal((await state(author, true)).active, false);
   await shots(settings, "paused");
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  await author.route("**/api/graph-runtime", async route => {
+    await delayed;
+    await route.fulfill({json: {deployments: []}});
+  }, {times: 1});
+  await press(settings, "Refresh readiness");
+  await settings.getByText(/Checking release status/).waitFor();
+  release();
+  await settings.getByText(/No registered production workflows/).waitFor();
+  assert.equal((await state(author)).active, false);
   assert.deepEqual(failures, []);
   console.log(
     "Production Studio passed · managed MFA, readiness, distinct release roles, durable worker, pause, observer receipt",
