@@ -1,0 +1,2 @@
+# Production runtime plan
+Independent gate, services and Studio tracks per ADR 287. Integrate via operator CLI, test role-specific private listeners against PostgreSQL, exercise supervised worker and a release lifecycle. Preserve existing runtime and lab regression suites. Inspect both themes and mobile screens. Local candidate only. Graphify unavailable, traced graph runtime, PostgreSQL grants and Studio directly.
