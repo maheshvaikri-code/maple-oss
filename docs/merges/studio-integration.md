@@ -16,3 +16,7 @@ No tag, release, production deployment or live qualification. Keep site checks a
 ## CI follow-up
 
 The same four independent reports extend the unanimous verdict to `ef8dbbd6` and `f4548688`. The Designer walk reproduced 19 nodes instead of 7 after comparison. Both dismissal paths now discard the preview DOM and preserve the draft. The durable job had skipped two opt-in restore tests. Both run with the new job setting and the zero-skip evidence check remains mandatory. No waivers. Hosted checks must pass on the resulting head.
+
+## Studio labels and Designer brand
+
+The same four reviewers approved `89a0095e..2313a932`. The management walk now requires the exact project refresh and empty-state labels. The Designer uses the Studio artwork and primary palette. The design guide records this exception. Eight fresh browser contexts cover the two palettes and four widths. No approval for deployment or site access is implied.

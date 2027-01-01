@@ -36,3 +36,14 @@ Designer browser walk passed
 PATH=/private/tmp/maple48/pg/bin:$PATH PYTHONPATH=/private/tmp/maple48/deps MAPLE_GRAPH_RESTORE=1 .venv/bin/python -m pytest -o addopts= -q tests/durable/test_graph_restore.py
 2 passed in 2.92s
 ```
+
+## Designer branding · 89a0095e..2313a932
+
+**G4 pass.** All eight Designer SVG paths match Studio. I inspected the supplied light and dark captures at 390, 640, 1280 and 1440 pixels. The wordmark, charcoal header and red-orange save action remain visible at each width. The 640-pixel capture represents reduced available width. The separate Studio test changes match the current project loading and empty-state strings in `tools/studio/studio.js`. I checked those strings against source only.
+
+```sh
+.venv/bin/python -m tools.design_references
+26 design references verified
+PYTHON=.venv/bin/python node tests/designer/browser.mjs
+Designer browser walk passed
+```

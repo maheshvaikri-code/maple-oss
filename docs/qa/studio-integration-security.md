@@ -30,3 +30,5 @@ No dependency manifests or lockfiles changed. The [Python audit evidence](produc
 **Council security approval extended to `ef8dbbd6` for source merge.** Dialog dismissal clears local DOM state, preserves the busy cancellation guard and introduces no new input, authority or dependency. The single-commit secret scan passed.
 
 **Council security approval extended to `f4548688` for source merge.** The restore flag stays within the disposable PostgreSQL step and retains evidence checks and existing permissions. Local output from the secret scanner and `tests/durable/test_assurance_gate.py` was `Secret scan clean across 1 commit(s).` and `18 passed in 0.04s`.
+
+**Council security approval extended through `2313a932` for source merge.** Reviewed `89a0095e..2313a932`. The inline SVG and CSS add no scripts or external resources. Browser tests use fixed screenshot names under the existing test directory setting and update project selectors. `Secret scan clean across 2 commit(s).`

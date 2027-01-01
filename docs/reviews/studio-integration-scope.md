@@ -27,3 +27,5 @@ The range includes CHANGELOG.md, briefs, plans, tests and operator documentation
 **PASS for source integration at `ef8dbbd6`.** The Designer dialog cleanup stays within regression repair scope, with changelog coverage and browser assertions for both Escape and Close that retain the seven draft nodes.
 
 **PASS for source integration at `f4548688`.** Enabling graph cold restores in disposable PostgreSQL CI preserves mandatory evidence checks. Local `tests/durable/test_assurance_gate.py` result was `18 passed in 0.04s`.
+
+**PASS for source integration at `89a0095e..2313a932`.** The requested Designer branding correction extends Studio’s palette to this editor. I inspected fresh light and dark Chrome captures at 390, 640, 1280 and 1440 pixels and confirmed the knot, wordmark, charcoal header and red-orange Save action. `Designer browser walk passed`. Both revised Studio test labels match `tools/studio/studio.js` exactly. DESIGN.md still describes the palette exception as Studio and Workspace only.

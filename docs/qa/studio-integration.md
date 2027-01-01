@@ -44,3 +44,14 @@ Designer browser walk passed
 $ MAPLE_GRAPH_RESTORE=1 python /tmp/maple-production-qa/run.py tests/durable/test_assurance_gate.py tests/durable/test_graph_restore.py
 20 passed in 2.53s
 ```
+
+## Council follow-up · 89a0095e..2313a932
+
+**PASS for source integration.** I ran the Designer Chrome walk and inspected all eight supplied light and dark captures at 390, 640, 1280 and 1440 CSS pixels. The red knot and lowercase white wordmark remain visible on charcoal. Both themes retain the red-orange Save version action. The 640-pixel capture checks reflow, not actual browser zoom. The supplied Management Studio run passed with the updated project loading and empty-state assertions. Hosted checks remain separate.
+
+```text
+$ .venv/bin/python -m tools.design_references
+26 design references verified
+$ source .venv/bin/activate; node tests/designer/browser.mjs
+Designer browser walk passed
+```
