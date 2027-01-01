@@ -10,6 +10,8 @@
 
 ### Production runtime
 
+- Include registered release decisions, pending proposals, pauses and admission definitions in [workspace recovery evidence](docs/restore-evidence.md#production-release-checks). Refresh production references on the trusted source before cutover.
+
 - Connect Bot, Workspace, Web Network, Fleet, Agent Harness, Mailbox and A2A to registered releases through [private host integrations](docs/production-runtime.md). Add a triage worker, independent Network handoff confirmation, tab-safe citation review, a cold recovery regression and an opt-in local Qwen trial.
 
 - Add [governed activation](docs/production-runtime.md) for registered graphs, version-specific worker checks, release history, independent approval, pause and rollback.

@@ -100,16 +100,32 @@ if changed:
     raise RuntimeError(f"Recovery blocked by changes in {changed}")
 ```
 
+## Production release checks
+
+Use the same evidence commands for [registered production workflows](production-runtime.md). On a database with the optional gate installed, the dedicated evidence reader needs SELECT on production_workspaces to check enrollment. Enrolled workspaces also require SELECT on production_releases and production_history. Verify these permissions after installation. Never add them to Studio, submitter or worker logins.
+
+- A **definitions** difference can indicate changed enrollment, live or proposed versions, a different proposer, revision, or a changed admission trigger or routine.
+- An **events** difference can indicate changed approval history even when the same version is active. Check the independently recorded decisions before restoring access.
+- A partial installation of the three production tables blocks capture across the database with INVALID_ADMISSION. A missing, disabled or filtered admission trigger blocks capture for enrolled workspaces. Keep dispatch stopped. Restore the reviewed installation and repeat the comparison against the original trusted reference.
+
+The category names and JSON format are unchanged. A production reference from before this check omits release evidence. Capture and independently pin a new reference on the **trusted, fenced source** before cutover. If the source is lost, use independent release records and escalate for manual reconciliation. Keep the tool version and PostgreSQL major version identical across the comparison. Use the same evidence-aware reader for rollback. An older reader cannot prove release continuity.
+
+For a local exercise of duplicate submissions, pause, cold restore, comparison and drain on a temporary PostgreSQL database, run
+
+~~~sh
+MAPLE_GRAPH_RESTORE=1 python -m pytest -o addopts= -qs tests/test_production_recovery.py tests/test_production_evidence.py
+~~~
+
 ## Coverage and exclusions
 
 | Category | Source in maple_v1 |
 | --- | --- |
 | grants | grants and login capability for each named principal |
-| definitions | definitions and guard_plans, including active policy pins |
+| definitions | definitions and guard_plans, including active policy pins. Enrolled workspaces also include production_workspaces, production_releases and the release gate definitions |
 | capacity | capacity and configured pending mail limits from mail_limits |
 | runs | runs and guard_runs, including approval bindings, effect intents and checkpoints |
 | tasks | tasks belonging to workspace runs |
-| events | workflow events and guard_events for the workspace |
+| events | workflow events, guard_events and enrolled production_history for the workspace |
 | mail | mail_requests, including stored replies |
 | coordination | coordination_versions, including past owners, turns and facts |
 | succession | succession_rules, including disabled rules |
@@ -137,7 +153,8 @@ with representative history and temporary storage.
 
 This comparison excludes transient discovery, active sessions, broker
 permissions, credentials, role memberships, database ACLs, executable
-definitions of SQL functions, external systems and other workspaces.
+definitions of SQL functions other than production_admit, production_control
+and production_status for enrolled workspaces, external systems and other workspaces.
 A separately retained database-derived manifest cannot detect a record
 that was already missing when the reference was captured. Keep independent
 receipts and identity records. For an unplanned outage without a current

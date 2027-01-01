@@ -118,6 +118,8 @@ Check **Settings → Environments** for the exact version, fingerprint, worker c
 
 ## 5. Pause, reconcile and roll back
 
+Before planned cutover, fence writes and use the [workspace recovery procedure](restore-evidence.md#production-release-checks) to record the approval history, active and pending releases, admission trigger and workflow state together. The full inventory also requires the coordination, exchange and succession schemas. Verify those prerequisites in the recovery environment before capturing the reference. Keep the reference and its independently recorded digest outside the database failure domain. After a restore, compare before allowing submissions or worker execution. A matching status page alone cannot verify historical approvals.
+
 ~~~sh
 # releaser, after confirming the current revision is 2
 python -m tools.production --manifest "$RELEASE" pause answer@r1 --revision 2
