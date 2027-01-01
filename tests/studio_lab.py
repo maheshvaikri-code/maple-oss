@@ -289,7 +289,7 @@ def _provision(
         from tools._studio_ecosystem import Lab
 
         # Keep Time Travel in its own owner-only database. Each environment
-        # needs only one PostgreSQL shared-memory allocation.
+        # uses the temporary cluster for all workloads except recoverable runs.
         with closing(owner.connect()) as conn, closing(conn.cursor()) as cur:
             conn.autocommit = True
             cur.execute("CREATE DATABASE maple_time_travel")
@@ -306,6 +306,14 @@ def _provision(
         if graph_approval_key and environment in ("development", "staging"):
             from tests._studio_graph_lifecycle import Lifecycle
 
+            execution_db = None
+            reopened = False
+            if home and home.recover:
+                from tests._studio_graph_cluster import execution
+
+                execution_db, reopened = execution(
+                    home, stack, tenant, workspace, environment
+                )
             graph_lifecycle = Lifecycle(
                 replace(owner, database="workflows"),
                 stack,
@@ -313,6 +321,8 @@ def _provision(
                 workspace,
                 environment,
                 graph_approval_key,
+                execution=execution_db,
+                reopened=reopened,
             )
             if home:
                 graph_lifecycle = home.bind(ecosystem, environment, graph_lifecycle)
@@ -514,7 +524,14 @@ def main() -> None:
         type=Path,
         help="Existing dedicated private directory for synthetic graph projects",
     )
+    parser.add_argument(
+        "--recover-graphs",
+        action="store_true",
+        help="Retain synthetic graph runs for fresh review on restart.",
+    )
     args = parser.parse_args()
+    if args.recover_graphs and not (args.unified and args.graph_home):
+        parser.error("--recover-graphs requires --unified and --graph-home")
     if args.graph_home and not args.unified:
         parser.error("--graph-home requires --unified")
     if args.unified:
@@ -558,7 +575,12 @@ def main() -> None:
             directory_path = args.graph_home or (Path(tmp) / "graphs")
             if not args.graph_home:
                 directory_path.mkdir(mode=0o700)
-            home = Home(directory_path, stack, bool(args.graph_home))
+            home = Home(
+                directory_path,
+                stack,
+                bool(args.graph_home),
+                recover=args.recover_graphs,
+            )
         owner, make_source = _provision(
             Path(tmp),
             stack,

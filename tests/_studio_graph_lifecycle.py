@@ -1,4 +1,4 @@
-"""Local disposable Studio releases. Only the PostgreSQL runtime executes runs."""
+"""Local Studio releases with session-scoped authority and PostgreSQL runs."""
 
 from __future__ import annotations
 
@@ -147,7 +147,7 @@ class _Release:
 
 
 class Lifecycle:
-    """One private cluster per environment. Serialize releases and admission.
+    """Serialize releases and admission within a private execution environment.
 
     Only acquire the lab meter lock inside the lifecycle lock. Graph history
     operations take the meter lock themselves. Runs live solely in PostgreSQL.
@@ -161,6 +161,9 @@ class Lifecycle:
         workspace: str,
         environment: str,
         approval_key: str,
+        *,
+        execution: Database | None = None,
+        reopened: bool = False,
     ) -> None:
         if (
             environment not in ("development", "staging")
@@ -171,6 +174,19 @@ class Lifecycle:
             or not approval_key.isascii()
         ):
             raise ValueError("Expected a private lab and independent approval key")
+        self._source = owner
+        self._persistent = execution is not None
+        if execution is not None:
+            if (
+                not execution.unix_sock
+                or execution.unix_sock == owner.unix_sock
+                or execution.host
+                or execution.database != "workflows"
+            ):
+                raise ValueError("Expected a separate private execution database")
+            owner = execution
+        elif reopened:
+            raise ValueError("Recovery requires a separate execution database")
         self._owner = owner
         self._scope = (tenant, workspace)
         self._environment = environment
@@ -184,8 +200,17 @@ class Lifecycle:
         self._sender = replace(owner, user="graph_sender")
         self._reader = replace(owner, user="graph_reader")
         self._approver = replace(owner, user="graph_approver")
+        self._pins: dict[int, tuple[int, str]] = {}
+        if reopened:
+            self._recover(workspace)
+            return
         install_dispatch(owner)
         with owner._transaction() as cur:
+            if self._persistent:
+                cur.execute(
+                    "CREATE TABLE public.studio_pins (version bigint PRIMARY KEY, "
+                    "simulation bigint NOT NULL, fingerprint text NOT NULL)"
+                )
             cur.execute("CREATE ROLE graph_sender LOGIN")
             cur.execute("CREATE ROLE graph_reader LOGIN")
             cur.execute("CREATE ROLE graph_operator LOGIN")
@@ -198,6 +223,63 @@ class Lifecycle:
         owner.grant(self._operator.user, workspace, "operator")
         owner.grant(self._sender.user, workspace, "submitter")
         owner.grant(self._approver.user, workspace, "approver")
+
+    def _recover(self, workspace: str) -> None:
+        """Fence the old session before exposing any listener or starting workers."""
+        with self._owner._transaction() as cur:
+            cur.execute(
+                "SELECT count(*) FROM pg_catalog.pg_roles WHERE rolcanlogin AND "
+                "rolname IN ('graph_sender','graph_worker','graph_operator',"
+                "'graph_reader','graph_approver')"
+            )
+            if cur.fetchone()[0] != 5:
+                raise ValueError("Incomplete graph roles")
+            cur.execute(
+                "SELECT 1 FROM maple_v1.guard_plans p WHERE p.workspace=%s AND "
+                "NOT EXISTS (SELECT FROM public.studio_pins s WHERE "
+                "s.fingerprint=p.fingerprint AND "
+                "split_part(p.cap,'@',2)='v'||s.version) LIMIT 1",
+                (workspace,),
+            )
+            if cur.fetchone():
+                raise ValueError("Incomplete graph pins. Restore a consistent copy.")
+            cur.execute("SELECT version,simulation,fingerprint FROM public.studio_pins")
+            self._pins = {v: (sim, pin) for v, sim, pin in cur.fetchall()}
+            cur.execute(
+                "DELETE FROM maple_v1.grants WHERE workspace=%s AND "
+                "principal IN ('graph_worker','graph_reader')",
+                (workspace,),
+            )
+            cur.execute(
+                "UPDATE maple_v1.agents SET expires_at=clock_timestamp() "
+                "WHERE workspace=%s AND principal='graph_worker'",
+                (workspace,),
+            )
+            # A binding may have been approved but not consumed yet. Retain the
+            # exact visit, require a new decision, and never requeue an intent.
+            cur.execute(
+                """
+                WITH reset AS (
+                    UPDATE maple_v1.guard_runs
+                       SET expires=clock_timestamp(), holder=NULL, incarnation=NULL,
+                           reviewer=NULL, approved_until=NULL,
+                           request_id=CASE WHEN binding IS NOT NULL AND intent IS NULL
+                                           THEN gen_random_uuid()::text END,
+                           state=CASE
+                               WHEN intent IS NOT NULL THEN 'needs_reconciliation'
+                               WHEN binding IS NOT NULL THEN 'awaiting_approval'
+                               ELSE 'ready' END
+                     WHERE workspace=%s AND submitter='graph_sender'
+                       AND state IN ('leased','awaiting_approval','ready')
+                    RETURNING workspace,rid,generation,state
+                )
+                INSERT INTO maple_v1.guard_events(workspace,rid,generation,event,actor)
+                SELECT workspace,rid,generation,
+                       CASE WHEN state='needs_reconciliation' THEN 'uncertain'
+                            ELSE state END,session_user FROM reset
+                """,
+                (workspace,),
+            )
 
     def _bindings(self) -> Components:
         if self._components is None:
@@ -216,8 +298,8 @@ class Lifecycle:
             or not isinstance(lab, Lab)
             or (source._tenant, source._workspace) != self._scope
             or lab.scope != self._scope
-            or runtime.unix_sock != self._owner.unix_sock
-            or runtime.database != self._owner.database
+            or runtime.unix_sock != self._source.unix_sock
+            or runtime.database != self._source.database
         ):
             raise PermissionError
         op = body.get("op") if type(body) is dict else None
@@ -334,6 +416,7 @@ class Lifecycle:
             cap = self._index().get(rid)
             if (
                 not cap
+                or cap not in self._approved
                 or type(decision) is not str
                 or not re.fullmatch("[a-f0-9-]{36}", decision)
             ):
@@ -366,6 +449,7 @@ class Lifecycle:
                     capability=r.item.capability,
                     simulation=r.simulation,
                     state=r.state,
+                    recovering=r.state == "pending" and v in self._pins,
                     admitting=r.admitting,
                     running=r.running,
                     starts=r.starts,
@@ -384,11 +468,13 @@ class Lifecycle:
         if len(self._releases) >= _MAX_RELEASES:
             return "Release history full. Start a new lab."
         history = lab.graph_request(*self._scope, "author", dict(op="list"))
+        original = self._pins.get(version)
         simulation = next(
             (
                 run["id"]
                 for run in history.get("runs", [])
                 if run["version"] == version
+                and (original is None or run["id"] == original[0])
                 and run["status"] in ("completed", "interrupted")
             ),
             None,
@@ -410,11 +496,22 @@ class Lifecycle:
         ).encode()
         implementation = "offline-v1-" + hashlib.sha256(evidence).hexdigest()
         item = Deployment(doc, self._scope[1], f"v{version}", implementation)
+        if original and item.plan.fingerprint != original[1]:
+            return "Restore the original tested bindings or save a new version."
         self._releases[version] = _Release(item, doc, simulation, pin=pin)
         return None
 
     def _install(self, version: int, release: _Release) -> None:
         item = release.item
+        if self._persistent and version not in self._pins:
+            # Reserve the reviewed identity before define. A crash between
+            # commits permits only that exact proposal to finish installation.
+            with self._owner._transaction() as cur:
+                cur.execute(
+                    "INSERT INTO public.studio_pins VALUES (%s,%s,%s)",
+                    (version, release.simulation, item.plan.fingerprint),
+                )
+            self._pins[version] = (release.simulation, item.plan.fingerprint)
         item.define(self._owner)
         grant_observer(self._owner, self._reader.user, item)
         self._owner.grant("graph_worker", item.workspace, "worker", item.capability)
@@ -535,8 +632,8 @@ class Lifecycle:
         with self._reader._transaction() as cur:
             cur.execute(
                 "SELECT rid,cap FROM maple_v1.guard_runs WHERE workspace=%s "
-                "AND submitter=%s AND cap=ANY(%s::text[]) LIMIT %s",
-                (self._scope[1], self._sender.user, list(self._approved), _MAX_RUNS),
+                "AND submitter=%s LIMIT %s",
+                (self._scope[1], self._sender.user, _MAX_RUNS),
             )
             return dict(cur.fetchall())
 

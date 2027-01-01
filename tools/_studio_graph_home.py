@@ -43,19 +43,33 @@ def _directory(path: Path) -> None:
 class Home:
     """One launcher per trusted directory. All commands hold the project router lock."""
 
-    def __init__(self, path: Path, stack: ExitStack, persistent: bool = True):
+    def __init__(
+        self,
+        path: Path,
+        stack: ExitStack,
+        persistent: bool = True,
+        *,
+        recover: bool = False,
+    ) -> None:
+        if recover and not persistent:
+            raise ValueError("Graph recovery requires a persistent home")
+        self.recover = recover
         _directory(path)
         path = path.resolve(strict=True)
         for item in path.iterdir():
             if not re.fullmatch(r"projects|shared|[0-9a-f]{64}", item.name):
                 raise ValueError("Use a dedicated graph directory")
             _directory(item)
+            if not recover and (item / "PG_VERSION").exists():
+                raise ValueError("This graph home requires --recover-graphs")
         self.path = path
         self.persistent = persistent
         self.stack = stack
         self.stores: dict[str, Store] = {}
         self.live: dict[str, Any] = {}
-        self._store("shared")
+        shared = self._store("shared")
+        if not recover and shared.load():
+            raise ValueError("This graph home requires --recover-graphs")
 
     def _store(self, label: str) -> Store:
         if label not in self.stores:
@@ -184,6 +198,21 @@ class Project:
             return self._project(source, op, body)
         v = body.get("version")
         saved = self.state["recipes"].get(str(v)) if type(v) is int else None
+        if (
+            op == "component-test"
+            and self.home.recover
+            and type(v) is int
+            and v in self.runtime._pins
+        ):
+            if role != "author":
+                raise PermissionError
+            if (
+                not saved
+                or saved == "{}"
+                or _encode(dict(bindings=body.get("bindings"), suite=body.get("suite")))
+                != saved
+            ):
+                return dict(error="Save a new version to change registered bindings.")
         if saved == "{}" and op == "component-test":
             return dict(error="Save a new version to change the imported defaults.")
         if saved and saved != "{}":
@@ -235,6 +264,7 @@ class Project:
             result = dict(
                 environment=self.stage,
                 persistent=self.home.persistent,
+                recover=self.home.recover,
                 notes=state["notes"],
                 history=state["history"],
                 revision=state["revision"],
