@@ -91,7 +91,7 @@ class Dialog:
         if not quote:
             raise ValueError("No cited answer")
         return self._store.create(
-            role, thread, run, question, quote, self._source, parent
+            role, thread, run, question, quote.replace("\t", " "), self._source, parent
         )
 
     def state(self, session: str) -> dict[str, Any]:

@@ -58,7 +58,7 @@ def test_cited_review_release_and_reopen(
     directory = tmp_path / "review"
     directory.mkdir(mode=0o700)
     doc = tmp_path / "guide.md"
-    doc.write_text("Returns are available within thirty days.")
+    doc.write_text("Returns\tare available within thirty days.")
     claims = {
         "a": ("org", "orders", "alice", "author"),
         "b": ("org", "orders", "bob", "reviewer"),
@@ -98,6 +98,7 @@ def test_cited_review_release_and_reopen(
         assert not app.state("a")["items"]
         draft = app.ask("a", body)
         assert draft["draft"].startswith("[guide.md:1-1]")
+        assert "Returns are available" in draft["draft"]
         assert app.ask("a", body) == draft
         assert not app.state("b")["items"]
         text = "Summarize this policy. " + draft["draft"]
