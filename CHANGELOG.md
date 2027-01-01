@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Studio Workflows
+
+- [Build → Workflows](docs/studio-workflows.md) brings ordered drafts, templates, undo and redo, JSON import, cost traces and comparison together with the project submission queue. Reviewers can inspect and decide proposals in the same page with their separate key.
+- Protect edits during refresh and allow navigation away from Graph Designer during its initial read.
+
 ### Graph Designer projects
 
 - Opt in to [local graph recovery](docs/graph-restart.md) with `--recover-graphs` and a private graph home. Keep synthetic checkpoints and receipts across shutdown. Reauthorize the original release and review outstanding approvals again.

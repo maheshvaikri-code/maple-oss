@@ -30,7 +30,7 @@ For graph delivery, use the separate `graphApprovalKey` in the reviewer session.
 1. Open **Agents SDK**. Name the agent, keep lookup enabled, select a simulated model and save. Each change applies to the same agent across the intelligence panels.
 2. Under **Lab action**, run the agent with topic `access`. Inspect the response, evidence IDs, trace and synthetic token counts. Evaluate the last run immediately. The evaluation checks cited evidence and lookup use. Observe receives metrics without the prompt or reply.
 3. Stage a passing evaluation. This copies the configuration and active prompt into an offline slot and checks a fresh fixture. Documents and session memory stay behind. Test the slot or revert it. Staging grants no workflow approval.
-4. Open **Graph Designer → Routes** for conditional routing. Use **Workflows → Builder** for stages and **Submissions** for separate review. Policy proposals use **Review inbox**. [Workflow review](studio-pilot.md) and policy review use different credentials.
+4. Open **Graph Designer → Routes** for conditional routing. Use [Build → Workflows](studio-workflows.md) to simulate ordered steps, submit a version, compare drafts and review the result in the same project. Policy proposals use **Review inbox**. [Workflow review](studio-pilot.md) and policy review use different credentials.
 5. In **Time Travel**, replay, branch and compare the built-in run. Under **Monitoring and Operations**, back up that history, verify a restored copy and inspect readiness. This checks the original and latest branch only. It does not restore the active database or back up the entire Studio workspace.
 
 ```mermaid
@@ -149,7 +149,7 @@ The table shows the unified author view. The shortcut column names the existing 
 | Component | Lab panel | Studio shortcut | Standalone entry |
 | --- | --- | --- | --- |
 | State | intelligence | — | `maple/state/store.py` |
-| Workflows | — | Workbench → Builder | `maple/autonomy/workflow.py` |
+| Workflows | — | [Build → Workflows](studio-workflows.md) | `maple/autonomy/workflow.py` |
 | Graph | — | Workbench → Graph lab | `maple/autonomy/graph.py` |
 | Graph Designer | — | Workbench → Routes | `python -m maple.designer --help` |
 | Orchestrator | — | Workflows | `maple/autonomy/orchestrator.py` |
