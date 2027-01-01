@@ -45,6 +45,8 @@ _GRAPH_ASSETS = {
     "/designer/canvas.css": ("canvas.css", "text/css"),
 }
 _ASSETS = {
+    "/graph-lifecycle.js": ("graph-lifecycle.js", "text/javascript"),
+    "/graph-lifecycle.css": ("graph-lifecycle.css", "text/css"),
     "/graph-runtime.js": ("graph-runtime.js", "text/javascript"),
     "/graph-runtime.css": ("graph-runtime.css", "text/css"),
     "/graph-threads.js": ("graph-threads.js", "text/javascript"),
@@ -362,6 +364,8 @@ class _Handler(BaseHTTPRequestHandler):
                     return
             try:
                 scopes = self.headers.get_all("X-Maple-Project", [])
+                if self.path == "/api/graph-lifecycle" and not scopes:
+                    raise PermissionError
                 if len(scopes) > 1 or (
                     scopes and (not self.server.projects or not scopes[0])
                 ):
@@ -393,6 +397,7 @@ class _Handler(BaseHTTPRequestHandler):
                         "/api/agent-fleet",
                         "/api/agent-harness",
                         "/api/graph-designer",
+                        "/api/graph-lifecycle",
                         "/api/graph-runtime",
                     )
                 ):
@@ -502,6 +507,24 @@ class _Handler(BaseHTTPRequestHandler):
             if isinstance(source, StudioData) and not self.server.projects
             else None
         )
+        lifecycle = (
+            vars(scoped).get("lab_graph_lifecycle")
+            if scoped is not None
+            and self.server.projects
+            and self.server.projects.factory
+            and self._graph_enabled(scoped)
+            else None
+        )
+        if self.path == "/api/graph-lifecycle":
+            if not callable(lifecycle) or scoped is None:
+                raise PermissionError
+            op = body.get("op")
+            if op in ("propose", "submit") and scoped.role != "author":
+                raise PermissionError
+            if op in ("decide", "approve") and scoped.role != "reviewer":
+                raise PermissionError
+            scoped._changes().current()
+            return lifecycle(scoped, body)
         if self.path == "/api/graph-runtime":
             if not callable(runtime):
                 raise PermissionError
@@ -517,6 +540,8 @@ class _Handler(BaseHTTPRequestHandler):
                 result["labReview"] = True
             if callable(runtime):
                 result["graphRuntime"] = True
+            if callable(lifecycle):
+                result["graphLifecycle"] = True
             if self._graph_enabled(source):
                 result["labGraph"] = True
             if self._submissions_enabled(source):

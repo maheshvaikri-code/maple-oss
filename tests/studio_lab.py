@@ -260,6 +260,8 @@ def _provision(
     workflow_review: bool = False,
     native: bool = False,
     submissions: Submissions | None = None,
+    graph_approval_key: str | None = None,
+    environment: str = "development",
 ) -> tuple[Database, Callable[[str], StudioData]]:
     """Prepare one private database and share its services only within this scope."""
     from tools._studio_data import StudioData
@@ -280,6 +282,7 @@ def _provision(
         else None
     )
     ecosystem = None
+    graph_lifecycle = None
     if unified:
         from tools._studio_ecosystem import Lab
 
@@ -298,6 +301,17 @@ def _provision(
             db=travel,
             ledger=ledger,
         )
+        if graph_approval_key and environment in ("development", "staging"):
+            from tests._studio_graph_lifecycle import Lifecycle
+
+            graph_lifecycle = Lifecycle(
+                replace(owner, database="workflows"),
+                stack,
+                tenant,
+                workspace,
+                environment,
+                graph_approval_key,
+            )
     installed = None
     extensions = None
     distributed = None
@@ -366,6 +380,8 @@ def _provision(
             setattr(source, "lab_fleet", ecosystem.fleet_request)
             setattr(source, "lab_harness", ecosystem.harness_request)
             setattr(source, "lab_graph", ecosystem.graph_request)
+        if graph_lifecycle is not None:
+            setattr(source, "lab_graph_lifecycle", graph_lifecycle.request)
         if submissions is not None:
             setattr(source, "lab_submissions", submissions.request)
             setattr(source, "lab_review_workspace", submissions.review_workspace)
@@ -389,7 +405,12 @@ def _provision(
 
 
 def _project_sources(
-    scopes: ExitStack, approval_key: str, org: str, name: str, environment: str
+    scopes: ExitStack,
+    approval_key: str,
+    graph_approval_key: str,
+    org: str,
+    name: str,
+    environment: str,
 ) -> dict[str, StudioData]:
     """Create a complete disposable environment, closing partial state on failure."""
     from tests._studio_submissions import Submissions
@@ -407,6 +428,8 @@ def _project_sources(
             name,
             unified=True,
             workbench=True,
+            graph_approval_key=graph_approval_key,
+            environment=environment,
             submissions=Submissions(
                 org, name, approval_key, review_workspace=review_workspace
             ),
@@ -486,6 +509,8 @@ def main() -> None:
     if args.review_receipts is not None and (not args.submissions or args.unified):
         parser.error("--review-receipts requires --submissions")
     endpoints: dict[str, Any] = {}
+    if args.unified:
+        endpoints["graphApprovalKey"] = secrets.token_urlsafe(32)
     submissions = None
     if args.submissions:
         from tests._studio_submissions import Submissions
@@ -523,6 +548,7 @@ def main() -> None:
             workflow_review=args.workflow_review,
             native=args.native,
             submissions=submissions,
+            graph_approval_key=endpoints.get("graphApprovalKey"),
         )
         router = None
         if args.unified:
@@ -533,7 +559,12 @@ def main() -> None:
 
             def factory(org: str, name: str, environment: str) -> dict[str, StudioData]:
                 return _project_sources(
-                    scopes, endpoints["approvalKey"], org, name, environment
+                    scopes,
+                    endpoints["approvalKey"],
+                    endpoints["graphApprovalKey"],
+                    org,
+                    name,
+                    environment,
                 )
 
             router = lab_router(Path(tmp), stack, factory)
