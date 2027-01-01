@@ -226,3 +226,25 @@ def test_worker_controls(monkeypatch: pytest.MonkeyPatch) -> None:
         assert "error" in review(**control("replace", 1))
         assert "error" in review(**control("pause", 1))
         assert review(op="overview")["metrics"]["running"] == 1
+
+
+def test_launcher_loss_stops_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    from threading import Event
+    from types import SimpleNamespace
+
+    from tests._studio_graph_lifecycle import _WorkerStop
+
+    alive = Event()
+    alive.set()
+    parent = SimpleNamespace(is_alive=alive.is_set)
+    monkeypatch.setattr("multiprocessing.parent_process", lambda: parent)
+    requested = Event()
+    stop = _WorkerStop(requested)
+    assert not stop.is_set()
+    requested.set()
+    assert stop.is_set()
+    requested.clear()
+    alive.clear()
+    assert stop.is_set()
+    monkeypatch.setattr("multiprocessing.parent_process", lambda: None)
+    assert _WorkerStop(requested).is_set()

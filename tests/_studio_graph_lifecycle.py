@@ -65,6 +65,25 @@ def _timed(row: _Row) -> _Row:
     return row
 
 
+class _WorkerStop:
+    """Stop at a transition boundary even when the launcher cannot signal."""
+
+    def __init__(self, event: Any) -> None:
+        self.event = event
+        self.parent = multiprocessing.parent_process()
+
+    def is_set(self) -> bool:
+        return (
+            self.parent is None
+            or not self.parent.is_alive()
+            or bool(self.event.is_set())
+        )
+
+    def wait(self, timeout: float) -> None:
+        if not self.is_set():
+            self.event.wait(timeout)
+
+
 def _worker(
     db: Database,
     document: _Row,
@@ -94,7 +113,7 @@ def _worker(
         item,
         f"studio-graph-{version}-{attempt}",
         {k: handler(k, v) for k, v in graph["nodes"].items()},
-        stop,
+        _WorkerStop(stop),
         interval=0.2,
     )
 
