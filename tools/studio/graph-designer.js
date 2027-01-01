@@ -203,6 +203,50 @@ function compareRuns(dialog, first, second) {
     " · " +
     second.status;
   dialog.append(summary);
+  const a = first.checkpoints ?? [],
+    b = second.checkpoints ?? [];
+  const common = Math.min(a.length, b.length);
+  let index = 0;
+  const describe = (step) => [
+    step.step,
+    step.status,
+    step.next,
+    ...step.edges,
+    "|",
+    ...step.writes,
+  ];
+  while (
+    index < common &&
+    JSON.stringify(describe(a[index])) === JSON.stringify(describe(b[index]))
+  )
+    index++;
+  const partial = first.checkpointsTruncated || second.checkpointsTruncated;
+  const heading = document.createElement("h3");
+  dialog.append(heading);
+  if (!common) heading.textContent = "Checkpoint comparison unavailable";
+  else if (index < common || (!partial && a.length !== b.length)) {
+    heading.textContent = "First difference at checkpoint " + (index + 1);
+    for (const run of [first, second]) {
+      const step = run.checkpoints[index];
+      const detail = document.createElement("p");
+      detail.textContent =
+        "Run " +
+        run.id +
+        " · " +
+        (step
+          ? [
+              step.status,
+              "Next · " + (step.next ?? "End"),
+              "Edges · " + (step.edges.join(", ") || "None"),
+              "Writes · " + (step.writes.join(", ") || "None"),
+            ].join(" · ")
+          : "No further checkpoint");
+      dialog.append(detail);
+    }
+  } else
+    heading.textContent = partial
+      ? "Shared recorded prefix matches · Partial history"
+      : "Recorded checkpoint metadata matches";
   for (const [label, left, right] of [
     ["Newly covered", first.covered, second.covered],
     ["Lost coverage", second.covered, first.covered],

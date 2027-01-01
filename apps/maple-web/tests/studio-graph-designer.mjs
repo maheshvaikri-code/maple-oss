@@ -165,6 +165,8 @@ try {
     .waitFor();
   await act(a, "Compare runs");
   await act(a, "Compare coverage");
+  await dialog(a).getByText(/First difference at checkpoint/).waitFor();
+  await shot("divergence");
   await dialog(a)
     .getByText(/Lost coverage · .*issue_payment/)
     .waitFor();
