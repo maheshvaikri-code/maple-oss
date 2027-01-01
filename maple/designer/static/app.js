@@ -917,9 +917,7 @@ export function mountDesigner(root, transport, extensions = {}) {
       timeline.append(el("li", [d.stage, d.effect, d.reason].join(" · ")));
     dialog.append(timeline);
   }
-  function simulate() {
-    modal("Simulate v" + version);
-    const g = doc.graph;
+  function samples(g) {
     function value(k) {
       if (k === "amount" && g.state[k] === "integer") return 12500;
       if (g.state[k] === "boolean") return k === "supplier_ok";
@@ -933,6 +931,12 @@ export function mountDesigner(root, transport, extensions = {}) {
         fixtures[id] = values(n.writes);
         if (n.select) fixtures[id][n.select] = keys(n.routes)[0];
       }
+    return { inputs: values(g.inputs), outputs: fixtures };
+  }
+  function simulate() {
+    modal("Simulate v" + version);
+    const g = doc.graph;
+    const { inputs: defaults, outputs: fixtures } = samples(g);
     dialog.append(
       el(
         "p",
@@ -941,9 +945,9 @@ export function mountDesigner(root, transport, extensions = {}) {
     );
     let collect;
     if (extensions.fixtures)
-      collect = extensions.fixtures(dialog, g, values(g.inputs), fixtures);
+      collect = extensions.fixtures(dialog, g, defaults, fixtures);
     else {
-      const inputs = field(dialog, "Inputs", pretty(values(g.inputs)), "json");
+      const inputs = field(dialog, "Inputs", pretty(defaults), "json");
       inputs.rows = 3;
       const outputs = field(dialog, "Node outputs", pretty(fixtures), "json");
       collect = () => ({
@@ -1071,6 +1075,20 @@ export function mountDesigner(root, transport, extensions = {}) {
       });
     }
     $("versions").disabled = $("runs").disabled = false;
+    if (extensions.threads) {
+      $("threads").disabled = false;
+      $("threads").onclick = action(() =>
+        extensions.threads({
+          root,
+          transport,
+          version,
+          doc,
+          read,
+          samples,
+          fixtures: extensions.fixtures,
+        }),
+      );
+    }
     if (!read && extensions.composer)
       extensions.composer({
         root,

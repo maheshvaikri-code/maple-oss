@@ -1,5 +1,6 @@
 import { mountDesigner } from "/designer/app.js";
 import { createCanvas } from "/designer/canvas.js";
+import { threads } from "./graph-threads.js";
 import { mountComposer } from "./graph-compose.js";
 
 // Fixed DOM only. Labels, rules and graph inputs are rendered by the editor
@@ -12,6 +13,7 @@ const template = `
     <button id="compose" hidden disabled>Compose</button>
     <button id="versions" disabled>Versions</button>
     <button id="runs" disabled>Runs</button>
+    <button id="threads" disabled>Threads</button>
   </nav>
   <span id="role"></span>
   <button class="primary" id="save" disabled>Save version</button>
@@ -72,10 +74,11 @@ function starter() {
   };
 }
 
-function fixtures(dialog, graph, inputs, outputs) {
+function fixtures(dialog, graph, inputs, outputs, simulation = true) {
   const reads = [];
   function group(label, row, node) {
     const box = document.createElement("fieldset");
+    if (node) box.dataset.task = label.slice("Output · ".length);
     const legend = document.createElement("legend");
     legend.textContent = label;
     box.append(legend);
@@ -101,6 +104,7 @@ function fixtures(dialog, graph, inputs, outputs) {
       wrap.append(control);
       box.append(wrap);
       reads.push(() => {
+        if (box.hidden) return;
         if (!control.reportValidity()) throw Error("Check " + name + ".");
         if (type === "integer" && !Number.isSafeInteger(control.valueAsNumber))
           throw Error("Supply a safe integer for " + name + ".");
@@ -120,7 +124,7 @@ function fixtures(dialog, graph, inputs, outputs) {
   const notice = document.createElement("p");
   notice.textContent =
     "Each attempt uses one project unit, including a rejected fixture. Synthetic approval applies only to this run.";
-  dialog.append(notice);
+  if (simulation) dialog.append(notice);
   return () => {
     for (const read of reads) read();
     return { inputs, outputs };
@@ -379,6 +383,10 @@ export async function mountGraph(host, api) {
           "Outcome unconfirmed. Check " + uncertain + " before trying again.",
         );
       }
+      if (["advance", "branch", "start"].includes(op))
+        throw Error(
+          "Outcome unconfirmed. Refresh threads to check the saved checkpoint.",
+        );
       throw Error("Could not read the project graph. Try again.");
     }
     if (!host.isConnected) throw Error("Designer closed.");
@@ -390,6 +398,7 @@ export async function mountGraph(host, api) {
     return reply;
   }
   await mountDesigner(root, transport, {
+    threads,
     composer: mountComposer,
     fixtures,
     compareRuns,

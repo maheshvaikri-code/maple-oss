@@ -470,3 +470,115 @@ label:has(#approve) {
   align-items: center;
   gap: 0.5rem;
 }
+
+#thread-dialog {
+  width: min(800px, 94vw);
+  container: threads / inline-size;
+}
+#thread-dialog.thread-wide {
+  width: min(1024px, 94vw);
+}
+.thread-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.thread-bar :is(h2, h3) {
+  margin: 0 auto 0 0;
+}
+#thread-dialog h3 {
+  margin-block: 0;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+#thread-dialog > output {
+  color: var(--sub);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#thread-dialog [role="alert"]:not(:empty) {
+  margin-bottom: 12px;
+}
+.thread-grid {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 37%);
+  margin-top: 16px;
+}
+.thread-grid > div {
+  min-width: 0;
+}
+.thread-grid > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.thread-grid .primary {
+  margin-top: 16px;
+}
+.thread-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+}
+.thread-map.canvas {
+  position: relative;
+  height: clamp(300px, 48dvh, 540px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.thread-map .flow-wires > path.visited {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--ok);
+  stroke-width: 4;
+}
+.thread-map .checkpoint-next {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.thread-grid select {
+  text-overflow: ellipsis;
+}
+.thread-grid details {
+  margin-top: 16px;
+}
+.thread-grid summary {
+  cursor: pointer;
+}
+.thread-grid div:has(> b + span) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 16px 0;
+  gap: 8px 16px;
+}
+.thread-grid b {
+  color: var(--sub);
+  font-weight: 550;
+}
+#thread-dialog [data-status="interrupted"] {
+  color: var(--warn);
+}
+#thread-dialog [data-status="completed"] {
+  color: var(--ok);
+}
+#thread-dialog [data-status="failed"] {
+  color: var(--danger);
+}
+@container threads (max-width:600px) {
+  .thread-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .thread-grid > div + div {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 16px 0 0;
+  }
+  .thread-map.canvas {
+    height: 300px;
+  }
+}
