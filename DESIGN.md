@@ -23,17 +23,16 @@ were recorded after checking upstream Git blob IDs at the supplied revisions.
 
 ## Shared visual language
 
-Use system sans, tabular values and restrained monospace for IDs. Prefer
-a cool mist canvas #f4f6f9, white work surfaces, midnight ink #132439,
-secondary #536379 and teal #006b60. Use #102238 for the navigation rail,
-#0e1825 for the dark canvas, #172638 for dark surfaces and #61dfca for
-dark accent. Amber denotes attention, red denotes failure, and every state
-has a text label. Use a four-pixel spacing rhythm, compact table rows,
-clear section titles, restrained corners and visible keyboard focus.
-Respect established brand marks and specialized visualization colors.
-Keep values and actions together, label data provenance and units, preserve
-drafts on failure, and distinguish missing evidence from zero.
+Use the Management Studio visual identity across every MAPLE browser surface, including embedded and standalone tools, extensions and HTML reports. Use the red knot and lowercase wordmark from the approved horizontal artwork in `tools/studio/index.html`. Keep the artwork inline in independently packaged offline pages and reports. Workspace uses the two theme-specific PNGs in `assets/`. Never require the website checkout or a network request for branding.
 
-## Management Studio, Workspace and Graph Designer palette
+| Role | Light | Dark |
+| --- | --- | --- |
+| Canvas | #f8f7f2 | #141415 |
+| Panel | #ffffff | #1e1e1f |
+| Primary action | #ff4a26 with #141415 text | #ff4a26 with #141415 text |
+| Accent text and focus on panels | #b42a0d | #ff785d |
+| Header and rail with light wordmark | #141415 | #141415 |
 
-The website concept supplies the Studio theme requested on 27 December 2026. Use off-white #f8f7f2 and white panels in light mode, charcoal #141415 and #1e1e1f panels in dark mode, and red-orange #ff4a26 with charcoal text for primary actions. Accent text uses #b42a0d or #ff785d to retain contrast. Use muted green only for positive states, amber for attention and a separate danger color for destructive actions. Keep status labels visible. Use this same primary palette in every Workspace profile, including Enterprise and Runtime, from sign-in through recovery. Keep the red-orange primary action unchanged across themes. The standalone Graph Designer uses the same horizontal logo on charcoal and the same primary palette in both system themes. Retain distinct semantic node colors. The embedded designer follows Studio’s theme control. Other applications retain the shared visual language above.
+Preserve existing manual theme controls and system appearance behavior. The embedded Graph Designer inherits Studio’s choice. Use system sans, tabular values and restrained monospace for IDs. Use a four-pixel spacing rhythm, compact tables, clear headings, restrained corners and visible keyboard focus. Keep actions beside the data they affect. Retain semantic visualization colors, green for success, amber for attention and a distinct danger color. Label every state in text. Distinguish missing evidence from zero and preserve drafts on failure.
+
+Run `python -m pytest -o addopts= -q tests/test_interface_brand.py tests/test_report_theme.py` to catch drift in packaged artwork and palette values. Inspect actual browser captures for contrast, interaction and layout. Include any new standalone packaging root in the guard.

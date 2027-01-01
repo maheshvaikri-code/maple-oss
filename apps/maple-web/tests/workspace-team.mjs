@@ -76,7 +76,16 @@ try {
   const studio=await login(url,key,1440);
   await studio.waitForFunction(()=>document.querySelectorAll("#events tr").length===3);
   assert.ok(!(await studio.textContent("body")).includes("Alice proposed wording"));
+  await studio.getByRole("img",{ name:"MAPLE",exact:true }).waitFor();
   await capture(studio,"team-studio");
+  await studio.click("#theme");
+  await capture(studio,"team-dark");
+  await studio.setViewportSize({width:1280,height:900});
+  await capture(studio,"team-1280");
+  await studio.evaluate(()=>document.documentElement.style.zoom="2");
+  await capture(studio,"team-zoom");
+  await studio.evaluate(()=>document.documentElement.style.zoom="1");
+  await studio.click("#theme");
   await studio.click("#refresh");
   await studio.setViewportSize({width:360,height:850});
   await capture(studio,"team-mobile");
