@@ -210,3 +210,31 @@
     width: 100%;
   }
 }
+.workflow-checks {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.workflow-checks small {
+  display: block;
+  color: var(--sub);
+  margin-top: 0.5rem;
+}
+.workflow-checks [role="status"]:empty {
+  margin: 0;
+}
+.workflow-files {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.75rem;
+}
+.workflow-editor .workflow-files [role="status"] {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.workflow-library select {
+  max-width: min(17rem, 100%);
+}
+.workflow-tools .actions {
+  min-width: 0;
+}

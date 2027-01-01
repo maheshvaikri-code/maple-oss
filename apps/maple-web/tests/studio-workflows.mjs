@@ -1,5 +1,6 @@
 import { studioPage } from "./studio-page.mjs";
 import { fitWindow } from "./design-capture.mjs";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -94,6 +95,103 @@ try {
   }
   await author.locator("#refresh:enabled").waitFor();
   await queue.getByText(/No submissions/).waitFor();
+  const firstStep = editor.getByLabel("Step 1", { exact: true });
+  await firstStep.fill("");
+  await editor.getByLabel("Cost limit in units").fill("7");
+  await click(editor, "Save draft");
+  await editor.getByText("Saved revision #1").waitFor();
+  await firstStep.fill("alternative");
+  await firstStep.press("Control+s");
+  await editor.getByText("Saved revision #2").waitFor();
+  await visit(author, "Overview");
+  await visit(author, "Workflows");
+  await editor.getByLabel("Saved revisions").selectOption("0");
+  await click(editor, "Restore");
+  await editor.getByText("Restored revision #1").waitFor();
+  assert.equal(await firstStep.inputValue(), "");
+  const downloading = author.waitForEvent("download");
+  await click(editor, "Download copy");
+  const copy = await downloading;
+  assert.equal(copy.suggestedFilename(), "ticket.draft.json");
+  const bytes = await readFile(await copy.path());
+  assert.deepEqual(JSON.parse(bytes), {
+    format: "maple.workflow-draft",
+    name: "ticket",
+    steps: ["", "review"],
+    budget: "7",
+  });
+  await firstStep.fill("temporary");
+  await editor
+    .getByRole("button", { name: "Download copy" })
+    .evaluate((button) => {
+      const create = URL.createObjectURL;
+      try {
+        URL.createObjectURL = () => {
+          throw Error("denied");
+        };
+        button.click();
+      } finally {
+        URL.createObjectURL = create;
+      }
+    });
+  await editor.getByText(/Could not save/).waitFor();
+  assert.equal(await firstStep.inputValue(), "temporary");
+  assert.ok(await editor.evaluate((el) => el.hasAttribute("data-dirty")));
+  const choose = author.waitForEvent("filechooser");
+  await click(editor, "Open draft");
+  author.once("dialog", (d) => d.accept());
+  await (
+    await choose
+  ).setFiles({
+    name: "draft.json",
+    mimeType: "application/json",
+    buffer: bytes,
+  });
+  await editor.getByText("Opened from file").waitFor();
+  assert.equal(await firstStep.inputValue(), "");
+  assert.equal(
+    await editor.getByLabel("Cost limit in units").inputValue(),
+    "7",
+  );
+  assert.ok(
+    await editor
+      .getByRole("button", { name: "Prepare for review" })
+      .isDisabled(),
+  );
+  await click(editor, "Undo");
+  assert.equal(await firstStep.inputValue(), "temporary");
+  await editor.getByLabel("Draft file").setInputFiles({
+    name: "invalid.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"steps":[]}'),
+  });
+  await editor.getByText(/Choose a MAPLE draft/).waitFor();
+  assert.equal(await firstStep.inputValue(), "temporary");
+  let finishCheck;
+  const held = new Promise((resolve) => {
+    finishCheck = resolve;
+  });
+  await author.route(
+    "**/api/sandbox",
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const pendingCheck = author.waitForRequest("**/api/sandbox");
+  await click(editor, "Test budget limits");
+  await pendingCheck;
+  try {
+    await firstStep.fill("changed");
+  } finally {
+    finishCheck();
+  }
+  await editor.locator(".workflow-checks button:enabled").waitFor();
+  assert.equal(
+    await editor.locator(".workflow-checks [role=status]").textContent(),
+    "",
+  );
   await editor
     .getByLabel("Starting workflow")
     .selectOption({ label: "Invoice review" });
@@ -158,6 +256,11 @@ try {
     await page.evaluate(() => (document.documentElement.style.zoom = ""));
     await page.setViewportSize({ width: 1440, height: 940 });
   }
+  await click(editor, "Test budget limits");
+  await editor.getByText("Expected · 4/4 units · passed").waitFor();
+  await editor
+    .getByText("Expected · 3/3 units · Stopped before record_decision")
+    .waitFor();
   await capture(author, "editor");
   await click(editor, "Prepare for review");
   const proposal = author.getByRole("dialog");
@@ -168,6 +271,7 @@ try {
   await author.keyboard.press("Escape");
   await click(queue, "Inspect invoice_review r1");
   await editor.getByLabel("Step 1", { exact: true }).fill("revised");
+  assert.equal(await editor.locator(".workflow-checks p").count(), 0);
   await click(queue, "Compare with draft");
   await proposal.getByRole("cell", { name: "revised" }).waitFor();
   await capture(author, "compare");

@@ -1,5 +1,11 @@
 // Only this mounted view owns the draft. The sandbox never receives handlers.
-export function mountBuilder(el, request, prepare, focused = false) {
+export function mountBuilder(
+  el,
+  request,
+  prepare,
+  focused = false,
+  saved = [],
+) {
   el.innerHTML = `
     <div class="builder split">
       <section class="panel">
@@ -210,7 +216,7 @@ export function mountBuilder(el, request, prepare, focused = false) {
     );
     link.download = "workflow.json";
     link.click();
-    el.querySelector(".workflow-editor")?.removeAttribute("data-dirty");
+
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   if (focused) editor = enhance();
@@ -259,7 +265,7 @@ export function mountBuilder(el, request, prepare, focused = false) {
     const heading = list.closest("section").querySelector(".head");
     heading.querySelector("h2").textContent = "Workflow steps";
     heading.querySelector("p").textContent =
-      "Steps run in order. Export your draft before leaving.";
+      "Saved revisions last for this session. Download a copy before reloading, switching projects or signing out.";
     const sandbox = budget.closest("section");
     sandbox.querySelector("h2").textContent = "Test and review";
     sandbox.querySelector(".head p").textContent =
@@ -270,6 +276,60 @@ export function mountBuilder(el, request, prepare, focused = false) {
     meter.innerHTML =
       '<span></span><progress aria-label="Estimated units within budget"></progress>';
     budget.parentNode.after(meter);
+    const checks = document.createElement("div");
+    checks.className = "workflow-checks";
+    checks.innerHTML = `
+      <button type="button">Test budget limits</button>
+      <small>Run at the exact cost and one unit below it.</small>
+      <div role="status"></div>`;
+    status.after(checks);
+    const runChecks = checks.querySelector("button");
+    const results = checks.querySelector("div");
+    runChecks.onclick = async () => {
+      const text = definition();
+      if (!text) return;
+      const ticket = revision;
+      runChecks.disabled = true;
+      results.textContent = "Testing two budgets…";
+      try {
+        for (const limit of [steps.length, steps.length - 1]) {
+          const { report } = await request({
+            op: "simulate",
+            text,
+            budget: limit,
+          });
+          if (ticket !== revision || !view.isConnected) return;
+          if (!report) throw Error();
+          if (limit === steps.length) results.replaceChildren();
+          const full = limit === steps.length;
+          const matched =
+            report.spent === limit &&
+            report.reason === (full ? "passed" : "cost_limit") &&
+            report.passed === full &&
+            JSON.stringify(report.attempted_tools) ===
+              JSON.stringify(steps.slice(0, limit));
+          const line = document.createElement("p");
+          line.className = matched ? "signal-good" : "signal-amber";
+          line.textContent =
+            (matched ? "Expected" : "Unexpected") +
+            " · " +
+            report.spent +
+            "/" +
+            limit +
+            " units · " +
+            (report.reason === "cost_limit"
+              ? "Stopped before " + steps[report.attempted_tools.length]
+              : report.reason.replaceAll("_", " "));
+          results.append(line);
+        }
+      } catch {
+        if (ticket === revision)
+          results.textContent =
+            "Checks incomplete. Validate the steps and try again.";
+      } finally {
+        runChecks.disabled = false;
+      }
+    };
     const history = [];
     let cursor = -1;
     let restoring = false;
@@ -279,14 +339,16 @@ export function mountBuilder(el, request, prepare, focused = false) {
       budget: budget.value,
     });
 
+    const syncFiles = draftFiles(view, snapshot, replace, saved);
     function sync() {
+      results.replaceChildren();
       if (!restoring) {
         history.splice(cursor + 1);
         history.push(snapshot());
         if (history.length > 65) history.shift();
         cursor = history.length - 1;
       }
-      view.toggleAttribute("data-dirty", revision > 0);
+      syncFiles();
       back.disabled = cursor <= 0;
       forward.disabled = cursor >= history.length - 1;
       const limit = budget.valueAsNumber;
@@ -508,7 +570,7 @@ function loadDraft(view, request, snapshot, replace, item) {
       apply.onclick = () => {
         replace(draft);
         dialog.close();
-        view.querySelector("input").focus();
+        view.querySelector('input:not([type="file"])').focus();
       };
     } catch {
       if (ticket === serial)
@@ -527,4 +589,179 @@ function loadDraft(view, request, snapshot, replace, item) {
     text.readOnly = true;
     check.click();
   } else text.focus();
+}
+
+// Drafts are editable data. They never carry validated or approved status.
+function draftFile(file) {
+  const field = (value) =>
+    typeof value === "string" && value.length <= 63 && !/[\r\n]/.test(value);
+  if (
+    !file ||
+    file.format !== "maple.workflow-draft" ||
+    Object.keys(file).sort().join(",") !== "budget,format,name,steps" ||
+    !field(file.name) ||
+    !Array.isArray(file.steps) ||
+    file.steps.length > 64 ||
+    !file.steps.every(field) ||
+    typeof file.budget !== "string" ||
+    file.budget.length > 63
+  )
+    throw Error();
+  const number = document.createElement("input");
+  number.type = "number";
+  number.value = file.budget;
+  if (number.value !== file.budget) throw Error();
+  return { name: file.name, steps: file.steps, budget: file.budget };
+}
+
+function draftFiles(view, snapshot, replace, saved) {
+  const library = document.createElement("div");
+  library.className = "workflow-tools workflow-library workflow-files";
+  library.innerHTML = `
+    <div class="actions">
+      <button type="button" class="primary" aria-keyshortcuts="Control+S Meta+S">Save draft</button>
+      <select aria-label="Saved revisions"></select>
+      <button type="button">Restore</button>
+    </div>
+    <div class="actions">
+      <button type="button">Download copy</button>
+      <button type="button">Open draft</button>
+      <input type="file" accept=".json,application/json" aria-label="Draft file" hidden>
+    </div>
+    <small role="status"></small>`;
+  view.prepend(library);
+  const [keep, restore, save, open] = library.querySelectorAll("button");
+  const revisions = library.querySelector("select");
+  const input = library.querySelector("input");
+  const message = library.querySelector("small");
+  let baseline = JSON.stringify(snapshot());
+  let loaded = "";
+  let token = 0;
+  function list() {
+    revisions.replaceChildren();
+    for (const [index, draft] of saved.entries()) {
+      revisions.prepend(
+        new Option(
+          `#${index + 1} · ${draft.name || "Untitled"} · ${draft.steps.length} steps`,
+          String(index),
+        ),
+      );
+    }
+    if (!saved.length) revisions.add(new Option("No saved revisions"));
+    revisions.selectedIndex = 0;
+    revisions.disabled = restore.disabled = !saved.length;
+  }
+  list();
+  keep.onclick = () => {
+    token++;
+    if (saved.length >= 128) {
+      message.textContent =
+        "128 revisions saved. Download a copy to keep further edits.";
+      return;
+    }
+    const draft = snapshot();
+    saved.push(draft);
+    baseline = JSON.stringify(draft);
+    loaded = "Saved revision #" + saved.length;
+    list();
+    sync();
+  };
+  restore.onclick = () => {
+    const index = Number(revisions.value);
+    if (
+      view.hasAttribute("data-dirty") &&
+      !confirm(
+        "Replace unsaved changes with this revision? You can undo this change.",
+      )
+    )
+      return;
+    token++;
+    const draft = saved[index];
+    baseline = JSON.stringify(draft);
+    loaded = "Restored revision #" + (index + 1);
+    replace(draft);
+    view.querySelector('input:not([type="file"])').focus();
+  };
+
+  function sync() {
+    const dirty = JSON.stringify(snapshot()) !== baseline;
+    view.toggleAttribute("data-dirty", dirty);
+    message.textContent = dirty ? "Unsaved changes" : loaded || "Starter draft";
+  }
+  save.onclick = () => {
+    token++;
+    const draft = snapshot();
+    const link = document.createElement("a");
+    try {
+      const body = JSON.stringify(
+        { format: "maple.workflow-draft", ...draft },
+        null,
+        2,
+      );
+      draftFile(JSON.parse(body));
+      link.download =
+        (draft.name.replace(/[^a-zA-Z0-9_-]/g, "_") || "workflow") +
+        ".draft.json";
+      link.href = URL.createObjectURL(
+        new Blob([body], { type: "application/json" }),
+      );
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      link.click();
+      message.textContent = "Check Downloads for " + link.download;
+    } catch {
+      message.textContent =
+        "Could not save. Check field lengths and try again.";
+    }
+  };
+  view.addEventListener("keydown", (e) => {
+    if (
+      (e.metaKey || e.ctrlKey) &&
+      e.key.toLowerCase() === "s" &&
+      !view.querySelector("dialog[open]")
+    ) {
+      e.preventDefault();
+      if (!e.repeat) keep.click();
+    }
+  });
+  open.onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    const id = ++token;
+    const before = JSON.stringify(snapshot());
+    message.textContent = "Opening draft…";
+    try {
+      if (!file.size || file.size > 65536) throw Error();
+      const raw = new TextDecoder("utf-8", { fatal: true }).decode(
+        await file.arrayBuffer(),
+      );
+      const draft = draftFile(JSON.parse(raw));
+      if (!view.isConnected || id !== token) return;
+      if (
+        before !== JSON.stringify(snapshot()) ||
+        view.querySelector("dialog[open]")
+      ) {
+        message.textContent = "Editor changed. Open the file again.";
+        return;
+      }
+      if (
+        view.hasAttribute("data-dirty") &&
+        !confirm(
+          "Replace unsaved edits with this file? You can undo this change.",
+        )
+      )
+        return sync();
+      baseline = JSON.stringify(draft);
+      loaded = "Opened from file";
+      replace(draft);
+      view.querySelector('input:not([type="file"])').focus();
+    } catch {
+      if (id === token)
+        message.textContent =
+          "Choose a MAPLE draft up to 64 KiB. For definitions, use Import JSON.";
+    }
+  };
+  sync();
+  return sync;
 }

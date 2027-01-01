@@ -87,6 +87,7 @@ const clone = structuredClone;
 const main = $("#main"),
   dialog = $("dialog"),
   status = $("#status");
+const workflowDrafts = [];
 let projectScope = "", projectsEnabled = false;
 let session = "",
   data,
@@ -124,9 +125,15 @@ let mode,
   nextActivity = 0,
   idleTimer;
 
+window.addEventListener("beforeunload", event => {
+  if (session && $(".workflow-editor[data-dirty]")) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
 function leaveGraph() {
   if ($(".workflow-editor[data-dirty]") &&
-      !confirm("Leave this workflow draft? Export JSON first to keep your edits.")) return false;
+      !confirm("Leave this workflow draft? Check that you saved the latest draft first.")) return false;
   if ($("#graph-delivery[data-writing], #graph-designer[data-project-writing]")) {
     message("Wait for the graph decision to finish before leaving.");
     return false;
@@ -145,6 +152,7 @@ function leaveGraph() {
 
 function clearStudio() {
   resetOperations();
+  workflowDrafts.length = 0;
   session = "";
   dialog.close();
   document.body.hidden = true;
@@ -430,6 +438,7 @@ async function signIn(callback) {
       return;
     }
     if (typeof session !== "string" || !session) throw Error("Missing token");
+    workflowDrafts.length = 0;
     let catalog;
     if (projectsEnabled) {
       projectScope = "";
@@ -1084,7 +1093,7 @@ function render(keepDraft = null, deployment) {
   if (view === "Workbench") {
     const workbench = $("#workbench");
     workbench.classList.toggle("focused-workbench", Boolean(route));
-    mountWorkbench(workbench, data, api, benchView, queue, route?.label);
+    mountWorkbench(workbench, data, api, benchView, queue, route?.label, workflowDrafts);
   }
   if (view in filters) {
     const query = $("#findText");

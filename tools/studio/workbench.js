@@ -59,7 +59,7 @@ function focus(el) {
   el.focus();
 }
 
-export function mountWorkbench(root, data, api, initial = "Run history", queue, page) {
+export function mountWorkbench(root, data, api, initial = "Run history", queue, page, workflowDrafts) {
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
   toolbar.setAttribute("aria-label", "Project tools");
@@ -125,7 +125,7 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
       el.append(editor, queue);
       let reload;
       const compare = mountBuilder(editor, request, text =>
-        proposal(editor, text, request, submissions, () => reload?.()), true);
+        proposal(editor, text, request, submissions, () => reload?.()), true, workflowDrafts);
       if (submissions) reload = mountSubmissions(queue, data, submissions, compare);
     });
   }
