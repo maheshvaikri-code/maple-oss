@@ -32,7 +32,7 @@ function decision(state) {
   return stateChip(state === "unresolved" ? "warning" : state, label);
 }
 
-export function mountSubmissions(el, data, request) {
+export function mountSubmissions(el, data, request, compare) {
   const reviewer = data.role === "reviewer";
   const panel = node("section", "", "panel");
   el.append(panel);
@@ -132,6 +132,9 @@ export function mountSubmissions(el, data, request) {
     const definition = node("details", "", "pad");
     definition.open = true;
     definition.append(node("summary", "Submitted definition"), node("pre", item.text));
+    if (compare && !reviewer) {
+      panel.append(button("Compare with draft", () => compare(item)));
+    }
     if (item.state !== "pending") {
       const execution = row("Execution", item.run || "No completed run", stateChip(item.execution));
       if (!unresolved) execution.append(node("span", "Decided " + dateLabel(item.decided)));
@@ -194,4 +197,5 @@ export function mountSubmissions(el, data, request) {
     else actions.append(button("Withdraw proposal", () => decide("withdraw")));
   }
   load(undefined, false);
+  return () => load(undefined, false);
 }

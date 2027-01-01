@@ -125,6 +125,8 @@ let mode,
   idleTimer;
 
 function leaveGraph() {
+  if ($(".workflow-editor[data-dirty]") &&
+      !confirm("Leave this workflow draft? Export JSON first to keep your edits.")) return false;
   if ($("#graph-delivery[data-writing], #graph-designer[data-project-writing]")) {
     message("Wait for the graph decision to finish before leaving.");
     return false;
@@ -134,7 +136,7 @@ function leaveGraph() {
     return false;
   }
   const graph = $("#graph-designer");
-  if (graph?.hasAttribute("aria-busy")) {
+  if (graph?.hasAttribute("aria-busy") && !graph.hasAttribute("data-opening")) {
     message("Wait for the graph request to finish before leaving.");
     return false;
   }
@@ -272,7 +274,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
   }
   // Retry clears its error message before the new snapshot arrives. Keep
   // the visible draft read-only until the loading guard will accept actions.
-  const guard = fromMonitor || (!auto && data && (view === "Access policy" || $("#agent-build, #graph-delivery")));
+  const guard = fromMonitor || (!auto && data && (view === "Access policy" || $("#agent-build, #graph-delivery, .workflow-editor")));
   if (guard) {
     main.inert = true;
     main.setAttribute("aria-busy", "true");
@@ -311,7 +313,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
       return;
     }
     const next = await api("snapshot");
-    if (auto && (dialog.open || draft || busy || $("#graph-delivery"))) return;
+    if (auto && (dialog.open || draft || busy || $("#graph-delivery, .workflow-editor"))) return;
     // Lease polling must not tear down a draft, confirmation or request in flight.
     const keepDraft = auto && ["tenant", "workspace", "role"].every(key => data[key] === next[key])
       ? $("#agent-workspace") : null;
@@ -1377,6 +1379,8 @@ async function act(action, deployment) {
   const nextRoute = action.startsWith("page:")
     ? destination(action.slice(5), data)
     : route && pages.includes(action) ? destination(pageFor(action), data) : null;
+  if (nextRoute?.label === "Workflows" && route?.label === "Workflows" &&
+      $(".workflow-editor")) return;
   if(nextRoute) action=nextRoute.target;
   if (pages.includes(action) || action === "context" || action.startsWith("bench:")) {
     if (!leaveGraph()) return;

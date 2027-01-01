@@ -180,6 +180,10 @@ export function mountDesigner(root, transport, extensions = {}) {
   async function api(op, data = {}, raw, history) {
     busy = true;
     root.querySelector("main").inert = true;
+    root.host?.toggleAttribute(
+      "data-opening",
+      !initialized && (op === "list" || op === "get"),
+    );
     root.host?.setAttribute("aria-busy", "true");
     try {
       if (picker) picker.disabled = true;
@@ -195,6 +199,7 @@ export function mountDesigner(root, transport, extensions = {}) {
       busy = false;
       root.querySelector("main").inert = false;
       root.host?.removeAttribute("aria-busy");
+      root.host?.removeAttribute("data-opening");
       refreshPicker();
     }
   }

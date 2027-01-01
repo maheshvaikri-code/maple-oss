@@ -117,6 +117,18 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
     for (const [name, mount] of [["Builder", mountBuilder], ["Routes", mountRoutes]])
       views.set(name, el => mount(el, request, text => proposal(el, text, request, submissions)));
   }
+  if (page === "Workflows" && data.role === "author") {
+    views.set("Builder", el => {
+      const request = body => api("sandbox", body);
+      const editor = node("div");
+      const queue = node("div", "", "workflow-queue");
+      el.append(editor, queue);
+      let reload;
+      const compare = mountBuilder(editor, request, text =>
+        proposal(editor, text, request, submissions, () => reload?.()), true);
+      if (submissions) reload = mountSubmissions(queue, data, submissions, compare);
+    });
+  }
   if (page === "Graph Designer" && data.labGraph) {
     const routes = views.get("Routes");
     views.set("Routes", (el) => {
@@ -722,7 +734,7 @@ function investigation(el, data, api, inspect) {
   };
 }
 
-function proposal(el, text, request, submissions) {
+function proposal(el, text, request, submissions, refreshQueue) {
   const dialog = node("dialog");
   dialog.setAttribute("aria-labelledby","proposal-title");
   const title = node("h2","Prepare for review");
@@ -767,6 +779,7 @@ function proposal(el, text, request, submissions) {
           notice.textContent = "Submitting…";
           try {
             const saved = await submissions({op:"submit",text,version:manifest.version,sha256:result.sha256});
+            refreshQueue?.();
             notice.textContent = saved.state === "pending" ? "Submitted for independent review." :
               "Already recorded · " + saved.state;
           } catch (error) {
