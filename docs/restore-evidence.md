@@ -32,7 +32,7 @@ test cluster separate from real workspaces.
 2. Use an independently administered operations login. It needs a MAPLE
    operator grant in the workspace, schema usage, execution of
    `maple_v1.allowed(text,text,text)`, access to pg_catalog.pg_roles and
-   complete SELECT visibility on the nine tables below. These privileges
+   complete SELECT visibility on all tables listed below. These privileges
    can expose data in **other workspaces**. Never grant them to application
    users. Use verified TLS or a protected private socket. An incomplete
    installation or filtered table visibility must stop comparison.
@@ -105,14 +105,27 @@ if changed:
 | Category | Source in maple_v1 |
 | --- | --- |
 | grants | grants and login capability for each named principal |
-| definitions | definitions |
-| capacity | capacity |
-| runs | runs, including receipt identity and current status |
+| definitions | definitions and guard_plans, including active policy pins |
+| capacity | capacity and configured pending mail limits from mail_limits |
+| runs | runs and guard_runs, including approval bindings, effect intents and checkpoints |
 | tasks | tasks belonging to workspace runs |
-| events | events belonging to workspace runs |
+| events | workflow events and guard_events for the workspace |
 | mail | mail_requests, including stored replies |
 | coordination | coordination_versions, including past owners, turns and facts |
 | succession | succession_rules, including disabled rules |
+
+Guarded graph records are included in the existing categories. Rehearse the
+upgrade on an isolated copy. A reference captured before guarded records
+were included cannot establish guarded history continuity. Capture fresh
+evidence on the trusted, fenced source with the upgraded tool. If the source
+is unavailable, require independent reconciliation before dispatch.
+
+To reproduce recovery of a pending graph review on a temporary cold copy
+with local PostgreSQL tools and the test dependencies installed, run
+
+```sh
+MAPLE_GRAPH_RESTORE=1 python -m pytest -o addopts= -q tests/durable/test_graph_restore.py
+```
 
 The manifest contains a version, workspace, counts and content digests.
 It can still expose activity levels and allow guesses about low-entropy

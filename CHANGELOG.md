@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### Durable recovery
+
+- [Workspace restore evidence](docs/restore-evidence.md) now covers guarded graph definitions, checkpoints and audit records. Refresh trusted references before a planned cutover. Recovery checks exercise sudden worker loss before an effect acknowledgment and restore a pending approval from a verified cold copy.
+
 ### Build → Graph Designer
 
 - [Execution threads](docs/graph-threads.md) add incremental progress, checkpoint recovery, independent branches and versioned project graph and agent calls in the disposable lab. Run comparison now locates the first differing checkpoint.

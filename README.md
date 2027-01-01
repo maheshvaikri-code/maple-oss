@@ -1160,7 +1160,7 @@ A database backup can pass its integrity checks and still be older than the last
 1. **Before an upgrade**, record active versions, pending work, approvals, leases and outstanding effect keys. Test restoration in isolation. Follow the [graph upgrade check](docs/graph-qualification.md).
 2. **During rollout**, admit compatible workers gradually and verify that old receipts remain readable. If compatibility fails, stop new admissions and use the [worker rollback rehearsal](docs/rollback-rehearsal.md) to check the prior build against the current schema.
 3. **After a writer failure**, suspend dispatch and external effects. Require independent exclusion of the former writer, verified replay position and matched receipts before any promotion. The [controlled failover drill](docs/automatic-failover.md) is a lab exercise.
-4. **Before resuming**, compare [restore evidence](docs/restore-evidence.md) with client acknowledgments and provider records. Isolate missing or disputed updates for [reconciliation](docs/enterprise-reconciliation.md). Record elapsed recovery time and any lost acknowledged work.
+4. **Before resuming**, compare [restore evidence](docs/restore-evidence.md) including guarded graph plans, checkpoints and audit events, with client acknowledgments and provider records. Isolate missing or disputed updates for [reconciliation](docs/enterprise-reconciliation.md). Record elapsed recovery time and any lost acknowledged work.
 
 Use [recovery assurance](docs/recovery-assurance.md) for synthetic failure scenarios. A successful local rehearsal cannot establish regional recovery objectives or prove the behavior of another storage system.
 
