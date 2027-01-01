@@ -10,6 +10,8 @@
 
 ### Studio Workflows
 
+- Save unfinished workflow revisions during a session, download and reopen editable drafts, and test exact and insufficient budgets before review.
+
 - [Build → Workflows](docs/studio-workflows.md) brings ordered drafts, templates, undo and redo, JSON import, cost traces and comparison together with the project submission queue. Reviewers can inspect and decide proposals in the same page with their separate key.
 - Protect edits during refresh and allow navigation away from Graph Designer during its initial read.
 

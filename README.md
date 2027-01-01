@@ -519,7 +519,7 @@ flowchart TD
     Gate -->|No| Post
 ```
 
-For ordered steps, [Build → Workflows](docs/studio-workflows.md) lets you edit a draft, simulate a cost limit, compare versions and submit a proposal for independent review in the offline lab.
+For ordered steps, [Build → Workflows](docs/studio-workflows.md) lets you save session revisions, reopen draft files, test cost limits, compare versions and submit a proposal for independent review in the offline lab.
 
 In the unified Management Studio lab, open [Build → Graph Designer](docs/studio-graph.md) to wire tasks visually, compose saved graphs with typed inputs, test guardrails and compare checkpoint paths. Use [execution threads](docs/graph-threads.md) to call a saved graph, run a local project agent with simulated models and branch at a stored checkpoint. Reviewers can inspect pinned versions and progress without seeing thread state values.
 
