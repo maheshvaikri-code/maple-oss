@@ -80,6 +80,13 @@ function approvals(content, overview, reviewer, api, send) {
       node("p", "Saved v" + version + " · Simulation " + simulation),
       node("code", "Fingerprint " + fingerprint),
     );
+    if (release.recovering)
+      article.append(
+        node(
+          "p",
+          "Approval restarts this worker and resumes eligible saved runs. Pending steps still need separate approval.",
+        ),
+      );
     const definition = node("details");
     const summary = node("summary", "Saved definition");
     const preview = node("pre", "Loading definition…");

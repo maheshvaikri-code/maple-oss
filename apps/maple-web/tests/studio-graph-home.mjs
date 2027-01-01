@@ -1,3 +1,6 @@
+import { fitWindow } from "./design-capture.mjs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { studioPage } from "./studio-page.mjs";
 import assert from "node:assert/strict";
@@ -6,9 +9,14 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { chromium } from "playwright";
 
+const recovery = process.env.MAPLE_TEST_GRAPH_RECOVERY === "1";
+const homePath = recovery ? mkdtempSync(join(tmpdir(), "studio-recovery-")) : null;
+const storage = homePath
+  ? ["--graph-home", homePath, "--recover-graphs"]
+  : [];
 const lab = spawn(
   process.env.PYTHON || "python",
-  ["-m", "tests.studio_lab", "--unified"],
+  ["-m", "tests.studio_lab", "--unified", ...storage],
   {
     cwd: new URL("../../../", import.meta.url),
     stdio: ["pipe", "pipe", "inherit"],
@@ -91,6 +99,9 @@ try {
   await hit(review, "Approve release");
   await review.getByText("Decision recorded.").waitFor();
   await hit(graph, "Project history");
+  await home.getByText(
+    recovery ? /Runs are saved locally/ : /Registered runs expire/,
+  ).waitFor();
   await home.getByLabel("Review note").fill("Verify the payment threshold");
   await hit(home, "Add note");
   await home.getByText("Verify the payment threshold").waitFor();
@@ -105,6 +116,7 @@ try {
       [1280, 2],
     ]) {
       await p.setViewportSize({ width, height: 940 });
+      await fitWindow(p);
       await p.evaluate((z) => (document.documentElement.style.zoom = z), zoom);
       assert.ok(await home.evaluate((d) => {
         const rect = d.getBoundingClientRect();
@@ -183,4 +195,5 @@ try {
   lab.stdin.end("\n");
   await browser.close();
   assert.equal((await done)[0], 0);
+  if (homePath) rmSync(homePath, { recursive: true });
 }

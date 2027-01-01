@@ -162,6 +162,14 @@ export function mountProject({
       (data.persistent ? "Local history" : "Disposable history") +
       " · " +
       (v ? "Saved v" + v : "Unsaved draft");
+    content.append(
+      node(
+        "p",
+        data.recover
+          ? "Runs are saved locally. After a restart, request a new release review to resume work."
+          : "Registered runs expire when the launcher stops.",
+      ),
+    );
     if (author && data.draft) {
       const block = section("Draft backup " + data.revision);
       const { document: doc, base: savedBase } = data.draft;
