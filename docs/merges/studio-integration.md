@@ -24,3 +24,7 @@ The same four reviewers approved `89a0095e..2313a932`. The management walk now r
 ## Platform verification
 
 All four reviewers extended their approvals through `42e2f02e`. The Linux request test checks acceptance at the body limit and rejection at the headers above it. Non-POSIX environments must refuse private Studio storage before creating files. The tests preserve native POSIX assertions and use test doubles for portable logic. Native Windows and all hosted checks remain mandatory on the final head.
+
+## Concurrent reads and actions
+
+Unanimous follow-up through `2d30339f`. A delayed Web Fleet detail read reproduced a newly enabled button while its click handler was still busy. A PostgreSQL interleaving reproduced changing approval state within one Studio overview. Regression checks now hold the read open and exercise both transitions. The same reviewers recorded the scope and test evidence above. Local Firefox timed out. Hosted multi-engine and platform verification remain required.

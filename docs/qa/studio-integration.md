@@ -68,3 +68,21 @@ $ python /tmp/maple-production-qa/run.py $(git diff --name-only 9c0047d6..42e2f0
 524288 200
 524289 400
 ```
+
+## Council follow-up · 767e8bd7
+
+**PASS for local source integration.** The supplied pre-fix Fleet assertion observed `false !== true` at the delayed detail check. After adding the existing PostgreSQL driver directory to PYTHONPATH, I ran the Chrome walk against an isolated Fleet lab. The replacement run button stayed disabled while the test held the detail response and became enabled on completion. I checked the supplied desktop approval and mobile dark captures. WebKit passed per the integration run. Firefox still requires hosted Linux verification.
+
+```text
+$ python /tmp/maple289/chrome.py
+chromium fleet passed: role isolation, review, branch, deny, metrics, revoke, logout, responsive layouts
+```
+
+## Council follow-up · 2d30339f
+
+**PASS for local source integration.** The PostgreSQL regression committed approval on another connection during an overview read. That overview retained the original pending decision ID and awaiting-approval state together. Replaying the decision failed, and the completed run showed events with no pending ID. Hosted checks remain separate.
+
+```text
+$ python /tmp/maple-production-qa/run.py tests/test_graph_delivery_service.py tests/test_studio_graph_delivery.py tests/test_graph_operations.py
+6 passed in 8.54s
+```
