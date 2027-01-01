@@ -20,6 +20,7 @@ from maple.designer.studio import DesignerError, Studio
 from maple.discovery.registry import AgentRegistry
 from maple.durable import Database
 from maple.observe import Event, Ledger, usage
+from tools import _studio_graph_threads as threads
 from tools._studio_catalog import catalog
 from tools._studio_directory import Conflict
 from tools._studio_exercises import Exercises
@@ -350,10 +351,17 @@ class Lab:
             raise ValueError
         body = body.copy()
         op = body.get("op")
-        if role == "reviewer" and op not in ("list", "get", "diff", "run"):
+        if role == "reviewer" and op not in (
+            "list",
+            "get",
+            "diff",
+            "run",
+            "threads",
+            "thread",
+        ):
             raise PermissionError
         with self._lock:
-            if self._designer is None:
+            if self._designer is None and op not in ("thread", "threads"):
                 self._designer = _ProjectDesigner(self.root / "graph-designer.sqlite")
             try:
                 if op == "simulate":
@@ -363,9 +371,21 @@ class Lab:
                         )
                     # Reserve before simulation, even if storing the report fails.
                     self._count += 1
-                result = self._designer.request(
-                    "editor" if role == "author" else "auditor", body
-                )
+                if type(op) is str and op in threads.COMMANDS:
+                    result = threads.request(
+                        self.root / "graph-threads.sqlite",
+                        self._designer,
+                        self._fleet,
+                        role,
+                        body,
+                        not self._paused and self._count < self._quota,
+                    )
+                    self._count += result.pop("_units", 0)
+                else:
+                    assert self._designer is not None
+                    result = self._designer.request(
+                        "editor" if role == "author" else "auditor", body
+                    )
             except DesignerError as error:
                 if error.forbidden:
                     raise PermissionError from error

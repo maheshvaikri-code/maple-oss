@@ -45,6 +45,7 @@ _GRAPH_ASSETS = {
     "/designer/canvas.css": ("canvas.css", "text/css"),
 }
 _ASSETS = {
+    "/graph-threads.js": ("graph-threads.js", "text/javascript"),
     "/graph-designer.js": ("graph-designer.js", "text/javascript"),
     "/graph-designer.css": ("graph-designer.css", "text/css"),
     "/graph-compose.js": ("graph-compose.js", "text/javascript"),
