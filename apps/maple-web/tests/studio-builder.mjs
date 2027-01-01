@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -21,7 +22,7 @@ export async function walkBuilder(page) {
   await field("Step 3").fill("notify");
   await page.getByRole("button", {name:"Builder", exact:true}).click();
   assert.equal(await view.locator("ol input").count(), 3, "Reselecting Builder must preserve the draft");
-  await page.getByRole("button", {name:"Workbench", exact:true}).click();
+  await (await studioPage(page, "Workbench")).click();
   assert.equal(await field("Step 3").inputValue(), "notify");
   await button("Move step 3 up").press("Space");
   assert.equal(await field("Step 2").inputValue(), "notify");

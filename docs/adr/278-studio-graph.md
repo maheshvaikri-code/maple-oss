@@ -1,0 +1,3 @@
+# 278 · One designer, scoped history
+
+Reuse maple.designer.Studio and its browser editor in a shadow root with a scoped Studio transport. Never embed a second credential or run user code. A lab owns one private version stream per environment. Inline saved components by value with prefixed names and mapped inputs, preserving the guarded flat schema. Reject unsafe rule transformations. Simulation evidence has no release authority. Keep route-based workflow review separate. Graphify is unavailable. Source trace runs from capabilities and workbench through management_studio, Lab and the existing guarded compiler.

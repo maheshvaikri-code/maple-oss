@@ -149,3 +149,70 @@ dialog[open]:has(.directory-form) {
 .directory-warning {
   margin: 0 0 1rem;
 }
+.scope-review {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.scope-review ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.scope-facts,
+.scope-filters,
+.scope-record {
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+  padding: 1rem 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.scope-filters {
+  align-items: end;
+}
+.scope-filters p {
+  padding-block: 0.625rem;
+}
+label.scope-filters {
+  display: block;
+}
+.scope-record {
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, auto) auto;
+}
+.scope-record p {
+  margin-top: 0.25rem;
+}
+.scope-review :is(input, select) {
+  font-weight: 400;
+  font-size: 1rem;
+}
+.scope-review [aria-disabled="true"] {
+  cursor: wait;
+}
+@container (max-width:620px) {
+  .scope-record,
+  .scope-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .scope-record,
+  .scope-filters,
+  .scope-facts {
+    padding: 1rem;
+  }
+}
+.lab-features .scope-record {
+  grid-template-columns: minmax(0, 1fr) auto 12rem;
+}
+.lab-features .chip {
+  justify-self: start;
+}
+.lab-features [inert] {
+  opacity: 0.65;
+}
+@container (max-width: 620px) {
+  .lab-features .scope-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

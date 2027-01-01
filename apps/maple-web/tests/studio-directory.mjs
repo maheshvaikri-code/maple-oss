@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Private PostgreSQL and SQLite. No site credentials or public providers.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -60,7 +61,7 @@ try {
     await p.goto(config.url);
     if (config.provider) {
       await button(p, "Continue with single sign-on").press("Enter");
-      await button(p, "Review inbox").waitFor();
+      await (await studioPage(p, "Human Approvals")).waitFor();
       return p;
     }
     await p.getByLabel("Username").fill(config.username);
@@ -81,7 +82,7 @@ try {
   const p = await open("administrator");
   if (native) {
     assert.equal(await button(p, "Capabilities").count(), 0);
-    await button(a, "Capabilities").click();
+    await (await studioPage(a, "Capabilities")).click();
     await a.getByRole("searchbox").fill("placement");
     await button(a, "Check Control Center").click();
     await a.getByRole("heading", { name: "Job scheduler", exact: true }).waitFor();

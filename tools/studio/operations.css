@@ -216,3 +216,43 @@
     order: -1;
   }
 }
+
+#workbench:not(.focused-workbench) {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 1rem;
+}
+#workbench:not(.focused-workbench) > .bench-tools {
+  position: relative;
+  display: flex;
+  flex-flow: column nowrap;
+  align-self: start;
+  align-items: stretch;
+  max-height: 72vh;
+  overflow-y: auto;
+  gap: .25rem;
+  padding: .375rem;
+  margin: 0;
+}
+#workbench > .bench-tools button {
+  flex: none;
+  text-align: left;
+  min-height: 44px;
+}
+#workbench label select {
+  display: block;
+  margin-top: .375rem;
+  max-width: 100%;
+  min-height: 44px;
+}
+#workbench .bench-line {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 880px) {
+  #workbench:not(.focused-workbench) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #workbench:not(.focused-workbench) > .bench-tools {
+    max-height: 11rem;
+  }
+}

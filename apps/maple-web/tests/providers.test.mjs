@@ -307,7 +307,6 @@ test("mock responses fit the runtime UTF-16 limit without splitting a code point
     ["mock", async ({ input, maxTokens }) => mockModel(input, maxTokens)],
   ]);
   const plan = {
-    version: 1,
     name: "demo",
     nodes: [{ id: "one", capability: "mock", after: [] }],
     output: "one",

@@ -185,6 +185,11 @@ class AutonomousAgent(Agent):
     - Human-in-the-loop approval for risky actions
     """
 
+    @staticmethod
+    def _create_provider(config: LLMConfig) -> Result[LLMProvider, Dict]:
+        """Allow isolated host subclasses without modifying the shared registry."""
+        return LLMProviderRegistry.create(config)
+
     def __init__(
         self,
         config: Config,
@@ -223,7 +228,7 @@ class AutonomousAgent(Agent):
             self._output_schema = output_schema.unwrap()
 
         # Initialize LLM provider
-        provider_result = LLMProviderRegistry.create(autonomy_config.llm)
+        provider_result = self._create_provider(autonomy_config.llm)
         if provider_result.is_err():
             raise RuntimeError(
                 f"Failed to create LLM provider: {provider_result.unwrap_err()}"

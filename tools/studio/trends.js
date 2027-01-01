@@ -126,7 +126,7 @@ function render(view, report, metric, plot) {
   return total.count + " retained events · " + buckets.length + " " + interval + " intervals · UTC";
 }
 
-export function mountTrends(el, request) {
+export function mountTrends(el, request, initialMetric = "quality_bp") {
   const panel = node("section", "", "panel control-view");
   const form = node("form", "", "bench-line");
   const range = field(form, "Time range", {
@@ -141,6 +141,7 @@ export function mountTrends(el, request) {
   const view = node("div");
   const plot = node("div", "", "control-line");
   const metric = field(plot, "Chart metric", metrics);
+  metric.value = initialMetric;
   panel.append(node("h2", "Observe trends", "pad"), form, status, view);
   el.append(panel);
 
@@ -166,7 +167,7 @@ export function mountTrends(el, request) {
       const report = await request(query);
       if (version !== revision || !panel.isConnected) return;
       status.textContent = report ? render(view, report, metric, plot) :
-        "Observe is not connected. Ask a workspace administrator to attach a ledger.";
+        "Observe is not connected. Ask a project administrator to attach a ledger.";
       submit.textContent = "Apply filters";
     } catch {
       if (version !== revision) return;

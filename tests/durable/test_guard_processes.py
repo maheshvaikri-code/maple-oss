@@ -139,3 +139,69 @@ def test_new_process_can_consume_persistent_review(
         == events.count("completed")
         == 1
     )
+
+
+def _loss_plan(workspace: str, effect: bool) -> GuardedPlan:
+    original = _plan(workspace)
+    return GuardedPlan(
+        original.graph, original.policy, "loss", effects=("pay",) if effect else ()
+    )
+
+
+def _lose_worker(workspace: str, effect: bool) -> None:
+    import os
+
+    worker = replace(Database.from_env(), user="maple_test_worker")
+    plan = _loss_plan(workspace, effect)
+    token = Registry(worker, workspace).register("lost", [plan.cap])
+
+    def stop(context: WorkflowContext) -> dict[str, str]:
+        assert context.execution_key == "loss:0:pay"
+        os._exit(73)
+
+    plan.step(worker, "loss", "lost", token, {"pay": stop}, ttl=1)
+
+
+@pytest.mark.durable
+@pytest.mark.parametrize("effect", [False, True], ids=["pure", "uncertain"])
+def test_worker_loss_after_dispatch(durable_db: Database, effect: bool) -> None:
+    """Only a repeatable task can be reclaimed after a crash inside the handler."""
+    workspace = "loss-" + uuid4().hex
+    plan = _loss_plan(workspace, effect)
+    plan.define(durable_db)
+    client = replace(durable_db, user="maple_test_client")
+    worker = replace(durable_db, user="maple_test_worker")
+    durable_db.grant(client.user, workspace, "submitter")
+    durable_db.grant(worker.user, workspace, "worker", plan.cap)
+    plan.submit(client, "loss", {"amount": 42})
+    process = multiprocessing.get_context("spawn").Process(
+        target=_lose_worker, args=(workspace, effect)
+    )
+    process.start()
+    try:
+        process.join(timeout=20)
+        assert process.exitcode == 73
+    finally:
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        process.close()
+    # Wait against the database clock, with no changes to lease rows.
+    with durable_db._transaction() as cur:
+        cur.execute(
+            "SELECT pg_sleep(GREATEST(0, EXTRACT(EPOCH FROM "
+            "(expires-clock_timestamp())))) FROM maple_v1.guard_runs "
+            "WHERE workspace=%s AND rid='loss'",
+            (workspace,),
+        )
+    calls = []
+    token = Registry(worker, workspace).register("replacement", [plan.cap])
+
+    def pay(ctx: WorkflowContext) -> dict[str, str]:
+        calls.append(ctx.execution_key)
+        return {"receipt": "recovered"}
+
+    status = plan.step(worker, "loss", "replacement", token, {"pay": pay})
+    assert status == ("needs_reconciliation" if effect else "completed")
+    assert plan.status(client, "loss")["state"] == status
+    assert calls == ([] if effect else ["loss:0:pay"])

@@ -112,7 +112,7 @@ export function mountComparison(el, request) {
     try {
       const report = await request();
       status.textContent = report ? render(view, report) :
-        "Observe is not connected. Ask a workspace administrator to attach a ledger.";
+        "Observe is not connected. Ask a project administrator to attach a ledger.";
       refresh.textContent = "Refresh comparison";
     } catch {
       view.replaceChildren();

@@ -8,6 +8,137 @@
 
 ## [Unreleased]
 
+- The Studio graph lab reads run state and reviewer decision IDs from a single PostgreSQL snapshot.
+
+- Web Fleet keeps newly rendered controls disabled until the selected run finishes refreshing, preventing lost clicks during branch review.
+
+- Studio rejects unsupported hosts before creating private exercise or workflow storage.
+
+### Graph Designer
+
+- The standalone editor uses the same MAPLE wordmark, charcoal header and red-orange controls as Studio in both system themes.
+
+- Closing version comparison with Escape or Close now removes both preview canvases and preserves the editable draft.
+
+### Production runtime
+
+- Added [release administration](docs/production-admin.md) through separate authenticated operator and approver listeners, scoped health alerts and recovery checks for the new database functions.
+- Added [private rollout plans](docs/production-rollout.md) with per-workspace manifests, signed model quality and cost checks, synthetic triage checks and pilot completion gates.
+- Added [worker credential rotation](docs/production-provider.md), optional daily spend reservations and temporary withdrawal after provider failures. Existing environment-based credentials remain supported.
+
+- Include registered release decisions, pending proposals, pauses and admission definitions in [workspace recovery evidence](docs/restore-evidence.md#production-release-checks). Refresh production references on the trusted source before cutover.
+
+- Connect Bot, Workspace, Web Network, Fleet, Agent Harness, Mailbox and A2A to registered releases through [private host integrations](docs/production-runtime.md). Add a triage worker, independent Network handoff confirmation, tab-safe citation review, a cold recovery regression and an opt-in local Qwen trial.
+
+- Add [governed activation](docs/production-runtime.md) for registered graphs, version-specific worker checks, release history, independent approval, pause and rollback.
+- Add managed Studio readiness and submission, event and interval commands, an OpenAI-compatible text worker and host bindings for Agents, Connect and Observe. Existing lab projects remain isolated.
+
+### Studio Workflows
+
+- Add [project workflows](docs/studio-workflows.md) with private version storage, reusable steps, independent deployment and rollback review, synthetic triggers and recorded replay. Preserve step mappings through renames and undo.
+
+- Save unfinished workflow revisions during a session, download and reopen editable drafts, and test exact and insufficient budgets before review.
+
+- [Build → Workflows](docs/studio-workflows.md) brings ordered drafts, templates, undo and redo, JSON import, cost traces and comparison together with the project submission queue. Reviewers can inspect and decide proposals in the same page with their separate key.
+- Protect edits during refresh and allow navigation away from Graph Designer during its initial read.
+
+### Graph Designer projects
+
+- Opt in to [local graph recovery](docs/graph-restart.md) with `--recover-graphs` and a private graph home. Keep synthetic checkpoints and receipts across shutdown. Reauthorize the original release and review outstanding approvals again.
+- Stop local registered graph workers between transitions when their launcher exits unexpectedly. See the [shutdown checks](docs/qa/graph-restart.md).
+- Edit groups of nodes, compare saved graphs visually and step through nested synthetic calls with breakpoints.
+- Bind offline project agents and typed state. Check outputs and route coverage before proposing a release.
+- Recover drafts, share review notes and transfer approved development designs to staging. The [local project guide](docs/graph-advanced.md) explains storage and restart boundaries.
+- Inspect release coverage and event timing in Quality. Reviewers can control worker admission, pause, resume, replace and roll back within the lab.
+
+### Unified Studio graph delivery
+
+- Propose a saved and simulated graph, approve or reject its pinned release, then submit and follow registered work from the same Studio project.
+- Keep release decisions and individual workflow visits separate. The disposable development and staging exercise uses private PostgreSQL, a dedicated approval key and synthetic workers. See the [walkthrough](docs/studio-graph-delivery.md).
+
+### Registered graph execution
+
+- Register a reviewed Designer document and trusted handler revision through [maple.durable.graph_runtime](docs/registered-graphs.md). Independent workers discover eligible runs in PostgreSQL, renew registration and stop between transitions.
+- Attach a fixed workspace to Studio to confirm typed requests, follow the route and reopen a receipt. A dedicated graph observer can inspect progress without checkpoint values or approval rights.
+- Added qualification for worker contention, database restart, approval recovery, lost responses and uncertain effects. The installer is opt-in. Existing lab approvals remain separate.
+
+### Durable recovery
+
+- [Workspace restore evidence](docs/restore-evidence.md) now covers guarded graph definitions, checkpoints and audit records. Refresh trusted references before a planned cutover. Recovery checks exercise sudden worker loss before an effect acknowledgment and restore a pending approval from a verified cold copy.
+
+### Build → Graph Designer
+
+- [Execution threads](docs/graph-threads.md) add incremental progress, checkpoint recovery, independent branches and versioned project graph and agent calls in the disposable lab. Run comparison now locates the first differing checkpoint.
+
+- [Design and compose graphs](docs/studio-graph.md) in the unified lab. Map typed inputs, validate guardrails, save immutable project versions and compare offline runs with checkpoint coverage. Reviewers retain read-only access. Workflow approvals remain separate.
+
+### Studio projects
+
+- [Choose organization, project and environment](docs/studio-projects.md) under the logo. Create, clone, archive and restore projects. Grant reviewer access, manage lab budgets and alias names, share templates and inspect recent changes.
+- Connect a private persistent catalog to explicitly configured local PostgreSQL databases for read-only reporting. The unified lab isolates agent state and approvals per environment. Existing fixed-scope launchers and MAPLE Workspace remain available.
+
+### Build → Agent Harness
+
+- [Supervise synthetic procurement](docs/harness-workspace.md) in the unified lab. Save versioned evidence and constraints, run independent local workers, inspect tool receipts and evaluation checks, and pause, cancel, replay or branch runs. Reviewers can authorize a local archive lookup and decide report release separately.
+- Reserve shared work before dispatch. Interrupted turns remain held and exact duplicate commands cannot repeat the work.
+
+- [Run a team exercise](docs/agent-harness.md#management-studio), inspect the review checkpoint and reuse goals from up to eight recent receipts. Lost responses require refreshing before another run.
+
+### Build → Agent Playground
+
+- Aligned the Playground panels and kept the shared practice topic editable after each run. Authors can evaluate the last response directly and see how to recover when a citation is missing.
+
+- [Compare managed agent versions](docs/studio-playground.md) using an isolated topic or a saved suite. Temporary model and tool changes, traces and eight recent experiments stay separate from release evidence.
+
+### Build → Agents
+
+- Added [versioned instructions, custom source text, limits, refusal rules and test cases](docs/studio-agent-builder.md). Authors can preview an unsaved definition and qualify the saved version with up to eight cases. Staging requires all configured cases to match.
+
+- Added a [managed agent catalog](docs/studio-managed-agents.md) with immutable versions, clone and archive, local SDK bindings, test evidence and per-agent usage in the disposable lab. Authors can stage, request review, promote, stop, start, restart, scale and roll back local deployments. A separate reviewer session approves or rejects the exact version and requested release capacity.
+
+- Added [draft editing, test evidence, evaluation, staging preview and rollback](docs/studio-build-agents.md) to the Agents page in the offline lab. Registration counts and assigned runs remain independent. Registry polling preserves draft edits.
+
+### Studio navigation
+
+- Moved workspace tools into the sidebar, removed the duplicate page bar and preserved pending page selections during updates. Added a [guide to 59 destinations](docs/studio-actions.md).
+- Added reversible lab feature controls, worker capacity changes, manual scheduling and individual offline exercises for Bot, Workspace, Web and Web Network. Expanded health, queue, runtime, benchmark and policy inspection.
+- Cleared stale connector evidence when a change starts, including when confirmation is lost.
+
+- Added [ten workspace groups](docs/management-studio.md#navigate-by-task), 59 searchable destinations, keyboard shortcuts for page search and a mobile menu. Existing Studio shortcuts and administrator sign-in remain available.
+
+### Studio ecosystem · Phases 127–150
+
+- Added a [role-aware component directory](docs/studio-ecosystem.md) with standalone paths, Workbench navigation and offline controls for synthetic workspaces.
+- Added an authenticated loopback API and CLI, shared revision checks, work limits, agent evaluation, reversible staging and run-history restore checks. Existing workflow and policy approvals remain separate.
+
+### MAPLE Agents · Phases 113–126
+
+- Added an [opt-in Python SDK](docs/agents.md) over MAPLE Autonomy with explicit provider routing, simulated models, tool schemas, middleware, typed responses, correction limits and tenant admission.
+- Added prompt history and rollback, inline text, CSV and JSON ingestion, hybrid retrieval, citations, scoped memory, reusable pipelines and five team patterns.
+- Added synthetic playground previews for authenticated Studio runners. Existing queued work still requires independent review.
+
+### Web Network · Phases 93–112
+
+- Added a [private Studio lab](apps/maple-web/NETWORK-LAB.md) with a visual workflow designer, offline browser checkpoints, explicit sync, scoped peer discovery, delegation and independent review.
+- Added simulated partner trust and manual scheduling, a versioned synthetic Agent Harness team, an in-process MCP fixture behind Connect and content-free Observe evaluations.
+- Unified the signed desk, private SDK, workflow converter and Studio on [one graph format](apps/maple-web/NETWORKS.md). Studio enforces step budgets across checkpoints. Extension permissions stay unchanged. [Qualification](docs/qa/web-network-lab.md) covers the local simulation.
+
+### MAPLE Agent Harness · Phases 81–92
+
+- Added an opt-in [Python supervisor and Studio profile](docs/agent-harness.md) for trusted synthetic agents. The existing `maple harness` test commands retain their behavior.
+- Added bounded handoffs, skill and policy callbacks, preflight routing, token reservations, fixed local artifact checks and a private SQLite journal. Uncertain attempts stay blocked.
+- Added independent review and server-side withholding of runner output until approval, including on replay and duplicate requests. Branches start with a separate budget and decision. See [local qualification](docs/qa/agent-harness.md).
+
+### MAPLE Web · Phases 66–80
+
+- Added the [Web Fleet lab](apps/maple-web/FLEET.md) with disposable tenant access, PostgreSQL checkpoints, independent human review, branching, offline Connect reads and functional evaluations.
+- Added a Studio worker panel, audit history, revocation, Observe export and a same-origin client in the private Web SDK. Existing package versions and extension permissions stay unchanged.
+- Added signed static desk upgrade and rollback, isolated browser qualification and a required three-engine check. See the [qualification record](docs/qa/web-enterprise.md) for pending evidence.
+
+### Added
+
+- [WorkflowTimeline](docs/workflow-time-travel.md) for trusted synthetic workflows. Inspect checkpoints, rerun successors, branch with reducers or a different model, resume approvals and compare outcomes. The PostgreSQL lab journal supports independent clients, inspection-only imports, holds, age-based archive, restore and audit.
+
 ### Documentation
 
 - Reorganized the [MAPLE guide](README.md) around a local review and a Python request. Added an AG-UI sequence diagram, a guide to resume versus replay and direct paths to deployment, operations and recovery.

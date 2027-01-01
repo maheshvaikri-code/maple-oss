@@ -375,6 +375,8 @@ The [extension](../apps/maple-web/README.md#change-the-limits-once) can read str
 
 ## Capability surface
 
+For one supervised specialist turn at a time, use [Agent Harness](agent-harness.md). Its local Studio profile adds a private journal, independent review and a recorded replay. The [test harness](harness.md) provides scenario and policy checks.
+
 The following capabilities describe local Core behavior. **Preview** means a
 bounded or opt-in contract that is ready for local integration and still
 requires the host to supply policy, persistence, credentials, or operations.

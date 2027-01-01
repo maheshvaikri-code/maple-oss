@@ -27,6 +27,7 @@ try {
         private: true,
         exports: {
           ".": { types: "./sdk.d.ts", import: "./sdk.js" },
+          "./fleet": { types: "./fleet.d.ts", import: "./fleet.js" },
           "./networks": { types: "./networks.d.ts", import: "./networks.js" },
           "./agents": { types: "./agents.d.ts", import: "./agents.js" },
         },
@@ -51,6 +52,7 @@ try {
     "wasm",
     "ticket-model",
     "sdk",
+    "fleet",
     "agents",
     "agent-worker",
     "outbox",

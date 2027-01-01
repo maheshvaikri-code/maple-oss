@@ -1,0 +1,231 @@
+#harness-workspace {
+  container-type: inline-size;
+  --h-pad: 1.25rem;
+  & .h-bar,
+  & .h-controls,
+  & li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  & .h-bar,
+  & li {
+    justify-content: space-between;
+  }
+  & > .h-bar {
+    padding: 1rem var(--h-pad);
+    border-bottom: 1px solid var(--line);
+  }
+  & :is(label, div, section, form, details) {
+    min-width: 0;
+  }
+  & :is(#h-notice, #h-error):not(:empty) {
+    padding: 0.5rem var(--h-pad);
+    background: var(--bg);
+  }
+  & #h-error {
+    color: var(--danger);
+  }
+  & #h-body {
+    display: grid;
+  }
+  & #h-body:has(form) {
+    grid-template-columns: minmax(19rem, 32%) minmax(0, 1fr);
+  }
+  & #h-editor,
+  & #h-record {
+    padding: var(--h-pad);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  & #h-editor {
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 55%, var(--paper));
+  }
+  & #h-editor > button {
+    width: 100%;
+  }
+  & button:disabled {
+    cursor: not-allowed;
+  }
+  & .h-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  & #h-config > :is(label, div) {
+    margin-top: 0.75rem;
+  }
+  & .h-tools {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 0.5rem;
+  }
+  & .h-tools input {
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  & :is(input, select, textarea) {
+    font-weight: 400;
+  }
+  & textarea {
+    display: block;
+    resize: vertical;
+    width: 100%;
+    font: inherit;
+    font-weight: 400;
+    color: inherit;
+    border: 1px solid var(--sub);
+    border-radius: 8px;
+    background: var(--paper);
+    margin-top: 0.3rem;
+    padding: 0.75rem;
+  }
+  & summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding-block: 0.65rem;
+    font-weight: 600;
+  }
+  & summary:hover {
+    color: var(--accent);
+  }
+  & details {
+    border-block: 1px solid var(--line);
+  }
+  & details + details {
+    border-top: 0;
+  }
+  & #h-config[open] {
+    padding-bottom: 0.75rem;
+  }
+  & #h-record label {
+    flex: 1 1 16rem;
+    max-width: 31rem;
+  }
+  & #h-status {
+    align-self: flex-end;
+    line-height: 44px;
+    text-transform: capitalize;
+  }
+  & [data-state="done"],
+  & [data-state="completed"] {
+    color: var(--ok);
+  }
+  & [data-state="failed"],
+  & [data-state="denied"] {
+    color: var(--danger);
+  }
+  &
+    :is(
+      [data-state="paused"],
+      [data-state="review"],
+      [data-state="held"],
+      [data-state="permission"]
+    ) {
+    color: var(--warn);
+  }
+  & #h-empty {
+    margin-block: 1.5rem;
+    max-width: 54ch;
+  }
+  & #h-empty p {
+    margin-top: 0.5rem;
+  }
+  & #h-title {
+    font-size: 1.1rem;
+    margin-bottom: 0.25rem;
+  }
+  & .h-controls:has(button:not([hidden])),
+  & #h-summary:not(:empty) {
+    margin-top: 1rem;
+  }
+  & .h-trace {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 1.25rem;
+    border-block: 1px solid var(--line);
+    margin-block: 1rem;
+    padding-block: 1rem;
+  }
+  & :is(ol, ul) {
+    padding: 0;
+    margin: 0.5rem 0;
+    font-size: 0.875rem;
+  }
+  & li {
+    padding: 0.375rem 0;
+    align-items: baseline;
+  }
+  & li span {
+    flex: 1;
+  }
+  & li + li {
+    border-top: 1px solid var(--line);
+  }
+  & li b {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--sub);
+  }
+  & #h-events {
+    max-height: 20rem;
+    overflow: auto;
+    padding-right: 0.5rem;
+  }
+  & #h-events li,
+  & #h-events b {
+    display: block;
+  }
+  & pre {
+    white-space: pre-wrap;
+    font: inherit;
+    background: var(--bg);
+    padding: 1rem;
+    margin: 0 0 1rem;
+  }
+}
+@container (width < 52rem) {
+  #harness-workspace #h-body:has(form) {
+    grid-template-columns: 1fr;
+  }
+  #harness-workspace #h-editor {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #harness-workspace .h-trace {
+    grid-template-columns: 1fr;
+  }
+}
+@container (width < 24rem) {
+  #harness-workspace .h-fields {
+    grid-template-columns: 1fr;
+  }
+  #harness-workspace :is(#h-editor, #h-record, .h-bar) {
+    padding-inline: 0.75rem;
+  }
+}
+#harness-workspace #h-empty h3:not(:first-child) {
+  margin-top: 1.5rem;
+}
+#harness-workspace #h-empty button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+#h-quotes {
+  margin: 0.75rem 0 0;
+  border: 1px solid var(--line);
+  min-width: 0;
+  padding: 0.75rem;
+}
+#h-quotes .h-fields + .h-fields {
+  margin-top: 0.75rem;
+}

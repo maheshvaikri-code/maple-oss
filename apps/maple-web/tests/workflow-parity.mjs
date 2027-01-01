@@ -24,7 +24,6 @@ function expectedPlan(waves) {
     })),
   );
   return {
-    version: 1,
     name: "migration",
     maxTokens: 16,
     timeoutMs: 5000,

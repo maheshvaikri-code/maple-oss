@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Requires local PostgreSQL 17 binaries, MAPLE durable extra and Chrome.
 import { walkCapabilities } from "./studio-capabilities.mjs";
 import { fitWindow } from "./design-capture.mjs";
@@ -171,8 +172,8 @@ try {
         );
         const group = p.locator(".metrics");
         const before = await group.screenshot();
-        await button(p, "Agents").click();
-        await button(p, "Overview").click();
+        await (await studioPage(p, "Agents")).click();
+        await (await studioPage(p, "Overview")).click();
         assert.ok(
           before.equals(await group.screenshot()),
           "metric pixels changed after round trip",
@@ -198,16 +199,16 @@ try {
   });
   await p.waitForFunction(() => document.documentElement.dataset.theme === "light");
   await walkCapabilities(p, capture);
-  await button(p, "Agents").focus();
+  await (await studioPage(p, "Agents")).focus();
   await p.keyboard.press("Enter");
   await p.getByRole("heading", { name: "Agents", exact: true }).waitFor();
   await capture(p, "agents");
-  await button(p, "Workflows").click();
+  await (await studioPage(p, "Workflow Runs")).click();
   await capture(p, "runs");
   await button(p, "View run").last().click();
   await p.getByText("Stage 3").waitFor();
   await p.keyboard.press("Escape");
-  await button(p, "Audit").click();
+  await (await studioPage(p, "Audit Logs")).click();
   const file = p.waitForEvent("download");
   await button(p, "Export JSON").click();
   const contents = await readFile(await (await file).path(), "utf8");
@@ -215,7 +216,7 @@ try {
     !/test-only-secret|rowan|mira|console|grants|subject/.test(contents),
   );
   assert.equal(JSON.parse(contents).nodes.east.allowed, 16);
-  await button(p, "Access policy").click();
+  await (await studioPage(p, "Access Policies")).click();
   await capture(p, "policy");
   await button(p, "Add grant").focus();
   await p.keyboard.press("Enter");
@@ -253,7 +254,7 @@ try {
   await button(p, "Submit proposal").click();
   await p.getByText("Proposal submitted", { exact: true }).waitFor();
   const r = await open("reviewer");
-  await button(r, "Capabilities").click();
+  await (await studioPage(r, "Capabilities")).click();
   await r.getByText("Approve or reject pending policy changes.").waitFor();
   await button(r, "Open Review inbox").click();
   await button(r, "Inspect").first().click();
@@ -267,10 +268,10 @@ try {
   await button(r, "Reject").click();
   await button(r, "Confirm rejection").click();
   await r.getByText("Proposal rejected", { exact: true }).waitFor();
-  await button(r, "Access policy").click();
+  await (await studioPage(r, "Access Policies")).click();
   await r.getByText("/v1/jobs", { exact: true }).waitFor();
   assert.equal(await r.getByText("mira", { exact: true }).count(), 0);
-  await button(p, "Overview").click();
+  await (await studioPage(p, "Overview")).click();
   await p.route("**/api/snapshot", (route) =>
     route.fulfill({ status: 503, json: { error: "unavailable" } }),
   );
@@ -293,11 +294,11 @@ try {
     });
   });
   await button(p, "Refresh").click();
-  await p.getByText("Refreshing workspace…").waitFor();
+  await p.getByText("Refreshing project…", { exact: true }).waitFor();
   release();
   await p
     .getByText("No registered agents.")
-    .or(p.getByText("No agents registered for this workspace."))
+    .or(p.getByText("No agents registered for this project.", { exact: true }))
     .waitFor();
   await p.getByText("No retained decisions.").waitFor();
   assert.deepEqual(errors, []);

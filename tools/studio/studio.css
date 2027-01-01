@@ -1127,3 +1127,242 @@ aside :focus-visible,
 #main[inert][aria-busy="true"] button[data-action] {
   visibility: hidden;
 }
+
+/* Workspace navigation. Directory administration keeps its own rail. */
+aside:has(.studio-tree) {
+  padding-inline: 12px;
+}
+aside:has(.studio-tree) .brand {
+  padding-block: 1rem;
+}
+aside:has(.studio-tree) .scope {
+  margin: 0 0 0.7rem;
+  padding-block: 0.65rem;
+}
+aside:has(.studio-tree) .identity {
+  padding-block: 0.65rem;
+}
+.studio-tree {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0 0 0.6rem;
+}
+.tree-toggle {
+  display: none;
+}
+#tree-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.tree-search input {
+  background: #252526;
+  color: #faf9f4;
+  border: 1px solid #444442;
+  width: 100%;
+  font-size: 0.875rem;
+  font-weight: 450;
+}
+.tree-search input::placeholder {
+  color: #bdbdb8;
+}
+.tree-groups {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5d5d59 transparent;
+  scroll-padding-block: 6px;
+  padding: 0.15rem;
+}
+.tree-groups summary,
+.tree-groups a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.38rem 0.65rem;
+  min-height: 44px;
+  font-size: 0.89rem;
+  line-height: 1.25;
+  color: #e8e8e3;
+  cursor: pointer;
+  border-radius: 7px;
+  font-weight: 550;
+  list-style: none;
+}
+.tree-groups summary::-webkit-details-marker {
+  display: none;
+}
+.tree-groups summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid #a8a8a3;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  margin-left: auto;
+  margin-right: 0.2rem;
+}
+.tree-groups details[open] summary::after {
+  transform: rotate(45deg);
+}
+.tree-groups a {
+  text-decoration: none;
+  color: #c7c7c3;
+  padding-left: 2.4rem;
+  font-size: 0.855rem;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.tree-groups summary:hover,
+.tree-groups a:hover {
+  background: #2c2c2c;
+  color: #fff;
+}
+.tree-groups details:has([aria-current]) summary {
+  color: #ff987e;
+}
+.tree-groups :focus-visible {
+  outline: 2px solid #ff785d;
+  outline-offset: -2px;
+}
+ .tree-tools {
+  border-top: 1px solid #414140;
+  margin-top: .75rem;
+  padding: .9rem 0 .25rem;
+}
+.tree-tools small {
+  padding: 0 .65rem .35rem;
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.tree-tools button {
+  width: 100%;
+  display: flex;
+  margin: 0;
+  padding: .4rem .65rem;
+  font-size: .89rem;
+  gap: .65rem;
+  text-align: left;
+}
+.agent-tools {display:grid;justify-items:start}
+.agent-tools .link {padding:.25rem .4rem}
+@container (min-width:1141px) {
+  #shell:has(.studio-tree) {
+    grid-template-columns: 252px minmax(0, 1fr);
+    background: linear-gradient(90deg, var(--rail) 252px, var(--bg) 252px);
+  }
+}
+@container (max-width:880px) {
+  .studio-tree {
+    margin: 0;
+    padding: 0;
+    gap: 0.25rem;
+  }
+  .studio-tree .tree-toggle {
+    display: flex;
+    flex: auto;
+    width: 100%;
+    justify-content: center;
+    background: #272727;
+    border-color: #464646;
+  }
+  .tree-toggle[aria-expanded="false"] + #tree-body {
+    display: none;
+  }
+  .tree-groups {
+    max-height: 48vh;
+  }
+  .tree-groups summary,
+  .tree-groups a {
+    font-size: 0.94rem;
+  }
+  #tree-body {
+    padding-block: 0.4rem;
+  }
+}
+#workbench.focused-workbench > .bench-tools {
+  display: none;
+}
+
+/* Build → Agents. A draft and its offline copy share one workspace revision. */
+.agent-build .draft-body:not(:empty),
+.draft-message:not(:empty) {
+  padding: 1.15rem 1.35rem;
+}
+.agent-build .head {
+  padding: 0;
+}
+.draft-body > .head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+.draft-body > .head span,
+.draft-body p,
+.draft-message {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+.draft-columns,
+.draft-fields {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+.draft-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.draft-columns,
+.draft-fields,
+.draft-body > h3,
+.draft-body .actions {
+  margin-top: 1rem;
+}
+.draft-body p,
+.draft-body strong {
+  display: block;
+  margin-top: 0.5rem;
+}
+.draft-body h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0;
+}
+.draft-columns section {
+  min-width: 0;
+}
+.draft-run {
+  margin-top: 0.85rem;
+  display: flex;
+  align-items: end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.draft-run label {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.draft-message:not(:empty) {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.agent-build .draft-message button {
+  margin: 0.35rem;
+}
+.draft-columns .head {
+  gap: 0.5rem;
+}
+.draft-columns .head .row {
+  gap: 0.55rem;
+}
+@media (min-width: 1150px) {
+  .draft-columns {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .draft-columns section + section {
+    border-left: 1px solid var(--line);
+    padding-left: 1.25rem;
+  }
+}

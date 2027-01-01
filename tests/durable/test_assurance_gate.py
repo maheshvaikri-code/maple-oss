@@ -134,3 +134,13 @@ def test_workflow_requires_live_assurance() -> None:
         and not s.get("continue-on-error")
         for s in steps
     )
+
+
+def test_durable_job_enables_graph_restore_before_pytest() -> None:
+    path = Path(__file__).resolve().parents[2] / ".github/workflows/durable.yml"
+    steps = yaml.safe_load(path.read_text())["jobs"]["postgres"]["steps"]
+    job = next(s for s in steps if "python -m pytest tests/durable" in s.get("run", ""))
+    setup, suite = job["run"].split("python -m pytest tests/durable", 1)
+    assert "export MAPLE_GRAPH_RESTORE=1" in setup.splitlines()
+    assert "python tools/check_test_evidence.py durable durable.xml" in suite
+    assert not job.get("continue-on-error")

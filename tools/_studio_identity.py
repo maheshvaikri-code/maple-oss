@@ -19,6 +19,7 @@ from tools._studio_auth import Attempts, LocalCredentials, Sessions, create_loca
 from tools._studio_custody import Custody
 from tools._studio_data import StudioData
 from tools._studio_directory import Directory
+from tools._studio_graph_runtime import ReleaseDesk
 from tools._studio_oidc import OIDC
 
 
@@ -88,7 +89,7 @@ class Identity:
 
     def __init__(
         self,
-        data: StudioData | Admin,
+        data: StudioData | Admin | ReleaseDesk,
         config: dict[str, Any],
         *,
         directory: Directory | None = None,
@@ -98,7 +99,10 @@ class Identity:
         self.directory = directory
         self.member = ""
         if directory is not None:
-            if isinstance(data, Admin) or directory.tenant != data._tenant:
+            if (
+                isinstance(data, (Admin, ReleaseDesk))
+                or directory.tenant != data._tenant
+            ):
                 raise ValueError("Invalid directory scope")
             config = config.copy()
             self.member = config.pop("member", "")
@@ -219,7 +223,10 @@ class Identity:
 
 
 def load_identity(
-    path: Path, data: StudioData | Admin, *, directory: Directory | None = None
+    path: Path,
+    data: StudioData | Admin | ReleaseDesk,
+    *,
+    directory: Directory | None = None,
 ) -> Identity:
     """Read the same descriptor we inspect. Reject links, FIFOs and shared files."""
     if os.name != "posix":

@@ -1,0 +1,3 @@
+# Advanced Graph Designer
+
+Deliver the ten requested phases within the approved local synthetic boundary. A builder composes offline components, maps typed state, edits and debugs nested designs, recovers drafts and tests saved versions. A reviewer can collaborate, inspect exact evidence and independently authorize releases and controls. Operators need observable worker health, safe recovery and development-to-staging handoff without production credentials. Preserve the existing Studio shell, workflows, keyboard access and standalone editor. No external calls, cloud deployment, publication or real effects.

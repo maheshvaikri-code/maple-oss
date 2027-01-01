@@ -1,0 +1,73 @@
+:is(#graph-delivery, #graph-operations),
+#graph-runtime {
+  overflow-wrap: anywhere;
+}
+:is(#graph-delivery, #graph-operations) > p:not(:empty),
+:is(#graph-delivery, #graph-operations) .delivery-list > * {
+  padding: 1rem 1.35rem;
+  border-top: 1px solid var(--line);
+}
+:is(#graph-delivery, #graph-operations) > p:empty {
+  display: none;
+}
+:is(#graph-delivery, #graph-operations) article > * + * {
+  margin-top: 0.5rem;
+}
+:is(#graph-delivery, #graph-operations) article.actions > * {
+  margin-top: 0;
+}
+:is(#graph-delivery, #graph-operations) .actions > div:first-child {
+  flex: 1 1 16rem;
+}
+:is(#graph-delivery, #graph-operations) .actions {
+  min-width: 0;
+}
+:is(#graph-delivery, #graph-operations) label,
+#graph-runtime .rt-head label {
+  width: min(100%, 18rem);
+  min-width: 0;
+  margin: 0;
+}
+:is(#graph-delivery, #graph-operations) .actions:has(label) {
+  align-items: flex-end;
+}
+:is(#graph-delivery, #graph-operations) button,
+:is(#graph-delivery, #graph-operations) input,
+:is(#graph-delivery, #graph-operations) select {
+  min-height: 44px;
+}
+:is(#graph-delivery, #graph-operations) summary {
+  padding-block: 0.75rem;
+  cursor: pointer;
+  color: var(--link);
+}
+:is(#graph-delivery, #graph-operations) code {
+  display: block;
+  font-size: 0.875rem;
+  user-select: all;
+}
+:is(#graph-delivery, #graph-operations) pre {
+  margin: 0;
+  padding: 1rem;
+  white-space: pre-wrap;
+  background: var(--bg);
+  max-height: 40dvh;
+  overflow: auto;
+}
+#graph-runtime .rt-inspector label {
+  margin-bottom: 0.75rem;
+}
+#graph-operations summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+#graph-operations form {
+  margin-top: 0.75rem;
+}
+#graph-operations > p:focus-visible {
+  outline-offset: -4px;
+}
+#graph-operations details details {
+  padding-inline-start: 1rem;
+  border-left: 2px solid var(--line);
+}

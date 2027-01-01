@@ -1,0 +1,3 @@
+# 277 · Studio project routing
+
+StudioData owns database handles, approvals and extension bindings. Select a complete source per request. Never mutate the server's shared default or trust a browser-provided database path. Each request captures one authorized scope. The catalog lock serializes revocation with access. Switch via a fresh document to discard drafts and callbacks. Existing identity and standalone servers stay bound. Persist metadata in a private operator directory, separate from business data. Local author and reviewer are distinct principals. Real database bindings are administrator-supplied, with distinct local databases. No implicit binding on clone.

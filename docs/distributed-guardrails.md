@@ -90,3 +90,7 @@ def exercise(owner, client, reviewer, worker_a, worker_b, workspace):
 - Use named sequential node entry for approval. Parallel branches and fork sources must be pure. The engine checks run.recover on continuation from a running checkpoint and run.resume on continuation after approval. No run.retry rules, nested graphs, handler-generated pauses or external resume data. Initial input names and types must match exactly. Bound state and history to fit the 1 MiB state limit and 1.5 MiB PostgreSQL checkpoint limit. Store only permitted business state. Protect checkpoints, backups and the last 256 events available in status. Operators own access control and retention. This is a local multi-process qualification, with no remote-host or long-soak claim.
 
 See [architecture](adr/214-distributed-guardrails.md) and [integration tests](../tests/durable/test_guarded.py).
+
+## Registered execution
+
+[Run a reviewed graph independently](registered-graphs.md) using an explicit PostgreSQL installation, supervisor and registered handler version. Use a dedicated fixed-workspace Studio listener for submission and progress. Project-specific design sessions and simulation approvals remain separate.

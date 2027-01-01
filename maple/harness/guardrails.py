@@ -25,6 +25,8 @@ __all__ = ["Simulation", "simulate"]
 _MAX_ENTRIES = 1024
 _MAX_APPROVALS = 128
 _MAX_BYTES = 65536
+_MAX_TRACE_ROWS = 256
+_MAX_TRACE_BYTES = 64 * 1024
 
 
 @dataclass(frozen=True)
@@ -88,11 +90,56 @@ def _fixtures(
                 raise ValueError("fixture data exceeds replay limit")
 
 
+class _CheckpointTrace:
+    """Bounded metadata from the pinned flat designer graph, never run state."""
+
+    def __init__(self, graph: GraphDefinition) -> None:
+        spec = json.loads(graph.to_json())
+        fields = set(spec["state"])
+        self.writes = {
+            name: fields.intersection(node.get("writes", ()))
+            for name, node in spec["nodes"].items()
+        }
+        self.edges: set[str] = set()
+        _inventory(spec, set(), self.edges)
+        self.rows: list[dict[str, Any]] = []
+        self.truncated = False
+        self.remaining = _MAX_TRACE_BYTES - 2
+
+    def committed(self, checkpoint: WorkflowCheckpoint, edges: set[str]) -> None:
+        # Called under the replay metrics lock only after a successful save.
+        if self.truncated:
+            return
+        if len(self.rows) >= _MAX_TRACE_ROWS:
+            self.truncated = True
+            return
+        committed = sorted(self.edges.intersection(edges))
+        # GraphDefinition enforces exact writes per leaf, including fork branches.
+        writes = {
+            key for edge in committed for key in self.writes[edge.split(":", 1)[0]]
+        }
+        target = checkpoint.next_node
+        row = dict(
+            step=checkpoint.step_count,
+            status=checkpoint.status,
+            next=target if target in self.writes else None,
+            edges=committed,
+            writes=sorted(writes),
+        )
+        size = len(json.dumps(row).encode()) + 2
+        if size > self.remaining:
+            self.truncated = True
+            return
+        self.remaining -= size
+        self.rows.append(row)
+
+
 class _Replay(InMemoryCheckpointStore):
     """Promote a run's pending edges only on a successful advancing save."""
 
     def __init__(self, guard: WorkflowGuard) -> None:
         super().__init__()
+        self.trace: _CheckpointTrace | None = None
         self.guard = guard
         self.stages = guard.stages
         self.entries = 0
@@ -127,7 +174,10 @@ class _Replay(InMemoryCheckpointStore):
         if saved.is_ok():
             with self.metrics_lock:
                 key = (checkpoint.run_id, checkpoint.step_count)
-                self.covered.update(self.pending.pop(key, set()))
+                committed = self.pending.pop(key, set())
+                self.covered.update(committed)
+                if self.trace is not None:
+                    self.trace.committed(saved.unwrap(), committed)
         return saved
 
 
@@ -154,6 +204,22 @@ def simulate(
     share coverage. Failed forks commit no fork or join edges. Child commits
     count independently of later parent failures.
     """
+    return _simulate(
+        graph, policy, inputs, outputs, fault=fault, approve=approve, observe=observe
+    )
+
+
+def _simulate(
+    graph: GraphDefinition,
+    policy: StagePolicy,
+    inputs: dict[str, Any],
+    outputs: dict[str, dict[str, Any]],
+    *,
+    fault: Optional[str],
+    approve: bool,
+    observe: Optional[Callable[[str, str, str], object]],
+    trace: _CheckpointTrace | None = None,
+) -> Simulation:
     if (
         type(graph) is not GraphDefinition
         or type(policy) is not StagePolicy
@@ -189,6 +255,7 @@ def simulate(
         policy.tenant, policy, current_revision=revision, observe=observe
     )
     replay = _Replay(WorkflowGuard(binding))
+    replay.trace = trace
     workflow = graph.compile(
         dict.fromkeys(leaves, synthetic), boundary=replay, checkpoint_store=replay
     )

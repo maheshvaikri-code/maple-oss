@@ -19,7 +19,7 @@ from ..autonomy.graph import GraphDefinition
 from ..autonomy.guardrails import StagePolicy
 from ..durable._guarded import GuardedPlan
 from ..durable.db import DurableError
-from ..harness.guardrails import simulate
+from ..harness.guardrails import _CheckpointTrace, _simulate
 
 __all__ = ["Studio", "DesignerError"]
 
@@ -145,7 +145,9 @@ def _changes(left: Any, right: Any, path: str = "") -> Iterator[dict[str, Any]]:
         yield dict(path=path, before=left, after=right)
 
 
-def _replay(plan: GuardedPlan, body: dict[str, Any]) -> dict[str, Any]:
+def _replay(
+    plan: GuardedPlan, body: dict[str, Any], *, checkpoints: bool = False
+) -> dict[str, Any]:
     decisions: list[dict[str, str]] = []
     lock = Lock()
 
@@ -154,8 +156,9 @@ def _replay(plan: GuardedPlan, body: dict[str, Any]) -> dict[str, Any]:
             if len(decisions) <= _MAX_DECISIONS:
                 decisions.append(dict(stage=stage, effect=effect, reason=reason))
 
+    trace = _CheckpointTrace(plan.graph) if checkpoints else None
     try:
-        result = simulate(
+        result = _simulate(
             plan.graph,
             plan.policy,
             body["inputs"],
@@ -163,6 +166,7 @@ def _replay(plan: GuardedPlan, body: dict[str, Any]) -> dict[str, Any]:
             approve=body["approve"],
             fault=body["fault"],
             observe=observe,
+            trace=trace,
         )
     except ValueError as exc:
         raise DesignerError(
@@ -170,7 +174,10 @@ def _replay(plan: GuardedPlan, body: dict[str, Any]) -> dict[str, Any]:
         ) from exc
     if len(decisions) > _MAX_DECISIONS:
         raise DesignerError("Shorten the simulation to fit the decision history.")
-    return dict(asdict(result), decisions=decisions)
+    report = dict(asdict(result), decisions=decisions)
+    if trace is not None:
+        report.update(checkpoints=trace.rows, checkpointsTruncated=trace.truncated)
+    return report
 
 
 def _document(db: sqlite3.Connection, version: int) -> dict[str, Any]:
@@ -182,6 +189,8 @@ def _document(db: sqlite3.Connection, version: int) -> dict[str, Any]:
 
 class Studio:
     """Thread-safe per-file workspace. Each request owns a SQLite connection."""
+
+    _checkpoints = False
 
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -297,7 +306,9 @@ class Studio:
 
         version = body["version"]
         plan = _validate(_document(db, version))
-        report = dict(version=version, **_replay(plan, body))
+        report = dict(
+            version=version, **_replay(plan, body, checkpoints=self._checkpoints)
+        )
         encoded = _encode(report)
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT count(*) FROM runs").fetchone()[0] >= _MAX_RUNS:

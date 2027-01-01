@@ -33,7 +33,16 @@ def test_evidence_required_on_main(profile: str) -> None:
     commands = "\n".join(step.get("run", "") for step in steps)
     if profile == "applications":
         assert "node apps/maple-web/tests/time-travel.mjs" in commands
-        for module in ("time_travel", "travel_store", "travel_scenario"):
+        for module in (
+            "time_travel",
+            "travel_store",
+            "travel_scenario",
+            "timeline_engine",
+            "timeline_history",
+            "timeline_store",
+            "timeline_network",
+            "workflow_timeline",
+        ):
             assert f"tests/test_{module}.py" in commands
         assert "node apps/maple-web/tests/studio-directory.mjs" in commands
         assert "node apps/maple-web/tests/studio-directory.mjs --native" in commands

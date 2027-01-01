@@ -1,9 +1,11 @@
 import { tone } from "./states.js";
 // Only the current Studio session owns these controls. No browser persistence.
 let selected;
+let checking = false;
 let errorsOnly = false;
 
 export function resetOperations() {
+  checking = false;
   selected = undefined;
   errorsOnly = false;
 }
@@ -72,7 +74,7 @@ function incidents(data) {
 
 function workspace(runtime) {
   if (!runtime)
-    return panel("Workspace", "Runtime unavailable", empty("Agent and workflow counts are unavailable."));
+    return panel("Project", "Runtime unavailable", empty("Agent and workflow counts are unavailable."));
   const { active, agents } = runtime;
   const states = [
     ["Running", runtime.running],
@@ -84,7 +86,7 @@ function workspace(runtime) {
     ["Succeeded", runtime.succeeded],
   ];
   return panel(
-    "Workspace",
+    "Project",
     "All retained runs",
     box(
       "ops-row ops-line",
@@ -149,7 +151,7 @@ function observe(data) {
     const disabled = data.sources.some((s) => s.name === "observe" && s.status === "disabled");
     return panel("Observe", disabled ? "Not connected" : "Unavailable",
       empty(disabled
-        ? "Connect a workspace ledger to inspect traces, usage and capacity."
+        ? "Connect a project ledger to inspect traces, usage and capacity."
         : "The ledger could not be read. Refresh to check again."));
   }
   const values = [
@@ -261,11 +263,40 @@ function restore(root, key) {
   (match || items[0] || document.querySelector("#refresh"))?.focus({ preventScroll: true });
 }
 
-export function renderOperations(root, data) {
+function health(data) {
+  const report = node("div", "ops-row");
+  report.id = "health-checks";
+  report.setAttribute("aria-live", "polite");
+  function check() {
+    checking=true;
+    const runtime = data.runtime;
+    const facts = [
+      ["Agent leases", runtime ? count(runtime.active) + " active · " + count(runtime.agents - runtime.active) + " expired" : "Unavailable"],
+      ["Runs needing reconciliation", runtime ? count(runtime.needs_reconciliation) : "Unavailable"],
+      ["Open incidents", count(data.incidents.filter(i=>i.severity!=="resolved").length)],
+      ...data.sources.map(s=>[s.name, s.status.replaceAll("_"," ") + " · " + count(s.retries) + " retries"]),
+    ];
+    report.replaceChildren(...facts.map(([name,value])=>box("ops-line",strong(name),node("span","",value))));
+  }
+  const run=control("Check health","health",check);
+  if(checking)check();
+  const result=panel("Service checks","Current sample · Refresh to sample again",report);
+  result.firstChild.append(run);
+  return result;
+}
+
+export function renderOperations(root, data, page) {
   const key = document.activeElement?.dataset.ops;
-  const feed = box("ops-feed", incidents(data), observe(data));
+  const feed = box("ops-feed");
+  const rail = box("ops-rail");
+  if(page==="Observe"){
+    feed.append(observe(data));
+    rail.append(sources(data),incidents(data));
+  }else{
+    feed.append(incidents(data),observe(data));
+    rail.append(health(data),workspace(data.runtime),sources(data),policy(data.nodes));
+  }
   if (data.observe) feed.append(traces(data.observe));
-  const rail = box("ops-rail", workspace(data.runtime), sources(data), policy(data.nodes));
   root.replaceChildren(box("ops-grid", feed, rail));
   restore(root, key);
 }

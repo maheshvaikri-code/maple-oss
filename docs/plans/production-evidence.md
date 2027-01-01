@@ -1,0 +1,2 @@
+# Production recovery evidence · Class M
+Close the restore gap in the existing read-only workspace inventory. Keep the current evidence contract and the original rows in ordinary workspaces. Include the optional release gate in the same transaction as guarded plans, runs and grants. Verify release and audit drift, enrollment isolation, unavailable admission and identical restored evidence. Keep all validation on private local PostgreSQL. Older production pins must be renewed from the trusted source before cutover. No new runtime authority.

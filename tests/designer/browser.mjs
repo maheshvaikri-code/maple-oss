@@ -52,10 +52,12 @@ try {
       "Page or dialog needs horizontal scrolling",
     );
   }
-  async function open(role, width = 1440, empty = false) {
+  async function open(role, width = 1440, empty = false, colorScheme = null) {
     const p = await browser.newPage({
       viewport: { width, height: 900 },
       hasTouch: width < 600,
+      colorScheme,
+      reducedMotion: colorScheme ? "reduce" : null,
     });
     p.setDefaultTimeout(5000);
     p.on("pageerror", (error) => errors.push(error.message));
@@ -79,6 +81,26 @@ try {
   const early = await open("auditor", 1440, true);
   assert.equal(await early.locator("main button:enabled").count(), 0);
   const p = await open("editor");
+  for (const colorScheme of ["dark", "light"]) {
+    for (const width of [390, 640, 1280, 1440]) {
+      const preview = await open("editor", width, false, colorScheme);
+      await preview.getByRole("img", { name: "MAPLE", exact: true }).waitFor();
+      assert.equal(await preview.locator("header").count(), 1);
+      assert.equal(
+        await preview.locator("header").evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(20, 20, 21)",
+      );
+      assert.equal(
+        await preview.locator("#save").evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(255, 74, 38)",
+      );
+      if (process.env.MAPLE_DESIGNER_SHOTS)
+        await preview.screenshot({
+          path: join(process.env.MAPLE_DESIGNER_SHOTS, colorScheme + width + ".png"),
+        });
+      await preview.close();
+    }
+  }
   if (process.env.MAPLE_DESIGNER_SHOTS)
     await p.screenshot({
       path: join(process.env.MAPLE_DESIGNER_SHOTS, "screen.png"),
@@ -195,6 +217,13 @@ try {
     .filter({ hasText: "/policy/rules/0/when/value" })
     .waitFor();
   await stale.keyboard.press("Escape");
+  assert.equal(await stale.locator(".flow-node").count(), 7);
+  assert.equal(await stale.locator("dialog .version-map").count(), 0);
+  await stale.locator("#versions").click();
+  await stale.getByText("Compare", { exact: true }).click();
+  await stale.locator(".version-map").nth(1).waitFor();
+  await stale.getByRole("button", { name: "Close", exact: true }).click();
+  assert.equal(await stale.locator("dialog .version-map").count(), 0);
   assert.equal(await stale.locator(".flow-node").count(), 7);
   await stale.getByText("Graph JSON").click();
   await stale.locator("textarea").fill("{}");

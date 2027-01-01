@@ -1,3 +1,4 @@
+import { mountDelivery } from "./graph-lifecycle.js";
 import { stateChip, tone } from "./states.js";
 // Each selection owns a detached-on-navigation result root. Late replies cannot
 // replace another queue or carry a confirmation into a different run.
@@ -7,6 +8,7 @@ import { mountSubmissions } from "./submissions.js";
 import { mountRoutes } from "./routes.js";
 import { mountDistributed } from "./distributed.js";
 import { mountExtensions } from "./extensions.js";
+import { mountWorkflowProject } from "./workflow-project.js";
 import { mountBuilder } from "./builder.js";
 import { mountComparison } from "./comparison.js";
 import { mountInstalled } from "./installed.js";
@@ -58,24 +60,45 @@ function focus(el) {
   el.focus();
 }
 
-export function mountWorkbench(root, data, api, initial = "Run history", queue) {
+function registered(el, api, production) {
+  const host = node("section", "Loading registered graphs…", "panel");
+  host.id = "graph-runtime";
+  el.append(host);
+  import("./graph-runtime.js")
+    .then(({ mountRuntime }) => {
+      if (host.isConnected) return mountRuntime(host, body => api("graph-runtime", body), { production });
+    })
+    .catch(() => { host.textContent = "Could not load registered graphs. Refresh to retry."; });
+}
+
+export function mountWorkbench(root, data, api, initial = "Run history", queue, page, workflowDrafts) {
+  if (data.productionRuntime && ["Workflows", "Graph Designer"].includes(page))
+    return registered(root, api, true);
   const toolbar = node("div", undefined, "bench-tools");
   toolbar.setAttribute("role", "group");
-  toolbar.setAttribute("aria-label", "Workspace tools");
+  toolbar.setAttribute("aria-label", "Project tools");
   const outlet = node("div");
   root.append(toolbar, outlet);
   const views = new Map([
-    ["Run history", el => history(el, data, api, queue)],
+    ["Run history", el => history(el, data, api, queue, page)],
     ["Incidents", (el, id) => mountIncidents(el, body => api("incidents", body), id)],
     ["Timeline", el => investigation(el, data, api, id => select("Incidents", id))],
-    ["Trends", el => mountTrends(el, body => api("trends", body))],
+    ["Trends", el => mountTrends(el, body => api("trends", body), page === "Cost & Tokens" ? "tokens" : undefined)],
     ["Evals & Observe", el => scores(el, api)],
-    ["Comparison", el => mountComparison(el, () => api("comparison"))],
+    ["Comparison", el => mountComparison(el, snapshot(el, api, "comparison", page === "Benchmarks" && benchmark))],
     ["Campaign", el => campaign(el, api)],
-    ["Connect", el => catalog(el, api)],
+    ["Connect", el => catalog(el, api, page === "Connectors")],
     ["Installed", el => mountInstalled(el, () => api("installed"))],
-    ["Distributed", el => mountDistributed(el, () => api("distributed"),
-      data.labConnect ? body => api("lab-connect", body) : null)],
+    ["Distributed", el => {
+      const area = node("div");
+      const read = snapshot(el, api, "distributed",
+        page === "Secrets" ? credentials : page === "Distributed Runtime" && runtime, area);
+      mountDistributed(el, read, data.labConnect ? body => {
+        // A lost response can hide a completed change. Only a fresh read restores the panel.
+        area.replaceChildren();
+        return api("lab-connect", body);
+      } : null);
+    }],
     ["Extensions", el => mountExtensions(el, () => api("extensions"))],
     ["Web report", webReport],
     ["Mailbox", el => address(el, api)],
@@ -85,9 +108,9 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   if (data.role === "author")
     views.set("Graph lab", el => mountSandbox(el, body => api("sandbox", body)));
   function revealSelection() {
-    if (toolbar.scrollWidth <= toolbar.clientWidth) return;
+    if (toolbar.scrollHeight <= toolbar.clientHeight) return;
     const selected = toolbar.querySelector('[aria-pressed="true"]');
-    toolbar.scrollLeft = selected.offsetLeft - (toolbar.clientWidth - selected.offsetWidth) / 2;
+    toolbar.scrollTop = selected.offsetTop - (toolbar.clientHeight - selected.offsetHeight) / 2;
   }
   let selectedName;
   function select(name, id) {
@@ -99,6 +122,7 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
       b.setAttribute("aria-pressed", String(b.textContent === name));
     revealSelection();
     views.get(name)(content, id);
+    if (id) focus(content);
   }
   const submissions = data.labSubmissions ? body => api("submissions", body) : null;
   if (submissions) views.set("Submissions", el => mountSubmissions(el, data, submissions));
@@ -106,6 +130,83 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
     const request = body => api("sandbox", body);
     for (const [name, mount] of [["Builder", mountBuilder], ["Routes", mountRoutes]])
       views.set(name, el => mount(el, request, text => proposal(el, text, request, submissions)));
+  }
+  function project(host, builder) {
+    if (!data.workflowLibrary || !submissions) return;
+    const area = node("section");
+    host.prepend(area);
+    mountWorkflowProject(area, async body => {
+      try {
+        return await submissions({ ...body, op: "workflow" });
+      } catch (error) {
+        throw Error({
+          400: "Check the project label, step names, types, mappings and trigger settings.",
+          409: "Change refused. Refresh the library and check the current revision, release, limits or trigger before retrying.",
+          reviewRefused: "Access refused. Check your role and workflow review key.",
+        }[error.message] || "Result unconfirmed. Refresh the library and inspect the saved versions and runs before retrying.");
+      }
+    }, builder);
+  }
+  if (page === "Workflows" && data.workflowLibrary && data.role === "reviewer") {
+    views.set("Submissions", el => {
+      const queue = node("div");
+      el.append(queue);
+      project(el, null);
+      mountSubmissions(queue, data, submissions);
+    });
+  }
+  if (page === "Workflows" && data.role === "author") {
+    views.set("Builder", el => {
+      const request = body => api("sandbox", body);
+      const editor = node("div");
+      const queue = node("div", "", "workflow-queue");
+      el.append(editor, queue);
+      let reload;
+      const builder = mountBuilder(editor, request, text =>
+        proposal(editor, text, request, submissions, () => reload?.()), true, workflowDrafts);
+      if (data.workflowLibrary) {
+        editor.querySelector(".workflow-editor .head p").textContent =
+          "Save draft keeps steps and budget in this session. Save to project also keeps the configuration.";
+        editor.querySelectorAll(".workflow-editor .head p")[1].textContent =
+          "These checks and Prepare for review use only the ordered path. Use Test plan and Request deployment for configured handlers.";
+      }
+      project(el, builder);
+      if (submissions) reload = mountSubmissions(queue, data, submissions, builder.compare);
+    });
+  }
+  if (page === "Graph Designer" && data.labGraph) {
+    const routes = views.get("Routes");
+    views.set("Routes", (el) => {
+      const host = node("section");
+      host.id = "graph-designer";
+      host.textContent = "Loading graph designer…";
+      el.append(host);
+      if (data.graphLifecycle) {
+        const delivery = node("div");
+        el.append(delivery);
+        mountDelivery(delivery, data.role, api, page);
+      }
+      import("./graph-designer.js")
+        .then(({ mountGraph }) => {
+          if (host.isConnected) return mountGraph(host, api, data.graphLifecycle);
+        })
+        .catch(() => {host.textContent = "Could not load Graph Designer. Refresh to retry.";});
+      if (routes) {
+        const details = node("details", undefined, "panel pad");
+        const form = node("div");
+        details.append(node("summary","Workflow proposals · Separate route builder"),
+          node("p","This form prepares a separate conditional or parallel workflow for independent review. Designer simulations cannot approve or release work."),form);
+        el.append(details);
+        routes(form);
+      }
+    });
+  }
+  if (page === "Graph Designer" && data.graphRuntime) {
+    const designer = data.labGraph && views.get("Routes");
+    views.set("Routes", el => {
+      registered(el, api, false);
+      if (designer) designer(el);
+    });
   }
   for (const name of views.keys())
     toolbar.append(button(name, () => select(name)));
@@ -117,8 +218,10 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue) 
   resize.observe(toolbar);
 }
 
-function history(el, data, api, initial) {
-  const box = panel("Workflow review", data.tenant + " / " + data.workspace +
+function history(el, data, api, initial, destination) {
+  const tasks = destination === "Tasks & Queues";
+  const durable = destination === "Durable State";
+  const box = panel(tasks ? "Task assignments" : durable ? "Persisted runs" : "Workflow review", data.tenant + " / " + data.workspace +
     " · Up to 50 runs per page. Refresh to check for changes.");
   const tabs = node("div", undefined, "bench-tools pad");
   const content = node("div");
@@ -146,15 +249,41 @@ function history(el, data, api, initial) {
     page.replaceChildren(status(notice + "Page " + cursors.length + " · " +
       (result.runs.length ? result.runs.length + " runs shown" : "No runs in this queue.")));
     const detail = node("div");
-    for (const run of result.runs) {
-      const open = button("Inspect run", () => {
-        const body = node("div");
-        detail.replaceChildren(body);
-        inspect(body,run,data,api,() => load(queue,[""],"Approval recorded. "));
-        focus(body);
-      });
-      page.append(line(run.workflow, run.id, stateChip(run.state),
-        node("span",new Date(run.created).toLocaleString()),open));
+    const rows = node("div");
+    const entries = tasks ? result.runs.flatMap(run => run.tasks.map(task => ({run,task}))) :
+      result.runs.map(run => ({run}));
+    if (tasks || durable) {
+      const [label, search] = field(tasks ? "Find task, agent or state" : "Find workflow, state or run ID", "search");
+      label.className = "pad";
+      const filtered = status("");
+      page.append(label, filtered);
+      search.oninput = () => {
+        const text = search.value.toLowerCase().trim();
+        detail.replaceChildren();
+        const matches = entries.filter(({run,task}) =>
+          [run.workflow, run.id, run.state, task?.name, task?.state, task && (task.agent || "Unassigned")]
+            .some(value => value?.toLowerCase().includes(text)));
+        filtered.textContent = matches.length + " of " + entries.length + (tasks ? " tasks" : " runs") + " on this page";
+        show(matches);
+      };
+      search.oninput();
+    } else show(entries);
+    page.append(rows);
+    function show(matches) {
+      rows.replaceChildren();
+      for (const {run,task} of matches) {
+        const open = button(durable ? "Explore revisions" : "Inspect run", () => {
+          const body = node("div");
+          detail.replaceChildren(body);
+          inspect(body,run,data,api,() => load(queue,[""],"Approval recorded. "), durable);
+          focus(body);
+        });
+        rows.append(task ? line(task.name, run.workflow + " · Stage " + (task.stage + 1),
+          node("span",task.agent || "Unassigned"), stateChip(task.state), open) :
+          line(run.workflow, run.id, stateChip(run.state),
+            node("span",durable ? run.tasks.length + " tasks · " +
+              new Set(run.tasks.map(t => t.stage)).size + " stages" : new Date(run.created).toLocaleString()),open));
+      }
     }
     const pages = node("div",undefined,"actions");
     if (cursors.length > 1) pages.append(button("Newer runs", () => load(queue,cursors.slice(0,-1))));
@@ -166,7 +295,7 @@ function history(el, data, api, initial) {
   load(Object.hasOwn(queues, initial) ? initial : "all");
 }
 
-async function inspect(el,run,data,api,complete) {
+async function inspect(el,run,data,api,complete,durable) {
   el.append(line(run.workflow,run.id,stateChip(run.state)));
   for (const task of run.tasks)
     el.append(line(task.name,"Stage " + (task.stage+1),node("span",task.agent || "Unassigned"),stateChip(task.state,task.state)));
@@ -186,8 +315,16 @@ async function inspect(el,run,data,api,complete) {
   try {
     const result = await api("timeline",{id:run.id});
     state.textContent = result.more ? "Earlier events omitted." : result.events.length ? "Retained events" : "No events available.";
-    for (const event of result.events)
-      events.append(line(event.kind.replaceAll("_"," "),"Revision " + event.revision,node("time",new Date(event.at).toLocaleString())));
+    const render = event => line(event.kind.replaceAll("_"," "),"Revision " + event.revision,
+      node("time",new Date(event.at).toLocaleString()));
+    if (durable && result.events.length) {
+      const list = node("div");
+      const [label, select] = choice("Event type", ["All events", ...new Set(result.events.map(e => e.kind))]);
+      select.onchange = () => list.replaceChildren(...result.events
+        .filter(e => !select.selectedIndex || e.kind === select.value).map(render));
+      events.append(label, list);
+      select.onchange();
+    } else events.append(...result.events.map(render));
   } catch {
     state.textContent = "Events unavailable. Check reporting permissions.";
   }
@@ -226,7 +363,7 @@ async function preview(area,id,api,complete) {
 }
 
 async function scores(el,api) {
-  const progress = status("Sampling workspace sources…");
+  const progress = status("Sampling project sources…");
   el.append(progress);
   try {
     const sample = await api("operations");
@@ -236,7 +373,7 @@ async function scores(el,api) {
     el.replaceChildren(info);
     const observe = sample.observe;
     if (!observe) {
-      info.append(status("No Observe sample. Check the dedicated workspace ledger and its reporting permissions."));
+      info.append(status("No Observe sample. Check the dedicated project ledger and its reporting permissions."));
       return;
     }
     const box = panel("Evaluation results", (observe.partial ? "Partial coverage" : "Last 15 minutes") +
@@ -271,7 +408,7 @@ async function scores(el,api) {
   }
 }
 
-async function catalog(el,api) {
+async function catalog(el,api,focused) {
   const box = panel("Connect operations","Built-in contracts only. Deployment, credentials and service health are unverified.");
   const [label,query] = field("Find operation","search");
   label.className = "pad";
@@ -283,19 +420,46 @@ async function catalog(el,api) {
   el.append(box);
   try {
     const {operations} = await api("connect");
+    const [filter, approval] = choice("Contract approval", ["Any","Required","Not required"]);
+    if (focused) box.insertBefore(filter,count);
+    approval.onchange = () => query.oninput();
     query.oninput = () => {
       const text = query.value.trim().toLowerCase();
-      const matches = operations.filter(op => [op.operation,op.family,op.category].some(v => v.toLowerCase().includes(text)));
+      const matches = operations.filter(op =>
+        (!approval.selectedIndex || Boolean(op.approval) === (approval.selectedIndex === 1)) &&
+        [op.operation,op.family,op.category,...op.fields].some(v => v.toLowerCase().includes(text)));
       count.textContent = matches.length + " of " + operations.length + " operations";
       rows.replaceChildren(...matches.map(op => line(op.operation,op.family + " · " + op.category,
         node("span",op.fields.join(", ")),node("span",op.approval ? "Approval required" : "No contract approval"),
-        node("span",op.qualification))));
+        node("span",op.qualification), ...(focused ? [installationCheck(op,api)] : []))));
     };
     query.oninput();
   } catch {
     count.textContent = "Catalog unavailable. Refresh to retry.";
     query.disabled = true;
   }
+}
+
+function installationCheck(op,api) {
+  const area = node("div");
+  const check = button("Check installation",async () => {
+    check.disabled = true;
+    const result = status("Reading installation…");
+    area.replaceChildren(check,result);
+    try {
+      const report = await api("installed");
+      const item = report?.operations.find(item => item.operation === op.operation);
+      result.textContent = item ? [item.enabled ? "Enabled" : "Disabled",item.compatibility,
+        item.actors + " actors",item.condition].join(" · ") :
+        !report ? "No project manager." : report.truncated ? "Not in partial snapshot." : "Not installed.";
+    } catch {
+      result.textContent = "Installation unavailable. Retry the check.";
+    } finally {
+      check.disabled = false;
+    }
+  });
+  area.append(check);
+  return area;
 }
 
 function address(el,api) {
@@ -342,14 +506,16 @@ function recovery(el,workspace,api) {
   const check = button("Compare evidence");
   check.type = "submit";
   const result = status("");
+  const comparison = node("div");
   form.append(check,result);
-  box.append(form);
+  box.append(form,comparison);
   el.append(box);
-  form.oninput = () => { result.textContent = ""; };
+  form.oninput = () => { result.textContent = ""; comparison.replaceChildren(); };
   form.onsubmit = async event => {
     event.preventDefault();
     const fields = [...form.elements];
     fields.forEach(f => {f.disabled=true;});
+    comparison.replaceChildren();
     result.textContent = "Checking manifests…";
     try {
       const [before,after] = await Promise.all(pairs.map(async ({file,digest}) => {
@@ -359,6 +525,20 @@ function recovery(el,workspace,api) {
         return {text,digest:digest.value};
       }));
       const report = await api("recovery",{before,after});
+      const left = JSON.parse(before.text).categories;
+      const right = JSON.parse(after.text).categories;
+      const [label,filter] = choice("Category comparison",["All categories","Differences only"]);
+      const rows = node("div");
+      comparison.append(label,rows);
+      filter.onchange = () => {
+        const names = filter.selectedIndex ? report.different : Object.keys(left).sort();
+        rows.replaceChildren(...names.map(name => line(name,
+          report.different.includes(name) ? "Different" : "Match",
+          node("span","Reference count " + left[name].count),node("span","Restored count " + right[name].count),
+          node("span",left[name].sha256 === right[name].sha256 ? "Digest matches" : "Digest changed"))));
+        if (!names.length) rows.append(status("No differences found."));
+      };
+      filter.onchange();
       result.textContent = report.different.length ? "Differences in " + report.different.join(", ") :
         "All " + report.categories + " categories match. Verify fencing and custody separately.";
     } catch (err) {
@@ -459,7 +639,18 @@ function webReport(el) {
       });
       const mismatches = report.traces.filter(t => t.grade === "mismatch").length;
       result.textContent = items.length + (items.length === 1 ? " trace · " : " traces · ") + mismatches + (mismatches === 1 ? " mismatch" : " mismatches") + " · Unverified local report";
-      rows.replaceChildren(...items);
+      const [label,filter] = choice("Trace grade", ["All grades","mismatch","pass","unscored"]);
+      const list = node("div");
+      rows.replaceChildren(label,list);
+      filter.onchange = () => {
+        const indexes = items.map((_,i) => i).filter(i =>
+          !filter.selectedIndex || report.traces[i].grade === filter.value);
+        const durations = indexes.map(i => report.traces[i].durationMs).sort((a,b) => a-b);
+        list.replaceChildren(status(indexes.length ? indexes.length + " shown · p95 " +
+          durations[Math.ceil(durations.length * .95)-1].toFixed(1) + " ms" : "No matching traces."),
+          ...indexes.map(i => items[i]));
+      };
+      filter.onchange();
     } catch {
       result.textContent = "Invalid Web report. Select a version 1 export with up to 50 traces.";
     } finally {
@@ -507,7 +698,7 @@ async function campaign(el, api) {
     }
     box.append(detail);
   } catch {
-    message.textContent = "Campaign unavailable. Check workspace access and refresh.";
+    message.textContent = "Campaign unavailable. Check project access and refresh.";
   }
 }
 
@@ -581,7 +772,7 @@ function investigation(el, data, api, inspect) {
   };
 }
 
-function proposal(el, text, request, submissions) {
+function proposal(el, text, request, submissions, refreshQueue) {
   const dialog = node("dialog");
   dialog.setAttribute("aria-labelledby","proposal-title");
   const title = node("h2","Prepare for review");
@@ -626,6 +817,7 @@ function proposal(el, text, request, submissions) {
           notice.textContent = "Submitting…";
           try {
             const saved = await submissions({op:"submit",text,version:manifest.version,sha256:result.sha256});
+            refreshQueue?.();
             notice.textContent = saved.state === "pending" ? "Submitted for independent review." :
               "Already recorded · " + saved.state;
           } catch (error) {
@@ -643,4 +835,86 @@ function proposal(el, text, request, submissions) {
     }
   };
   dialog.showModal();
+}
+
+function choice(title, options) {
+  const label = node("label", title, "pad");
+  const select = node("select");
+  for (const value of options) select.add(new Option(value.replaceAll("_"," "), value));
+  label.append(select);
+  return [label,select];
+}
+
+// Reuse the panel's exact snapshot, including after a confirmed lab change.
+function snapshot(el, api, path, render, area = node("div")) {
+  if (render) el.append(area);
+  return async () => {
+    area.replaceChildren();
+    const report = await api(path);
+    if (report && render && area.isConnected) area.append(render(report));
+    return report;
+  };
+}
+
+function credentials(report) {
+  const box = panel("Credential review", "Inspect reported bindings without revealing values or contacting providers.");
+  const [label,select] = choice("Credential filter", ["All bindings","Missing or unknown","OAuth"]);
+  const rows = node("div");
+  const count = status("");
+  box.append(label,count,rows);
+  select.onchange = () => {
+    const matches = report.operations.filter(({credential:c}) => !select.selectedIndex ||
+      (select.selectedIndex === 1 ? !c || c.kind === "missing" : c?.kind === "oauth"));
+    count.textContent = matches.length + " of " + report.operations.length + " reported bindings";
+    rows.replaceChildren(...matches.map(({operation,credential:c}) => {
+      let note = !c ? "Check host metadata" : c.kind === "missing" ? "Binding missing" : "Verify custody with the host";
+      if (c?.kind === "oauth") note = c.expires_at == null ? "Expiry unknown" :
+        c.expires_at * 1000 <= Date.now() ? "Expired" : "Expires " + new Date(c.expires_at*1000).toLocaleString();
+      return line(operation,c?.kind || "Unknown",node("span",note));
+    }));
+  };
+  select.onchange();
+  return box;
+}
+
+function runtime(report) {
+  const box = panel("Runtime inspection", "Filter the reported operations by attachment, availability or current activity.");
+  const [label,select] = choice("Runtime filter", ["Attached here","Remote only","Disabled","In flight"]);
+  const rows = node("div");
+  box.append(label,rows);
+  select.onchange = () => {
+    const matches = report.operations.filter(op =>
+      [op.attached,!op.attached,!op.enabled,op.in_flight > 0][select.selectedIndex]);
+    rows.replaceChildren(status(matches.length + " of " + report.operations.length + " reported operations"),
+      ...matches.map(op => line(op.operation,op.condition,node("span",op.in_flight + " in flight"),
+        node("span", "Circuit " + op.circuit.replaceAll("_"," ")))));
+  };
+  select.onchange();
+  return box;
+}
+
+function benchmark(report) {
+  const box = panel("Quality target", "Check scored events in the current 15-minute window against a local target.");
+  const [label,target] = field("Minimum mean quality (%)","number");
+  label.className = "pad";
+  Object.assign(target,{min:"0",max:"100",step:"0.01",required:true});
+  const [group,select] = choice("Group results by", ["Agent","Workflow"]);
+  const rows = node("div");
+  box.append(group,label,rows);
+  target.oninput = select.onchange = () => {
+    if (!target.validity.valid) return rows.replaceChildren(status("Enter a target from 0 to 100 with up to two decimal places."));
+    const items = report[select.value.toLowerCase()];
+    const cutoff = Math.round(target.valueAsNumber * 100);
+    rows.replaceChildren(status(report.current.partial ? "Incomplete window. Targets cannot be assessed." :
+      items.length + " groups shown · Missing scores are excluded."));
+    for (const {name,current} of items) {
+      const score = current?.quality_bp;
+      const verdict = score == null || report.current.partial ? "Unassessed" :
+        score < cutoff ? "Below target" : "Meets target";
+      rows.append(line(name,score == null ? "No score" : (score/100).toFixed(2) + "% · " +
+        current.scored + " of " + current.count + " scored",node("b",verdict)));
+    }
+  };
+  target.oninput();
+  return box;
 }

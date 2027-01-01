@@ -1,3 +1,4 @@
+import { studioPage } from "./studio-page.mjs";
 // Walk the authenticated native Studio with a real private Observe ledger.
 import assert from "node:assert/strict";
 import { fitWindow } from "./design-capture.mjs";
@@ -5,7 +6,7 @@ import { fitWindow } from "./design-capture.mjs";
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 
 export async function walkOperations(p, shots) {
-  await button(p, "Access policy").click();
+  await (await studioPage(p, "Access Policies")).click();
   await button(p, "Add rule").click();
   await p.getByLabel("Role", { exact: true }).fill("reader");
   await p.getByLabel("Path, e.g. /healthz").fill("/v1/jobs");
@@ -14,7 +15,7 @@ export async function walkOperations(p, shots) {
   await button(p, "Save to draft").click();
   await button(p, "Discard").waitFor();
   const response = p.waitForResponse((r) => r.url().endsWith("/api/operations"));
-  await button(p, "Operations").press("Enter");
+  await (await studioPage(p, "Health")).press("Enter");
   const sample = await (await response).json();
   assert.equal(sample.runtime.agents, 4);
   assert.equal(sample.observe.tokens, "6120");
@@ -77,7 +78,8 @@ export async function walkOperations(p, shots) {
     }, { times: 1 });
     const started = p.waitForRequest(snapshot);
     try {
-      await button(p, action).click();
+      if (action === "Access policy") await (await studioPage(p, "Access Policies")).click();
+      else await button(p, action).click();
       await started;
       await p.getByText("/v1/jobs", {exact:true}).waitFor();
       assert.equal(await p.locator("main").getAttribute("aria-busy"), "true", action);
@@ -92,10 +94,10 @@ export async function walkOperations(p, shots) {
   }
   await heldSnapshot("Access policy");
   // A failed snapshot must also restore the existing navigation and retry.
-  await button(p, "Operations").click();
+  await (await studioPage(p, "Health")).click();
   await trace.waitFor();
   await p.route(snapshot, req => req.fulfill({ status:503, json:{} }), { times:1 });
-  await button(p, "Access policy").click();
+  await (await studioPage(p, "Access Policies")).click();
   await p.getByText(/Showing data from/).waitFor();
   assert.equal(await p.locator("main").evaluate(el => el.inert || el.hasAttribute("aria-busy")), false);
   await p.getByText("/v1/jobs", {exact:true}).waitFor();
@@ -104,7 +106,7 @@ export async function walkOperations(p, shots) {
   await p.getByText("/v1/jobs", {exact:true}).waitFor();
   await button(p, "Discard").click();
   await button(p, "Discard draft").click();
-  await button(p, "Overview").click();
+  await (await studioPage(p, "Overview")).click();
   await p.getByRole("heading", {name:"Overview", exact:true}).waitFor();
   console.log("Operations passed with authenticated live sources, scope, trace parents, filtering, stale data, retry, keyboard, themes and zoom.");
 }

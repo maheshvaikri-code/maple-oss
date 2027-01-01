@@ -1,0 +1,208 @@
+#project-picker {
+  min-width: 0;
+  margin-bottom: 0.5rem;
+}
+#project-open {
+  width: 100%;
+  border-color: #464646;
+  color: #faf9f4;
+  background: #252526;
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  justify-content: space-between;
+}
+#project-open:hover {
+  border-color: #84847f;
+  background: #303031;
+}
+#project-open span {
+  min-width: 0;
+}
+#project-open :is(small, strong) {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#project-open small {
+  font-size: 0.8125rem;
+  font-weight: 470;
+  color: #cececa;
+}
+#project-open strong {
+  font-size: 1rem;
+  font-weight: 650;
+}
+#project-open::after {
+  content: "";
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  width: 0.45rem;
+  height: 0.45rem;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  margin: 0 0.35rem 0.3rem 0;
+}
+@container (max-width: 880px) {
+  #project-picker {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0.4rem 0;
+  }
+  #project-picker:not([hidden]) + .studio-tree {
+    grid-row: 3;
+  }
+  #project-open span {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #project-open small:last-child {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    padding-left: 0.5rem;
+  }
+}
+
+#project-dialog {
+  width: min(46rem, calc(100% - 2rem));
+  max-width: calc(100% - 1rem);
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  --pr-gap: 1.5rem;
+
+  & .pr-heading {
+    padding: 1rem var(--pr-gap);
+    border-bottom: 1px solid var(--line);
+  }
+  & h2 {
+    font-size: 1.3rem;
+    margin-right: auto;
+  }
+  & h4,
+  & p {
+    margin: 0;
+  }
+  & #project-content {
+    padding: 1.25rem var(--pr-gap) 0.5rem;
+  }
+  & #project-content:empty {
+    display: none;
+  }
+  & #project-content[inert] {
+    opacity: 0.65;
+  }
+  & :is(#project-message, #project-error):not(:empty) {
+    padding: 0.8rem var(--pr-gap);
+    color: var(--sub);
+    background: var(--bg);
+  }
+  & #project-error:not(:empty) {
+    background: var(--red);
+    color: var(--danger);
+  }
+  & .pr-row,
+  & .pr-fields {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & .pr-fields {
+    align-items: flex-end;
+  }
+  & .pr-fields label,
+  & .pr-row > div {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  & .pr-choice {
+    margin: 1rem 0 1.25rem;
+    background: var(--bg);
+    padding: 0.875rem 1rem;
+    border-radius: 0.5rem;
+  }
+  & details {
+    border-top: 1px solid var(--line);
+  }
+  & summary {
+    padding: 0.9rem 0.35rem;
+    font-weight: 610;
+    cursor: pointer;
+  }
+  & summary::marker,
+  & summary:hover,
+  & details[open] > summary {
+    color: var(--accent);
+  }
+  & :is(.pr-body, form:not(.pr-fields), article) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  & .pr-body {
+    padding: 0 0.35rem 1.25rem;
+  }
+  & button {
+    justify-self: start;
+  }
+  & article {
+    gap: 0.25rem;
+  }
+  & article + :is(article, form) {
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+  }
+  & .pr-text {
+    color: var(--ink);
+    white-space: pre-wrap;
+    margin: 0.45rem 0;
+  }
+  & .pr-check {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  & [type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  & :is(input, select) {
+    font-weight: 450;
+  }
+  & textarea {
+    color: var(--ink);
+    font: inherit;
+    font-weight: 450;
+    background: var(--paper);
+    border: 1px solid var(--sub);
+    padding: 0.6rem 0.8rem;
+    border-radius: 0.5rem;
+    resize: vertical;
+    width: 100%;
+    display: block;
+    margin-top: 0.3rem;
+  }
+}
+@container (max-width: 36rem) {
+  #project-dialog .pr-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #project-dialog :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+  #project-dialog :is(.pr-heading, #project-content) {
+    --pr-gap: 1rem;
+  }
+}

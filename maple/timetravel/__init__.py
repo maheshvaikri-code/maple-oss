@@ -1,6 +1,6 @@
 # MAPLE creator: Mahesh Vaijainthymala Krishnamoorthy (Mahesh Vaikri)
 
-"""Opt-in investigation of completed, synthetic procurement runs (ADR 265).
+"""Opt-in synthetic procurement and workflow investigations (ADRs 265, 266).
 
 See docs/time-travel.md for examples. Malformed arguments raise ValueError,
 missing evidence raises LookupError and inconsistent history or conflicts
@@ -15,8 +15,9 @@ from maple.durable import Database
 
 from ._scenario import DEFAULTS, STAGES
 from ._store import Journal, _uuid
+from ._timeline import WorkflowTimeline, export_history
 
-__all__ = ["TimeTravel"]
+__all__ = ["TimeTravel", "WorkflowTimeline", "export_history"]
 
 _Record = Dict[str, Any]
 _WORKFLOW = "procurement"

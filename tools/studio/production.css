@@ -1,0 +1,95 @@
+.production {
+  container-type: inline-size;
+}
+.production [role="status"] {
+  padding: 0 1.35rem 1rem;
+  font-size: 0.875rem;
+}
+.production button[aria-disabled] {
+  cursor: progress;
+  color: var(--sub);
+}
+.production article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, auto) minmax(9rem, auto);
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-items: start;
+  border-top: 1px solid var(--line);
+}
+.production details {
+  grid-column: 1 / -1;
+  width: 100%;
+  font-size: 0.875rem;
+}
+.production summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+.production code {
+  user-select: all;
+}
+.production ol {
+  padding-inline-start: 1.25rem;
+}
+@container (width < 39rem) {
+  .production article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.production dl,
+.production article .actions,
+.production-alert {
+  grid-column: 1 / -1;
+}
+.production dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  margin: .5rem 0 0;
+  gap: .875rem;
+}
+.production dt {
+  font-size: .875rem;
+  color: var(--sub);
+}
+.production dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.production .production-alert {
+  color: var(--warn);
+  font-weight: 500;
+}
+.production dialog {
+  padding: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.production dialog p {
+  margin-top: .75rem;
+}
+.production dialog code {
+  display: block;
+  margin-top: .25rem;
+}
+.production dialog .actions {
+  padding: 1rem 0 0;
+  margin-top: 1rem;
+}
+.production button {
+  min-height: 44px;
+}
+
+@container (width < 42rem) {
+  .production dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.production dialog small {
+  display: block;
+  margin-top: 1rem;
+  color: var(--sub);
+}

@@ -6,11 +6,17 @@
     <meta name="referrer" content="no-referrer" />
     <title>Management Studio · MAPLE</title>
     <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/production.css" />
+    <link rel="stylesheet" href="/ecosystem.css" />
+    <link rel="stylesheet" href="/agent-fleet.css" />
+    <link rel="stylesheet" href="/harness.css" />
     <link rel="stylesheet" href="/directory.css" />
     <link rel="stylesheet" href="/operations.css" />
     <link rel="stylesheet" href="/control.css" />
     <link rel="stylesheet" href="/builder.css" />
+    <link rel="stylesheet" href="/workflow-project.css" />
     <link rel="stylesheet" href="/routes.css" />
+    <link rel="stylesheet" href="/projects.css" />
     <script type="module" src="/studio.js"></script>
   </head>
   <body>
@@ -109,14 +115,15 @@
       <p role="alert" id="loginError"></p>
     </form>
     <div id="shell" hidden>
-      <a href="#main" class="skip">Skip to workspace</a>
+      <a href="#main" class="skip">Skip to main content</a>
       <aside>
         <div class="brand">
           <svg role="img" aria-label="MAPLE"><use href="#brand" /></svg>
         </div>
         <div class="scope">
-          <small>Workspace</small><strong id="workspace"></strong>
+          <small>Project</small><strong id="workspace"></strong>
         </div>
+        <div id="project-picker" hidden></div>
         <nav aria-label="Studio"></nav>
         <div class="identity">
           <span class="tile" id="initial"></span>

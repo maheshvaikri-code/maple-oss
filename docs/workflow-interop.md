@@ -27,7 +27,7 @@ In the output, `core.nodes.start` forks to `price` and `stock` and joins at `rev
 | Dependencies | Each edge is an ordered pair of known IDs. No duplicates, self edges, cycles, bypasses or disconnected nodes. |
 | Shape | A single step, a chain or groups of 2–8 independent steps. Each group starts after one step and ends at one common join. A join may itself start the next group. |
 | Core | GraphDefinition v1 with empty state and inputs. Handlers must be supplied separately. |
-| Web | Network v1. Capability names start with `trial-`. The step limit equals the node count. The test budget is 16 tokens and 5,000 milliseconds. |
+| Web | [Web Network graph](../apps/maple-web/NETWORKS.md). Capability names start with `trial-`. The step limit equals the node count. The test budget is 16 tokens and 5,000 milliseconds. |
 
 A failed conversion returns exit 1 with a generic diagnostic. Resolve unsupported semantics before retrying. Do not strip state, conditions, retries, approvals, compensation or side effects from a richer workflow to make it fit. This input describes topology only. It is not a parser for a vendor project or a running workflow's history. The original enterprise acceptance fixture still checks its own linear format separately.
 

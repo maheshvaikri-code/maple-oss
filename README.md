@@ -297,6 +297,7 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 | Mailbox | Domain-qualified addresses, structured packets, external references, duplicate suppression, delivery receipts and legacy translation. | [Federation](#mailbox-and-federation) · [Protocol](docs/mailbox.md) |
 | Durable exchange | Persist a single request and reply across disconnects. Bound queued work per workspace. | [Provision the exchange](docs/durable-exchange.md) · [Quotas](docs/exchange-quota.md) |
 | Resumable stream preview | Persist ordered chunks and advance a receiver cursor across restarts using a private SQLite file. | [Resume a stream](docs/resumable-streams.md) |
+| Workflow Time Travel | Rerun registered workflows from checkpoints, apply reducers, branch decisions and compare models in a private lab. | [Python quickstart and retention guide](docs/workflow-time-travel.md) |
 | Time Travel | Inspect saved checkpoints, branch a synthetic procurement workflow and compare supplier, delivery and usage changes. | [Studio debugger and Python guide](docs/time-travel.md) |
 | Durable execution | Register workers, claim with leases, pin definitions, persist decisions, reconcile effects and replay receipts. | [Ticket exercise](docs/durable-runtime.md) · [Readiness](docs/durable-readiness.md) |
 | Shared context | Store workspace facts and recover conversation state. Scope access carefully because coordination participants can read workspace checkpoints. | [Shared context](docs/shared-context.md) · [Coordination](docs/coordination.md) |
@@ -315,7 +316,7 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 | MAPLE Workspace | Cited replies, AG-UI tool and state events, restartable review receipts, shared PostgreSQL drafts, optional local Qwen and Studio usage reports. | [Private preview](docs/workspace.md) · [Team lab](docs/workspace-team.md) · [Enterprise lab](docs/workspace-enterprise.md) · [Durable workers](docs/workspace-runtime.md) |
 | Workspace browser SDK | Same-origin JavaScript client for conversation state, specialist results and runtime streams. Version 1.0.0 ships in the checkout. | [SDK contract](docs/workspace-sdk.md) · [Source](apps/maple-workspace/workspace-sdk.js) |
 | MAPLE Bot | Local document reader, passage matching, cited answers and optional event recording. | [Bot CLI](apps/maple-bot/README.md) |
-| MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) |
+| MAPLE Web | Module workers, IndexedDB, SDK, static networks, local extension, paired gateway and browser reports. | [Web app](apps/maple-web/README.md) · [Networks](apps/maple-web/NETWORKS.md) · [Web Fleet](apps/maple-web/FLEET.md) |
 | MAPLE Connect | Catalog, host handlers, grants, review, credential resolution, audit, quotas and circuit controls. | [Operation families](#maple-connect) · [Management](docs/connect-phase7.md) |
 | Management Studio | Browser sessions scoped to one tenant and workspace, capability search, workflows, agents, incidents, trends and policy reviews. | [Studio walkthrough](#management-studio) · [Coverage inventory](docs/studio-capabilities.md) |
 | Skills, hooks and plugins | The host selects visible registered tools, hooks and connector releases. Studio checks ownership, declared permissions, exact versions and approvals. Inspection installs nothing. | [Extension review](docs/studio-29.md#extension-review) · [Host binding](tools/_studio_extensions.py) |
@@ -324,6 +325,19 @@ Expand a group for the implementation, setup guide and first exercise. **Core** 
 </details>
 
 ## Agent development
+
+**Build an agent** with the [MAPLE Agents Python SDK](docs/agents.md). Start with a simulated model and a typed tool, add cited retrieval and scoped memory, then compose trusted stages. The [Studio playground](docs/agents.md#use-studio) previews three patterns on synthetic examples without submitting a job.
+
+```python
+from maple.agents import agent, simulated
+
+assistant = agent("desk", model=simulated(lambda goal: f"Received {goal}"))
+assert assistant.run("order 42").output == "Received order 42"
+```
+
+**Run agents** with the [MAPLE Agent Harness](docs/agent-harness.md). A local supervisor gives each synthetic specialist one bounded turn, saves its result and waits for an independent reviewer before releasing output. Reopen the private journal between steps, replay the evidence or start a new branch. In [Build → Agent Harness](docs/harness-workspace.md), edit synthetic supplier quotes, compare strategies, delegate checks to local processes and gate the archive lookup separately from report release.
+
+**Test agents** with the [MAPLE Test Harness](docs/harness.md). Use the existing `maple harness` commands to exercise tool policies, expected failures and recovery drills.
 
 Build the smallest useful specialist first. Give it one tool and a clear success condition. Once its decisions are reproducible, add a model, a source of evidence or a handoff to another agent.
 
@@ -504,6 +518,22 @@ flowchart TD
     Review -->|Approve| Post[Post approved draft]
     Gate -->|No| Post
 ```
+
+**Run a reviewed workflow in production.** [Install a registered release](docs/production-runtime.md), start a supervised worker and have a second operator approve its fingerprint. Inspect readiness in **Settings → Environments**, submit through **Build → Workflows** or deliver a scheduled or authenticated event. Pause new work while accepted runs drain. The guide includes a model-backed agent, role grants and rollback.
+
+**Operate a release.** [Separate Studio operator and approver sessions](docs/production-admin.md) can propose, approve, reject or pause a registered release in **Settings → Environments**. For a staged rollout, use the [campaign CLI](docs/production-rollout.md) to check signed model evaluations and cost, then require healthy pilot completions before expanding. [Poll worker and queue health](docs/production-health.md) and [rotate file-based credentials or reserve daily spend](docs/production-provider.md) on the worker host.
+
+Choose the handoff that matches the application. [Bot and Workspace](docs/production-dialog.md) send a reviewed answer, [Web Fleet and Network](docs/production-web-host.md) submit an approved case and [Agent Harness, Mailbox and A2A](docs/production-tasks.md) route tasks for triage. Each trusted host pins the destination. See [production qualification](docs/qa/production-qualification.md) for the recovery, duplicate delivery and model tests.
+
+For ordered steps, [Build → Workflows](docs/studio-workflows.md) supports a private versioned project library, typed mappings, parallel steps, conditional execution and independent release review in the offline lab. Test synthetic handlers, deliver a local event, check a due interval, inspect attempts, replay evidence or request rollback.
+
+In the unified Management Studio lab, open [Build → Graph Designer](docs/studio-graph.md) to wire tasks visually, compose saved graphs with typed inputs, test guardrails and compare checkpoint paths. Use [execution threads](docs/graph-threads.md) to call a saved graph, run a local project agent with simulated models and branch at a stored checkpoint. Reviewers can inspect pinned versions and progress without seeing thread state values.
+
+In the [unified Studio exercise](docs/studio-graph-delivery.md), propose a simulated graph in **Build → Graph Designer**, review the pinned version under **Governance → Human Approvals**, and launch it from **Execution → Workflow Runs**. A separate decision releases a paused step.
+
+[Graph Designer projects](docs/graph-advanced.md) support multi-node editing, visual version comparisons and nested debugging. Bind a saved task to a local agent, map typed fields or specify fixed outputs. Run a suite before review, inspect coverage under **Quality → Evals** and follow event timing under **Quality → Observe**. For a longer exercise, use `--graph-home` to retain synthetic designs across sessions. Staging requires independent validation and approval. For local synthetic runs, [restart recovery](docs/graph-restart.md) retains PostgreSQL checkpoints and requires fresh review before work resumes.
+
+For unattended execution, [register a reviewed graph](docs/registered-graphs.md) with a fixed handler release. Independent workers claim steps from PostgreSQL. Studio authors can confirm inputs, close the browser and reopen progress by run ID. Observers see the route and events. A separate approver grants the pending step. Try the isolated invoice example with `python -m tests.studio_graph_runtime_lab`.
 
 Use `python -m maple.designer` on Python 3.11+ to open [Graph Designer](docs/graph-designer.md). Keep its editor and auditor links private. Use the editor to inspect a route and the auditor link to check the read-only view. The local designer uses synthetic fixtures. Press Ctrl+C to stop it.
 
@@ -724,7 +754,7 @@ flowchart LR
 
 ![Studio comparing Alder and Birch after branching from recorded offers](docs/qa/time-travel.png)
 
-The preview supports a fixed offline scenario. Use ordinary durable recovery to continue interrupted production work. See the [Python API and limits](docs/time-travel.md#python-api).
+Studio supports a fixed offline scenario. The [WorkflowTimeline Python guide](docs/workflow-time-travel.md) shows how to register a trusted workflow, fork a checkpoint, change models, answer an interruption and compare results. A shared PostgreSQL journal supports sanitized imports, holds and reversible archival. Use ordinary durable recovery to continue interrupted production work. See the [Python API and limits](docs/time-travel.md#python-api).
 
 ## Integrations
 
@@ -836,6 +866,8 @@ Use the [Bot guide](apps/maple-bot/README.md) to choose files, understand matchi
 
 ### MAPLE Web
 
+Use the [private Web Network lab](apps/maple-web/NETWORK-LAB.md) to design a browser workflow, recover saved steps and hand off work to another browser. A local operator advances the simulated worker. A separate reviewer controls release of the agent output. Federation and scheduling are simulated.
+
 The browser example demonstrates parallel work. Three workers inspect price, delivery and approval independently. Their combined result determines whether an offer qualifies. No order is placed.
 
 With Node.js 22+, npm and a browser that supports module workers, open a separate terminal at the repository root. Use a fresh copy of the app if you need to preserve an existing dependency directory.
@@ -850,6 +882,8 @@ Open [the local comparison](http://127.0.0.1:4173/). At a $5,000 budget and seve
 
 | Build next | How it works | Guide |
 | --- | --- | --- |
+| Review a run across tabs | Queue a synthetic workflow, approve its exact checkpoint, fork an alternative and inspect local workers in Studio. | [Web Fleet lab](apps/maple-web/FLEET.md) |
+| Operate a signed browser desk | Verify the static build, select an upgrade and restore the previous version. | [Local rollback](apps/maple-web/FLEET.md#roll-back-a-signed-network-desk) |
 | Embed a worker in a site | Register trusted modules, validate inputs and exchange structured packets. | [Web SDK](apps/maple-web/PLATFORM.md) |
 | Compose a browser network | Define routes, parallel branches and supervisor decisions. Build and verify a static site. | [Networks and deployment](apps/maple-web/NETWORKS.md) |
 | Pair with a local service | A loopback gateway mediates permitted requests. Keep provider secrets on the host. | [Connected runtime](apps/maple-web/CONNECTED.md) |
@@ -962,9 +996,13 @@ A missing token count is unknown. A priced subtotal excludes events without a ra
 
 ## Management Studio
 
-[Studio](docs/management-studio.md) is an internal browser console scoped to one tenant and workspace per operator process. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
+Use the [Studio sidebar](docs/management-studio.md#navigate-by-task) to search 59 destinations in ten groups. Build workflows, follow their execution and inspect results under Quality. Governance keeps human decisions and audit evidence together. In [Build → Agents](docs/studio-managed-agents.md), version an agent, [preview and run saved test cases](docs/studio-agent-builder.md), test its bindings and promote an independently approved revision to an isolated offline release. In [Agent Playground](docs/studio-playground.md), compare versions on the same topic and inspect how temporary tool or model settings affect the saved suite. The [page-by-page guide](docs/studio-actions.md) covers each task and its expected result. Try changing worker capacity, advancing a virtual schedule and reviewing assignments in the disposable lab.
 
-[![Studio showing workflow incidents and the tasks involved](docs/qa/studio-29-incidents.png)](docs/studio-29.md)
+Open **[Ecosystem](docs/studio-ecosystem.md)** to find 50 functional areas, see which ones your role can open and find their standalone entry points. In the disposable lab, build an agent, run it against synthetic evidence, evaluate its answer and test a reversible offline deployment from Studio or the authenticated CLI.
+
+[Studio](docs/management-studio.md) is an internal browser console. In the unified lab or persistent local launcher, [select a project](docs/studio-projects.md) under the logo to manage organizations, switch environments, grant reviewer access and share templates. Business data stays read-only in the persistent project launcher. The single-project server retains its fixed scope. Search for an agent, open its assigned runs and inspect the task behind an incident. In [Workbench](docs/studio-workbench.md), compare evaluations, examine Connect permissions and review recovery evidence.
+
+[![Studio workspace overview with the task sidebar and recent workflows](docs/qa/studio-actions-light.png)](docs/studio-actions.md)
 
 For the [review lab](docs/studio-pilot.md), use a private unprivileged POSIX account, Python 3.12 and PostgreSQL 17 tools on your PATH. From the checkout with the virtual environment active, run
 
@@ -1136,7 +1174,7 @@ A database backup can pass its integrity checks and still be older than the last
 1. **Before an upgrade**, record active versions, pending work, approvals, leases and outstanding effect keys. Test restoration in isolation. Follow the [graph upgrade check](docs/graph-qualification.md).
 2. **During rollout**, admit compatible workers gradually and verify that old receipts remain readable. If compatibility fails, stop new admissions and use the [worker rollback rehearsal](docs/rollback-rehearsal.md) to check the prior build against the current schema.
 3. **After a writer failure**, suspend dispatch and external effects. Require independent exclusion of the former writer, verified replay position and matched receipts before any promotion. The [controlled failover drill](docs/automatic-failover.md) is a lab exercise.
-4. **Before resuming**, compare [restore evidence](docs/restore-evidence.md) with client acknowledgments and provider records. Isolate missing or disputed updates for [reconciliation](docs/enterprise-reconciliation.md). Record elapsed recovery time and any lost acknowledged work.
+4. **Before resuming**, compare [restore evidence](docs/restore-evidence.md) including guarded graph plans, checkpoints and audit events, with client acknowledgments and provider records. Isolate missing or disputed updates for [reconciliation](docs/enterprise-reconciliation.md). Record elapsed recovery time and any lost acknowledged work.
 
 Use [recovery assurance](docs/recovery-assurance.md) for synthetic failure scenarios. A successful local rehearsal cannot establish regional recovery objectives or prove the behavior of another storage system.
 

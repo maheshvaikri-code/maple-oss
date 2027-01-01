@@ -1,0 +1,2 @@
+# Production qualification plan
+Parallel tracks use ADR 288 and the existing event contract. Isolate host integrations by component. Use actual component operations, synthetic inputs and private registration. Separately verify a consistent PostgreSQL copy, load and recovery. Then run combined regressions, independent verification and record operational gaps. Preserve existing lab behavior. No public APIs or remote changes.

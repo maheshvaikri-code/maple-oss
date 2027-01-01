@@ -1,11 +1,20 @@
 # MAPLE Web
 
+[Web Network in Studio](NETWORK-LAB.md) adds a private workflow designer, browser checkpoints, peer handoff and independent review. It simulates partner domains and background work on one machine.
+
+[Studio Agent Harness](../../docs/agent-harness.md#run-studio) lets two local users step through a synthetic agent team and review the result with a private SQLite journal.
+
 [MAPLE home](../../README.md) · [Start](#start) · [Observe](#inspect-browser-runs-with-maple-observe) · [SDK](#embed-the-sdk) · [Changes](#changes-in-this-checkout)
 
 Compare supplier offers in your browser. Three workers independently
 check price, delivery and the approval flag you supply. The page recommends
 the cheapest qualifying offer. Ties go to earlier delivery, then input
 order. **No mode can place an order.**
+
+**Need a human review across tabs?** [Start Web Fleet in Studio](FLEET.md).
+Queue a synthetic workflow, approve its exact checkpoint, branch the run
+and inspect worker progress. This separate lab uses private PostgreSQL.
+The browser-only comparison below requires no sign-in or database.
 
 ## Start
 

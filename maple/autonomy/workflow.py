@@ -814,6 +814,7 @@ class Workflow:
         self.boundary = boundary
         self.execution_journal = execution_journal
         self._nodes: Dict[str, NodeHandler] = {}
+        self._subworkflows: Dict[str, Workflow] = {}
         self._direct_edges: Dict[str, Optional[str]] = {}
         self._conditional_edges: Dict[str, Dict[str, Optional[str]]] = {}
         self._routers: Dict[str, RouteSelector] = {}
@@ -903,7 +904,10 @@ class Workflow:
                 context,
             )
 
-        return self.add_node(name, execute_subworkflow)
+        registered = self.add_node(name, execute_subworkflow)
+        if registered.is_ok():
+            self._subworkflows[name] = workflow
+        return registered
 
     def set_entry_point(self, name: str) -> Result[None, Error]:
         """Set the first node executed by the workflow."""
