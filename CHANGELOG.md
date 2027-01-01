@@ -10,6 +10,10 @@
 
 ### Production runtime
 
+- Added [release administration](docs/production-admin.md) through separate authenticated operator and approver listeners, scoped health alerts and recovery checks for the new database functions.
+- Added [private rollout plans](docs/production-rollout.md) with per-workspace manifests, signed model quality and cost checks, synthetic triage checks and pilot completion gates.
+- Added [worker credential rotation](docs/production-provider.md), optional daily spend reservations and temporary withdrawal after provider failures. Existing environment-based credentials remain supported.
+
 - Include registered release decisions, pending proposals, pauses and admission definitions in [workspace recovery evidence](docs/restore-evidence.md#production-release-checks). Refresh production references on the trusted source before cutover.
 
 - Connect Bot, Workspace, Web Network, Fleet, Agent Harness, Mailbox and A2A to registered releases through [private host integrations](docs/production-runtime.md). Add a triage worker, independent Network handoff confirmation, tab-safe citation review, a cold recovery regression and an opt-in local Qwen trial.

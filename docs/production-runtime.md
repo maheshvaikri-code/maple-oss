@@ -20,6 +20,13 @@ Use this path for an operator-installed graph with trusted handlers. An operator
 
 These integrations are private host calls. Applications keep their existing launch modes. The [qualification record](qa/production-qualification.md) distinguishes the local model trial, a bounded remote worker exercise and outstanding site tests.
 
+## Choose an operations path
+
+- For one workspace follow the procedure below. [Managed release sessions](production-admin.md) can perform individual decisions from Studio after owner installation. Use a separate login and authentication profile per person.
+- For multiple workspaces start with the [campaign guide](production-rollout.md). Generate the manifests first, install each as described below and use the campaign commands for **both** decisions. Individual CLI and Studio controls do not apply the additional evaluation and pilot gates.
+- Configure [health polling](production-health.md) before sending traffic. Route alerts through the site monitor. A worker heartbeat alone cannot establish successful completion.
+- When upgrading an existing gate, reinstall the SQL as owner and reapply the dedicated grants before starting the new sessions. Refresh the [trusted recovery evidence](restore-evidence.md#production-release-checks) after verifying the upgrade.
+
 ## 1. Prepare a release
 
 Use a reviewed source checkout on a private POSIX host with Python 3.11+, the durable, security and llm extras, and a dedicated PostgreSQL 14+ database. The text worker needs an OpenAI SDK exposing DefaultHttpxClient. Use a private socket or verified TLS. Keep owner, worker, operator, approver, submitter and observer credentials in separate service environments. Never grant ordinary logins table writes, owner membership or superuser access. Allocate a unique workspace per tenant in this database. Review backup and restore before enrolling.
@@ -71,7 +78,7 @@ Review the underlying [registered roles](registered-graphs.md) too. Operator and
 
 ## 3. Start the worker and activate
 
-As runner, inject MAPLE_MODEL_KEY from the site secret manager. Use a private 0700 worker directory owned by the service. Supervise this foreground command and allow graceful SIGTERM drain.
+As runner, configure [private credential rotation and spend reservations](production-provider.md) using MAPLE_MODEL_KEY_FILE or inject MAPLE_MODEL_KEY from the site secret manager. Use a private 0700 worker directory owned by the service. Supervise this foreground command and allow graceful SIGTERM drain.
 
 ~~~sh
 python -m tools.production_agent --endpoint http://127.0.0.1:6930/v1 \
@@ -114,7 +121,7 @@ python -m tools.management_studio --tenant northstar --workspace procurement \
   --role author --identity "$RUNROOT/author.json" --production-manifest "$RELEASE"
 ~~~
 
-Check **Settings → Environments** for the exact version, fingerprint, worker count, activation and revision. Open **Build → Workflows** to submit typed inputs or inspect a receipt. Reviewers can inspect progress. The operator CLI owns release changes. Keep sensitive answers and inputs in protected runtime storage. The worker ledger records outcome, duration and a hashed trace.
+Check **Settings → Environments** for the exact version, fingerprint, worker count, activation and revision. Open **Build → Workflows** to submit typed inputs or inspect a receipt. Reviewers can inspect progress. Release changes require the host CLI or [dedicated Studio release sessions](production-admin.md). Author and reviewer sessions retain their existing permissions. Keep sensitive answers and inputs in protected runtime storage. The worker ledger records outcome, duration and a hashed trace.
 
 ## 5. Pause, reconcile and roll back
 
