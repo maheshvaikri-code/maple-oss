@@ -1,14 +1,15 @@
 maple-bot {
   color-scheme: light dark;
-  --ink: light-dark(#132439, #eef5ff);
-  --muted: light-dark(#536379, #b8c8dc);
-  --surface: light-dark(#fff, #172638);
-  --line: light-dark(#d5dee8, #35485e);
-  --control: light-dark(#78889a, #8297ae);
-  --accent: light-dark(#006b60, #61dfca);
-  --on-accent: light-dark(#fff, #102238);
-  --soft: light-dark(#e4f4f1, #143e40);
-  --focus: light-dark(#1559ca, #92caff);
+  --ink: light-dark(#141415, #fafaf8);
+  --muted: light-dark(#595955, #bebeb9);
+  --surface: light-dark(#fff, #1e1e1f);
+  --line: light-dark(#e3e1da, #404041);
+  --control: light-dark(#80807b, #90908d);
+  --accent: light-dark(#b42a0d, #ff785d);
+  --primary: #ff4a26;
+  --on-accent: #141415;
+  --soft: light-dark(#fff0ea, #392622);
+  --focus: var(--accent);
   --gap: clamp(10px, 2vw, 20px);
   overflow-wrap: anywhere;
   position: fixed;
@@ -19,6 +20,7 @@ maple-bot {
   font:
     14px/1.45 system-ui,
     sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 maple-bot * {
   box-sizing: border-box;
@@ -41,7 +43,7 @@ maple-bot [data-bot="panel"] {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 12px 50px #0c332d32;
+  box-shadow: 0 12px 50px #14141532;
 }
 maple-bot [data-bot="panel"][hidden] {
   display: none;
@@ -86,7 +88,7 @@ maple-bot button:disabled {
 maple-bot button:is([data-bot="toggle"], [data-bot="ask"], [data-bot="submit"]) {
   color: var(--on-accent);
   border-color: transparent;
-  background: var(--accent);
+  background: var(--primary);
 }
 maple-bot button:not(:disabled):hover {
   filter: brightness(0.92);
@@ -102,7 +104,7 @@ maple-bot button[data-bot="toggle"] {
   padding: 0 18px;
   height: 52px;
   border-radius: 12px;
-  box-shadow: 0 5px 18px #0c332d38;
+  box-shadow: 0 5px 18px #14141538;
 }
 maple-bot [data-bot="toggle"]::before {
   content: "•••";
@@ -116,7 +118,7 @@ maple-bot [data-bot="heading"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #102238;
+  background: #141415;
   color: white;
   margin: 0 calc(-1 * var(--gap));
   padding: 10px var(--gap);
@@ -126,7 +128,7 @@ maple-bot button[data-bot="close"] {
   background: #ffffff15;
   border: none;
   font-size: 24px;
-  outline-color: var(--surface);
+  outline-color: #ff785d;
 }
 maple-bot [data-bot="row"],
 maple-bot [data-bot="samples"],

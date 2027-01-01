@@ -26,8 +26,8 @@ input {
 button[type="submit"],
 #allow,
 #generate {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--on-primary);
   padding: 11px 16px;
 }
 button[type="submit"]:hover:enabled,

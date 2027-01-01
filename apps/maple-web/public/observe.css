@@ -94,7 +94,7 @@
   margin-top: 16px;
 }
 #observe #observe-export {
-  background: var(--accent);
+  background: var(--primary);
   color: var(--on-accent);
 }
 #observe #observe-export:hover:enabled {

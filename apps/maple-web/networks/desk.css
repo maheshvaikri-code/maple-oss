@@ -1,22 +1,22 @@
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#132439, #eef5ff);
-  --muted: light-dark(#536379, #b8c8dc);
-  --canvas: light-dark(#f4f6f9, #0e1825);
-  --surface: light-dark(#fff, #172638);
-  --line: light-dark(#d5dee8, #35485e);
-  --control: light-dark(#78889a, #8297ae);
-  --accent: light-dark(#006b60, #61dfca);
-  --on-accent: light-dark(#fff, #102238);
-  --hover: light-dark(#00554d, #94eddd);
-  --soft: light-dark(#e4f4f1, #143e40);
-  --focus: light-dark(#1559ca, #92caff);
-  --error: light-dark(#a02c20, #ffad9e);
-  font-variant-numeric: tabular-nums;
+  --ink: light-dark(#141415, #fafaf8);
+  --muted: light-dark(#595955, #bebeb9);
+  --canvas: light-dark(#f8f7f2, #141415);
+  --surface: light-dark(#fff, #1e1e1f);
+  --line: light-dark(#e3e1da, #404041);
+  --control: #858580;
+  --accent: light-dark(#b42a0d, #ff785d);
+  --primary: #ff4a26;
+  --on-primary: #141415;
+  --hover: #ff6849;
+  --soft: light-dark(#ffede8, #402622);
+  --error: light-dark(#aa2e26, #ff99a6);
   overflow-wrap: anywhere;
   font:
     16px/1.5 system-ui,
     sans-serif;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--canvas);
 }
@@ -31,7 +31,7 @@ ol {
   margin: 0;
 }
 header {
-  background: #102238;
+  background: #141415;
   color: white;
 }
 .bar,
@@ -43,7 +43,6 @@ main {
 .heading,
 .trace,
 footer,
-.bar strong,
 li {
   display: flex;
   align-items: center;
@@ -54,21 +53,14 @@ li {
   flex-wrap: wrap;
   padding: 8px 0;
 }
-.bar strong {
-  letter-spacing: 0.09em;
-}
-svg {
-  width: 26px;
-  color: #61dfca;
-}
 .divider {
-  border-left: 1px solid #77938a;
+  border-left: 1px solid #595955;
   padding-left: 15px;
-  color: #d3e5df;
+  color: #fafaf8;
 }
 .local {
   margin-left: auto;
-  color: #d3f8d7;
+  color: #bebeb9;
   font-size: 0.84rem;
 }
 .local:before {
@@ -76,7 +68,7 @@ svg {
   display: inline-block;
   width: 8px;
   height: 8px;
-  background: #61dfca;
+  background: #84cba2;
   border-radius: 50%;
   margin-right: 8px;
 }
@@ -111,7 +103,7 @@ li span {
 section {
   min-width: 0;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: 8px;
   padding: 24px;
   border: 1px solid var(--line);
 }
@@ -152,7 +144,7 @@ button:hover:enabled {
   background: var(--soft);
 }
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 .link {
@@ -190,8 +182,8 @@ textarea {
 }
 #run,
 #cancel {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--on-primary);
   width: 100%;
   padding: 12px;
   font-size: 1rem;
@@ -226,7 +218,7 @@ li:before {
   line-height: 37px;
   text-align: center;
   background: var(--canvas);
-  border-radius: 12px;
+  border-radius: 8px;
   color: var(--ink);
 }
 li + li {
@@ -251,17 +243,17 @@ li span {
 }
 [data-status="completed"]:before,
 [data-state="success"] #status {
-  background: #dff4e7;
-  color: #10563c;
+  background: light-dark(#dff4e7, #19382c);
+  color: light-dark(#10563c, #a1e2bd);
 }
 [data-status="started"]:before {
-  background: #fff1bc;
-  color: #794007;
+  background: light-dark(#fff1bc, #392c1d);
+  color: light-dark(#794007, #ffca78);
 }
 [data-status="failed"]:before,
 [data-state="error"] #status {
-  background: #ffe5df;
-  color: #902e23;
+  background: light-dark(#ffe5df, #43232b);
+  color: light-dark(#902e23, #ff99a6);
 }
 .trace {
   padding-top: 13px;
@@ -302,13 +294,15 @@ footer {
     padding: 16px;
   }
   .divider {
+    padding-left: 8px;
     font-size: 0.85rem;
   }
   .bar {
     gap: 8px;
   }
-  .bar strong {
-    gap: 6px;
+  .bar svg {
+    width: 92px;
+    height: auto;
   }
   .examples button {
     padding: 6px 9px;
