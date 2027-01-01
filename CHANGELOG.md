@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+### Registered graph execution
+
+- Register a reviewed Designer document and trusted handler revision through [maple.durable.graph_runtime](docs/registered-graphs.md). Independent workers discover eligible runs in PostgreSQL, renew registration and stop between transitions.
+- Attach a fixed workspace to Studio to confirm typed requests, follow the route and reopen a receipt. A dedicated graph observer can inspect progress without checkpoint values or approval rights.
+- Added qualification for worker contention, database restart, approval recovery, lost responses and uncertain effects. The installer is opt-in. Existing lab approvals remain separate.
+
 ### Durable recovery
 
 - [Workspace restore evidence](docs/restore-evidence.md) now covers guarded graph definitions, checkpoints and audit records. Refresh trusted references before a planned cutover. Recovery checks exercise sudden worker loss before an effect acknowledgment and restore a pending approval from a verified cold copy.
