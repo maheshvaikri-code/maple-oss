@@ -387,3 +387,81 @@ pre {
     min-height: 44px;
   }
 }
+
+.graph-overview {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  height: 116px;
+  margin-top: 8px;
+  cursor: crosshair;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  border-radius: 6px;
+  fill: var(--muted);
+}
+.graph-overview path,
+.graph-overview .map-frame {
+  fill: none;
+  stroke: var(--muted);
+  vector-effect: non-scaling-stroke;
+}
+.graph-overview .map-selected {
+  fill: var(--green);
+}
+.graph-overview .map-frame {
+  stroke: var(--green);
+  stroke-width: 2;
+}
+.selection-tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 12px;
+}
+#panel .selection-tools button {
+  margin: 0;
+  padding-inline: 8px;
+  width: auto;
+}
+.selection-tools output {
+  width: 100%;
+}
+.selection-tools button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: currentColor;
+}
+dialog:has(.version-pair) {
+  width: min(1060px, 94vw);
+}
+.version-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+}
+.version-pair > div {
+  min-width: 0;
+}
+.version-map.canvas {
+  height: clamp(280px, 44dvh, 540px);
+  border: 1px solid var(--line);
+  margin-block: 8px;
+}
+.version-map.canvas button.flow-node[data-change] {
+  outline: 3px dashed var(--warning);
+  outline-offset: 3px;
+}
+.version-map.canvas button.flow-node[data-change="Added"] {
+  outline-color: var(--green);
+}
+.version-map.canvas button.flow-node[data-change="Removed"] {
+  outline-color: var(--danger);
+}
+.version-map.canvas button.flow-node:focus-visible {
+  outline-style: solid;
+}
+.version-pair + output {
+  display: block;
+  overflow-wrap: anywhere;
+}

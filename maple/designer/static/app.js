@@ -249,18 +249,148 @@ export function mountDesigner(root, transport, extensions = {}) {
         cancelConnection();
       }
     });
+  const overview = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "svg",
+  );
+  overview.setAttribute("class", "graph-overview");
+  overview.setAttribute("aria-hidden", "true");
+  const jump = el("select");
+  jump.setAttribute("aria-label", "Center on node");
+  jump.onchange = () => {
+    canvas.center(jump.value);
+    jump.value = "";
+  };
+  let group = new Set(),
+    clipboard,
+    multi = false;
   const canvas = createCanvas($("canvas"), {
-    select(name) {
+    overview,
+    select(name, extend) {
       if (wire) return finishConnection(name);
-      selected = name;
-      render();
+      if ((extend || multi) && !read) {
+        if (group.has(name) && group.size > 1) group.delete(name);
+        else group.add(name);
+        selected = group.has(name) ? name : group.values().next().value;
+      } else selected = name;
+      render((extend || multi) && !read);
     },
-    move(name, x, y) {
-      edit((d) => {
-        d.positions[name] = [x, y];
-      }, name);
+    move(name, _x, _y, positions) {
+      edit(
+        (d) => {
+          for (const [key, point] of Object.entries(positions))
+            d.positions[key] = point;
+        },
+        name,
+        false,
+        group.has(name),
+      );
     },
     drop: (kind, x, y) => insert(kind, [x, y]),
+  });
+  function align(axis) {
+    const { points } = layout(doc.graph, doc.positions);
+    edit(
+      (d) => {
+        const occupied = [];
+        const spacing = axis ? 240 : 96;
+        for (const name of group) {
+          const position = points.get(name);
+          const overlaps = () =>
+            occupied.some((p) => Math.abs(position[1 - axis] - p) < spacing);
+          while (overlaps() && position[1 - axis] <= 5000)
+            position[1 - axis] += spacing;
+          if (position[1 - axis] > 5000)
+            throw Error(
+              "Move the selection away from the canvas edge and retry.",
+            );
+          occupied.push(position[1 - axis]);
+          position[axis] = points.get(selected)[axis];
+          d.positions[name] = position;
+        }
+      },
+      selected,
+      false,
+      true,
+    );
+  }
+  function copyNodes() {
+    clipboard = { source: doc, names: [...group], offset: 0 };
+    $("paste-nodes").disabled = false;
+    status("Copied " + group.size + " nodes in this graph");
+  }
+  function pasteNodes() {
+    if (!clipboard) return;
+    const { source, names } = clipboard;
+    const protections = (snapshot) =>
+      pretty({
+        ...snapshot.policy,
+        rules: snapshot.policy.rules.filter(
+          (rule) => !rule.target || names.includes(rule.target.split(":")[0]),
+        ),
+        effects: names.filter((name) => snapshot.effects.includes(name)),
+      });
+    if (protections(source) !== protections(doc))
+      throw Error("Guardrails or effects changed. Copy the selection again.");
+    const used = new Set(keys(doc.graph.nodes));
+    if (used.size + names.length > 64)
+      throw Error("Paste would exceed 64 nodes.");
+    function reserve(name, taken) {
+      let id,
+        i = 1;
+      do {
+        id = name.slice(0, 50) + "_copy" + i++;
+      } while (taken.has(id));
+      taken.add(id);
+      return id;
+    }
+    const ids = new Map(names.map((name) => [name, reserve(name, used)]));
+    const remap = (name) => ids.get(name) ?? name;
+    const { points } = layout(source.graph, source.positions);
+    const offset = 96 * ++clipboard.offset;
+    edit(
+      (d) => {
+        for (const [name, id] of ids) {
+          const node = structuredClone(source.graph.nodes[name]);
+          if (node.next) node.next = remap(node.next);
+          if (node.fork) {
+            node.fork = node.fork.map(remap);
+            node.join = remap(node.join);
+          }
+          if (node.routes)
+            for (const k of keys(node.routes))
+              node.routes[k] = remap(node.routes[k]);
+          d.graph.nodes[id] = node;
+          const [x, y] = points.get(name);
+          d.positions[id] = [
+            Math.min(5000, x + offset),
+            Math.min(5000, y + offset),
+          ];
+          if (source.effects.includes(name)) d.effects.push(id);
+        }
+        const taken = new Set(d.policy.rules.map((r) => r.id));
+        for (const rule of source.policy.rules) {
+          if (!ids.has(rule.target?.split(":")[0])) continue;
+          d.policy.rules.push({
+            ...structuredClone(rule),
+            id: reserve(rule.id, taken),
+            target: rule.target.split(":").map(remap).join(":"),
+          });
+        }
+        group = new Set(ids.values());
+      },
+      ids.values().next().value,
+      true,
+      true,
+    );
+    status("Pasted " + names.length + " nodes. Connect them, then validate.");
+  }
+  $("canvas").addEventListener("keydown", (event) => {
+    if (read || busy || wire || !(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key !== "c" && key !== "v") return;
+    event.preventDefault();
+    action(key === "c" ? copyNodes : pasteNodes)();
   });
   function remember(stack) {
     if (stack.length >= 40) stack.shift();
@@ -274,7 +404,7 @@ export function mountDesigner(root, transport, extensions = {}) {
     render();
     status("History updated");
   }
-  function edit(fn, name = selected, fit = false) {
+  function edit(fn, name = selected, fit = false, preserve = false) {
     if (read || busy) return;
     let copy = structuredClone(doc);
     copy = fn(copy) ?? copy;
@@ -285,12 +415,14 @@ export function mountDesigner(root, transport, extensions = {}) {
     selected = name;
     version = 0;
     dialog.close();
-    render();
+    render(preserve);
     if (fit) canvas.fit();
     status("Validate before saving");
   }
   function load(document, id, latest) {
     wire = null;
+    clipboard = null;
+    multi = false;
     fresh = false;
     doc = document;
     library();
@@ -306,7 +438,13 @@ export function mountDesigner(root, transport, extensions = {}) {
     canvas.fit();
     status(id ? "Version loaded" : "Synthetic example");
   }
-  function render() {
+  function render(preserve = false) {
+    if (!preserve) group = new Set([selected]);
+    jump.replaceChildren(
+      new Option("Center on…", ""),
+      ...keys(doc.graph.nodes).map((name) => new Option(name, name)),
+    );
+    jump.options[0].disabled = true;
     refreshPicker();
     root.host?.toggleAttribute(
       "data-dirty",
@@ -322,8 +460,9 @@ export function mountDesigner(root, transport, extensions = {}) {
     $("undo").disabled = !back.length;
     $("redo").disabled = !forward.length;
     $("layout").disabled = read;
-    canvas.render(doc, selected, read || !!wire);
+    canvas.render(doc, selected, read || !!wire, group);
     inspect();
+    root.host?.dispatchEvent(new CustomEvent("graph-render"));
   }
   function library() {
     const l = $("library");
@@ -368,10 +507,14 @@ export function mountDesigner(root, transport, extensions = {}) {
       button("Graph JSON", source),
       el("hr"),
       el("h3", "Navigation"),
+      overview,
+      jump,
       el(
         "p",
         "Drag the background to pan. Tab to a node and press Enter to inspect it." +
-          (read ? "" : " Use arrow keys to move it."),
+          (read
+            ? ""
+            : " Shift-click to select more. Arrow keys move the selection."),
       ),
     );
   }
@@ -434,6 +577,30 @@ export function mountDesigner(root, transport, extensions = {}) {
       el("hr"),
       el("h3", "Routing"),
     );
+    if (!read && !wire) {
+      const controls = el("div", "", "selection-tools");
+      const toggle = button("Multi-select", () => {
+        multi = !multi;
+        toggle.setAttribute("aria-pressed", String(multi));
+      });
+      toggle.setAttribute("aria-pressed", String(multi));
+      const paste = button("Paste", pasteNodes);
+      paste.id = "paste-nodes";
+      paste.disabled = !clipboard;
+      controls.append(toggle, button("Copy", copyNodes), paste);
+      if (group.size > 1)
+        controls.append(
+          el("output", group.size + " selected"),
+          button("Align left", () => align(0)),
+          button("Align top", () => align(1)),
+          button("Clear group", () => {
+            multi = false;
+            render();
+            focusSelectedNode();
+          }),
+        );
+      box.querySelector("hr").before(controls);
+    }
     if (n.next) box.append(el("p", "Next → " + title(n.next)));
     else if (n.fork)
       box.append(
@@ -790,6 +957,69 @@ export function mountDesigner(root, transport, extensions = {}) {
         ),
       );
   }
+  function compareMaps(result, versions, documents) {
+    const pair = el("div", "", "version-pair");
+    const description = el(
+      "output",
+      "Select a node to inspect its definition.",
+    );
+    result.append(pair, description);
+    documents.forEach((current, i) => {
+      const other = documents[1 - i];
+      const column = el("div");
+      const map = el("div", "", "version-map");
+      map.id = "version-map-" + i;
+      const canvas = createCanvas(map, {
+        select(name) {
+          description.textContent =
+            "v" +
+            versions[i] +
+            " · " +
+            name +
+            " · " +
+            JSON.stringify(current.graph.nodes[name]);
+        },
+      });
+      column.append(
+        el("h3", "v" + versions[i] + " · " + title(current.graph.name)),
+        map,
+      );
+      pair.append(column);
+      canvas.render(current, null, true);
+      const changes = [];
+      for (const card of map.querySelectorAll(".flow-node")) {
+        const name = card.dataset.name;
+        const definition = (d) =>
+          pretty([
+            d.graph.nodes[name],
+            d.positions[name],
+            d.effects.includes(name),
+            d.policy.rules.filter(
+              (rule) => rule.target?.split(":")[0] === name,
+            ),
+          ]);
+        const change = !Object.hasOwn(other.graph.nodes, name)
+          ? i
+            ? "Added"
+            : "Removed"
+          : definition(current) !== definition(other)
+            ? "Changed"
+            : "";
+        if (!change) continue;
+        card.dataset.change = change;
+        card.querySelector(".flow-copy span").textContent = change;
+        changes.push(change + " · " + name);
+      }
+      column.append(
+        row(
+          button("−", () => canvas.zoom(1 / 1.2)),
+          button("Fit", canvas.fit),
+          button("+", () => canvas.zoom(1.2)),
+        ),
+        el("p", changes.join(", ") || "No node changes"),
+      );
+    });
+  }
   async function versions() {
     const { versions } = await api("list", {}, undefined, "Versions");
     modal("Versions");
@@ -803,20 +1033,36 @@ export function mountDesigner(root, transport, extensions = {}) {
         right = field(dialog, "To version", ids[0], ids);
       const result = el("div");
       result.setAttribute("aria-live", "polite");
+      left.onchange = right.onchange = () => result.replaceChildren();
       dialog.append(
         button("Compare", async () => {
-          const { changes } = await api("diff", {
-            left: +left.value,
-            right: +right.value,
-          });
-          result.replaceChildren(el("p", changes.length + " changes"));
-          for (const c of changes)
-            result.append(
-              el(
-                "pre",
-                c.path + "\n− " + pretty(c.before) + "\n+ " + pretty(c.after),
-              ),
-            );
+          $("message").textContent = "";
+          const ids = [+left.value, +right.value];
+          result.replaceChildren(el("p", "Comparing versions…"));
+          left.disabled = right.disabled = true;
+          try {
+            const { changes } = await api("diff", {
+              left: ids[0],
+              right: ids[1],
+            });
+            const documents = [];
+            for (const version of ids)
+              documents.push((await api("get", { version })).document);
+            result.replaceChildren(el("p", changes.length + " changes"));
+            compareMaps(result, ids, documents);
+            for (const c of changes)
+              result.append(
+                el(
+                  "pre",
+                  c.path + "\n− " + pretty(c.before) + "\n+ " + pretty(c.after),
+                ),
+              );
+          } catch (error) {
+            result.replaceChildren();
+            throw error;
+          } finally {
+            left.disabled = right.disabled = false;
+          }
         }),
         result,
       );
@@ -1098,6 +1344,21 @@ export function mountDesigner(root, transport, extensions = {}) {
         readOnly: () => read,
         edit: (next, name) => edit(() => next, name, true),
       });
+    extensions.advanced?.({
+      root,
+      readOnly: read,
+      getDocument: () => doc,
+      selection: () => selected,
+      version: () => version,
+      base: () => base,
+      reloadVersion: async id => {
+        const {versions} = await api("list");
+        const saved = await api("get", {version:id});
+        load(saved.document,id,versions[0].id);
+        root.host.dispatchEvent(new CustomEvent("graph-saved",{detail:id,bubbles:true}));
+      },
+      edit: (next, name) => edit(() => next, name, true),
+    });
     initialized = true;
     refreshPicker();
     if ($("retry-graph")) $("retry-graph").hidden = true;

@@ -140,10 +140,10 @@ const arrows = new Map([["ArrowUp", [0,-1]], ["ArrowDown", [0,1]],
   ["ArrowLeft", [-1,0]], ["ArrowRight", [1,0]]]);
 
 /** Render immutable snapshots. The host commits edits through move and drop. */
-export function createCanvas(element, { select, move, drop }) {
+export function createCanvas(element, { select, move, drop, overview }) {
   const layer = html("div", "flow-layer");
   const wires = svg("svg", { class: "flow-wires", "aria-hidden": "true" });
-  const marker = element.id === "coverage-map" ? "coverage-tip" : "flow-tip";
+  const marker = (element.id || "thread") + "-tip";
   const tip = svg("marker", { id: marker, markerWidth: 8, markerHeight: 8,
     refX: 8, refY: 4, orient: "auto", markerUnits: "userSpaceOnUse" });
   tip.append(svg("path", { d: "M0 0 8 4 0 8Z", fill: "#64778e" }));
@@ -153,7 +153,54 @@ export function createCanvas(element, { select, move, drop }) {
   element.classList.add("canvas");
   element.replaceChildren(layer);
 
+  let group = new Set();
+  const frame = svg("rect", { class: "map-frame" });
+
+  function drawOverview() {
+    if (!overview || !points.size) return;
+    const xs = Array.from(points.values(), p => p[0]);
+    const ys = Array.from(points.values(), p => p[1]);
+    const left = Math.min(...xs) - 40, top = Math.min(...ys) - 40;
+    overview.setAttribute("viewBox", [left, top, Math.max(...xs) - left + WIDTH + 60,
+      Math.max(...ys) - top + HEIGHT + 40].join(" "));
+    overview.replaceChildren();
+    for (const { from, to } of links) {
+      overview.append(svg("path", { d: connector(points.get(from), points.get(to))[0] }));
+    }
+    for (const [name, [x, y]] of points) {
+      overview.append(svg("rect", { x, y, width: WIDTH, height: HEIGHT, rx: 12,
+        class: group.has(name) ? "map-selected" : "" }));
+    }
+    overview.append(frame);
+    viewport();
+  }
+
+  function viewport() {
+    if (!overview) return;
+    frame.setAttribute("x", -tx / scale);
+    frame.setAttribute("y", -ty / scale);
+    frame.setAttribute("width", element.clientWidth / scale);
+    frame.setAttribute("height", element.clientHeight / scale);
+  }
+
+  function center(name) {
+    const [x,y] = points.get(name);
+    scale = Math.max(0.5, Math.min(1, (element.clientWidth - 24) / WIDTH));
+    tx = element.clientWidth / 2 - (x + WIDTH / 2) * scale;
+    ty = element.clientHeight / 2 - (y + HEIGHT / 2) * scale;
+    transform();
+    cards.get(name).focus({ preventScroll: true });
+  }
+
+  overview?.addEventListener("click", event => {
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(overview.getScreenCTM().inverse());
+    const distance = ([x,y]) => Math.hypot(p.x - x - WIDTH/2, p.y - y - HEIGHT/2);
+    const [name] = [...points].filter(([key]) => key !== END).sort((a,b) => distance(a[1])-distance(b[1]))[0] ?? [];
+    if (name) center(name);
+  });
+
   function transform() {
+    viewport();
     layer.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
     element.style.backgroundPosition = `${tx}px ${ty}px`;
     const dots = Math.max(12, 20 * scale);
@@ -183,6 +230,7 @@ export function createCanvas(element, { select, move, drop }) {
   }
 
   function draw() {
+    drawOverview();
     for (const [name, point] of points) place(cards.get(name), ...point);
     for (const { from, to, path, badge } of links) {
       const [line, x, y] = connector(points.get(from), points.get(to));
@@ -200,7 +248,8 @@ export function createCanvas(element, { select, move, drop }) {
     transform();
   }
 
-  function render(doc, selected, locked) {
+  function render(doc, selected, locked, selection = new Set([selected])) {
+    group = selection;
     const active = element.getRootNode().activeElement;
     const focused = layer.contains(active) ? active.dataset.name : null;
     const initial = !points.size;
@@ -224,7 +273,7 @@ export function createCanvas(element, { select, move, drop }) {
     }
     for (const name of points.keys()) {
       const button = name === END ? html("span", "flow-end", "End") :
-        card(name, doc.graph.nodes[name], joins.has(name), guarded.has(name), name === selected);
+        card(name, doc.graph.nodes[name], joins.has(name), guarded.has(name), group.has(name));
       if (links.some(link => link.to === name)) button.classList.add("flow-in");
       const routes = links.filter(link => link.from === name);
       if (routes.length) {
@@ -250,20 +299,35 @@ export function createCanvas(element, { select, move, drop }) {
 
   layer.addEventListener("click", event => {
     const name = target(event);
-    if (name) select(name);
+    if (name) select(name, event.shiftKey || event.ctrlKey || event.metaKey);
   });
   layer.addEventListener("focusin", event => {
     const name = target(event);
     if (name) reveal(name);
   });
+  function commit(name, positions) {
+    move(name, ...positions[name], positions);
+  }
+  function origins(name) {
+    return new Map((group.has(name) ? [...group] : [name]).map(key => [key, points.get(key)]));
+  }
+  // Clamp the translation once so the group keeps its shape at the boundaries.
+  function translate(source, dx, dy) {
+    const delta = [dx,dy].map((value, axis) => {
+      const positions = Array.from(source.values(), p => p[axis]);
+      return Math.max(-Math.min(...positions), Math.min(LIMIT - Math.max(...positions), Math.round(value)));
+    });
+    for (const [name, [x,y]] of source) points.set(name, [x + delta[0], y + delta[1]]);
+    return Object.fromEntries(Array.from(source.keys(), key => [key, points.get(key)]));
+  }
+
   layer.addEventListener("keydown", event => {
     const name = target(event);
     if (readonly || !name || !arrows.has(event.key)) return;
     event.preventDefault();
     const [dx, dy] = arrows.get(event.key);
-    const [x, y] = points.get(name);
     const step = event.shiftKey ? 1 : 10;
-    move(name, coordinate(x + step * dx), coordinate(y + step * dy));
+    commit(name, translate(origins(name), step * dx, step * dy));
   });
 
   element.addEventListener("pointerdown", event => {
@@ -271,7 +335,7 @@ export function createCanvas(element, { select, move, drop }) {
     const name = target(event);
     if (readonly && name) return;
     drag = { name, id: event.pointerId, x: event.clientX, y: event.clientY,
-      origin: name ? points.get(name) : [tx, ty] };
+      origin: name ? origins(name) : [tx, ty] };
     (cards.get(name) ?? element).setPointerCapture(event.pointerId);
   });
   element.addEventListener("pointermove", event => {
@@ -279,11 +343,12 @@ export function createCanvas(element, { select, move, drop }) {
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag.moved = true;
-    const [x, y] = drag.origin;
+
     if (drag.name) {
-      points.set(drag.name, [coordinate(x + dx / scale), coordinate(y + dy / scale)]);
+      drag.result = translate(drag.origin, dx / scale, dy / scale);
       draw();
     } else {
+      const [x, y] = drag.origin;
       tx = x + dx;
       ty = y + dy;
       transform();
@@ -291,12 +356,12 @@ export function createCanvas(element, { select, move, drop }) {
   });
   function finish(event) {
     if (drag?.id !== event.pointerId) return;
-    const { name, moved, origin } = drag;
+    const { name, moved, origin, result } = drag;
     drag = null;
     if (!name || !moved) return;
-    if (event.type === "pointerup") move(name, ...points.get(name));
+    if (event.type === "pointerup") commit(name, result);
     else {
-      points.set(name, origin);
+      for (const [key, point] of origin) points.set(key, point);
       draw();
     }
   }
@@ -321,5 +386,5 @@ export function createCanvas(element, { select, move, drop }) {
       coordinate((event.clientY - rect.top - ty) / scale - HEIGHT / 2));
   });
   new ResizeObserver(fit).observe(element);
-  return { render, fit, zoom };
+  return { render, fit, zoom, center };
 }

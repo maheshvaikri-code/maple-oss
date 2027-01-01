@@ -271,31 +271,72 @@ export function threads({
       picker = el("select"),
       progress = el("output");
     picker.setAttribute("aria-label", "Thread checkpoint");
+    const breaks = new Set();
+    const stops = el("div", "", "thread-stops");
+    const scope = el("p");
+    const trace = el("div", "", "thread-trace");
+    const location = () =>
+      detail.events.find((e) => e.cursor === +picker.value);
+    let childVersion = null;
+    async function displayChild(version) {
+      const next = version
+        ? (await transport("get", { version })).document
+        : null;
+      if (!active()) return;
+      child = next;
+      childVersion = version;
+      canvas.render(child ?? pinned, null, true);
+      canvas.fit();
+      selected.replaceChildren();
+      show();
+    }
     let child = null,
       stale = false;
     const switchGraph = button("View child graph", () =>
-      perform(async () => {
-        const event = detail.events.find((e) => e.cursor === +picker.value);
-        child = child
-          ? null
-          : (await transport("get", { version: event.childVersion })).document;
-        canvas.render(child ?? pinned, null, true);
-        canvas.fit();
-        selected.textContent = "";
-        show();
-      }),
+      perform(() => displayChild(child ? null : location().childVersion)),
     );
-    const canvas = createCanvas(map, {
-      select(name) {
-        selected.textContent =
-          name +
-          " · " +
-          (!child && Object.hasOwn(detail.bindings, name)
-            ? detail.bindings[name]
-            : "Fixture");
-      },
-    });
+    function path(name) {
+      return child ? location().next.split("/")[0] + "/" + name : name;
+    }
+    function select(name) {
+      const key = path(name);
+      const node = (child ?? pinned).graph.nodes[name];
+      const calls = detail.events.filter(
+        (e) =>
+          e.cursor <= +picker.value &&
+          (child
+            ? e.childVersion === childVersion &&
+              e.next?.split("/")[0] === key.split("/")[0]
+            : !e.childVersion) &&
+          e.nodes.includes(name),
+      );
+      selected.textContent =
+        key +
+        " · " +
+        (!child && Object.hasOwn(detail.bindings, name)
+          ? detail.bindings[name]
+          : "Fixture") +
+        " · Declared writes · " +
+        (node.writes?.join(", ") || "None") +
+        " · Executed at " +
+        (calls.map((e) => "#" + e.cursor).join(", ") || "no checkpoint yet");
+      if (!read) {
+        const toggle = button(
+          breaks.has(key) ? "Remove breakpoint" : "Set breakpoint",
+          () => {
+            if (breaks.has(key)) breaks.delete(key);
+            else breaks.add(key);
+            show();
+            select(name);
+            selected.querySelector("button").focus();
+          },
+        );
+        selected.append(toggle);
+      }
+    }
+    const canvas = createCanvas(map, { select });
     board.append(
+      scope,
       map,
       bar(
         button("Zoom out", () => canvas.zoom(1 / 1.2)),
@@ -304,6 +345,7 @@ export function threads({
         switchGraph,
       ),
       selected,
+      stops,
     );
     const fork = button("Fork checkpoint", () =>
       perform(async () => {
@@ -323,6 +365,50 @@ export function threads({
     function show() {
       const event = detail.events.find((e) => e.cursor === +picker.value);
       const nested = event.childVersion;
+      scope.textContent =
+        pinned.graph.name +
+        " v" +
+        detail.thread.version +
+        (child
+          ? " → " +
+            event.next.split("/")[0] +
+            " → " +
+            child.graph.name +
+            " v" +
+            nested
+          : "");
+      stops.textContent = read
+        ? ""
+        : breaks.size
+          ? "Break before · " + [...breaks].join(", ")
+          : "Select a node to set a breakpoint for this session.";
+      for (const n of map.querySelectorAll(".flow-node")) {
+        const stopped = breaks.has(path(n.dataset.name));
+        n.classList.toggle("has-breakpoint", stopped);
+        n.title = n.dataset.name + (stopped ? " · Breakpoint" : "");
+      }
+      trace.replaceChildren();
+      for (const older of detail.events) {
+        const item = button(
+          "#" +
+            older.cursor +
+            " · " +
+            (older.childVersion ? "v" + older.childVersion + " · " : "") +
+            (older.nodes.join(" + ") || older.status) +
+            " → " +
+            (older.next ?? "End"),
+          () => {
+            picker.value = String(older.cursor);
+            changeCheckpoint();
+            picker.focus();
+          },
+        );
+        item.setAttribute(
+          "aria-current",
+          String(older.cursor === event.cursor),
+        );
+        trace.append(item);
+      }
       switchGraph.hidden = !nested;
       switchGraph.textContent = child
         ? "View parent graph"
@@ -363,8 +449,8 @@ export function threads({
         meta.append(el("b", title), el("span", value || "None"));
     }
     function changeCheckpoint() {
-      if (child) {
-        child = null;
+      if (child && childVersion !== location().childVersion) {
+        childVersion = child = null;
         canvas.render(pinned, null, true);
         canvas.fit();
       }
@@ -384,8 +470,11 @@ export function threads({
       () => advance(false, true),
       "primary",
     );
-    const actions = bar(step, run, approve);
-    function advance(auto, approval) {
+    const into = button("Step into", () => advance(false, false, "into"));
+    const over = button("Step over", () => advance(true, false, "over"));
+    const out = button("Step out", () => advance(true, false, "out"));
+    const actions = bar(step, into, over, out, run, approve);
+    function advance(auto, approval, mode) {
       perform(async () => {
         playing = auto;
         pause.hidden = !playing;
@@ -401,7 +490,17 @@ export function threads({
             if (!active()) return;
             detail = result;
             render();
-            if (!playing || result.thread.status !== "running") break;
+            const { next, status } = detail.thread;
+            if (mode === "into" && location().childVersion && !child) {
+              await displayChild(location().childVersion);
+            }
+            if (!playing || status !== "running") break;
+            if (breaks.has(next)) {
+              progress.textContent += " · Breakpoint reached";
+              break;
+            }
+            if ((mode === "over" || mode === "out") && !location().childVersion)
+              break;
             await new Promise((resolve) => setTimeout(resolve, 350));
           } while (playing && active());
         } catch (e) {
@@ -425,7 +524,9 @@ export function threads({
     const state = el("details"),
       values = el("pre");
     state.append(el("summary", "Latest synthetic state"), values);
-    panel.append(el("h3", "Checkpoint history"), picker, meta);
+    const timeline = el("details");
+    timeline.append(el("summary", "Execution trace"), trace);
+    panel.append(el("h3", "Checkpoint history"), picker, meta, timeline);
     if (!read) panel.append(fork, state);
     for (const [task, call] of Object.entries(detail.bindings))
       panel.append(el("p", task + " → " + call));
@@ -460,6 +561,12 @@ export function threads({
         ),
       );
       picker.value = String(t.cursor);
+      const nested = location().childVersion;
+      const bound =
+        Object.hasOwn(detail.bindings, t.next) &&
+        detail.bindings[t.next].startsWith("graph v");
+      into.hidden = over.hidden = step.hidden || !!nested || !bound;
+      out.hidden = step.hidden || !nested;
       if (!read) values.textContent = JSON.stringify(detail.state, null, 2);
       changeCheckpoint();
     }

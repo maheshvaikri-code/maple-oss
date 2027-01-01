@@ -582,3 +582,43 @@ label:has(#approve) {
     height: 300px;
   }
 }
+
+@container designer (max-width: 960px) {
+  #library .graph-overview {
+    width: 84px;
+    height: 48px;
+    margin: 0;
+  }
+  #library select {
+    width: min(160px, 100%);
+    text-overflow: ellipsis;
+    margin: 0;
+  }
+}
+
+.thread-map .flow-node.has-breakpoint .flow-copy strong::before {
+  content: "● ";
+  color: var(--danger);
+}
+.thread-stops {
+  color: var(--sub);
+  font-size: 0.8125rem;
+}
+.thread-grid output button {
+  display: block;
+  margin-top: 8px;
+}
+.thread-trace {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px;
+}
+.thread-trace button {
+  text-align: left;
+}
+.thread-trace [aria-current="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
