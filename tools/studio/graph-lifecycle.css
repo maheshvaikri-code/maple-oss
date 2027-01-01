@@ -1,52 +1,52 @@
-#graph-delivery,
+:is(#graph-delivery, #graph-operations),
 #graph-runtime {
   overflow-wrap: anywhere;
 }
-#graph-delivery > p:not(:empty),
-#graph-delivery .delivery-list > * {
+:is(#graph-delivery, #graph-operations) > p:not(:empty),
+:is(#graph-delivery, #graph-operations) .delivery-list > * {
   padding: 1rem 1.35rem;
   border-top: 1px solid var(--line);
 }
-#graph-delivery > p:empty {
+:is(#graph-delivery, #graph-operations) > p:empty {
   display: none;
 }
-#graph-delivery article > * + * {
+:is(#graph-delivery, #graph-operations) article > * + * {
   margin-top: 0.5rem;
 }
-#graph-delivery article.actions > * {
+:is(#graph-delivery, #graph-operations) article.actions > * {
   margin-top: 0;
 }
-#graph-delivery .actions > div:first-child {
+:is(#graph-delivery, #graph-operations) .actions > div:first-child {
   flex: 1 1 16rem;
 }
-#graph-delivery .actions {
+:is(#graph-delivery, #graph-operations) .actions {
   min-width: 0;
 }
-#graph-delivery label,
+:is(#graph-delivery, #graph-operations) label,
 #graph-runtime .rt-head label {
   width: min(100%, 18rem);
   min-width: 0;
   margin: 0;
 }
-#graph-delivery .actions:has(label) {
+:is(#graph-delivery, #graph-operations) .actions:has(label) {
   align-items: flex-end;
 }
-#graph-delivery button,
-#graph-delivery input,
-#graph-delivery select {
+:is(#graph-delivery, #graph-operations) button,
+:is(#graph-delivery, #graph-operations) input,
+:is(#graph-delivery, #graph-operations) select {
   min-height: 44px;
 }
-#graph-delivery summary {
+:is(#graph-delivery, #graph-operations) summary {
   padding-block: 0.75rem;
   cursor: pointer;
   color: var(--link);
 }
-#graph-delivery code {
+:is(#graph-delivery, #graph-operations) code {
   display: block;
   font-size: 0.875rem;
   user-select: all;
 }
-#graph-delivery pre {
+:is(#graph-delivery, #graph-operations) pre {
   margin: 0;
   padding: 1rem;
   white-space: pre-wrap;
@@ -56,4 +56,18 @@
 }
 #graph-runtime .rt-inspector label {
   margin-bottom: 0.75rem;
+}
+#graph-operations summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+#graph-operations form {
+  margin-top: 0.75rem;
+}
+#graph-operations > p:focus-visible {
+  outline-offset: -4px;
+}
+#graph-operations details details {
+  padding-inline-start: 1rem;
+  border-left: 2px solid var(--line);
 }

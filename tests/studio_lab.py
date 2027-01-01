@@ -23,6 +23,7 @@ from tools.durable_restore_drill import _command, _server
 if TYPE_CHECKING:
     from tests._studio_submissions import Submissions
     from tools._studio_data import StudioData
+    from tools._studio_graph_home import Home
 
 TENANT = "northstar"
 WORKSPACE = "procurement"
@@ -262,6 +263,7 @@ def _provision(
     submissions: Submissions | None = None,
     graph_approval_key: str | None = None,
     environment: str = "development",
+    home: Home | None = None,
 ) -> tuple[Database, Callable[[str], StudioData]]:
     """Prepare one private database and share its services only within this scope."""
     from tools._studio_data import StudioData
@@ -282,7 +284,7 @@ def _provision(
         else None
     )
     ecosystem = None
-    graph_lifecycle = None
+    graph_lifecycle: Any = None
     if unified:
         from tools._studio_ecosystem import Lab
 
@@ -312,6 +314,8 @@ def _provision(
                 environment,
                 graph_approval_key,
             )
+            if home:
+                graph_lifecycle = home.bind(ecosystem, environment, graph_lifecycle)
     installed = None
     extensions = None
     distributed = None
@@ -411,6 +415,7 @@ def _project_sources(
     org: str,
     name: str,
     environment: str,
+    home: Home | None = None,
 ) -> dict[str, StudioData]:
     """Create a complete disposable environment, closing partial state on failure."""
     from tests._studio_submissions import Submissions
@@ -430,6 +435,7 @@ def _project_sources(
             workbench=True,
             graph_approval_key=graph_approval_key,
             environment=environment,
+            home=home,
             submissions=Submissions(
                 org, name, approval_key, review_workspace=review_workspace
             ),
@@ -503,7 +509,14 @@ def main() -> None:
             "(requires --submissions)"
         ),
     )
+    parser.add_argument(
+        "--graph-home",
+        type=Path,
+        help="Existing dedicated private directory for synthetic graph projects",
+    )
     args = parser.parse_args()
+    if args.graph_home and not args.unified:
+        parser.error("--graph-home requires --unified")
     if args.unified:
         args.workbench = args.submissions = True
     if args.review_receipts is not None and (not args.submissions or args.unified):
@@ -538,6 +551,14 @@ def main() -> None:
     from tools._studio_placement import initial
 
     with tempfile.TemporaryDirectory(prefix="studio-") as tmp, ExitStack() as stack:
+        home = None
+        if args.unified:
+            from tools._studio_graph_home import Home
+
+            directory_path = args.graph_home or (Path(tmp) / "graphs")
+            if not args.graph_home:
+                directory_path.mkdir(mode=0o700)
+            home = Home(directory_path, stack, bool(args.graph_home))
         owner, make_source = _provision(
             Path(tmp),
             stack,
@@ -549,6 +570,7 @@ def main() -> None:
             native=args.native,
             submissions=submissions,
             graph_approval_key=endpoints.get("graphApprovalKey"),
+            home=home,
         )
         router = None
         if args.unified:
@@ -565,9 +587,17 @@ def main() -> None:
                     org,
                     name,
                     environment,
+                    home,
                 )
 
-            router = lab_router(Path(tmp), stack, factory)
+            assert home is not None
+            router = lab_router(home.path, stack, factory)
+            for role_name in ("author", "reviewer"):
+                last = router.catalog.request(role_name, router.catalog.default, {})[
+                    "last"
+                ]
+                if last and last != router.catalog.default:
+                    router._source(role_name, last)
         directory: Directory | None = None
         org = ""
         actor = "admin"

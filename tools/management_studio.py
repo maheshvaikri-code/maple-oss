@@ -45,6 +45,10 @@ _GRAPH_ASSETS = {
     "/designer/canvas.css": ("canvas.css", "text/css"),
 }
 _ASSETS = {
+    "/graph-components.js": ("graph-components.js", "text/javascript"),
+    "/graph-operations.js": ("graph-operations.js", "text/javascript"),
+    "/graph-project.js": ("graph-project.js", "text/javascript"),
+    "/graph-advanced.css": ("graph-advanced.css", "text/css"),
     "/graph-lifecycle.js": ("graph-lifecycle.js", "text/javascript"),
     "/graph-lifecycle.css": ("graph-lifecycle.css", "text/css"),
     "/graph-runtime.js": ("graph-runtime.js", "text/javascript"),

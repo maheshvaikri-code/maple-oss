@@ -131,7 +131,7 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
       }
       import("./graph-designer.js")
         .then(({ mountGraph }) => {
-          if (host.isConnected) return mountGraph(host, api);
+          if (host.isConnected) return mountGraph(host, api, data.graphLifecycle);
         })
         .catch(() => {host.textContent = "Could not load Graph Designer. Refresh to retry.";});
       if (routes) {

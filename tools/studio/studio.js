@@ -125,7 +125,7 @@ let mode,
   idleTimer;
 
 function leaveGraph() {
-  if ($("#graph-delivery[data-writing]")) {
+  if ($("#graph-delivery[data-writing], #graph-designer[data-project-writing]")) {
     message("Wait for the graph decision to finish before leaving.");
     return false;
   }
@@ -1019,10 +1019,17 @@ function render(keepDraft = null, deployment) {
     "</div>" +
     (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
-  if (data.graphLifecycle && ["Workflow Runs", "Human Approvals"].includes(route?.label)) {
-    const host = document.createElement("div");
-    main.firstElementChild.after(host);
-    mountDelivery(host, data.role, api, route.label, deployment);
+  if (data.graphLifecycle && ["Workflow Runs", "Human Approvals", "Observe", "Evals"].includes(route?.label)) {
+    const controls = document.createElement("div"), page = route.label, role = data.role;
+    main.firstElementChild.after(controls);
+    if (page === "Workflow Runs" || page === "Human Approvals") {
+      const host = document.createElement("div");
+      controls.before(host);
+      mountDelivery(host, role, api, page, deployment);
+    }
+    import("./graph-operations.js").then(({ mountOperations }) => {
+      if (controls.isConnected) return mountOperations(controls, role, api, page);
+    }).catch(() => { controls.textContent = "Worker controls unavailable. Refresh to retry."; });
   }
   if (keepDraft && $("#agent-workspace")) {
     $("#agent-workspace").replaceWith(keepDraft);

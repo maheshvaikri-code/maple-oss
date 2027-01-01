@@ -8,9 +8,11 @@ import multiprocessing
 import re
 import secrets
 from contextlib import ExitStack
-from dataclasses import dataclass, replace
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from threading import Lock
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from maple.durable import Database, DurableError
 from maple.durable.graph_runtime import (
@@ -21,9 +23,15 @@ from maple.durable.graph_runtime import (
 )
 from tools._studio_data import StudioData
 from tools._studio_ecosystem import Lab
+from tools._studio_graph_components import default_writes as _writes
 from tools._studio_graph_runtime import _ERRORS, _catalog, _status
 
+if TYPE_CHECKING:
+    from tools._studio_graph_components import Components
+
 _Row = dict[str, Any]
+_MAX_STARTS = 8
+_CONTROL = {"version", "fingerprint", "revision", "key"}
 _MAX_RELEASES = 8
 _MAX_RUNS = 32
 _FIELDS = {
@@ -37,14 +45,24 @@ _FIELDS = {
 }
 
 
-def _writes(node: _Row, schema: dict[str, str]) -> _Row:
-    defaults = {"string": "synthetic", "integer": 1, "number": 1, "boolean": False}
-    values = {k: defaults[schema[k]] for k in node.get("writes", [])}
-    if "supplier_ok" in values and schema["supplier_ok"] == "boolean":
-        values["supplier_ok"] = True
-    if "select" in node:
-        values[node["select"]] = next(iter(node["routes"]))
-    return values
+for _action in ("disable", "enable", "pause", "resume", "replace", "retire"):
+    _FIELDS[f"control-{_action}"] = _CONTROL
+_FIELDS["control-rollback"] = _CONTROL | {"target", "targetRevision"}
+_FIELDS["control-sweep"] = _CONTROL | {"runId"}
+_FIELDS["control-resolve"] = _CONTROL | {"runId", "evidence"}
+
+
+def _timed(row: _Row) -> _Row:
+    """Graph progress is capped. Don't report partial windows as full durations."""
+    events = row["events"]
+    row["elapsedMs"] = None
+    if events and events[0]["event"] == "submit":
+        start = datetime.fromisoformat(events[0]["recorded"])
+        for event in events:
+            delta = datetime.fromisoformat(event["recorded"]) - start
+            event["elapsedMs"] = round(delta.total_seconds() * 1000, 3)
+        row["elapsedMs"] = events[-1]["elapsedMs"]
+    return row
 
 
 def _worker(
@@ -54,19 +72,28 @@ def _worker(
     version: int,
     implementation: str,
     stop: Any,
+    pin: _Row,
+    attempt: int,
 ) -> None:
+    from tools._studio_graph_components import execute
+
     item = Deployment(document, workspace, f"v{version}", implementation)
     graph = document["graph"]
 
-    def handler(node: _Row) -> Any:
+    def handler(name: str, node: _Row) -> Any:
         values = _writes(node, graph["state"])
-        return lambda ctx: values.copy()
+
+        def run(ctx: Any) -> _Row:
+            result = execute(pin, name, dict(ctx.state))
+            return values.copy() if result is None else result
+
+        return run
 
     serve(
         db,
         item,
-        f"studio-graph-{version}",
-        {k: handler(v) for k, v in graph["nodes"].items()},
+        f"studio-graph-{version}-{attempt}",
+        {k: handler(k, v) for k, v in graph["nodes"].items()},
         stop,
         interval=0.2,
     )
@@ -78,6 +105,26 @@ class _Release:
     document: _Row
     simulation: int
     state: str = "pending"
+    pin: _Row = field(default_factory=dict)
+    worker: Any = None
+    stop: Any = None
+    admitting: bool = False
+    starts: int = 0
+    revision: int = 0
+
+    @property
+    def running(self) -> bool:
+        return self.worker is not None and bool(self.worker.is_alive())
+
+    def halt(self, *, closing: bool = False) -> bool:
+        # serve() checks stop between transitions. Only teardown may force exit.
+        if self.running:
+            self.stop.set()
+            self.worker.join(12)
+            if closing and self.running:
+                self.worker.kill()
+                self.worker.join(5)
+        return not self.running
 
 
 class Lifecycle:
@@ -113,6 +160,8 @@ class Lifecycle:
         self._lock = Lock()
         self._releases: dict[int, _Release] = {}
         self._approved: dict[str, Deployment] = {}
+        self._components: Components | None = None
+        self._operator = replace(owner, user="graph_operator")
         self._sender = replace(owner, user="graph_sender")
         self._reader = replace(owner, user="graph_reader")
         self._approver = replace(owner, user="graph_approver")
@@ -120,14 +169,23 @@ class Lifecycle:
         with owner._transaction() as cur:
             cur.execute("CREATE ROLE graph_sender LOGIN")
             cur.execute("CREATE ROLE graph_reader LOGIN")
+            cur.execute("CREATE ROLE graph_operator LOGIN")
             cur.execute("CREATE ROLE graph_approver LOGIN")
             cur.execute("CREATE ROLE graph_worker LOGIN")
             cur.execute(
                 "GRANT SELECT(workspace,cap,rid,submitter,request_id) "
                 "ON maple_v1.guard_runs TO graph_reader"
             )
+        owner.grant(self._operator.user, workspace, "operator")
         owner.grant(self._sender.user, workspace, "submitter")
         owner.grant(self._approver.user, workspace, "approver")
+
+    def _bindings(self) -> Components:
+        if self._components is None:
+            from tools._studio_graph_components import Components
+
+            self._components = Components()
+        return self._components
 
     def request(self, source: StudioData, body: _Row) -> _Row:
         """Dispatch an exact command from a project-scoped Studio session."""
@@ -144,6 +202,17 @@ class Lifecycle:
         ):
             raise PermissionError
         op = body.get("op") if type(body) is dict else None
+        if type(op) is str and op.startswith("component-"):
+            with self._lock:
+                if op == "component-test":
+                    if role != "author":
+                        raise PermissionError
+                    version = body.get("version")
+                    if type(version) is int and version in self._releases:
+                        return dict(
+                            error="Save a new version to change frozen bindings."
+                        )
+                return self._bindings().request(lab, role, body)
         if (
             type(op) is not str
             or op not in _FIELDS
@@ -152,7 +221,7 @@ class Lifecycle:
             return dict(error="Check the graph operation and fields.")
         if op in ("propose", "submit") and role != "author":
             raise PermissionError
-        if op in ("approve", "decide"):
+        if op in ("approve", "decide") or op.startswith("control-"):
             if role != "reviewer":
                 raise PermissionError
             key = body["key"]
@@ -177,6 +246,10 @@ class Lifecycle:
         except DurableError as exc:
             if exc.code == "FORBIDDEN":
                 raise PermissionError from exc
+            if exc.code == "INVALID_RECOVERY":
+                return dict(error="Only expired leases with effects can be swept.")
+            if exc.code == "INVALID_RESOLUTION":
+                return dict(error="Refresh and choose a run awaiting reconciliation.")
             if exc.code == "BUDGET":
                 return dict(
                     error="Work paused or budget exhausted. Check the project budget."
@@ -191,6 +264,10 @@ class Lifecycle:
 
     def _dispatch(self, lab: Lab, role: str, op: str, body: _Row) -> _Row:
         author = role == "author"
+        if op.startswith("control-"):
+            problem = self._control(op, body)
+            if problem:
+                return dict(error=problem)
         if op == "catalog":
             return dict(
                 canSubmit=author,
@@ -220,11 +297,18 @@ class Lifecycle:
             item = self._approved[cap]
             rid = body["runId"]
             if op == "submit":
+                release = next(r for r in self._releases.values() if r.item is item)
+                if (
+                    not release.admitting
+                    or not release.running
+                    or release.stop.is_set()
+                ) and self._index().get(rid) != cap:
+                    return dict(error="Submissions blocked. Check worker controls.")
                 self._submit(lab, item, rid, body["inputs"])
             data = self._reader.call(
                 "graph_progress", item.workspace, cap, item.plan.fingerprint, rid
             )
-            return _status(item, data, rid)
+            return _timed(_status(item, data, rid))
         if op == "approve":
             rid = body["runId"]
             decision = body["decision"]
@@ -236,9 +320,26 @@ class Lifecycle:
             ):
                 return dict(error="Refresh and select a pending approval.")
             self._approved[cap].plan.approve(self._approver, rid, decision)
+        runs = self._runs(author)
+        workers = [r for r in self._releases.values() if r.state == "approved"]
+        completed = [r for r in runs if r["state"] == "completed"]
+        durations = [r["elapsedMs"] for r in completed if r["elapsedMs"] is not None]
         return dict(
             canSubmit=author,
-            runs=self._runs(author),
+            runs=runs,
+            metrics=dict(
+                runs=len(runs),
+                workers=len(workers),
+                running=sum(r.running for r in workers),
+                completed=len(completed),
+                failed=sum(r["state"] == "failed" for r in runs),
+                awaitingApproval=sum(r["state"] == "awaiting_approval" for r in runs),
+                reconciliation=sum(r["state"] == "needs_reconciliation" for r in runs),
+                meanCompletedMs=(
+                    round(sum(durations) / len(durations), 3) if durations else None
+                ),
+                measured=len(durations),
+            ),
             releases=[
                 dict(
                     version=v,
@@ -246,6 +347,12 @@ class Lifecycle:
                     capability=r.item.capability,
                     simulation=r.simulation,
                     state=r.state,
+                    admitting=r.admitting,
+                    running=r.running,
+                    starts=r.starts,
+                    startLimit=_MAX_STARTS,
+                    revision=r.revision,
+                    evidence=deepcopy(r.pin.get("evidence")),
                     fingerprint=r.item.plan.fingerprint,
                 )
                 for v, r in reversed(self._releases.items())
@@ -274,13 +381,17 @@ class Lifecycle:
         ).get("document")
         if not doc or doc["graph"].get("max_steps", 100) > 256:
             return "Choose a saved graph with at most 256 steps."
+        try:
+            pin = deepcopy(self._bindings().pin(lab, version, doc))
+        except ValueError as exc:
+            return str(exc)
         # Include the original route order, positions and simulation in the pin.
         evidence = json.dumps(
-            [self._scope, self._environment, version, simulation, doc]
+            [self._scope, self._environment, version, simulation, doc, pin]
         ).encode()
         implementation = "offline-v1-" + hashlib.sha256(evidence).hexdigest()
         item = Deployment(doc, self._scope[1], f"v{version}", implementation)
-        self._releases[version] = _Release(item, doc, simulation)
+        self._releases[version] = _Release(item, doc, simulation, pin=pin)
         return None
 
     def _install(self, version: int, release: _Release) -> None:
@@ -288,6 +399,14 @@ class Lifecycle:
         item.define(self._owner)
         grant_observer(self._owner, self._reader.user, item)
         self._owner.grant("graph_worker", item.workspace, "worker", item.capability)
+        self._start(version, release)
+        self._stack.callback(release.halt, closing=True)
+        self._approved[item.capability] = item
+        release.admitting = True
+        release.revision += 1
+
+    def _start(self, version: int, release: _Release) -> None:
+        item = release.item
         ctx = multiprocessing.get_context("spawn")
         stop = ctx.Event()
         db = replace(self._owner, user="graph_worker")
@@ -300,21 +419,96 @@ class Lifecycle:
                 version,
                 item.implementation,
                 stop,
+                release.pin,
+                release.starts + 1,
             ),
         )
-        worker.start()
+        try:
+            worker.start()
+        except OSError as exc:
+            raise DurableError("WORKER_UNAVAILABLE") from exc
+        release.worker, release.stop = worker, stop
+        release.starts += 1
 
-        def shutdown() -> None:
-            stop.set()
-            worker.join(12)
-            if worker.is_alive():
-                worker.kill()
-                worker.join()
-            if worker.exitcode:
-                raise RuntimeError("Graph worker failed")
-
-        self._stack.callback(shutdown)
-        self._approved[item.capability] = item
+    def _control(self, op: str, body: _Row) -> str | None:
+        version = body["version"]
+        release = self._releases.get(version)
+        if (
+            not release
+            or release.state != "approved"
+            or body["fingerprint"] != release.item.plan.fingerprint
+            or type(body["revision"]) is not int
+            or body["revision"] != release.revision
+        ):
+            return "Refresh workers and select an approved version."
+        item = release.item
+        if op == "control-disable":
+            release.admitting = False
+        elif op == "control-enable":
+            if not release.running or release.stop.is_set():
+                return "Resume the worker before enabling submissions."
+            release.admitting = True
+        elif op == "control-pause":
+            if release.starts >= _MAX_STARTS:
+                return "Pause would exhaust worker starts. Disable submissions instead."
+            if not release.halt():
+                return "Worker still stopping. Refresh before continuing."
+        elif op in ("control-resume", "control-replace"):
+            if release.starts >= _MAX_STARTS:
+                return "Worker start limit reached. Start a new lab."
+            if op == "control-resume" and release.running:
+                return "Worker already running."
+            if not release.halt():
+                return "Worker still stopping. Refresh before continuing."
+            self._start(version, release)
+        elif op == "control-rollback":
+            target = body["target"]
+            older = self._releases.get(target) if type(target) is int else None
+            if (
+                not older
+                or target >= version
+                or older.state != "approved"
+                or type(body["targetRevision"]) is not int
+                or body["targetRevision"] != older.revision
+                or older.document["graph"]["name"] != release.document["graph"]["name"]
+                or not older.running
+                or older.stop.is_set()
+            ):
+                return "Choose an earlier live version of this graph."
+            # Only redirect new admissions. Each existing run retains its pin.
+            older.admitting = True
+            older.revision += 1
+            release.admitting = False
+        elif op == "control-retire":
+            if release.admitting or any(
+                r["capability"] == item.capability
+                and r["state"] not in ("failed", "completed", "resolved")
+                for r in self._runs(False)
+            ):
+                return (
+                    "Disable submissions and finish outstanding runs before retirement."
+                )
+            if not release.halt():
+                return "Worker still stopping. Refresh before continuing."
+            item.plan.revoke(self._operator)
+            release.state = "retired"
+        elif op in ("control-sweep", "control-resolve"):
+            rid = body["runId"]
+            if self._index().get(rid) != item.capability:
+                return "Select a run on this version."
+            if op == "control-sweep":
+                item.plan.sweep(self._operator, rid)
+            else:
+                evidence = body["evidence"]
+                if type(evidence) is not str or not re.fullmatch(
+                    r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", evidence
+                ):
+                    return "Enter a valid evidence reference."
+                item.plan.resolve(self._operator, rid, evidence)
+        else:
+            return "Unknown worker operation."
+        release.revision += 1
+        return None
 
     def _index(self) -> dict[str, str]:
         if not self._approved:
@@ -374,5 +568,5 @@ class Lifecycle:
             row["decision"] = (
                 decision if not author and row["state"] == "awaiting_approval" else None
             )
-            result.append(row)
+            result.append(_timed(row))
         return sorted(result, key=lambda r: r["events"][-1]["seq"], reverse=True)

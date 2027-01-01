@@ -1,0 +1,45 @@
+#graph-home {
+  width: min(46rem, 94vw);
+  max-height: 88%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+#graph-home section {
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+#graph-home h3 {
+  margin: 0 0 0.5rem;
+}
+#graph-home code {
+  display: block;
+  font-size: 0.85rem;
+  user-select: all;
+}
+#graph-home input {
+  width: 100%;
+  min-width: 0;
+}
+#graph-home article {
+  margin-block: 0.65rem;
+}
+#graph-home article small,
+#graph-backup {
+  color: var(--sub);
+}
+#graph-home [role="alert"] {
+  color: var(--danger, var(--ink));
+}
+#graph-home [role="status"] {
+  color: var(--good, var(--ink));
+}
+#graph-home button {
+  min-height: 2.6rem;
+}
+#graph-home .row {
+  justify-content: space-between;
+}
+#graph-backup {
+  font-size: 0.78rem;
+}

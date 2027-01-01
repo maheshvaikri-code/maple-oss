@@ -337,7 +337,7 @@ function coverage(dialog, pinned, report) {
   canvas.fit();
 }
 
-export async function mountGraph(host, api) {
+export async function mountGraph(host, api, advanced = false) {
   const root = host.attachShadow({ mode: "open" });
   const sheet = (href) =>
     new Promise((resolve, reject) => {
@@ -355,6 +355,7 @@ export async function mountGraph(host, api) {
         "/designer/style.css",
         "/designer/canvas.css",
         "/graph-designer.css",
+        "/graph-advanced.css",
       ].map(sheet),
     );
   } catch {
@@ -425,6 +426,15 @@ export async function mountGraph(host, api) {
     return reply;
   }
   await mountDesigner(root, transport, {
+    advanced: advanced ? (context) => {
+      for (const [path, mount] of [["/graph-components.js", "mountComponents"], ["/graph-project.js", "mountProject"]]) {
+        import(path).then(module => {
+          if (host.isConnected) return module[mount]({ ...context, api });
+        }).catch(() => {
+          if (host.isConnected) root.getElementById("status").textContent = "Could not load graph tools. Refresh Studio to retry.";
+        });
+      }
+    } : undefined,
     threads,
     composer: mountComposer,
     fixtures,
