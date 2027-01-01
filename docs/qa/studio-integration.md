@@ -26,3 +26,21 @@ The first selection checked Studio state, projects, graph and workflow planning,
 The [operations brief](../briefs/production-operations.md) and [plan](../plans/production-operations.md) map to [six independent checks](production-operations-independent.md) and [broader regression and Chrome evidence](production-operations.md). I also reviewed the filed [graph](graph-advanced.md), [restart](graph-restart.md) and [application qualification](production-qualification.md) results. The [Harness disclosure veto](agent-harness-security.md) records a superseding recheck at b8eb8875. Security votes separately.
 
 Hosted checks remain required before merge. [Firefox comparison and Fleet qualification](web-enterprise.md) remain open before release. This spot check did not rerun browsers, the complete repository suite, external integrations or production soak.
+
+## Council follow-up · ef8dbbd6
+
+**PASS for source integration.** The repository Playwright walk in Chrome verified that Escape and Close each remove both comparison canvases and leave seven draft nodes after dismissal. Review covered only this change. The hosted and release gates above still apply.
+
+```text
+$ source .venv/bin/activate; node tests/designer/browser.mjs
+Designer browser walk passed
+```
+
+## Council follow-up · f4548688
+
+**PASS for source integration.** The disposable PostgreSQL job now enables graph restore before pytest and retains the required evidence check. Both cold restore and registered Designer restart ran locally with the assurance tests and no skips. Hosted CI remains a separate gate.
+
+```text
+$ MAPLE_GRAPH_RESTORE=1 python /tmp/maple-production-qa/run.py tests/durable/test_assurance_gate.py tests/durable/test_graph_restore.py
+20 passed in 2.53s
+```

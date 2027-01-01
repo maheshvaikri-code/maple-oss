@@ -17,3 +17,22 @@ SKIPPED [1] tests/test_production_recovery.py:33: opt in to isolated PostgreSQL 
 MAPLE_GRAPH_RESTORE=1 .venv/bin/python -m pytest -o addopts= -q -rs tests/test_production_recovery.py tests/test_agents_runtime.py tests/test_timeline_*.py tests/test_workflow_timeline.py
 111 passed in 12.58s
 ```
+
+## Follow-up · ef8dbbd6
+
+**G4 pass.** Escape and Close both respect the busy guard and remove the comparison previews without changing the editable graph. The regression checks both dismissal paths, reopening and the remaining seven draft nodes. Local Chrome result from `PYTHON=.venv/bin/python node tests/designer/browser.mjs` follows.
+
+```text
+Designer browser walk passed
+```
+
+## Follow-up · f4548688
+
+**G4 pass.** The disposable PostgreSQL job enables both graph restore tests before pytest and retains mandatory evidence validation. Local results follow. Hosted CI remains unverified here.
+
+```sh
+.venv/bin/python -m pytest -o addopts= -q tests/durable/test_assurance_gate.py
+18 passed in 0.05s
+PATH=/private/tmp/maple48/pg/bin:$PATH PYTHONPATH=/private/tmp/maple48/deps MAPLE_GRAPH_RESTORE=1 .venv/bin/python -m pytest -o addopts= -q tests/durable/test_graph_restore.py
+2 passed in 2.92s
+```

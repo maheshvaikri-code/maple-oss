@@ -26,3 +26,7 @@ $ PYTHONPATH=apps/maple-web .venv/bin/python -m pytest -o addopts= -q tests/test
 ```
 
 No dependency manifests or lockfiles changed. The [Python audit evidence](production-evidence-security.md) records 72 matching versions with zero matched advisories. This review used that evidence and an offline npm audit. Advisory freshness remains unverified. Refresh both audits before external release.
+
+**Council security approval extended to `ef8dbbd6` for source merge.** Dialog dismissal clears local DOM state, preserves the busy cancellation guard and introduces no new input, authority or dependency. The single-commit secret scan passed.
+
+**Council security approval extended to `f4548688` for source merge.** The restore flag stays within the disposable PostgreSQL step and retains evidence checks and existing permissions. Local output from the secret scanner and `tests/durable/test_assurance_gate.py` was `Secret scan clean across 1 commit(s).` and `18 passed in 0.04s`.

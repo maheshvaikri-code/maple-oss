@@ -23,3 +23,7 @@ All local tips matched their origin tracking refs. The three remote-only branche
 ## Acceptance and limits
 
 The range includes CHANGELOG.md, briefs, plans, tests and operator documentation. The [operations brief](../briefs/production-operations.md) and [plan](../plans/production-operations.md) map to [six independent acceptance checks](../qa/production-operations-independent.md) and [browser and regression evidence](../qa/production-operations.md). I reviewed the integrated [code](studio-integration-code.md), [security](../qa/studio-integration-security.md) and [QA](../qa/studio-integration.md) decisions. No outstanding source blocker or waiver identified. `git diff --check b32fb75f..ca035c2a` exited 0. This vote covers source only. Browser qualification gaps and live site verification remain open before release.
+
+**PASS for source integration at `ef8dbbd6`.** The Designer dialog cleanup stays within regression repair scope, with changelog coverage and browser assertions for both Escape and Close that retain the seven draft nodes.
+
+**PASS for source integration at `f4548688`.** Enabling graph cold restores in disposable PostgreSQL CI preserves mandatory evidence checks. Local `tests/durable/test_assurance_gate.py` result was `18 passed in 0.04s`.
