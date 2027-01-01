@@ -34,6 +34,17 @@ CREATE TABLE IF NOT EXISTS maple_v1.production_history (
 );
 CREATE INDEX IF NOT EXISTS production_recent
     ON maple_v1.production_history(workspace,capability,fingerprint,revision DESC);
+CREATE INDEX IF NOT EXISTS production_by_cap
+    ON maple_v1.guard_runs(workspace,cap);
+
+CREATE OR REPLACE FUNCTION maple_v1.production_login(ws text, expected text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,maple_v1,pg_temp AS $$
+    SELECT count(*)=1 AND count(*) FILTER (
+        WHERE workspace=ws AND capability='' AND role_name=expected
+          AND expected IN ('operator','approver'))=1
+      FROM grants WHERE principal=session_user
+$$;
 
 -- guard_action locks the plan first. Hold the shared release lock through commit.
 -- AFTER INSERT allows an identical retry to recover its prior receipt after pause.
@@ -57,8 +68,8 @@ END $$;
 CREATE OR REPLACE TRIGGER production_admit AFTER INSERT ON maple_v1.guard_runs
     FOR EACH ROW EXECUTE FUNCTION maple_v1.production_admit();
 
-CREATE OR REPLACE FUNCTION maple_v1.production_status(ws text, target text, pin text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+CREATE OR REPLACE FUNCTION maple_v1.production_summary(ws text, target text, pin text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
 SET search_path=pg_catalog,maple_v1,pg_temp AS $$
 DECLARE r production_releases; n bigint; enabled boolean;
 BEGIN
@@ -88,6 +99,36 @@ BEGIN
         FROM (SELECT action,recorded AS at,revision FROM production_history
           WHERE workspace=ws AND capability=target AND fingerprint=pin
           ORDER BY revision DESC LIMIT 20) h));
+END $$;
+
+CREATE OR REPLACE FUNCTION maple_v1.production_status(ws text, target text, pin text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,maple_v1,pg_temp AS $$
+DECLARE summary jsonb; observed timestamptz;
+BEGIN
+    summary := production_summary(ws,target,pin);
+    -- Ordinary submissions and worker startup need only the enrollment check.
+    IF NOT (allowed(ws,'operator') OR allowed(ws,'approver')
+            OR allowed(ws,'graph_observer',target)) THEN
+        RETURN summary;
+    END IF;
+    observed := clock_timestamp();
+    RETURN summary || jsonb_build_object('health', (
+        SELECT jsonb_build_object(
+          'queued',count(*) FILTER (WHERE state='ready'),
+          'running',count(*) FILTER (WHERE state='leased' AND expires>observed),
+          'expired',count(*) FILTER (WHERE state='leased' AND expires<=observed),
+          'waiting',count(*) FILTER (WHERE state='awaiting_approval'),
+          'failed',count(*) FILTER (WHERE state='failed'),
+          'completed',count(*) FILTER (WHERE state='completed'),
+          'uncertain',count(*) FILTER (WHERE state='needs_reconciliation'),
+          'oldest_seconds',greatest(0,floor(extract(epoch FROM observed -
+              min((SELECT e.recorded FROM guard_events e
+                     WHERE e.workspace=ws AND e.rid=g.rid
+                     ORDER BY e.seq DESC LIMIT 1)) FILTER (WHERE state='ready')
+          )))::bigint)
+        FROM guard_runs g WHERE g.workspace=ws AND g.cap=target
+    ));
 END $$;
 
 CREATE OR REPLACE FUNCTION maple_v1.production_control(
@@ -157,9 +198,11 @@ BEGIN
     INSERT INTO production_history(
         workspace,graph,revision,capability,fingerprint,action,actor)
         VALUES(ws,name_key,r.revision+1,target,pin,op,session_user);
-    RETURN production_status(ws,target,pin);
+    RETURN production_summary(ws,target,pin);
 END $$;
 REVOKE ALL ON FUNCTION maple_v1.production_admit(),
+    maple_v1.production_login(text,text),
+    maple_v1.production_summary(text,text,text),
     maple_v1.production_status(text,text,text),
     maple_v1.production_control(text,text,text,text,text) FROM PUBLIC;
 """
@@ -209,13 +252,18 @@ def control(
     deployment: Deployment,
     action: str = "status",
     revision: int | None = None,
+    *,
+    health: bool = False,
 ) -> dict[str, Any]:
-    """Read redacted status or compare-and-set a graph's release revision."""
+    """Read release status (optionally with volatile health) or change revision."""
     if type(deployment) is not Deployment or type(action) is not str:
         raise DurableError("INVALID_REQUEST")
     args = (deployment.workspace, deployment.capability, deployment.plan.fingerprint)
     if action == "status" and revision is None:
-        return dict(db.call("production_status", *args))
+        status = dict(db.call("production_status", *args))
+        if not health:
+            status.pop("health", None)
+        return status
     if action not in ("propose", "pause", "approve", "reject"):
         raise DurableError("INVALID_OPERATION")
     if type(revision) is not int or not 0 <= revision < 2**63:

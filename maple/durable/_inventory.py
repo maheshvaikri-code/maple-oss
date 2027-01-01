@@ -88,6 +88,11 @@ _RELEASE_ROWS = {
         WHERE w.workspace=%s AND t.tgrelid='maple_v1.guard_runs'::regclass
           AND t.tgname='production_admit'
         UNION ALL
+        SELECT jsonb_build_array('production_routines',
+            pg_get_functiondef(to_regprocedure('maple_v1.production_summary(text,text,text)')),
+            pg_get_functiondef(to_regprocedure('maple_v1.production_login(text,text)')))
+        WHERE to_regprocedure('maple_v1.production_login(text,text)') IS NOT NULL
+        UNION ALL
         SELECT jsonb_build_array('production_releases', r)
         FROM maple_v1.production_releases r WHERE r.workspace=%s
         """,
@@ -126,6 +131,8 @@ def _enrolled(cur: Any, workspace: str) -> bool:
         WHERE tgrelid='maple_v1.guard_runs'::regclass
           AND tgname='production_admit' AND tgenabled IN ('O','A')
           AND tgfoid=to_regprocedure('maple_v1.production_admit()')
+          AND (to_regprocedure('maple_v1.production_login(text,text)') IS NULL)
+            = (to_regprocedure('maple_v1.production_summary(text,text,text)') IS NULL)
           AND tgtype=5 AND tgqual IS NULL AND NOT tgisinternal
     """)
     if not cur.fetchone():

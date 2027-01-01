@@ -133,3 +133,21 @@ def test_decision_during_snapshot_is_not_partially_visible(
     assert compare(
         owner, ws, before, expected_sha256=hashlib.sha256(before).hexdigest()
     ) == ("definitions", "events")
+
+
+@pytest.mark.parametrize(
+    "routine", ["production_login(text,text)", "production_summary(text,text,text)"]
+)
+def test_operations_routines_in_inventory(owner: Database, routine: str) -> None:
+    ws = test_production_gate.FIRST.workspace
+    prepare(owner, ws)
+    original = capture(owner, ws)
+    with owner._transaction() as cur:
+        cur.execute(f"ALTER FUNCTION maple_v1.{routine} SET statement_timeout='3s'")
+    assert compare(
+        owner, ws, original, expected_sha256=hashlib.sha256(original).hexdigest()
+    ) == ("definitions",)
+    with owner._transaction() as cur:
+        cur.execute(f"ALTER FUNCTION maple_v1.{routine} RENAME TO missing_helper")
+    with pytest.raises(DurableError, match="INVALID_ADMISSION"):
+        capture(owner, ws)

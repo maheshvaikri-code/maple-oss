@@ -108,6 +108,8 @@ Use the same evidence commands for [registered production workflows](production-
 - An **events** difference can indicate changed approval history even when the same version is active. Check the independently recorded decisions before restoring access.
 - A partial installation of the three production tables blocks capture across the database with INVALID_ADMISSION. A missing, disabled or filtered admission trigger blocks capture for enrolled workspaces. Keep dispatch stopped. Restore the reviewed installation and repeat the comparison against the original trusted reference.
 
+On upgrade, reinstall the reviewed gate as owner and reapply the [dedicated Studio grants](production-admin.md). Capture now includes both the role check and release summary definitions on upgraded databases. Having just one of these helpers blocks capture for enrolled workspaces. Legacy gates without either helper retain their previous inventory. Refresh the independently trusted reference after the upgrade.
+
 The category names and JSON format are unchanged. A production reference from before this check omits release evidence. Capture and independently pin a new reference on the **trusted, fenced source** before cutover. If the source is lost, use independent release records and escalate for manual reconciliation. Keep the tool version and PostgreSQL major version identical across the comparison. Use the same evidence-aware reader for rollback. An older reader cannot prove release continuity.
 
 For a local exercise of duplicate submissions, pause, cold restore, comparison and drain on a temporary PostgreSQL database, run
@@ -153,8 +155,9 @@ with representative history and temporary storage.
 
 This comparison excludes transient discovery, active sessions, broker
 permissions, credentials, role memberships, database ACLs, executable
-definitions of SQL functions other than production_admit, production_control
-and production_status for enrolled workspaces, external systems and other workspaces.
+definitions of SQL functions other than production_admit, production_control,
+production_status, production_summary and production_login for enrolled
+workspaces, external systems and other workspaces.
 A separately retained database-derived manifest cannot detect a record
 that was already missing when the reference was captured. Keep independent
 receipts and identity records. For an unplanned outage without a current
