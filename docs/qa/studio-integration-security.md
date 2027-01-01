@@ -1,0 +1,28 @@
+# Studio integration · independent G5 security review
+
+**Signed off for source merge** at `b32fb75f..ca035c2a`. No blocking security finding within the documented synthetic lab and private host boundaries. This decision does not authorize deployment, publication, live credentials or customer traffic.
+
+## Review scope
+
+Reviewed the integration diff and component reports, with targeted checks of Studio authorization, subprocess boundaries, PostgreSQL grants and model admission. This review relies on component verification for individual routes and browser rendering.
+
+- Studio checks bearer authority and role before privileged actions. Project dispatch rejects ambiguous scope headers and requires explicit scope for graph lifecycle operations. The [harness recheck](agent-harness-security.md) superseded the result disclosure veto. The [fleet correction](web-enterprise-security.md) covers operator attribution and revocation scope. [Timeline validation](workflow-time-travel-security.md) records the fan-out correction.
+- Mission workers run a fixed local Python module by argument list with isolated interpreter flags and a deadline. Reviewed factories remain trusted code. The observer grants interpolate a validated role identifier into GRANT statements. Workspace and plan lookups use parameters.
+- The provider hook reads the selected credential and checks configured reservations before adding authorization. Sites still own private directories, managed identity, tenant isolation and quotas. See [qualification](production-qualification-security.md) and [operations](production-operations-security.md).
+
+## Independent local checks
+
+Ran on a clean source tree at ca035c2a. Selected output follows. Pytest also warned about the future asyncio fixture loop scope default.
+
+```text
+$ .venv/bin/python tools/check_secrets.py --base "$(git rev-parse b32fb75f)"
+Secret scan clean across 216 commit(s).
+$ .venv/bin/python -m pip check
+No broken requirements found.
+$ (cd apps/maple-web && npm audit --offline --ignore-scripts)
+found 0 vulnerabilities
+$ PYTHONPATH=apps/maple-web .venv/bin/python -m pytest -o addopts= -q tests/test_production_provider.py tests/test_studio_identity.py apps/maple-web/tests/test_agent_lab.py tests/agent_harness
+170 passed in 4.73s
+```
+
+No dependency manifests or lockfiles changed. The [Python audit evidence](production-evidence-security.md) records 72 matching versions with zero matched advisories. This review used that evidence and an offline npm audit. Advisory freshness remains unverified. Refresh both audits before external release.

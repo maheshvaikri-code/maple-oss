@@ -1,0 +1,19 @@
+# Studio integration · G4 · 2027-01-01
+
+**Code Reviewer · Pass for source integration** of `b32fb75f..ca035c2a`. No open blocker or major finding identified. Reviewed the 216-commit range by sampling shared boundaries alongside the existing slice reviews. This sign-off excludes deployment, hosted services and browser qualification.
+
+Against the [operations brief](../briefs/production-operations.md) and [plan](../plans/production-operations.md), I checked dedicated Studio release sessions, managed identity checks, review-to-dispatch binding, guarded inventory and recovery, and the application workflow. The [Bot handoff correction](production-qualification.md) and [checkpoint null distinction](graph-recovery.md) are present in source. The [campaign pin caution](production-operations.md) remains relevant. Both decision makers should verify the same separately retained campaign pin. No dependency manifest change appeared in the range. The changelog is included.
+
+## Local evidence
+
+`git diff --check b32fb75f..ca035c2a` exited 0 without output. Pytest summary excerpts follow. Both runs emitted the pytest-asyncio fixture loop scope deprecation warning. The second run enabled the cold restore skipped by the first.
+
+```sh
+export PATH=/private/tmp/maple48/pg/bin:$PATH PYTHONPATH=/private/tmp/maple48/deps
+.venv/bin/python -m pytest -o addopts= -q -rs tests/test_production_*.py tests/test_studio_{builder,fleet}_runtime.py tests/test_web_runtime_gate.py
+SKIPPED [1] tests/test_production_recovery.py:33: opt in to isolated PostgreSQL cold restore
+128 passed, 1 skipped in 23.89s
+
+MAPLE_GRAPH_RESTORE=1 .venv/bin/python -m pytest -o addopts= -q -rs tests/test_production_recovery.py tests/test_agents_runtime.py tests/test_timeline_*.py tests/test_workflow_timeline.py
+111 passed in 12.58s
+```

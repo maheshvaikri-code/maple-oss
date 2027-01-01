@@ -1,0 +1,25 @@
+# Studio integration scope review · 2027-01-01
+
+**Project Reviewer · PASS for source integration** of `b32fb75f..ca035c2a`. The owner requested pushing and merging all outstanding branches. I found no missing branch content or unrelated change requiring separate approval. Hosted checks and the final remote update remain with the Release Manager.
+
+## Branch coverage
+
+Local Git evidence against the available tracking refs follows.
+
+```text
+$ git rev-list --left-right --count b32fb75f...ca035c2a
+0	216
+$ git for-each-ref --format='%(refname:short)' --merged=ca035c2a --no-merged=b32fb75f refs/heads
+feat/agent-harness-81-92
+feat/agents-113-126
+feat/studio-127-150
+feat/web-enterprise-66-80
+feat/web-network-93-112
+feat/workflow-time-travel
+```
+
+All local tips matched their origin tracking refs. The three remote-only branches were ancestors of the candidate. Of the 22 local branches outside its ancestry, 16 matched main trees exactly via `git diff --quiet` against the 15 squash commits for PRs 35–49. Both enterprise inventory names matched PR 35. The other six Workspace tips passed `git merge-base --is-ancestor` against feat/time-travel, whose tree matched PR 48 at `4156b6a4`. See the [Workspace verdict](../merges/workspace-time-travel.md). Replaying those branches would duplicate accepted work.
+
+## Acceptance and limits
+
+The range includes CHANGELOG.md, briefs, plans, tests and operator documentation. The [operations brief](../briefs/production-operations.md) and [plan](../plans/production-operations.md) map to [six independent acceptance checks](../qa/production-operations-independent.md) and [browser and regression evidence](../qa/production-operations.md). I reviewed the integrated [code](studio-integration-code.md), [security](../qa/studio-integration-security.md) and [QA](../qa/studio-integration.md) decisions. No outstanding source blocker or waiver identified. `git diff --check b32fb75f..ca035c2a` exited 0. This vote covers source only. Browser qualification gaps and live site verification remain open before release.

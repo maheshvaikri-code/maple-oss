@@ -1,0 +1,28 @@
+# Studio integration G5 QA decision
+
+**PASS for local source integration** · QA Engineer · 2027-01-01
+Base `b32fb75f` · tested source `ca035c2ae6da9f948ed3e543cab7f3641be2aebf`
+
+## Independent regression
+
+On macOS with Python 3.12.16, 215 distinct tests passed across two selections. The first shell lacked initdb on PATH. I included all nine skipped cases in the second run with PostgreSQL 17.12 on PATH. The local wrapper used tests.test_studio_shared.cluster to start a disposable socket-only database and ran pytest with `-o addopts= -q -rs`. Both runs warned about the unset pytest-asyncio fixture loop scope.
+
+```text
+$ .venv/bin/python -m pytest -o addopts= -q -rs tests/test_studio_{builder_state,projects,ecosystem,graph_engine,workflow_plan}.py tests/test_workflow_migrate.py tests/test_timeline_{engine,store}.py
+156 passed, 9 skipped in 1.03s
+$ python /tmp/maple-production-qa/run.py tests/test_timeline_store.py tests/test_production_{health,rollout,admin,provider,evidence,studio,gate}.py
+59 passed in 14.02s
+$ .venv/bin/python -m tools.production_health --manifest /nonexistent/pins.json invoice@r1
+Check manifest, observer grant and authority installation. See docs/production-health.md.
+{"alerts": ["HEALTH_UNKNOWN"]}
+$ echo exit $?
+exit 2
+```
+
+The first selection checked Studio state, projects, graph and workflow planning, migration and timeline behavior. The second covered concurrent journal reservations and reopening, campaign validation, onboarding collisions, signed quality evidence, promotion order, provider limits, grant revocation during mutation and expired sessions. Missing health evidence returned an actionable failure. No blocking defect reproduced.
+
+## Evidence and limits
+
+The [operations brief](../briefs/production-operations.md) and [plan](../plans/production-operations.md) map to [six independent checks](production-operations-independent.md) and [broader regression and Chrome evidence](production-operations.md). I also reviewed the filed [graph](graph-advanced.md), [restart](graph-restart.md) and [application qualification](production-qualification.md) results. The [Harness disclosure veto](agent-harness-security.md) records a superseding recheck at b8eb8875. Security votes separately.
+
+Hosted checks remain required before merge. [Firefox comparison and Fleet qualification](web-enterprise.md) remain open before release. This spot check did not rerun browsers, the complete repository suite, external integrations or production soak.
