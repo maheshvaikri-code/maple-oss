@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import signal
 import sys
@@ -22,6 +21,7 @@ from maple.observe import Ledger
 from maple.operations.quota import QuotaError
 from tools._production_bindings import Bindings
 from tools._production_manifest import load
+from tools._production_provider import Admission
 from tools._production_service import worker
 
 _INSTRUCTIONS = "Answer the request in plain text. Do not perform external actions."
@@ -121,8 +121,8 @@ def run(
     expected = Deployment(workspace=bundle.workspace, **release)
     if item.plan.fingerprint != expected.plan.fingerprint:
         raise DurableError("PLAN_MISMATCH")
-    token = os.environ["MAPLE_MODEL_KEY"]
-    if not token.strip() or limit < _TOKENS:
+    admission = Admission(root, bundle.tenant, stop)
+    if limit < _TOKENS:
         raise ValueError
     quota = Quota(root / "quota.db", {"tenant": limit})
     ledger = Ledger(root / "observe.db", bundle.tenant)
@@ -131,7 +131,7 @@ def run(
         LLMConfig(
             provider="openai",
             model=model,
-            api_key=token,
+            api_key="set-by-request-hook",
             api_base=endpoint,
             timeout=15,
             temperature=0,
@@ -146,11 +146,15 @@ def run(
     if not hasattr(openai, "DefaultHttpxClient"):
         raise ValueError
     provider.client = openai.OpenAI(
-        api_key=token,
+        api_key="set-by-request-hook",
         base_url=endpoint,
         timeout=15,
         max_retries=0,
-        http_client=openai.DefaultHttpxClient(follow_redirects=False, trust_env=False),
+        http_client=openai.DefaultHttpxClient(
+            follow_redirects=False,
+            trust_env=False,
+            event_hooks={"request": [admission.authorize]},
+        ),
     )
     responder = agent(
         "responder",
@@ -163,23 +167,27 @@ def run(
     )
     callback = service.agent("respond", responder, "question", "answer")
     try:
-        worker(
-            Database.from_env(),
-            item,
-            agent_id,
-            {
-                "measure": lambda ctx: {
-                    "size": (
-                        len(ctx.state["question"].encode())
-                        if ctx.state["question"].strip()
-                        else 0
-                    )
+        db = Database.from_env()
+        while not stop.is_set():
+            worker(
+                db,
+                item,
+                agent_id,
+                {
+                    "measure": lambda ctx: {
+                        "size": (
+                            len(ctx.state["question"].encode())
+                            if ctx.state["question"].strip()
+                            else 0
+                        )
+                    },
+                    "respond": admission.guard(callback),
                 },
-                "respond": callback,
-            },
-            stop,
-            lease=60,
-        )
+                admission,
+                lease=60,
+            )
+            if not admission.resume():
+                break
     finally:
         provider.client.close()
 
