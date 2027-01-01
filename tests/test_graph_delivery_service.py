@@ -9,11 +9,11 @@ import secrets
 import shutil
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic, sleep
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
 
@@ -195,7 +195,40 @@ def test_scoped_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
             edit(**approve)
         assert "error" in review(**dict(approve, key="wrong"))
         assert "error" in review(**dict(approve, decision="wrong"))
-        assert "runs" in review(**approve)
+        # Pin the first reader's snapshot, then approve on a separate connection
+        # before the nested progress query reads the state. Only this overview
+        # should still show the original pending decision.
+        transaction = Database._transaction
+        interleaved = False
+
+        @contextmanager
+        def during_read(db: Database) -> Iterator[Any]:
+            with transaction(db) as cur:
+                if db is service._reader and not interleaved:
+                    execute = cur.execute
+
+                    def before_progress(sql: str, *args: Any) -> Any:
+                        nonlocal interleaved
+                        if "maple_v1.graph_progress" in sql:
+                            interleaved = True
+                            execute(
+                                "SELECT request_id FROM maple_v1.guard_runs "
+                                "WHERE workspace=%s AND rid=%s",
+                                (WORKSPACE, "first"),
+                            )
+                            assert cur.fetchone()[0] == pending["decision"]
+                            assert "runs" in review(**approve)
+                        return execute(sql, *args)
+
+                    cur.execute = before_progress
+                yield cur
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Database, "_transaction", during_read)
+            pinned = service._runs(author=False)[0]
+        assert interleaved
+        assert pinned["state"] == "awaiting_approval"
+        assert pinned["decision"] == pending["decision"]
         assert "error" in review(**approve)
         completed = wait_for("completed")
         assert completed["decision"] is None and completed["events"]

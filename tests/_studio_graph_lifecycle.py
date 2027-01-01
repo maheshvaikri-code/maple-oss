@@ -660,6 +660,9 @@ class Lifecycle:
         if not self._approved:
             return []
         with self._reader._transaction() as cur:
+            # graph_progress reads inside a volatile function. Use the same
+            # snapshot for its state and the outer row's approval request ID.
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             cur.execute(
                 """
                 SELECT r.rid,r.cap,r.request_id,
