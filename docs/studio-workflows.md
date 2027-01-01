@@ -1,5 +1,7 @@
 # Build → Workflows
 
+For real handlers, follow the [production activation guide](production-runtime.md) before granting access. A managed listener uses the installed release catalog in Build → Workflows. A saved lab draft requires a separate reviewed graph and worker implementation.
+
 Use Workflows to put named steps in order, check the cost of walking that path and send a version to another person for review. Open [Graph Designer](studio-graph.md) for typed state, branches, forks, guardrails or registered workers. The [Studio lab](studio-ecosystem.md#start-a-private-exercise) provides the two separate sessions used below.
 
 ![Ordered steps with a cost simulation](qa/workflows-editor.png)

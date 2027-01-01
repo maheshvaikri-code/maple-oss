@@ -1,5 +1,7 @@
 # Run a registered graph independently of Studio
 
+For real handlers, follow the [production activation guide](production-runtime.md) before granting access. A managed listener uses the installed release catalog in Build → Workflows. A saved lab draft requires a separate reviewed graph and worker implementation.
+
 Use this path when work must survive a closed browser or a worker restart. A trusted host installs a reviewed graph in PostgreSQL. A separately supervised worker executes one committed transition at a time. Studio submits typed inputs and observes the run. The disposable [execution threads](graph-threads.md) keep their own storage, permissions and synthetic approvals.
 
 ```mermaid

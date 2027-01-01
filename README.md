@@ -519,6 +519,8 @@ flowchart TD
     Gate -->|No| Post
 ```
 
+**Run a reviewed workflow in production.** [Install a registered release](docs/production-runtime.md), start a supervised worker and have a second operator approve its fingerprint. Inspect readiness in **Settings → Environments**, submit through **Build → Workflows** or deliver a scheduled or authenticated event. Pause new work while accepted runs drain. The guide includes a model-backed agent, role grants and rollback.
+
 For ordered steps, [Build → Workflows](docs/studio-workflows.md) supports a private versioned project library, typed mappings, parallel steps, conditional execution and independent release review in the offline lab. Test synthetic handlers, deliver a local event, check a due interval, inspect attempts, replay evidence or request rollback.
 
 In the unified Management Studio lab, open [Build → Graph Designer](docs/studio-graph.md) to wire tasks visually, compose saved graphs with typed inputs, test guardrails and compare checkpoint paths. Use [execution threads](docs/graph-threads.md) to call a saved graph, run a local project agent with simulated models and branch at a stored checkpoint. Reviewers can inspect pinned versions and progress without seeing thread state values.

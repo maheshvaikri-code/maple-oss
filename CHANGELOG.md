@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### Production runtime
+
+- Add [governed activation](docs/production-runtime.md) for registered graphs, version-specific worker checks, release history, independent approval, pause and rollback.
+- Add managed Studio readiness and submission, event and interval commands, an OpenAI-compatible text worker and host bindings for Agents, Connect and Observe. Existing lab projects remain isolated.
+
 ### Studio Workflows
 
 - Add [project workflows](docs/studio-workflows.md) with private version storage, reusable steps, independent deployment and rollback review, synthetic triggers and recorded replay. Preserve step mappings through renames and undo.
