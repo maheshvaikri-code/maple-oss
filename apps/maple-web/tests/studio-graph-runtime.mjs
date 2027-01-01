@@ -144,6 +144,17 @@ try {
   assert.equal(submissions, 0);
   await shots(author, "draft");
   await press(author, "Review run");
+  // Reopen before the browser delivers the previous dialog's queued close.
+  await author.evaluate(async (root) => {
+    const dialog = root.querySelector("dialog");
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true }),
+    );
+    dialog.close();
+    root.querySelector(".rt-submit").requestSubmit();
+    await closed;
+  });
+  assert.equal(await author.locator("dialog[open]").count(), 1);
   assert.deepEqual(
     JSON.parse(await author.locator("dialog pre").textContent()),
     { amount: 13257 },

@@ -363,6 +363,26 @@ export async function mountGraph(host, api) {
     return;
   }
   if (!host.isConnected) return;
+  const delivery = host.parentElement.querySelector("#graph-delivery");
+  if (delivery) {
+    const deploy = document.createElement("button");
+    deploy.textContent = "Deploy";
+    deploy.onclick = () => {
+      const saved = delivery.querySelector("select:enabled");
+      const version = root.getElementById("graph-picker").value;
+      if (
+        version &&
+        saved &&
+        [...saved.options].some((o) => o.value === version)
+      ) {
+        saved.value = version;
+        saved.dispatchEvent(new Event("change"));
+      }
+      (saved ?? delivery.querySelector("button")).focus();
+      delivery.scrollIntoView({ block: "center" });
+    };
+    root.getElementById("simulate").after(deploy);
+  }
   let uncertain = "";
   async function transport(op, data, raw, history) {
     if (!host.isConnected) throw Error("Reopen the graph designer.");
@@ -394,6 +414,13 @@ export async function mountGraph(host, api) {
     root.getElementById("graph-meter").textContent =
       used + " / " + limit + " units" + (paused ? " · Paused" : "");
     if (reply.error) throw Error(reply.error);
+    if (writing)
+      host.dispatchEvent(
+        new CustomEvent("graph-saved", {
+          bubbles: true,
+          detail: reply.version,
+        }),
+      );
     if (op === "list" && history === uncertain) uncertain = "";
     return reply;
   }

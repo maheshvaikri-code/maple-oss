@@ -1,3 +1,4 @@
+import { mountDelivery } from "./graph-lifecycle.js";
 import { stateChip, tone } from "./states.js";
 // Each selection owns a detached-on-navigation result root. Late replies cannot
 // replace another queue or carry a confirmation into a different run.
@@ -123,6 +124,11 @@ export function mountWorkbench(root, data, api, initial = "Run history", queue, 
       host.id = "graph-designer";
       host.textContent = "Loading graph designer…";
       el.append(host);
+      if (data.graphLifecycle) {
+        const delivery = node("div");
+        el.append(delivery);
+        mountDelivery(delivery, data.role, api, page);
+      }
       import("./graph-designer.js")
         .then(({ mountGraph }) => {
           if (host.isConnected) return mountGraph(host, api);

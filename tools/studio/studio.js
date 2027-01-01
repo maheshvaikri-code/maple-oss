@@ -1,3 +1,4 @@
+import { mountDelivery } from "./graph-lifecycle.js";
 import { mountProjects } from "./projects.js";
 import { mountHarness } from "./harness.js";
 import { mountFleet, mountPlayground } from "./agent-fleet.js";
@@ -124,6 +125,10 @@ let mode,
   idleTimer;
 
 function leaveGraph() {
+  if ($("#graph-delivery[data-writing]")) {
+    message("Wait for the graph decision to finish before leaving.");
+    return false;
+  }
   if ($("#graph-runtime[aria-busy=true]")) {
     message("Wait for the run receipt before leaving.");
     return false;
@@ -267,7 +272,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
   }
   // Retry clears its error message before the new snapshot arrives. Keep
   // the visible draft read-only until the loading guard will accept actions.
-  const guard = fromMonitor || (!auto && data && (view === "Access policy" || $("#agent-build")));
+  const guard = fromMonitor || (!auto && data && (view === "Access policy" || $("#agent-build, #graph-delivery")));
   if (guard) {
     main.inert = true;
     main.setAttribute("aria-busy", "true");
@@ -306,7 +311,7 @@ async function refresh(auto = false, success = "", fromMonitor = false) {
       return;
     }
     const next = await api("snapshot");
-    if (auto && (dialog.open || draft || busy)) return;
+    if (auto && (dialog.open || draft || busy || $("#graph-delivery"))) return;
     // Lease polling must not tear down a draft, confirmation or request in flight.
     const keepDraft = auto && ["tenant", "workspace", "role"].every(key => data[key] === next[key])
       ? $("#agent-workspace") : null;
@@ -372,7 +377,7 @@ async function activity(event) {
   }
 }
 function pollPaused() {
-  return Boolean(main.querySelector(".scope-review")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
+  return Boolean(main.querySelector(".scope-review, #graph-delivery")) || view === "Ecosystem" || view === "Workbench" || busy || dialog.open || document.querySelector(".control-view dialog[open]") || (draft && !monitoring()) || document.hidden;
 }
 async function poll() {
   if ($("#project-dialog")?.open) return;
@@ -883,7 +888,7 @@ function access() {
   );
 }
 let route;
-function render(keepDraft = null) {
+function render(keepDraft = null, deployment) {
   if (data.role === "administrator") {
     const version = data.version;
     renderDirectory(data, async (command) => {
@@ -1014,6 +1019,11 @@ function render(keepDraft = null) {
     "</div>" +
     (route?.label === "Human Approvals" && data.labSubmissions ? panel("Workflow decisions","Separate review credential required",note("Open the submission queue to inspect the exact draft."),btn("Open submissions","bench:Submissions")) : "") +
     content();
+  if (data.graphLifecycle && ["Workflow Runs", "Human Approvals"].includes(route?.label)) {
+    const host = document.createElement("div");
+    main.firstElementChild.after(host);
+    mountDelivery(host, data.role, api, route.label, deployment);
+  }
   if (keepDraft && $("#agent-workspace")) {
     $("#agent-workspace").replaceWith(keepDraft);
     if (draftFocus) active.focus({preventScroll:true});
@@ -1355,7 +1365,7 @@ function pageFor(action) {
   })[action] || action;
 }
 let benchView;
-async function act(action) {
+async function act(action, deployment) {
   // Page actions stay in the tree. Directory tools retain their full utilities.
   const nextRoute = action.startsWith("page:")
     ? destination(action.slice(5), data)
@@ -1388,7 +1398,7 @@ async function act(action) {
     view = action;
     window.scrollTo(0, 0);
     if (!stale) message();
-    render();
+    render(null, deployment);
     main.focus({ preventScroll: true });
     if (monitoring()) {
       $("#stamp").textContent = "Sampling…";
@@ -1525,7 +1535,7 @@ async function dispatchAction(action, target) {
   );
   if (request) target.disabled = true;
   try {
-    await act(action);
+    await act(action, target?.dataset.deployment);
   } catch (error) {
     if (dialog.open) dialog.querySelector(".error").textContent = failed(error);
     else message(failed(error), false, true);

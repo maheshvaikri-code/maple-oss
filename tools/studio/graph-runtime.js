@@ -62,7 +62,7 @@ function fields(form, inputs) {
     Object.fromEntries(entries.map(([name, read]) => [name, read()]));
 }
 
-export async function mountRuntime(host, request) {
+export async function mountRuntime(host, request, initial = {}) {
   const find = (selector) => host.querySelector(selector);
   host.innerHTML =
     '<div class="pad" role="status">Loading registered graphs…</div>';
@@ -71,8 +71,9 @@ export async function mountRuntime(host, request) {
     catalog = await request({ op: "catalog" });
     if (!Array.isArray(catalog.deployments)) throw Error("Catalog unavailable");
   } catch {
+    if (!host.isConnected) return;
     const retry = element("button", "Retry");
-    retry.onclick = () => mountRuntime(host, request);
+    retry.onclick = () => mountRuntime(host, request, initial);
     find("div").replaceChildren("Could not load registered graphs. ", retry);
     return;
   }
@@ -176,10 +177,12 @@ export async function mountRuntime(host, request) {
     picker.add(new Option(plan.capability));
   picker.onchange = () => {
     const plan = selected();
-    find(".rt-head p").textContent =
+    const description = find(".rt-head p");
+    description.title = plan.implementation;
+    description.textContent =
       plan.graph.name +
       " · " +
-      plan.implementation +
+      plan.implementation.replace(/([a-f0-9]{12})[a-f0-9]{52}$/, "$1…") +
       (author ? " · Independent workers" : " · Read only");
     submit.hidden = !author;
     find(".rt-submit div").replaceChildren();
@@ -188,6 +191,15 @@ export async function mountRuntime(host, request) {
     select(plan.graph.entry);
     canvas.fit();
   };
+  if (initial.capability) {
+    picker.value = initial.capability;
+    if (!selected()) {
+      host.replaceChildren(
+        element("p", "Deployment unavailable. Refresh the list and try again."),
+      );
+      return;
+    }
+  }
   picker.onchange();
 
   submit.onsubmit = (event) => {
@@ -211,6 +223,7 @@ export async function mountRuntime(host, request) {
       start(runId, inputs);
     };
     dialog.onclose = () => {
+      if (dialog.open) return;
       find("dialog .primary").onclick = null;
       find("dialog pre").textContent = "";
     };
@@ -220,6 +233,7 @@ export async function mountRuntime(host, request) {
     event.preventDefault();
     start(find(".rt-open input").value);
   };
+  if (initial.runId && initial.capability) start(initial.runId);
   function start(runId, inputs) {
     if (current) return;
     submitted = !!inputs;
@@ -300,6 +314,8 @@ export async function mountRuntime(host, request) {
           stateChip(state, states.get(state)),
           element("p", summary),
         );
+      if (initial.onStatus && result.state !== latest?.state)
+        initial.onStatus();
       latest = result;
       markNodes();
       find("details").hidden = !result.events.length;
@@ -335,4 +351,14 @@ export async function mountRuntime(host, request) {
       refresh.disabled = back.disabled = false;
     }
   }
+
+  // Lab approvals append immutable deployments. Keep the open receipt and draft inputs.
+  initial.onCatalogReady?.(({ deployments }) => {
+    for (const plan of deployments) {
+      if (catalog.deployments.some((old) => old.capability === plan.capability))
+        continue;
+      catalog.deployments.push(plan);
+      picker.add(new Option(plan.capability));
+    }
+  });
 }
