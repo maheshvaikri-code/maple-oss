@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterator
 from unittest.mock import Mock
 
@@ -15,14 +18,48 @@ from tests._studio_submissions import Submissions
 from tools._studio_directory import Conflict
 from tools._studio_graph_home import Home
 from tools._studio_workflow_library import Library
+from tools._workspace_store import Store
 
 _Row = dict[str, Any]
+
+
+@pytest.mark.parametrize("persistent", [True, False])
+def test_home_refuses_non_posix_before_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, persistent: bool
+) -> None:
+    if os.name == "posix":
+        monkeypatch.setattr("tools._studio_graph_home.os", SimpleNamespace(name="nt"))
+    with ExitStack() as stack:
+        with pytest.raises(OSError, match="requires POSIX"):
+            Home(tmp_path, stack, persistent)
+        assert not list(tmp_path.iterdir())
+
+
+def _home(path: Path, stack: ExitStack, persistent: bool = True) -> Home:
+    if os.name == "posix":
+        return Home(path, stack, persistent)
+
+    # Exercise workflow behavior across restarts without POSIX locks or permissions.
+    def store(label: str) -> Store:
+        snapshot = path / label
+
+        def load() -> _Row:
+            return json.loads(snapshot.read_bytes()) if snapshot.exists() else {}
+
+        def save(state: _Row) -> None:
+            snapshot.write_bytes(json.dumps(state).encode())
+
+        return Mock(spec=Store, load=load, save=save)
+
+    home = Mock(spec=Home, persistent=persistent)
+    home._store.side_effect = store
+    return home
 
 
 @pytest.fixture
 def library(tmp_path: Path) -> Iterator[Library]:
     with ExitStack() as stack:
-        yield Library(Home(tmp_path, stack, False), "T", "P", "development")
+        yield Library(_home(tmp_path, stack, False), "T", "P", "development")
 
 
 def _save(trigger: str = "manual", handler: str = "uppercase") -> _Row:
@@ -190,14 +227,14 @@ def test_event_preview_and_run(library: Library) -> None:
 
 def test_restart_scopes_and_fresh_approval(tmp_path: Path) -> None:
     with ExitStack() as stack:
-        home = Home(tmp_path, stack)
+        home = _home(tmp_path, stack)
         lib = Library(home, "T", "P", "development")
         ran = _request(lib, "run", **_run(_release(lib)))
         assert ran["persistent"]
         with pytest.raises(DurableError):
             _request(Library(home, "T", "P", "production"), "list")
     with ExitStack() as stack:
-        home = Home(tmp_path, stack)
+        home = _home(tmp_path, stack)
         for scope in [
             ("T", "P", "staging"),
             ("T", "Q", "development"),
@@ -267,7 +304,7 @@ def test_run_eviction_keeps_nonce_consumed(
 
 def test_stale_library_cannot_replace_definitions(tmp_path: Path) -> None:
     with ExitStack() as stack:
-        home = Home(tmp_path, stack)
+        home = _home(tmp_path, stack)
         first = Library(home, "T", "P", "development")
         second = Library(home, "T", "P", "development")
         _request(first, "save", **_save())

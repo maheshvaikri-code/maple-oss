@@ -14,12 +14,25 @@ from unittest.mock import patch
 import pytest
 
 from maple.timetravel import TimeTravel
+from tests.studio_exercise_lab import exercise_logic
 from tests.time_travel_lab import cluster
-from tools._studio_exercises import Exercises
+from tools._studio_exercises import Exercises, _team
+
+
+def _assert_storage_refused(root: Path) -> None:
+    before = {p.name: p.read_bytes() for p in root.iterdir()}
+    with patch("tools._studio_exercises.step") as step, patch(
+        "tools._studio_exercises.TemporaryDirectory"
+    ) as temporary:
+        with pytest.raises(ValueError, match="Expected a private exercise directory"):
+            Exercises(root)
+        step.assert_not_called()
+        temporary.assert_not_called()
+    assert {p.name: p.read_bytes() for p in root.iterdir()} == before
 
 
 def test_rejection_before_effects(tmp_path: Path) -> None:
-    lab = Exercises(tmp_path)
+    lab = exercise_logic(tmp_path)
     before = lab.snapshot()
     invalid: list[tuple[str, dict[str, Any]]] = [
         ("team", {}),
@@ -73,7 +86,7 @@ def _travel(lab: Exercises) -> None:
 
 
 def test_offline_branch_capacity(tmp_path: Path) -> None:
-    lab = Exercises(tmp_path)
+    lab = exercise_logic(tmp_path)
     _travel(lab)
     for number in range(30):
         lab.apply("branch", {"budget": 101 + number})
@@ -105,6 +118,12 @@ def test_dedicated_native_journal(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("goal", ["Review access", "Review billing", "Review delivery"])
 def test_team_cannot_release(tmp_path: Path, goal: str) -> None:
+    if os.name != "posix":
+        _assert_storage_refused(tmp_path)
+        with pytest.raises(ValueError, match="expected a local POSIX path"):
+            _team(tmp_path, goal)
+        assert not list(tmp_path.iterdir())
+        return
     result = Exercises(tmp_path).apply("team", {"goal": goal})
     assert result["steps"] == ["research", "review"]
     assert result["spent"] == 72
@@ -114,7 +133,7 @@ def test_team_cannot_release(tmp_path: Path, goal: str) -> None:
 
 
 def test_no_remote_probe_or_credentials(tmp_path: Path) -> None:
-    lab = Exercises(tmp_path)
+    lab = exercise_logic(tmp_path)
     with patch.object(socket, "create_connection", side_effect=AssertionError):
         result = lab.apply("connectors", {})
     assert result["mcp"] == "Sample in stock"
@@ -125,6 +144,8 @@ def test_no_remote_probe_or_credentials(tmp_path: Path) -> None:
 
 
 def test_isolated_recovery_and_readiness(tmp_path: Path) -> None:
+    if os.name != "posix":
+        return _assert_storage_refused(tmp_path)
     lab = Exercises(tmp_path)
     assert not lab.apply("readiness", {})["restoreVerified"]
     lab.apply("branch", {"budget": 850})
@@ -143,6 +164,18 @@ def test_isolated_recovery_and_readiness(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("damage", ["missing", "tampered", "symlink", "oversized"])
 def test_corruption_never_replaces_live_data(tmp_path: Path, damage: str) -> None:
+    if os.name != "posix":
+        backup = tmp_path / "backup.json"
+        if damage == "symlink":
+            # Use a linked target without requiring Windows symlink privileges.
+            target = tmp_path / "saved"
+            target.write_bytes(b"untouched")
+            os.link(target, backup)
+        elif damage == "tampered":
+            backup.write_bytes(b"tampered")
+        elif damage == "oversized":
+            backup.write_bytes(b"x" * 65537)
+        return _assert_storage_refused(tmp_path)
     lab = Exercises(tmp_path)
     lab.apply("backup", {})
     lab.apply("restore", {})
@@ -167,5 +200,12 @@ def test_shared_directory_rejected(tmp_path: Path) -> None:
     root = tmp_path / "shared"
     root.mkdir()
     root.chmod(0o755)
-    with pytest.raises(ValueError):
-        Exercises(root)
+    _assert_storage_refused(root)
+
+
+def test_windows_refuses_before_directory_creation(tmp_path: Path) -> None:
+    with patch("tools._studio_exercises.os") as platform:
+        platform.name = "nt"
+        with pytest.raises(ValueError, match="Expected a private exercise directory"):
+            Exercises(tmp_path / "exercises")
+    assert not list(tmp_path.iterdir())

@@ -101,9 +101,11 @@ def _summary(record: _Record) -> _Record:
 
 
 class Exercises:
-    """The launcher supplies private storage and serializes calls with its revision lock."""
+    """The launcher supplies private storage and holds the revision lock."""
 
     def __init__(self, root: Path, *, db: Database | None = None) -> None:
+        if os.name != "posix":
+            raise ValueError("Expected a private exercise directory")
         root.mkdir(mode=0o700, exist_ok=True)
         info = root.lstat()
         if (
@@ -210,7 +212,7 @@ class Exercises:
         return _summary(self._branch)
 
     def _backup(self) -> _Record:
-        # Pin the expected digest outside the backup. Only synthetic run evidence is copied.
+        # Pin the digest separately. Only synthetic run evidence is copied.
         runs = (
             [self._original] if self._branch is None else [self._original, self._branch]
         )

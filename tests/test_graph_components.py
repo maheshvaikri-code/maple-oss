@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.studio_exercise_lab import studio_lab
 from tests.test_studio_fleet_http import _CONFIG, command
 from tests.test_studio_graph_engine import _parent
 from tools._studio_ecosystem import Lab
@@ -19,7 +20,7 @@ _Row = dict[str, Any]
 
 @pytest.fixture
 def setup(tmp_path: Path) -> tuple[Components, Lab, _Row, _Row]:
-    lab = Lab(tmp_path, "org", "desk")
+    lab = studio_lab(tmp_path)
     doc = _parent()
     doc["graph"]["state"].update(topic="string", previous="string")
     doc["graph"]["inputs"] += ["topic", "previous"]

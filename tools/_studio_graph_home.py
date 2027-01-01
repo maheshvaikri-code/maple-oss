@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import stat
 from contextlib import ExitStack
@@ -53,6 +54,8 @@ class Home:
     ) -> None:
         if recover and not persistent:
             raise ValueError("Graph recovery requires a persistent home")
+        if os.name != "posix":
+            raise OSError("Studio graph home requires POSIX")
         self.recover = recover
         _directory(path)
         path = path.resolve(strict=True)

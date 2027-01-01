@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+- Studio rejects unsupported hosts before creating private exercise or workflow storage.
+
 ### Graph Designer
 
 - The standalone editor uses the same MAPLE wordmark, charcoal header and red-orange controls as Studio in both system themes.

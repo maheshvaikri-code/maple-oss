@@ -8,10 +8,10 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.studio_exercise_lab import studio_lab
 from tests.test_studio_managed_fleet import _CONFIG, Catalog
 from tools import _studio_fleet_runtime as runtime
 from tools._studio_directory import Conflict
-from tools._studio_ecosystem import Lab
 
 
 def _definition(contains: str = "90 days") -> dict[str, Any]:
@@ -35,7 +35,7 @@ def _definition(contains: str = "90 days") -> dict[str, Any]:
 
 
 def test_preview_is_ephemeral_and_shares_work_limit(tmp_path: Path) -> None:
-    lab = Lab(tmp_path, "org", "desk")
+    lab = studio_lab(tmp_path)
     config = _definition()
 
     def call(**body: Any) -> dict[str, Any]:

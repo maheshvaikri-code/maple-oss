@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.studio_exercise_lab import studio_lab
 from tests.test_management_studio import request
 from tests.test_studio_ecosystem import serve, submit
 from tools import studio_ecosystem as cli
@@ -20,7 +21,7 @@ _ROUTE = "/api/ecosystem"
 
 @pytest.fixture
 def lab(tmp_path: Path) -> Lab:
-    return Lab(tmp_path, "org", "desk")
+    return studio_lab(tmp_path)
 
 
 def test_cli_and_invalid_requests_are_atomic(lab: Lab) -> None:
